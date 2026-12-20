@@ -894,8 +894,9 @@
     const by = {}, all = new Set();
     const put = (type, clientId, benefit) => {
       const b = billOf[clientId], keep = b && b.home && !LTC.SERVICES[type].facility ? (b.home - b.over) / b.home : 1; // 월 한도액 안의 비용만
-      const x = by[type] = by[type] || { type, clients: new Set(), benefit: 0 };
-      x.clients.add(clientId); x.benefit += benefit * keep;
+      const group = type === 'bath' ? 'care' : type; // 사회복지사 등 배치 가산은 방문요양과 방문목욕을 합쳐 계산한다
+      const x = by[group] = by[group] || { type: group, clients: new Set(), benefit: 0, parts: {} };
+      x.clients.add(clientId); x.benefit += benefit * keep; x.parts[type] = (x.parts[type] || 0) + benefit * keep;
     };
     visits.forEach((x) => { put(billType(x.v.service), x.v.clientId, x.rev.benefit); all.add(x.v.clientId); });
     stays.forEach((x) => put(x.s.service, x.s.clientId, x.rev.benefit));
@@ -903,7 +904,10 @@
       const t = ADD_TYPES[k], n = by[k].clients.size, base = Math.floor(by[k].benefit * t.pct / 100);
       const got = addPoints(k, (org.adds || {})[k], n, all.size);
       const amount = n ? Math.round(base * got.points / n * t.score / 10) * 10 : 0;
-      return Object.assign({ type: k, label: LTC.SERVICES[k].label, visit: !!t.visit, night: !!t.night, clients: n, base, score: t.score, amount }, got);
+      // 서비스별 표에는 급여비용 비율대로 나눠 싣는다
+      const kinds = Object.keys(by[k].parts), split = {};
+      kinds.forEach((kind, i) => { split[kind] = i < kinds.length - 1 ? Math.round(amount * by[k].parts[kind] / (by[k].benefit || 1)) : amount - sum(Object.keys(split), (q) => split[q]); });
+      return Object.assign({ type: k, split, label: kinds.length > 1 ? kinds.map((q) => LTC.SERVICES[q].label).join('·') : LTC.SERVICES[kinds[0]].label, visit: !!t.visit, night: !!t.night, clients: n, base, score: t.score, amount }, got);
     });
   }
   function clientBill(client, visitRows, stayRows, r, byType) {
@@ -1012,7 +1016,7 @@
     // 급여비용 가산은 넣은 설정이 있을 때만 매출에 더한다
     const adds = ctx.rules >= 3 ? staffingAdds(ctx.org, visits, stays, billOf) : [];
     const addTotal = ctx.org.adds ? sum(adds, (a) => a.amount) : 0;
-    if (addTotal) adds.forEach((a) => { if (a.amount) { const s = svc(a.type); s.revenue += a.amount; s.added += a.amount; } });
+    if (addTotal) adds.forEach((a) => Object.keys(a.split).forEach((kind) => { if (a.split[kind]) { const s = svc(kind); s.revenue += a.split[kind]; s.added += a.split[kind]; } }));
     stays.forEach(({ s: st, rev }) => { const s = svc(st.service); s.revenue += rev.total; s.count += rev.days; });
 
     const byStaff = {};

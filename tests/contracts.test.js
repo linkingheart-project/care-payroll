@@ -301,3 +301,17 @@ test('급여비용 가산: 사회복지사 등 배치 가산은 기준금액 × 
   assert.equal(m.revenue.total, base.revenue.total + a.amount);
   assert.equal(base.revenueParts.staffing, 0);
 });
+
+test('급여비용 가산: 방문요양과 방문목욕은 합쳐서 계산한다', () => {
+  const s = worker([contract({ hourly: 13000 })]);
+  const clients = Array.from({ length: 16 }, (x, i) => ({ id: 'c' + i, name: '수' + i, grade: '3', copay: 'general' }));
+  const visits = clients.slice(0, 15).map((c, i) => visit({ id: 'v' + i, clientId: c.id, count: 10 }));
+  visits.push(visit({ id: 'b0', clientId: 'c0', service: 'bath', code: 'in', count: 2 }), visit({ id: 'b1', clientId: 'c15', service: 'bath', code: 'in', count: 2 }));
+  const m = L.computeMonth({ org: Object.assign({}, org, { adds: { care: { sw1: 1 } } }), staff: [s], clients, rateOverrides: {}, months: { '2026-12': month({ visits }) } }, '2026-12');
+  assert.equal(m.adds.length, 1);
+  const a = m.adds[0];
+  assert.equal(a.clients, 16); // 두 급여를 다 받는 수급자는 1명
+  assert.equal(a.amount, Math.round(a.base * 1.8 / 16 * 1.8 / 10) * 10);
+  assert.equal(a.split.care + a.split.bath, a.amount);
+  assert.ok(a.split.bath > 0);
+});
