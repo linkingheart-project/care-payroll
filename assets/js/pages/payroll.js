@@ -37,13 +37,25 @@
   const inLedger = (p) => p.gross || p.deducted || p.workedHours > 0;
   const hours = (n, d) => Math.round(n * d) / d;
 
+  // 항목을 누르면 그 항목으로 줄을 세운다. 처음에는 직원 이름 가나다순
+  let sort = { by: 'name', dir: 1 };
+  const valueOf = (by) => (by === 'name' ? (p) => p.staff.name : by === 'hours' ? (p) => p.workedHours : COLS[Number(by)][1]);
+  const sorted = (list) => {
+    const f = valueOf(sort.by), name = (a, b) => a.staff.name.localeCompare(b.staff.name, 'ko');
+    return list.slice().sort((a, b) => (sort.by === 'name' ? name(a, b) : f(a) - f(b)) * sort.dir || name(a, b));
+  };
+  const head = (by, label, cls) => {
+    const on = sort.by === String(by);
+    return `<th scope="col" class="${cls}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort" data-sort="${by}" data-key="sort-${by}" title="${label} 순서로 정렬">${label}<span aria-hidden="true">${on ? (sort.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
+  };
+
   start(() => {
     const m = LTC.ui.month();
     const title = monthLabel(m.ym) + ' 급여대장';
     const cell = (v, cls) => `<td class="r ${cls || ''}">${v ? fmt(v) : '<span style="color:var(--soft)">0</span>'}</td>`;
     // 이달 일하지 않은 직원은 표에서 뺀다. 아직 아무도 없으면 모두 보여 준다
     const paid = m.pays.filter(inLedger);
-    const list = paid.length ? paid : m.pays;
+    const list = sorted(paid.length ? paid : m.pays);
     const checks = m.warnings.filter((x) => x.staffId);
     app.innerHTML = `
       ${bar('급여대장', m.pays.length ? `
@@ -53,7 +65,7 @@
       <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p>${list.length > 8 ? finder('payroll') : ''}</div>
       ${m.pays.length ? `<div class="scroll wide" tabindex="0" role="region" aria-label="${title}"><table class="ledger">
         <thead><tr class="grp"><td class="stick"></td><td></td><th colspan="7" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
-        <tr><th scope="col" class="stick">직원</th><th scope="col" class="r">근무시간</th>${COLS.map(([l, , c]) => `<th scope="col" class="r ${c || ''}">${l}</th>`).join('')}</tr></thead>
+        <tr>${head('name', '직원', 'stick')}${head('hours', '근무시간', 'r')}${COLS.map(([l, , c], i) => head(i, l, `r ${c || ''}`)).join('')}</tr></thead>
         <tbody>${list.map((p) => `<tr data-name="${esc(p.staff.name)}"><th scope="row" class="stick"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}</span></th><td class="r">${fmt(hours(p.workedHours, 10))}</td>${COLS.map(([, f, c]) => cell(f(p), c)).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" class="stick">합계 ${list.length}명</th><td class="r">${fmt(hours(sum(m.pays, (p) => p.workedHours), 10))}</td>${COLS.map(([, f, c]) => `<td class="r ${c || ''}">${fmt(sum(m.pays, f))}</td>`).join('')}</tr></tfoot>
       </table></div>
@@ -63,10 +75,18 @@
 
   app.addEventListener('click', (e) => {
     const m = LTC.ui.month();
+    const sorter = e.target.closest('[data-sort]');
+    if (sorter) {
+      // 같은 항목을 다시 누르면 거꾸로. 금액은 큰 것부터, 이름은 가나다순부터
+      const by = sorter.dataset.sort;
+      sort = sort.by === by ? { by, dir: -sort.dir } : { by, dir: by === 'name' ? 1 : -1 };
+      render();
+      return;
+    }
     if (e.target.id === 'print') window.print();
     if (e.target.id === 'csv') {
       const rows = [['이름', '직종', '근무시간'].concat(COLS.map((c) => c[0]))];
-      m.pays.filter(inLedger).forEach((p) => rows.push([p.staff.name, job(p.staff), hours(p.workedHours, 100)].concat(COLS.map((c) => c[1](p)))));
+      sorted(m.pays.filter(inLedger)).forEach((p) => rows.push([p.staff.name, job(p.staff), hours(p.workedHours, 100)].concat(COLS.map((c) => c[1](p)))));
       rows.push(['합계', '', hours(sum(m.pays, (p) => p.workedHours), 100)].concat(COLS.map((c) => sum(m.pays, c[1]))));
       csv(`급여대장_${m.ym}.csv`, rows);
     }
