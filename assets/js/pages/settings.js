@@ -4,6 +4,32 @@
   const { app, bar, esc, start, render, renderRail, select, number, toast, download } = LTC.ui;
   let year = null;
 
+  const cloud = LTC.cloud;
+  const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }); };
+  let cloudNote = '';
+  function cloudBox() {
+    if (!cloud) return '';
+    const c = cloud.state;
+    const note = cloudNote ? `<p class="notice${cloudNote.bad ? ' error' : ''}" role="status">${esc(cloudNote.text)}</p>` : '';
+    if (!c.on) {
+      return `<h2 id="cloud">서버 저장</h2>
+      <p>로그인하면 자료를 서버에도 저장합니다. 다른 컴퓨터나 휴대폰에서 같은 계정으로 로그인하면 이어서 쓸 수 있습니다. 자료는 로그인한 본인만 볼 수 있습니다.</p>
+      ${c.expired ? '<p class="notice error">서버 로그인이 끝났습니다. 다시 로그인하세요. 자료는 이 기기에 그대로 있습니다.</p>' : ''}${note}
+      <form id="cloud-form" class="cloudform"><label class="f"><span>이메일</span><input type="email" id="cloud-email" autocomplete="username" required value="${esc(c.email)}"></label>
+      <label class="f"><span>비밀번호</span><input type="password" id="cloud-pw" autocomplete="current-password" required minlength="8"></label>
+      <div class="actions"><button type="submit" class="btn main" id="cloud-in">로그인</button></div></form>
+      <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 비밀번호는 다른 곳에서 쓰지 않는 것으로 8자 이상 넣으세요.</p>`;
+    }
+    const pending = c.pending ? `<p class="notice error">서버에 있는 자료와 이 기기의 자료가 서로 다릅니다. 어느 쪽을 쓸지 고르세요. 고르기 전에는 서버에 저장하지 않습니다. 걱정되면 먼저 아래에서 백업 파일을 받아 두세요.</p>
+      <div class="actions"><button type="button" class="btn main" id="cloud-pull">서버 자료 불러오기</button><button type="button" class="btn" id="cloud-push">이 기기 자료를 서버에 올리기</button></div>` : '';
+    const status = c.pending ? '' : c.error ? `<p class="notice error">${esc(c.error)}</p>`
+      : `<p>${c.at ? `서버에 마지막으로 저장한 때: <strong>${esc(when(c.at))}</strong>` : '아직 서버에 저장한 자료가 없습니다.'}${c.dirty ? ' · 올리지 못한 변경이 있습니다.' : ''}${store.data.sample ? ' · 예시 자료는 서버에 올리지 않습니다.' : ''}</p>`;
+    return `<h2 id="cloud">서버 저장</h2>
+      <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에도 저장합니다.</p>${note}${pending}${status}
+      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>`;
+  }
+  if (cloud) cloud.onChange(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('#cloud-form'))) render(); });
+
   const get = (obj, path) => path.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), obj);
   function setOverride(path, value) {
     const all = store.data.rateOverrides;
@@ -95,8 +121,9 @@
       </div>
       <details style="margin-top:20px"${openPrices ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">수가와 월 한도액 보기·고치기</summary>${priceTables()}</details>
 
+      ${cloudBox()}
       <h2 id="data">자료 백업</h2>
-      <p>입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.</p>
+      <p>${cloud && cloud.state.on ? '서버에 저장하고 있어도 급여를 마감할 때마다 백업 파일을 받아 두면 안전합니다.' : '로그인하지 않으면 입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.'}</p>
       <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>
       <button type="button" class="btn danger" id="wipe">모든 자료 지우기</button></div>
       <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>`;
@@ -137,8 +164,39 @@
     if (e.target.id === 'backup') LTC.ui.backup();
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
-      if (!confirm('직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;
-      store.reset(); renderRail(); render(); toast('모든 자료를 지웠습니다.');
+      const on = cloud && cloud.state.on;
+      if (!confirm(on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요? 서버에 저장된 자료는 지우지 않습니다.' : '직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;
+      // 서버 자료까지 빈 자료로 덮지 않게 먼저 로그아웃한다
+      (on ? cloud.signOut() : Promise.resolve()).then(() => { store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
     }
+    const id = e.target.id;
+    if (!cloud || !/^cloud-/.test(id)) return;
+    const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); };
+    if (id === 'cloud-up') {
+      const form = document.getElementById('cloud-form');
+      if (!form.reportValidity()) return;
+      const email = document.getElementById('cloud-email').value.trim(), pw = document.getElementById('cloud-pw').value;
+      e.target.disabled = true;
+      cloud.signUp(email, pw).then((r) => done(r === 'confirm' ? '확인 메일을 보냈습니다. 메일의 링크를 누른 다음 여기서 로그인하세요.' : r || '가입하고 로그인했습니다.', !!r && r !== 'confirm'))
+        .catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
+    }
+    if (id === 'cloud-save') cloud.saveNow().then((ok) => done(ok ? '서버에 저장했습니다.' : cloud.state.error || '서버에 저장하지 못했습니다.', !ok));
+    if (id === 'cloud-pull') {
+      if (!confirm('서버에 저장된 자료를 불러올까요? 이 기기에 있는 자료는 서버 자료로 바뀝니다.')) return;
+      cloud.useServer().then(() => done(cloud.state.pending ? '서버 자료를 불러오지 못했습니다.' : '서버 자료를 불러왔습니다.', cloud.state.pending));
+    }
+    if (id === 'cloud-push') {
+      if (!confirm('이 기기의 자료를 서버에 올릴까요? 서버에 있던 자료는 이 기기 자료로 바뀝니다.')) return;
+      cloud.useLocal().then(() => done(cloud.state.pending ? '서버에 올리지 못했습니다.' : '이 기기 자료를 서버에 올렸습니다.', cloud.state.pending));
+    }
+    if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
+  });
+  app.addEventListener('submit', (e) => {
+    if (e.target.id !== 'cloud-form') return;
+    e.preventDefault();
+    const email = document.getElementById('cloud-email').value.trim(), pw = document.getElementById('cloud-pw').value;
+    const b = document.getElementById('cloud-in'); b.disabled = true;
+    const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); renderRail(); };
+    cloud.signIn(email, pw).then((r) => done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r)).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
   });
 })();

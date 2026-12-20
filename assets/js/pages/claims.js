@@ -84,7 +84,7 @@
 
   function dropHtml() {
     return `<div class="drop big" id="drop"><p class="strong">${reading ? '파일을 읽고 있습니다…' : '공단 청구내역상세 엑셀이나 청구명세서(.xls)를 여기에 끌어다 놓으세요'}</p>
-      <p class="hint">여러 달 파일을 한꺼번에 올려도 됩니다. 청구명세서를 올리면 그달의 가산금을 넣습니다. 파일은 이 컴퓨터에서만 읽고 어디로도 보내지 않습니다.</p>
+      <p class="hint">여러 달 파일을 한꺼번에 올려도 됩니다. 청구명세서를 올리면 그달의 가산금을 넣습니다. 파일은 이 컴퓨터에서만 읽습니다. 읽어 낸 실적은 다른 자료와 같이 저장됩니다.</p>
       <label class="btn${files.length ? '' : ' main'}">파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.xls"></label></div>`;
   }
 

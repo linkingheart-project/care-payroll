@@ -1,4 +1,4 @@
-/* 저장소: 모든 자료는 이 브라우저의 localStorage에만 있습니다. 서버로 보내지 않습니다. */
+/* 저장소: 자료는 이 브라우저의 localStorage에 있습니다. 설정에서 로그인한 때에만 cloud.js가 서버에도 저장합니다. */
 (function (root) {
   const LTC = root.LTC, { num } = LTC;
   const KEY = 'ltc-pay.v1';

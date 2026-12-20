@@ -30,7 +30,7 @@
         <li><a href="${link('payroll')}">급여대장</a>과 <a href="${link('profit')}">수익률</a> 확인<p>명세서를 인쇄하고, 직원별·서비스별로 얼마가 남는지 봅니다.</p></li>
       </ol>
       <div class="actions"><a class="btn main" href="${link('claims')}">청구내역 올리기</a><a class="btn" href="${link('staff')}">직원 등록하기</a><button type="button" class="btn" id="sample">예시 자료로 둘러보기</button></div>
-      <p class="hint" style="margin-top:16px">입력한 자료는 이 브라우저에만 저장되고 인터넷으로 보내지 않습니다.</p>`;
+      <p class="hint" style="margin-top:16px">입력한 자료는 이 브라우저에 저장됩니다. <a href="settings.html#cloud">설정·백업</a>에서 로그인하면 서버에도 저장해 다른 기기에서 이어 쓸 수 있습니다.</p>`;
   }
 
   function sentence(m) {
