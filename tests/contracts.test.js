@@ -283,3 +283,21 @@ test('본인부담금: 급여 종류마다 10원 미만을 버리고, 가족요�
   assert.equal(p.copay, care.self + bath.self);
   assert.equal(b.fromPay, b.copay);
 });
+
+test('급여비용 가산: 사회복지사 등 배치 가산은 기준금액 × 가산점수 ÷ 수급자 수 × 1.8', () => {
+  assert.equal(L.addPoints('care', { sw1: 1 }, 20, 20).points, 1.8);
+  assert.equal(L.addPoints('care', { sw1: 1, sw2: 1 }, 20, 20).points, 1.8); // 30명 미만은 1명만 인정
+  assert.equal(L.addPoints('care', { sw1: 1, sw2: 1 }, 40, 40).points, 3.2); // 1.8 + 1.2 + 0.2
+  assert.equal(L.addPoints('care', { sw1: 1, rate: 80 }, 20, 20).points, 1.44);
+  assert.equal(L.addPoints('care', { sw1: 1 }, 10, 10).points, 0); // 15명 미만
+  assert.equal(L.addPoints('day', { extra: 5, rn: 0.6 }, 8, 8).points, 3.2); // 인정범위 2.6점 + 간호사 0.6점
+  const s = worker([contract({ hourly: 13000 })]);
+  const clients = Array.from({ length: 15 }, (x, i) => ({ id: 'c' + i, name: '수' + i, grade: '3', copay: 'general' }));
+  const visits = clients.map((c, i) => visit({ id: 'v' + i, clientId: c.id, count: 10 }));
+  const at = (adds) => L.computeMonth({ org: Object.assign({}, org, adds ? { adds } : {}), staff: [s], clients, rateOverrides: {}, months: { '2026-12': month({ visits }) } }, '2026-12');
+  const base = at(), m = at({ care: { sw1: 1 } }), a = m.adds[0];
+  assert.equal(a.clients, 15);
+  assert.equal(a.amount, Math.round(a.base * 1.8 / 15 * 1.8 / 10) * 10);
+  assert.equal(m.revenue.total, base.revenue.total + a.amount);
+  assert.equal(base.revenueParts.staffing, 0);
+});

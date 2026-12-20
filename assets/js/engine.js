@@ -855,6 +855,57 @@
   }
 
   const billType = (service) => (service === 'family' ? 'care' : service);
+
+  /* 급여비용 가산 (장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제53조~제62조)
+     가산금액 = 해당 월 가산 기준금액 × (가산점수의 합 ÷ 수급자 수) × 서비스유형점수, 10원 미만 반올림(제52조, 제56조)
+     기준금액은 재가 85%, 시설 80%. 서비스유형점수는 가정방문 1.8, 주·야간보호 1.5, 단기보호 2, 시설 1 */
+  const ADD_TYPES = {
+    care: { visit: true, pct: 85, score: 1.8 }, bath: { visit: true, pct: 85, score: 1.8 }, nurse: { visit: true, pct: 85, score: 1.8 },
+    day: { pct: 85, score: 1.5 }, short: { pct: 85, score: 2, night: true }, home: { pct: 80, score: 1, night: true, big: true }, group: { pct: 80, score: 1, night: true },
+  };
+  // 인력추가배치 가산점수 인정범위(제56조 제2항)
+  const ADD_RANGE = {
+    big: [[90, 7.8], [70, 6.6], [50, 5.2], [30, 4.0], [10, 2.6], [0, 1.4]],
+    small: [[120, 14.8], [90, 13.6], [80, 11.2], [70, 10.0], [50, 8.8], [30, 6.4], [10, 4.0], [5, 2.6], [0, 1.4]],
+  };
+  // 한 급여유형의 가산점수. o: 설정에 넣은 값, n: 그 급여의 수급자 수, total: 가정방문급여 수급자 수
+  function addPoints(type, o, n, total) {
+    const t = ADD_TYPES[type], x = o || {};
+    if (!t || !n) return { points: 0, parts: [] };
+    const parts = [];
+    if (t.visit) {
+      // 방문요양 사회복지사 등 배치 가산(제57조, 제58조): 수급자 15명 이상, 인정 인원은 30명 단위로 1명씩
+      if (total < 15) return { points: 0, parts, note: '가정방문급여 수급자가 15명보다 적습니다.' };
+      let room = n < 30 ? 1 : Math.floor(n / 30) + 1, people = 0, p = 0;
+      [['sw1', 1.8], ['sw2', 1.2], ['lead', 1]].forEach(([k, each]) => { const c = Math.min(room, Math.max(0, Math.floor(num(x[k])))); room -= c; people += c; p += c * each; });
+      if (people >= 2) p += 0.2;
+      const rate = x.rate === undefined || x.rate === '' ? 100 : num(x.rate);
+      if (p) parts.push({ label: '방문요양 사회복지사 등 배치', points: Math.round(p * rate) / 100 });
+    } else {
+      const limit = (ADD_RANGE[t.big ? 'big' : 'small'].find(([from]) => n >= from) || [0, 0])[1];
+      if (num(x.extra)) parts.push({ label: '인력추가배치', points: Math.min(limit, Math.max(0, num(x.extra))) });
+      if (num(x.rn)) parts.push({ label: '간호사배치', points: Math.max(0, num(x.rn)) });
+      if (t.night && num(x.night)) parts.push({ label: '야간직원배치', points: Math.max(0, num(x.night)) });
+      if (num(x.program)) parts.push({ label: '맞춤형서비스제공', points: Math.max(0, num(x.program)) });
+    }
+    return { points: Math.round(sum(parts, (q) => q.points) * 100) / 100, parts };
+  }
+  function staffingAdds(org, visits, stays, billOf) {
+    const by = {}, all = new Set();
+    const put = (type, clientId, benefit) => {
+      const b = billOf[clientId], keep = b && b.home && !LTC.SERVICES[type].facility ? (b.home - b.over) / b.home : 1; // 월 한도액 안의 비용만
+      const x = by[type] = by[type] || { type, clients: new Set(), benefit: 0 };
+      x.clients.add(clientId); x.benefit += benefit * keep;
+    };
+    visits.forEach((x) => { put(billType(x.v.service), x.v.clientId, x.rev.benefit); all.add(x.v.clientId); });
+    stays.forEach((x) => put(x.s.service, x.s.clientId, x.rev.benefit));
+    return Object.keys(ADD_TYPES).filter((k) => by[k]).map((k) => {
+      const t = ADD_TYPES[k], n = by[k].clients.size, base = Math.floor(by[k].benefit * t.pct / 100);
+      const got = addPoints(k, (org.adds || {})[k], n, all.size);
+      const amount = n ? Math.round(base * got.points / n * t.score / 10) * 10 : 0;
+      return Object.assign({ type: k, label: LTC.SERVICES[k].label, visit: !!t.visit, night: !!t.night, clients: n, base, score: t.score, amount }, got);
+    });
+  }
   function clientBill(client, visitRows, stayRows, r, byType) {
     const visitSum = sum(visitRows, (x) => x.rev.benefit);
     const homeStay = stayRows.filter((x) => !LTC.SERVICES[x.s.service].facility);
@@ -958,6 +1009,10 @@
     const services = {};
     const svc = (id) => (services[id] = services[id] || { id, revenue: 0, added: 0, labor: 0, careLabor: 0, hours: 0, count: 0 });
     visits.forEach(({ v, rev }) => { const s = svc(v.service); s.revenue += rev.total; s.added += rev.severe + rev.nurse; s.count += rev.count; });
+    // 급여비용 가산은 넣은 설정이 있을 때만 매출에 더한다
+    const adds = ctx.rules >= 3 ? staffingAdds(ctx.org, visits, stays, billOf) : [];
+    const addTotal = ctx.org.adds ? sum(adds, (a) => a.amount) : 0;
+    if (addTotal) adds.forEach((a) => { if (a.amount) { const s = svc(a.type); s.revenue += a.amount; s.added += a.amount; } });
     stays.forEach(({ s: st, rev }) => { const s = svc(st.service); s.revenue += rev.total; s.count += rev.days; });
 
     const byStaff = {};
@@ -999,7 +1054,7 @@
 
     const benefit = sum(visits, (x) => x.rev.benefit) + sum(stays, (x) => x.rev.benefit);
     const grants = sum(visits, (x) => x.rev.severe + x.rev.nurse)
-      + sum(pays, (p) => sum(p.lines.filter((l) => l.key !== 'severe'), (l) => l.grant || 0));
+      + sum(pays, (p) => sum(p.lines.filter((l) => l.key !== 'severe'), (l) => l.grant || 0)) + addTotal;
     const other = sum(month.income, (x) => num(x.amount));
     const revenue = benefit + grants + other;
     const wage = sum(pays, (p) => p.gross);
@@ -1032,7 +1087,9 @@
 
     return {
       ctx, ym, month, rates: r, pays, noPay: pays.filter((p) => p.noPay).length, bills, visits, stays, services, ratios, commonLabor, warnings,
+      adds,
       revenueParts: {
+        staffing: addTotal,
         severe: sum(visits, (x) => x.rev.severe), nurseAdd: sum(visits, (x) => x.rev.nurse),
         longevity: sum(pays, (p) => sum(p.lines.filter((l) => l.key === 'longevity'), (l) => l.grant || 0)),
         support: sum(pays, (p) => sum(p.lines.filter((l) => l.key !== 'severe' && l.key !== 'longevity'), (l) => l.grant || 0)),
@@ -1082,6 +1139,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);
