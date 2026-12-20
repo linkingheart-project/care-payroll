@@ -6,7 +6,7 @@ const path = require('node:path');
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
-const org = { five: true, sundayPremium: true, longevityNet: true };
+const org = { five: true, sundayPremium: true, longevityNet: true, tenurePay: 0 }; // 근속수당은 contracts.test.js에서 따로 본다
 const line = (p, key) => p.lines.filter((l) => l.key === key).reduce((a, l) => a + l.amount, 0);
 const ded = (p, key) => p.deductions.find((d) => d.key === key).amount;
 const contract = (o) => Object.assign({ id: 'k', target: 'base', code: '', from: '', payType: 'hourly', hourly: 0, juhyuIncluded: true, annualIncluded: true, extraName: '기타수당' }, o);

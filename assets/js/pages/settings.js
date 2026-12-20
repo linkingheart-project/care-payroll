@@ -74,6 +74,9 @@
         ${check('eiSupport', '가족요양·방문목욕 직원의 고용보험료를 센터가 지원', '직원이 낼 고용보험료만큼을 ‘고용보험료 지원’ 수당으로 자동으로 넣습니다. 다른 수당처럼 세금과 4대보험을 매기는 과세 급여로 계산합니다. 다른 서비스도 한 직원은 가족요양·방문목욕으로 번 몫만큼만 넣습니다.')}
         ${check('longevityNet', '장기근속 장려금에서 기관부담분 빼고 지급', '장려금에는 사업주 보험료와 퇴직적립금이 포함되어 있습니다. 끄면 전액을 직원에게 줍니다.')}
       </div>
+      <div class="grid narrow" style="margin-top:14px">
+        <label class="f">1년 이상 일반요양 근속수당 (1시간에)<input type="text" inputmode="numeric" data-org="tenurePay" data-key="o-tenurePay" value="${esc(org.tenurePay === undefined ? 500 : org.tenurePay)}"><span class="hint">입사한 지 1년이 지난 직원이 일반요양을 한 시간마다 자동으로 더합니다. 0을 넣으면 주지 않습니다.</span></label>
+      </div>
 
       <h2 id="filing">4대보험 신고서에 넣을 기관 정보</h2>
       <p class="hint">한 번 적어 두면 <a href="${LTC.ui.link('report')}">4대보험 신고서</a>에 자동으로 들어갑니다.</p>
@@ -105,7 +108,7 @@
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.org) {
-      store.data.org[t.dataset.org] = t.type === 'checkbox' ? t.checked : t.value.trim();
+      store.data.org[t.dataset.org] = t.type === 'checkbox' ? t.checked : t.dataset.org === 'tenurePay' ? Math.max(0, num(t.value.replace(/[,원\s]/g, ''))) : t.value.trim();
       store.save(); renderRail(); render();
     }
     if (t.dataset.rate) {

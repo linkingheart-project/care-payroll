@@ -181,3 +181,19 @@ test('고용보험료 지원: 가족요양·방문목욕은 직원 고용보험�
   // 일반요양만 했으면 넣지 않는다
   assert.equal(line(run(worker([contract({ hourly: 13000 })], on), [visit({ count: 10 })]).pays[0], 'eisup'), 0);
 });
+
+test('1년 이상 일반요양: 근속수당은 시간당 500원, 장기근속 장려금은 가족요양 시간을 빼고 따진다', () => {
+  const who = (o) => worker([contract({ hourly: 13000 }), contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 })], Object.assign({ longevity: 'auto', join: '2025-06-01' }, o));
+  const p = run(who(), [visit({ count: 20 })]).pays[0]; // 일반요양 60시간, 근속 19개월
+  assert.equal(line(p, 'tenure'), 60 * 500);
+  assert.equal(p.longevity.amount, 50000);
+  // 1년이 안 됐으면 둘 다 없다
+  const young = run(who({ join: '2026-06-01' }), [visit({ count: 20 })]).pays[0];
+  assert.deepEqual([line(young, 'tenure'), young.longevity], [0, null]);
+  // 가족요양만 60시간 넘게 해도 장려금과 근속수당은 없다
+  const fam = run(who(), [visit({ service: 'family', code: '90', count: 60 })]).pays[0];
+  assert.deepEqual([line(fam, 'tenure'), fam.longevity], [0, null]);
+  // 설정에서 금액을 바꾸거나 0으로 끈다
+  const d = (tenurePay) => L.computeMonth({ org: Object.assign({}, org, { tenurePay }), staff: [who()], clients: [{ id: 'c', name: '수', grade: '3' }], rateOverrides: {}, months: { '2026-12': month({ visits: [visit({ count: 20 })] }) } }, '2026-12').pays[0];
+  assert.deepEqual([line(d(700), 'tenure'), line(d(0), 'tenure')], [42000, 0]);
+});
