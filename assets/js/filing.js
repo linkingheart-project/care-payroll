@@ -107,7 +107,7 @@
         nation: '', visa: '', ceoYes: owner, ceoNo: !director, income: comma(Math.floor(monthly / 10 + 1e-9) * 10),
         npCode: has('np') ? code.np || '01' : '', npWant: false, hiCode: '', hiCut: '', dependent: false,
         contractYes: false, contractNo: false, jobCode: work ? JOB_CODE[s.job] || '' : '',
-        weekly: work && weekly ? String(Math.round(weekly * 10) / 10) : '', end: '',
+        weekly: work && weekly ? String(Math.round(weekly)) : '', end: '',
         // 고용보험 없이 산재만 신고하는 월 60시간 미만 근로자
         charge: has('wc') && !has('ei') && p.insured.hours < 60 ? '51' : '', chargeWhy: has('wc') && !has('ei') && p.insured.hours < 60 ? '10' : '',
       });

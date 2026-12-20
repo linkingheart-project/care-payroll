@@ -226,7 +226,7 @@ test('취득 신고서: 월 소득액과 1주 소정근로시간은 근로계약
   assert.equal(L.filing.contractMonth(make([{ service: 'bath', code: 'in' }]), s, YM), null);
   const [r] = rowsOf(make([{ code: '180' }]), YM, 'join');
   assert.equal(r.income, '780,000'); // 60시간 × 13,000원. 실제로 일한 7회가 아니다
-  assert.equal(r.weekly, '13.8'); // 60시간 ÷ 4.345주
+  assert.equal(r.weekly, '14'); // 60시간 ÷ 4.345주
 });
 
 test('취득 신고서: 입사한 달에 일한 기록이 없어도 급여계약으로 월 소득액을 채운다', () => {

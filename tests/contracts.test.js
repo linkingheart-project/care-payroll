@@ -346,8 +346,8 @@ test('대표자는 고용보험과 산재보험을 계산하지 않는다', () =
 
 require('../assets/js/filing.js');
 for (const [target, code, hours, weekly] of [
-  ['family', '60', 20, '4.6'], ['family', '90', 45, '10.4'],
-  ['care', '180', 60, '13.8'], ['care', '120', 40, '9.2'],
+  ['family', '60', 20, '5'], ['family', '90', 45, '10'],
+  ['care', '180', 60, '14'], ['care', '120', 40, '9'],
 ]) {
   test('취득 신고 계약 기준 ' + target + code, () => {
     const s = worker([contract({ target, code, hourly: 13001 })], { join: '2026-12-21' });
@@ -361,3 +361,15 @@ for (const [target, code, hours, weekly] of [
     }
   });
 }
+
+test('취득 신고서: 매월 주 계약시간을 정수로 반올림한다', () => {
+  for (const ym of ['2026-11', '2026-12']) {
+    for (const [weekly, expected] of [[12.49, '12'], [12.5, '13']]) {
+      const staff = worker([], { weekly });
+      const data = { org, staff: [staff], clients: [], months: { [ym]: month() } };
+      const row = L.filing.rowOf('join', { staff, ym, insured: { hours: 0 } },
+        [{ kinds: ['ei'], why: 'manual', date: '' }], data);
+      assert.equal(row.weekly, expected);
+    }
+  }
+});
