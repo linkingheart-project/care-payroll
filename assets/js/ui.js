@@ -270,6 +270,59 @@
     return [inside, name !== LTC.OTHER_PAY && `나머지는 ${name}`, c.copayDeduct && '본인부담금 급여공제'].concat(adds).filter(Boolean).join(', ');
   }
 
+  /* 한 직원의 이달 급여를 직접 고친다: 지급·공제 금액, 이달 수당, 기타 공제 */
+  function openFix(staffId) {
+    const m = LTC.computeMonth(store.data, ym), p = m.pays.find((x) => x.staff.id === staffId);
+    if (!p) return;
+    if (m.month.closed) { toast('마감한 달입니다. 급여대장에서 마감을 풀고 고치세요.'); return; }
+    let dlg = $('#fixdlg');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'fixdlg'; dlg.setAttribute('aria-labelledby', 'fix-title'); document.body.appendChild(dlg); }
+    const work = store.monthOf(ym).work, e = work[staffId] || {};
+    const pays = p.lines.filter((l) => l.key !== 'allow');
+    const auto = (x) => (x.auto === undefined ? x.amount : x.auto);
+    const row = (kind, id, x) => `<tr><th scope="row">${esc(x.label)}<span class="sub">자동 계산 ${won(auto(x))}${x.auto !== undefined ? ', 직접 고침' : ''}</span></th><td class="r">${number(x.amount, { 'data-fix': kind, 'data-id': id, 'data-auto': auto(x), zero: true, 'aria-label': `${x.label} 금액` })}</td></tr>`;
+    const extra = (kind, a) => `<div class="row" data-extra="${kind}"><input type="text" data-n aria-label="이름" placeholder="${kind === 'allow' ? '예: 명절 상여' : '예: 가불금'}" value="${esc(a.name || '')}">${number(a.amount, { 'data-a': true, 'aria-label': '금액' })}${kind === 'allow' ? `<span style="display:flex;gap:12px"><label><input type="checkbox" data-nontax${a.nontax ? ' checked' : ''}>비과세</label><label><input type="checkbox" data-grant${a.grant ? ' checked' : ''}>공단 지원금</label></span>` : '<span></span>'}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
+    const DED = ['np', 'hi', 'ltc', 'ei', 'tax', 'ltax'];
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="fix-title">${esc(p.staff.name)} ${monthLabel(ym)} 급여 고치기</h2>
+      <p class="hint">금액을 바꾸면 자동 계산 대신 그 금액으로 지급합니다. 세금과 보험료는 바뀐 급여로 다시 계산합니다. 칸을 비우면 자동 계산으로 돌아갑니다. 이달 급여만 바뀝니다.</p>
+      <div class="fixcols"><div><h3>지급 항목</h3>
+        ${pays.length ? `<table class="bulk"><tbody>${pays.map((l) => row('pay', `${l.key}|${l.label}`, l)).join('')}</tbody></table>` : '<p class="hint">계산된 지급 항목이 없습니다.</p>'}
+        <h3>이달 수당 추가</h3><div class="mini" data-list="allow">${(e.allow || []).map((a) => extra('allow', a)).join('')}</div><button type="button" class="link" data-add="allow">수당 추가</button></div>
+      <div><h3>공제 항목</h3>
+        <table class="bulk"><tbody>${p.deductions.filter((d) => DED.includes(d.key)).map((d) => row('ded', d.key, d)).join('')}</tbody></table>
+        <h3>기타 공제 추가</h3><div class="mini" data-list="deduct">${(e.deduct || []).map((a) => extra('deduct', a)).join('')}</div><button type="button" class="link" data-add="deduct">공제 추가</button></div></div>
+      <p class="hint">계속 쓰는 금액은 <a href="${link('contracts')}">급여계약</a>에서, 보험 적용은 <a href="${link('staff')}">직원</a>에서, 연장·휴일 시간은 <a href="${link('work')}">근무·수당</a>에서 고치세요.</p></div>
+      <div class="foot">${p.fixes ? '<button type="button" class="btn danger" id="fix-reset">자동 계산으로 되돌리기</button>' : ''}<button type="button" class="btn" id="fix-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = $('form', dlg);
+    const done = (text) => { store.save(); dlg.close(); renderRail(); render(); toast(text); };
+    form.addEventListener('click', (ev) => {
+      if (ev.target.id === 'fix-cancel') dlg.close();
+      if (ev.target.dataset.add) { const k = ev.target.dataset.add; $(`[data-list="${k}"]`, form).insertAdjacentHTML('beforeend', extra(k, {})); $(`[data-list="${k}"] .row:last-child [data-n]`, form).focus(); }
+      if (ev.target.matches('[data-rowdel]')) ev.target.closest('.row').remove();
+      if (ev.target.id === 'fix-reset') {
+        if (!confirm('직접 고친 금액을 지우고 자동 계산으로 되돌릴까요? 이달 수당과 기타 공제는 그대로 둡니다.')) return;
+        const en = work[staffId] || {}; delete en.fix; done('자동 계산으로 되돌렸습니다.');
+      }
+    });
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const en = work[staffId] = work[staffId] || {}, fix = { pay: {}, ded: {} };
+      $$('[data-fix]', form).forEach((x) => {
+        if (x.value.trim() === '' || num(x.value) === num(x.dataset.auto)) return;
+        fix[x.dataset.fix][x.dataset.id] = Math.max(0, num(x.value));
+      });
+      if (Object.keys(fix.pay).length + Object.keys(fix.ded).length) en.fix = fix; else delete en.fix;
+      const read = (kind) => $$(`[data-extra="${kind}"]`, form).map((r) => {
+        const a = { name: r.querySelector('[data-n]').value.trim(), amount: Math.max(0, num(r.querySelector('[data-a]').value)) };
+        if (kind === 'allow') { if (r.querySelector('[data-nontax]').checked) a.nontax = true; if (r.querySelector('[data-grant]').checked) a.grant = true; }
+        return a;
+      }).filter((a) => a.amount);
+      en.allow = read('allow'); en.deduct = read('deduct');
+      done('저장했습니다.');
+    });
+    dlg.showModal();
+  }
+
   function backup() {
     const { loadError, ...plain } = store.data;
     download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
@@ -351,7 +404,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

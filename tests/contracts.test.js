@@ -233,3 +233,19 @@ test('추가 수당: 계약에 넣은 수당은 그 계약으로 계산한 방�
   assert.deepEqual([by('직책수당'), by('교통비'), by('위험수당'), by('목욕수당')], [30000, 20000, 4000, 0]); // 목욕은 하지 않았다
   assert.ok(!L.sameTerms(s.contracts[1], Object.assign({}, s.contracts[1], { adds: [] })));
 });
+
+test('직접 고친 금액: 고친 줄은 그 금액을 쓰고 세금과 보험료는 바뀐 급여로 계산한다', () => {
+  const s = worker([contract({ hourly: 13000 })]);
+  const v = [visit({ count: 20 })];
+  const base = run(s, v).pays[0];
+  const first = base.lines[0], id = `${first.key}|${first.label}`;
+  const fix = { pay: { [id]: first.amount + 100000 }, ded: { tax: 1230 } };
+  const q = L.computeMonth({ org, staff: [s], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {}, months: { '2026-12': month({ visits: v, work: { [s.id]: { fix } } }) } }, '2026-12').pays[0];
+  assert.equal(q.gross, base.gross + 100000);
+  assert.equal(q.lines[0].auto, first.amount);
+  assert.equal(q.tax, 1230);
+  assert.equal(q.taxable, base.taxable + 100000);
+  assert.equal(q.net, q.gross - q.deducted);
+  assert.equal(q.fixes, 2);
+  assert.equal(base.fixes, 0);
+});

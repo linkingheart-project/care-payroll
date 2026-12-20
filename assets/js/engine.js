@@ -658,29 +658,51 @@
       nontax: a.nontax ? num(a.amount) : 0, grant: a.grant ? num(a.amount) : 0, calc: a.grant ? '공단 지원금' : '',
     }));
 
+    // 급여대장과 명세서에서 직접 고친 금액. 고친 줄은 계산한 금액 대신 그 금액을 쓰고, 세금과 보험료는 바뀐 급여로 다시 계산한다
+    const fixPay = (e.fix && e.fix.pay) || {}, fixDed = (e.fix && e.fix.ded) || {};
+    const fixed = (v) => Math.max(0, round(num(v)));
+    lines.forEach((l) => {
+      const v = fixPay[`${l.key}|${l.label}`];
+      if (v === undefined || l.key === 'allow') return;
+      const a = fixed(v), cap = l.key === 'meal' || l.key === 'car' ? NONTAX_CAP : Infinity;
+      l.nontax = l.nontax ? Math.min(a, cap) : 0;
+      l.auto = l.amount; l.amount = a; l.calc = '직접 넣은 금액';
+    });
+
     // 5) 공제
     let gross = sum(lines, (l) => l.amount);
     const nontaxSum = sum(lines, (l) => l.nontax);
     let taxable = Math.max(0, gross - nontaxSum);
     // 가족요양과 방문목욕은 직원이 낼 고용보험료를 센터가 수당으로 준다. 다른 일도 했으면 그 서비스로 번 몫만큼만 준다.
     // 이 수당도 과세 급여라 보험료가 조금 늘어나므로, 늘어난 보험료와 수당이 같아질 때까지 맞춘다
+    let support = 0, supportCalc = '';
     if (ctx.rules >= 3 && org.eiSupport !== false && eiPay > 0 && taxable > 0) {
       const whole = !eiOther && !byMonth && !officeHours, share = whole ? 1 : Math.min(1, eiPay / taxable);
-      let support = 0, ei = 0;
+      let ei = 0;
       for (let i = 0; i < 6; i += 1) {
         ei = insurance(staff, taxable + support, r, on).worker.ei;
         const next = whole ? ei : floor10(ei * share);
         if (next === support) break;
         support = next;
       }
-      if (support) {
-        add('eisup', '고용보험료 지원', support, { calc: whole ? '가족요양·방문목욕 고용보험료를 센터가 부담' : `고용보험료 ${fmt(ei)}원 중 가족요양·방문목욕 몫` });
-        gross += support; taxable += support;
-      }
+      supportCalc = whole ? '가족요양·방문목욕 고용보험료를 센터가 부담' : `고용보험료 ${fmt(ei)}원 중 가족요양·방문목욕 몫`;
     }
+    const supportFix = fixPay['eisup|고용보험료 지원'];
+    if (supportFix !== undefined) {
+      lines.push({ key: 'eisup', label: '고용보험료 지원', amount: fixed(supportFix), nontax: 0, calc: '직접 넣은 금액', auto: support });
+      support = fixed(supportFix);
+    } else if (support) add('eisup', '고용보험료 지원', support, { calc: supportCalc });
+    gross += support; taxable += support;
     const premium = insurance(staff, taxable, r, on);
-    const tax = incomeTax(taxable, staff.family, staff.children, staff.taxPct);
-    const localTax = floor10(tax * 0.1);
+    let tax = incomeTax(taxable, staff.family, staff.children, staff.taxPct);
+    let localTax = floor10(tax * 0.1);
+    const autoDed = { np: premium.worker.np, hi: premium.worker.hi, ltc: premium.worker.ltc, ei: premium.worker.ei, tax, ltax: localTax };
+    if (Object.keys(fixDed).length) {
+      const w = premium.worker, pick = (k, v) => (fixDed[k] === undefined ? v : fixed(fixDed[k]));
+      ['np', 'hi', 'ltc', 'ei'].forEach((k) => { w[k] = pick(k, w[k]); });
+      w.total = w.np + w.hi + w.ltc + w.ei;
+      tax = pick('tax', tax); localTax = pick('ltax', localTax);
+    }
     Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });
     const copay = sum(Object.values(copayBy));
     const others = (copay ? [{ key: 'copay', label: '수급자 본인부담금', amount: copay }] : [])
@@ -692,7 +714,7 @@
       { key: 'ei', label: '고용보험', amount: premium.worker.ei },
       { key: 'tax', label: '소득세', amount: tax },
       { key: 'ltax', label: '지방소득세', amount: localTax },
-    ].concat(others);
+    ].map((d) => (fixDed[d.key] === undefined ? d : Object.assign(d, { auto: autoDed[d.key] }))).concat(others);
     const deducted = sum(deductions, (d) => d.amount);
     const severance = severanceOn ? round(gross / 12) : 0;
 
@@ -753,7 +775,7 @@
       .filter((x) => x.amount);
 
     return {
-      staff, terms, ym, ratio, lines, gross, noPay, services, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
+      staff, terms, ym, ratio, lines, gross, noPay, fixes: lines.filter((l) => l.auto !== undefined).length + Object.keys(fixDed).length, services, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
       net: gross - deducted, worker: premium.worker, employer: premium.employer, tax, localTax, insured: Object.assign(insured, { prev: ctx.prevHours ? ctx.prevHours[staff.id] : undefined }), filings, moved,
       others: sum(others, (d) => d.amount), severance, laborCost: gross + premium.employer.total + severance,
       hours: regular, workedHours, weekly, ordinary, juhyuHours, serviceHours, officeHours, longevity, grants: sum(lines, (l) => l.grant || 0), warnings,
