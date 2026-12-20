@@ -39,9 +39,9 @@
     const row = { type, id: s.id, key: `${type}:${s.id}`, name: s.name, np: has('np'), hi: has('hi'), ei: has('ei'), wc: has('wc'), rrn: '', date: dots(f.date), need: ['rrn'] };
     const code = Object.assign({}, ...filings.map((x) => x.code));
     if (type === 'join') {
-      const director = s.job === 'director', work = has('ei') || has('wc');
+      const owner = !!LTC.insuranceOf(s).owner, director = s.job === 'director' || owner, work = has('ei') || has('wc');
       Object.assign(row, {
-        nation: '', visa: '', ceoYes: false, ceoNo: !director, income: comma(p.ratio < 1 ? Math.round(p.taxable / p.ratio / 10) * 10 : p.taxable),
+        nation: '', visa: '', ceoYes: owner, ceoNo: !director, income: comma(p.ratio < 1 ? Math.round(p.taxable / p.ratio / 10) * 10 : p.taxable),
         npCode: has('np') ? code.np || '01' : '', npWant: false, hiCode: '', hiCut: '', dependent: false,
         contractYes: false, contractNo: false, jobCode: work ? JOB_CODE[s.job] || '' : '',
         weekly: work ? String(Math.round((num(s.weekly) || p.insured.hours / WEEKS) * 10) / 10) : '', end: '',

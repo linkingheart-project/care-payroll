@@ -17,6 +17,9 @@
     if (raw && raw.templates && num(raw.version) < 2 && !d.templates.some((t) => t.target === 'bath')) {
       d.templates = d.templates.concat(LTC.defaultTemplates().filter((t) => t.target === 'bath'));
     }
+    // 설정의 대표자 이름과 같은 직원은 대표자로 표시한다(직원 창에서 풀 수 있다)
+    const boss = String(d.org.owner || '').replace(/\s/g, '');
+    if (boss) d.staff.forEach((s) => { if (s && String(s.name || '').replace(/\s/g, '') === boss && !(s.ins && typeof s.ins.owner === 'boolean')) s.ins = Object.assign({}, s.ins, { owner: true }); });
     d.version = 2;
     Object.keys(d.months).forEach((ym) => { d.months[ym] = Object.assign(LTC.emptyMonth(), d.months[ym]); });
     return d;

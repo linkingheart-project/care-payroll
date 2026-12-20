@@ -176,11 +176,14 @@
   }
 
   function insuranceFields(staff) {
-    const i = LTC.insuranceOf(staff), ei = LTC.eiParts(i.ei);
+    // 대표자여도 고용·산재 칸에는 따로 골라 둔 값을 보여 준다. 대표자 표시를 풀면 그 값으로 돌아간다
+    const i = LTC.insuranceOf(Object.assign({}, staff, { ins: Object.assign({}, staff.ins, { owner: false }) })), ei = LTC.eiParts(i.ei);
+    const owner = !!(staff.ins && staff.ins.owner);
     const chk = (name, on, label, hint) => `<label class="k"><input type="checkbox" name="${name}"${on ? ' checked' : ''}><span>${label}${hint ? `<span class="hint">${hint}</span>` : ''}</span></label>`;
     const n = (name, label) => `<label class="unitline"><span>${label}</span>${number(i[name], { name, zero: true })}</label>`;
     const now = staff.id ? insuredText(LTC.ui.month().pays.find((p) => p.staff.id === staff.id)) : '';
     return `<p class="hint">월 60시간 미만이면 국민연금과 건강보험을, 만 60세가 지나면 국민연금을 자동으로 떼지 않습니다. 아래는 그와 다르게 할 때만 고르세요.${now ? `<br><strong>${esc(now)}</strong>` : ''}</p>
+      ${chk('owner', owner, '대표자', '고용보험과 산재보험을 계산하지 않습니다. 대표자는 근로자가 아니라서 두 보험의 대상이 아닙니다.')}
       <div class="insbox">
         <fieldset><legend>국민연금</legend>${chk('npOff', !i.np, '제외')}${chk('npKeep', i.npKeep, '60시간 미만, 만 60세 이상도 적용', '본인이 원해서 가입한 직원')}</fieldset>
         <fieldset><legend>건강보험, 장기요양보험</legend>${chk('hiOff', !i.hi, '제외')}${chk('hiKeep', i.hiKeep, '60시간 미만도 적용')}
@@ -198,6 +201,7 @@
     const benefit = !el('eiNoBenefit').checked, stab = !el('eiNoStab').checked;
     const ins = { np: !el('npOff').checked, hi: !el('hiOff').checked, ei: benefit && stab ? 'full' : stab ? 'stab' : benefit ? 'benefit' : 'none', wc: !el('wcOff').checked, set: true };
     ['npKeep', 'hiKeep', 'duru'].forEach((k) => { if (el(k).checked) ins[k] = true; });
+    ins.owner = el('owner').checked; // 푼 것도 적어 둬야 이름이 같다고 다시 켜지지 않는다
     ['hiCut', 'ltcCut'].forEach((k) => { const v = Math.min(100, Math.max(0, num(el(k).value))); if (v) ins[k] = v; });
     ['hiFix', 'ltcFix', 'eiFix', 'wcFix'].forEach((k) => { if (el(k).value.trim() !== '') ins[k] = Math.max(0, num(el(k).value)); });
     return ins;
@@ -206,7 +210,7 @@
   // 설정을 한 줄로. at이 있으면 그달에 실제로 떼는 보험을 적는다
   function insText(staff, at) {
     const i = LTC.insuranceOf(staff), ei = LTC.eiParts(i.ei);
-    return [(at ? at.np : i.np) && '국민', (at ? at.hi : i.hi) && `건강·요양${num(i.hiCut) ? ` ${num(i.hiCut)}% 감경` : ''}`, ei.benefit ? '고용' : ei.stab && '고용(기관만)', i.wc && '산재', i.duru && '두루누리'].filter(Boolean).join(', ') || '없음';
+    return [i.owner && '대표자', (at ? at.np : i.np) && '국민', (at ? at.hi : i.hi) && `건강·요양${num(i.hiCut) ? ` ${num(i.hiCut)}% 감경` : ''}`, ei.benefit ? '고용' : ei.stab && '고용(기관만)', i.wc && '산재', i.duru && '두루누리'].filter(Boolean).join(', ') || '없음';
   }
 
   LTC.form = { amountOf, hasPay, blank, read, wire, periodFields, readPeriod, insuranceFields, readInsurance, insText, insuredText };

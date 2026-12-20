@@ -330,3 +330,16 @@ test('급여비용 가산: 청구명세서를 올린 급여는 명세서의 가�
   assert.equal(m.revenue.total, base.revenue.total - base.adds[0].split.care + 4200);
   assert.deepEqual(L.addPaidOf({ addPaid }).care.count, 2);
 });
+
+test('대표자는 고용보험과 산재보험을 계산하지 않는다', () => {
+  const ins = { np: true, hi: true, ei: 'full', wc: true, set: true };
+  const pay = (o) => run(worker([contract({ hourly: 13000 })], { ins: Object.assign({}, ins, o) }), [visit({ count: 30 })]).pays[0];
+  const a = pay({}), b = pay({ owner: true });
+  assert.ok(a.worker.ei > 0 && a.employer.ei > 0 && a.employer.wc > 0);
+  assert.equal(b.worker.ei, 0);
+  assert.equal(b.employer.ei, 0);
+  assert.equal(b.employer.wc, 0);
+  assert.equal(b.worker.np, a.worker.np);
+  assert.equal(b.worker.hi, a.worker.hi);
+  assert.equal(L.insuranceOf({ ins: { owner: false, ei: 'full' } }).ei, 'full');
+});

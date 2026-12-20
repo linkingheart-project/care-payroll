@@ -101,6 +101,8 @@
      npKeep·hiKeep 60시간 미만이어도 적용, duru 두루누리, hiCut·ltcCut 감경(%), hiFix·ltcFix·eiFix·wcFix 고정 금액 */
   function insuranceOf(staff) {
     const i = staff.ins || {};
+    // 대표자는 근로자가 아니라서 고용보험과 산재보험 대상이 아니다
+    if (i.owner) return Object.assign({}, i, { np: i.np !== false, hi: i.hi !== false, ei: 'none', wc: false });
     return Object.assign({}, i, { np: i.np !== false, hi: i.hi !== false, ei: i.ei || 'full', wc: i.wc !== false });
   }
   const eiParts = (ei) => ({ benefit: ei === 'full' || ei === 'benefit', stab: ei === 'full' || ei === 'stab' });
@@ -416,14 +418,14 @@
       add('setting', 'join', kinds, `월 60시간 이상 일하는데 ${insNames(kinds)}이 빠져 있습니다. 가입(자격취득) 신고를 했는지 확인하고 공제 항목을 고치세요.${kinds.includes('np') && age === null ? ' 만 60세 이상이면 국민연금은 그대로 두세요.' : ''}`,
         '월 60시간 이상 일하는데 국민연금이나 건강보험이 빠져 있습니다. 가입(자격취득) 신고를 했는지 확인하세요.', { code: { np: '01' } });
     }
-    if (staff.job !== 'director' && !hired && !left && i.ei === 'none' && !up && (full || months >= 3) && hours > 0 && !income) {
+    if (staff.job !== 'director' && !i.owner && !hired && !left && i.ei === 'none' && !up && (full || months >= 3) && hours > 0 && !income) {
       add('ei', 'join', ['ei'], `고용보험이 빠져 있습니다. 월 60시간 이상이거나 3개월 이상 계속 일하는 직원은 가입 대상입니다.`, '고용보험이 빠져 있습니다. 월 60시간 이상이거나 3개월 이상 계속 일하는 직원은 가입 대상입니다.');
     }
     const benefit = eiParts(i.ei).benefit;
     if (staff.join && staff.birth && benefit && ageAt(staff, staff.join.slice(0, 7)) >= 65) {
       add('age65', 'check', ['ei'], '만 65세가 지나 입사해 실업급여 보험료 대상이 아닙니다. 공제 항목에서 실업급여 제외를 켜세요. 65세 전부터 끊기지 않고 고용보험에 가입해 온 직원이면 그대로 두세요.', '만 65세가 지나 입사한 직원입니다. 공제 항목에서 실업급여 제외를 켜야 하는지 확인하세요.');
     }
-    if (!i.wc && hours > 0 && staff.job !== 'director') add('wc', 'check', ['wc'], '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.', '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.');
+    if (!i.wc && hours > 0 && staff.job !== 'director' && !i.owner) add('wc', 'check', ['wc'], '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.', '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.');
     return out;
   }
 
