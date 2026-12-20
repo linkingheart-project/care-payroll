@@ -32,14 +32,40 @@
   let ym = store.currentMonth();
   let renderPage = () => {};
 
+  /* 확인할 일을 어느 화면에서 고치는지. 문구로 가른다 */
+  const FIX = [
+    ['staff', /실업급여 제외|보험이 빠져|빠져 있습니다|주 소정근로시간|퇴사일을 넣/],
+    ['contracts', /급여계약|계약에 금액|최저임금|급여가 빠졌/],
+    ['clients', /등급이 비어|본인부담 구분이 비어/],
+    ['services', /월 한도액을|방문 실적|가산 횟수|가족요양 60분은|방문목욕은 2인/],
+    ['work', /공제할 금액|연차를 넣|휴일수당을 넣지/],
+  ];
+  const FIX_LABEL = { staff: '직원에서 고치기', contracts: '급여계약에서 고치기', clients: '수급자에서 고치기', services: '서비스 실적에서 고치기', work: '근무·수당에서 고치기', report: '신고서 만들기' };
+  const pageOf = (w) => (w.tag === '신고' ? 'report' : (FIX.find(([, re]) => re.test(w.text)) || [''])[0]);
+  // 메뉴마다 남은 일: error가 있으면 '수정 필요', 확인할 것만 있으면 '확인 필요'
+  function todoByPage() {
+    const out = {};
+    try {
+      LTC.computeMonth(store.data, ym).warnings.forEach((w) => {
+        const p = pageOf(w);
+        if (!p) return;
+        const x = out[p] = out[p] || { n: 0, error: false };
+        x.n += 1; x.error = x.error || w.level === 'error';
+      });
+    } catch (err) { /* 메뉴는 표시 없이 그린다 */ }
+    return out;
+  }
+
   /* ---------- 왼쪽 메뉴, 위쪽 줄, 아래 요약 줄 ---------- */
   function renderRail() {
     const active = here === 'payslip' ? 'payroll' : here;
+    const todo = todoByPage();
+    const flag = (id) => (todo[id] ? ` <span class="fix">${todo[id].error ? '수정 필요' : '확인 필요'} ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
       <a class="brand" href="${link('index')}">${esc(store.data.org.name || '요양기관 급여·수익')}</a>
       <nav aria-label="페이지">
         ${PAGES.map((g) => `<div class="tabs"><p>${g.group}</p>${g.items.map(([id, label]) =>
-          `<a href="${link(id)}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`).join('')}
+          `<a href="${link(id)}"${id === active ? ' aria-current="page"' : ''}>${label}${flag(id)}</a>`).join('')}</div>`).join('')}
       </nav>`;
     // 좁은 화면에서는 탭이 가로로 넘치므로 지금 페이지가 보이게 민다
     const nav = $('#rail nav'), now = $('#rail [aria-current]');
@@ -277,10 +303,10 @@
     list.forEach((w) => { const k = w.level + (w.group || w.text); groups.set(k, (groups.get(k) || []).concat(w)); });
     return Array.from(groups.values()).map((g) => {
       const names = Array.from(new Set(g.map((w) => w.who).filter(Boolean)));
-      return { level: g[0].level, tag: g[0].tag, text: g.length > 1 ? g[0].group || g[0].text : g[0].text, who: names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0] || '', names };
+      return { level: g[0].level, tag: g[0].tag, text: g.length > 1 ? g[0].group || g[0].text : g[0].text, who: names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0] || '', names, page: pageOf(g[0]) };
     }).sort((a, b) => (a.level !== 'error') - (b.level !== 'error') || !a.tag - !b.tag);
   }
-  const warningsHtml = (list) => `<ul class="checks">${groupWarnings(list).map((w) => `<li class="${w.level}"><b>${w.tag || (w.level === 'error' ? '수정' : '확인')}</b><span>${w.who ? `<strong${w.names.length > 1 ? ` title="${esc(w.names.join(', '))}"` : ''}>${esc(w.who)}</strong> ` : ''}${esc(w.text)}${w.tag && here !== 'report' ? ` <a href="${link('report')}">신고서 만들기</a>` : ''}</span></li>`).join('')}</ul>`;
+  const warningsHtml = (list) => `<ul class="checks">${groupWarnings(list).map((w) => `<li class="${w.level}"><b>${w.tag || (w.level === 'error' ? '수정' : '확인')}</b><span>${w.who ? `<strong${w.names.length > 1 ? ` title="${esc(w.names.join(', '))}"` : ''}>${esc(w.who)}</strong> ` : ''}${esc(w.text)}${w.page && here !== w.page ? ` <a href="${link(w.page)}">${FIX_LABEL[w.page]}</a>` : ''}</span></li>`).join('')}</ul>`;
 
   // 예전에 국민연금과 건강보험을 함께 꺼 둔 직원. 이제 60시간과 나이로 자동 판단하므로 바꿀지 묻는다
   const oldIns = () => store.data.staff.filter((s) => s.ins && !s.ins.set && s.ins.np === false && s.ins.hi === false);
@@ -321,7 +347,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

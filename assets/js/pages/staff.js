@@ -5,11 +5,17 @@
   const { insText } = LTC.form;
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
+  let todo = {}; // 직원마다 직원 정보에서 고치거나 확인할 일
+
   start(() => {
     const ym = LTC.ui.ym;
     const at = {};
-    LTC.ui.month().pays.forEach((p) => { if (p.workedHours) at[p.staff.id] = p.insured; });
-    const list = store.data.staff.slice().sort((a, b) => (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
+    const m = LTC.ui.month();
+    m.pays.forEach((p) => { if (p.workedHours) at[p.staff.id] = p.insured; });
+    // 직원 정보에서 고칠 일이 있는 직원을 위로 올리고 붉은 글씨로 알린다
+    todo = {};
+    m.warnings.filter((w) => w.staffId && LTC.ui.pageOf(w) === 'staff').forEach((w) => { (todo[w.staffId] = todo[w.staffId] || []).push(w); });
+    const list = store.data.staff.slice().sort((a, b) => (!!todo[b.id] - !!todo[a.id]) || (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
     app.innerHTML = `
       ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${missing(list, ym)}
@@ -96,7 +102,7 @@
     return `<tr data-name="${esc(s.name)}"><td class="w0">${LTC.ui.pickBox('staff', s.id, s.name)}</td><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}${LTC.ageAt(s, ym) === null ? '' : `, 만 ${LTC.ageAt(s, ym)}세`}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
       <td>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : esc(contractName(c)) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</td>
       <td class="nw">${esc(s.join || '–')}${s.leave ? `<span class="sub">${esc(s.leave)} 퇴사</span>` : ''}</td>
-      <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td class="nw">${insText(s, at)}</td>
+      <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td>${insText(s, at)}${(todo[s.id] || []).map((w) => `<span class="sub neg"><strong>${w.level === 'error' ? '수정 필요' : '확인 필요'}</strong> ${esc(w.text)}</span>`).join('')}</td>
       <td class="r"><button type="button" class="link" data-edit="${s.id}">고치기<span class="sr"> ${esc(s.name)}</span></button></td></tr>`;
   }
 
