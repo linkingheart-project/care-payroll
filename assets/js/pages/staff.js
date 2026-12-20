@@ -6,6 +6,7 @@
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
   let todo = {}; // 직원마다 직원 정보에서 고치거나 확인할 일
+  let view = 'now'; // now 재직, left 퇴사, all 전체
 
   start(() => {
     const ym = LTC.ui.ym;
@@ -15,14 +16,21 @@
     // 직원 정보에서 고칠 일이 있는 직원을 위로 올리고 붉은 글씨로 알린다
     todo = {};
     m.warnings.filter((w) => w.staffId && LTC.ui.pageOf(w) === 'staff').forEach((w) => { (todo[w.staffId] = todo[w.staffId] || []).push(w); });
-    const list = store.data.staff.slice().sort((a, b) => (!!todo[b.id] - !!todo[a.id]) || (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
+    const everyone = store.data.staff.slice().sort((a, b) => (!!todo[b.id] - !!todo[a.id]) || (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
+    // 퇴사일을 넣은 직원은 지우지 않고 퇴사 목록으로 옮겨 둔다. 지난 급여와 실적은 그대로 남는다
+    const count = { now: everyone.filter((s) => !s.leave).length, left: everyone.filter((s) => s.leave).length, all: everyone.length };
+    if (view === 'left' && !count.left) view = 'now';
+    const list = everyone.filter((s) => view === 'all' || (view === 'left') === !!s.leave);
+    const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
     app.innerHTML = `
       ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${missing(list, ym)}
-      ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p><div class="actions">${LTC.ui.pickEdit('staff', '명')}${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
+      ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}</div>` : ''}
+      ${everyone.length && !list.length ? empty('재직 중인 직원이 없습니다. 퇴사한 직원은 ‘퇴사’에서 볼 수 있습니다.') : ''}
+      ${list.length ? `<div data-list><div class="head"><p class="lead">${view === 'left' ? `퇴사한 직원 ${list.length}명. 지난 급여와 실적은 그대로 남아 있습니다.` : `직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.`}</p><div class="actions">${view === 'left' ? '<button type="button" class="btn small" id="rejoin">고른 것 퇴사 취소</button>' : '<button type="button" class="btn small" id="retire">고른 것 퇴사 처리</button>'}${LTC.ui.pickEdit('staff', '명')}${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
         <div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('staff', list.map((s) => s.id))}</th><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
-        <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
+        <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : everyone.length ? '' : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
@@ -43,6 +51,41 @@
     if (join && join.slice(0, 7) === ym && join.slice(8, 10) > '01') out.push('입사한 달은 국민연금·건강보험 안 뗌');
     if (!join) out.push('입사일이 없어 근속을 모름');
     return out.join(', ');
+  }
+
+  /* 퇴사 처리: 퇴사일만 넣는다. 직원 정보, 지난 급여, 방문 실적은 지우지 않는다 */
+  function openRetire() {
+    const ids = LTC.ui.picked('staff'), dlg = $('#dlg'), ym = LTC.ui.ym;
+    const people = store.data.staff.filter((s) => ids.includes(s.id) && !s.leave);
+    if (!people.length) { toast('퇴사 처리할 직원을 먼저 고르세요.'); return; }
+    const pad = (n) => String(n).padStart(2, '0'), d = new Date();
+    const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    // 지난달을 보고 있으면 그달 마지막 날, 아니면 오늘
+    const first = ym < today.slice(0, 7) ? `${ym}-${pad(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate())}` : today;
+    const names = people.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'ko'));
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${people.length}명 퇴사 처리</h2>
+      <p class="hint">${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
+      <label class="f" style="max-width:240px">퇴사일 (마지막으로 일한 날)<input type="date" name="leave" value="${first}" required></label>
+      <ul class="plain" style="margin-top:14px"><li>직원 정보, 지난 급여, 방문 실적은 지우지 않습니다.</li><li>퇴사한 달은 퇴사일까지 계산하고, 그다음 달부터는 급여 계산에서 빠집니다.</li><li>퇴사한 달의 4대보험 신고서에 상실 신고가 나옵니다.</li><li>‘퇴사’ 목록에서 언제든 다시 볼 수 있고, 퇴사 취소도 할 수 있습니다.</li></ul></div>
+      <div class="foot"><button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn main">퇴사 처리</button></div></form>`;
+    const form = $('form', dlg);
+    $('#cancel', form).addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const leave = form.elements.namedItem('leave').value;
+      if (!leave) { toast('퇴사일을 넣어 주세요.'); return; }
+      let done = 0, skipped = 0;
+      store.data.staff = store.data.staff.map((s) => {
+        if (!people.some((p) => p.id === s.id)) return s;
+        if (s.join && leave < s.join) { skipped += 1; return s; }
+        done += 1;
+        return Object.assign({}, s, { leave });
+      });
+      LTC.ui.clearPicks('staff'); store.save(); dlg.close(); render();
+      toast(`${done}명을 퇴사 처리했습니다.${skipped ? ` 퇴사일이 입사일보다 빠른 ${skipped}명은 그대로 두었습니다.` : ''}`);
+    });
+    dlg.classList.remove('big');
+    dlg.showModal();
   }
 
   /* 고른 직원을 한꺼번에 고친다. 바꿀 항목만 체크하고 나머지는 그대로 둔다 */
@@ -279,7 +322,7 @@
 
   function remove(s, dlg) {
     const used = Object.values(store.data.months).some((m) => !m.closed && (m.work[s.id] || m.visits.some((v) => v.staffId === s.id || v.staffId2 === s.id)));
-    if (!confirm(`${s.name} 님을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 퇴사한 직원이라면 삭제 대신 퇴사일을 넣으세요.`)) return;
+    if (!confirm(`${s.name} 님을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 퇴사한 직원이라면 삭제하지 말고 ‘퇴사 처리’를 하세요.`)) return;
     store.data.staff = store.data.staff.filter((x) => x.id !== s.id);
     store.save(); dlg.close(); render(); toast('직원을 삭제했습니다.');
   }
@@ -334,10 +377,19 @@
     if (b) open(b.dataset.edit);
     if (e.target.id === 'many') openMany();
     if (e.target.dataset.pickEdit === 'staff') openBulk();
+    if (e.target.dataset.view) { view = e.target.dataset.view; LTC.ui.clearPicks('staff'); render(); }
+    if (e.target.id === 'retire') openRetire();
+    if (e.target.id === 'rejoin') {
+      const ids = LTC.ui.picked('staff'), people = store.data.staff.filter((s) => ids.includes(s.id) && s.leave);
+      if (!people.length) { toast('퇴사를 취소할 직원을 먼저 고르세요.'); return; }
+      if (!confirm(`${people.length}명의 퇴사일을 지우고 재직으로 되돌릴까요?`)) return;
+      store.data.staff = store.data.staff.map((s) => (people.some((p) => p.id === s.id) ? Object.assign({}, s, { leave: '' }) : s));
+      LTC.ui.clearPicks('staff'); store.save(); render(); toast(`${people.length}명을 재직으로 되돌렸습니다.`);
+    }
     if (e.target.dataset.pickDel === 'staff') {
       const ids = LTC.ui.picked('staff');
       const used = ids.some((id) => Object.values(store.data.months).some((m) => !m.closed && (m.work[id] || m.visits.some((v) => v.staffId === id || v.staffId2 === id))));
-      if (!confirm(`직원 ${ids.length}명을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 되돌릴 수 없습니다. 퇴사한 직원이라면 삭제 대신 퇴사일을 넣으세요.`)) return;
+      if (!confirm(`직원 ${ids.length}명을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 되돌릴 수 없습니다. 퇴사한 직원이라면 삭제하지 말고 ‘퇴사 처리’를 하세요.`)) return;
       store.data.staff = store.data.staff.filter((s) => !ids.includes(s.id));
       LTC.ui.clearPicks('staff'); store.save(); render(); toast(`직원 ${ids.length}명을 삭제했습니다.`);
     }
