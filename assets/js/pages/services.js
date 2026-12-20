@@ -17,7 +17,7 @@
     const k = cell(v.id);
     const addable = v.service === 'care' || v.service === 'nurse';
     return `<tr data-kind="visits" data-id="${v.id}" data-name="${esc(names([v.clientId, v.staffId, v.staffId2]))}">
-      <td class="w3">${lazySelect('client', clientOpts, v.clientId, k('clientId', '수급자'))}</td>
+      <td class="w0">${LTC.ui.pickBox('visits', v.id, '방문 실적')}</td><td class="w3">${lazySelect('client', clientOpts, v.clientId, k('clientId', '수급자'))}</td>
       <td class="w3">${select(kinds('visit'), v.service, k('service', '서비스'))}</td>
       <td class="w4">${select(codes(v.service), v.code, k('code', '제공시간'))}</td>
       <td class="w3">${lazySelect('staff', staffOpts, v.staffId, k('staffId', '담당 직원'))}${v.service === 'bath' ? `<div style="margin-top:4px">${lazySelect('staff', staffOpts, v.staffId2, k('staffId2', '두 번째 직원'))}</div>` : ''}</td>
@@ -33,7 +33,7 @@
     const k = cell(s.id);
     const day = s.service === 'day', facility = SERVICES[s.service].facility;
     return `<tr data-kind="stays" data-id="${s.id}" data-name="${esc(names([s.clientId]))}">
-      <td class="w3">${lazySelect('client', clientOpts, s.clientId, k('clientId', '수급자'))}</td>
+      <td class="w0">${LTC.ui.pickBox('stays', s.id, '이용일수')}</td><td class="w3">${lazySelect('client', clientOpts, s.clientId, k('clientId', '수급자'))}</td>
       <td class="w3">${select(kinds('stay'), s.service, k('service', '서비스'))}</td>
       <td class="w4">${day ? select(codes('day'), s.code, k('code', '이용시간')) : '1일'}</td>
       <td class="w1">${number(s.days, k('days', '이용일수'))}</td>
@@ -69,16 +69,16 @@
       ${clients.length ? `<fieldset data-list${month.closed ? ' disabled' : ''}>
       <div class="head"><h2>방문 서비스</h2>${m.visits.length + m.stays.length > 8 ? finder('services', '수급자·직원 이름 찾기') : ''}</div>
       ${m.visits.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1회 제공</th><th scope="col">담당 직원</th><th scope="col" class="r">횟수</th><th scope="col" class="r">그중<br>일요일</th><th scope="col" class="r">그중<br>유급휴일</th><th scope="col" class="r">그중<br>22~06시</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('visits', m.visits.map((x) => x.v.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1회 제공</th><th scope="col">담당 직원</th><th scope="col" class="r">횟수</th><th scope="col" class="r">그중<br>일요일</th><th scope="col" class="r">그중<br>유급휴일</th><th scope="col" class="r">그중<br>22~06시</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
         <tbody>${m.visits.map((x) => visitRow(x, clientOpts, staffOpts)).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="8">방문 서비스 합계</th><td class="r">${won(total(m.visits))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">방문요양, 가족요양, 방문목욕, 방문간호 실적을 넣습니다.</p>'}
-      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="visits">방문 실적 추가</button></div>
+        <tfoot><tr><th scope="row" colspan="9">방문 서비스 합계</th><td class="r">${won(total(m.visits))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">방문요양, 가족요양, 방문목욕, 방문간호 실적을 넣습니다.</p>'}
+      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="visits">방문 실적 추가</button>${m.visits.length ? LTC.ui.pickDel('visits', '줄') : ''}</div>
       <h2>주야간보호, 단기보호, 입소</h2>
       ${m.stays.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1일 이용</th><th scope="col" class="r">이용일</th><th scope="col" class="r">그중<br>공휴일</th><th scope="col" class="r">그중<br>18시 이후</th><th scope="col" class="r">미이용·<br>외박일</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('stays', m.stays.map((x) => x.s.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1일 이용</th><th scope="col" class="r">이용일</th><th scope="col" class="r">그중<br>공휴일</th><th scope="col" class="r">그중<br>18시 이후</th><th scope="col" class="r">미이용·<br>외박일</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
         <tbody>${m.stays.map((x) => stayRow(x, clientOpts)).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="7">이용일수 합계</th><td class="r">${won(total(m.stays))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">하루 단위로 청구하는 서비스의 이용일수를 넣습니다.</p>'}
-      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="stays">이용일수 추가</button></div>
+        <tfoot><tr><th scope="row" colspan="8">이용일수 합계</th><td class="r">${won(total(m.stays))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">하루 단위로 청구하는 서비스의 이용일수를 넣습니다.</p>'}
+      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="stays">이용일수 추가</button>${m.stays.length ? LTC.ui.pickDel('stays', '줄') : ''}</div>
       </fieldset>` : ''}
       ${m.bills.length ? `<h2>수급자별 청구액</h2>
       <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">월 한도액 사용</th><th scope="col" class="r">수가 합계</th><th scope="col" class="r">공단 청구</th><th scope="col" class="r">본인부담</th></tr></thead>
@@ -98,6 +98,14 @@
         : { id: store.id(), clientId: '', service: last ? last.service : 'day', code: last ? last.code : '8', days: 0, hol: 0, evening: 0, absent: 0 };
       month[kind].push(row); store.save(); render();
       setTimeout(() => { const el = document.querySelector(`[data-key="clientId-${row.id}"]`); if (el) el.focus(); }, 30);
+    }
+    const kind = e.target.dataset.pickDel;
+    if (kind === 'visits' || kind === 'stays') {
+      const ids = LTC.ui.picked(kind);
+      if (!confirm(`${LTC.ui.monthLabel(LTC.ui.ym)} ${kind === 'visits' ? '방문 실적' : '이용일수'} ${ids.length}줄을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+      month[kind] = month[kind].filter((x) => !ids.includes(x.id));
+      LTC.ui.clearPicks(kind); store.save(); render(); LTC.ui.toast(`${ids.length}줄을 삭제했습니다.`);
+      return;
     }
     const del = e.target.closest('[data-del]');
     if (del) {

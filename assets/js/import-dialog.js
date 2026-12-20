@@ -8,7 +8,7 @@
   LTC.openImport = (dlg, o) => {
     const { FIELDS, TEMPLATE, detect } = o.rules;
     const hide = (v) => (/^L\d{10}/.test(v) ? 'L******' + v.replace(/-\d+$/, '').slice(-4) : o.rules.maskSample ? o.rules.maskSample(v) : v);
-    let sheets = [], at = 0, header = -1, mapping = [], items = [], fix = false, source = '';
+    let sheets = [], at = 0, header = -1, mapping = [], items = [], fix = true, source = ''; // 이미 등록된 사람은 새 자료로 덮어쓴다
     const picked = new Map(); // 직접 켜고 끈 줄
 
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${o.title}</h2>
@@ -51,7 +51,7 @@
         <p class="hint">${header >= 0 ? `${header + 1}번째 줄을 제목으로 보고 자동으로 맞췄습니다. 다르면 바꾸세요.` : '제목 줄이 없어 값을 보고 맞췄습니다. 꼭 확인하세요.'}</p>
         <div class="maps">${mapping.map((id, i) => ({ id, i })).filter(({ i }) => rows.some((r) => r[i])).map(({ id, i }) => `<label class="f${id ? '' : ' off'}"><span class="over">${esc((header >= 0 && rows[header][i]) || `${i + 1}번째 열`)}</span>${select(options, id, { 'data-col': i })}<span class="hint">${esc(sample(i)) || '빈 열'}</span></label>`).join('')}</div>
         <h3>표에 없는 항목</h3><input type="hidden" name="d-ready">${o.defaults(keep)}
-        ${olds ? `<label class="k"><input type="checkbox" id="fix"${fix ? ' checked' : ''}><span>이미 등록된 ${o.who} ${olds}명도 고치기<span class="hint">표에 적힌 항목만 바꾸고 나머지는 그대로 둡니다.</span></span></label>` : ''}
+        ${olds ? `<label class="k"><input type="checkbox" id="fix"${fix ? ' checked' : ''}><span>이미 등록된 ${o.who} ${olds}명은 새 자료로 덮어쓰기<span class="hint">표에 적힌 항목만 바꾸고 나머지는 그대로 둡니다. 끄면 새로 온 ${o.who}만 추가합니다.</span></span></label>` : ''}
         <div id="preview"></div>`;
       preview();
     }

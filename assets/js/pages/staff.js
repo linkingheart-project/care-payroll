@@ -13,9 +13,9 @@
     app.innerHTML = `
       ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${missing(list, ym)}
-      ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p>${list.length > 8 ? finder('staff') : ''}</div>
+      ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p><div class="actions">${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
         <div class="scroll"><table>
-        <thead><tr><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('staff', list.map((s) => s.id))}</th><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
         <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
@@ -44,7 +44,7 @@
     const ym = LTC.ui.ym, dlg = $('#dlg');
     const list = store.data.staff.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym).sort((a, b) => (!!a.birth + !!a.join) - (!!b.birth + !!b.join) || a.name.localeCompare(b.name, 'ko'));
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body" data-list><h2 id="dlg-title">생년월·입사일 넣기</h2>
-      <p class="hint">태어난 달과 입사일에 따라 국민연금(만 60세), 고용보험(만 65세 이후 입사), 입사한 달의 보험료, 장기근속 장려금이 정해집니다. 엑셀 명단이 있으면 ‘여러 명 추가’에서 이름, 생년월일, 입사일 열을 붙여 넣고 ‘이미 등록된 직원도 고치기’를 켜도 됩니다. 주민등록번호는 저장하지 않고 태어난 달만 씁니다.</p>
+      <p class="hint">태어난 달과 입사일에 따라 국민연금(만 60세), 고용보험(만 65세 이후 입사), 입사한 달의 보험료, 장기근속 장려금이 정해집니다. 엑셀 명단이 있으면 ‘여러 명 추가’에서 이름, 생년월일, 입사일 열을 붙여 넣고 올려도 됩니다. 이미 등록된 직원은 새 자료로 덮어씁니다. 주민등록번호는 저장하지 않고 태어난 달만 씁니다.</p>
       <div class="head"><label class="k"><input type="checkbox" id="blank-only"><span>빈 직원만 보기</span></label>${finder('dates')}</div>
       <div class="scroll tall" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">태어난 달</th><th scope="col">입사일</th><th scope="col">${Number(ym.slice(5))}월 기준</th></tr></thead>
       <tbody>${list.map((s) => `<tr data-name="${esc(s.name)}" data-row="${s.id}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}</span></th>
@@ -93,7 +93,7 @@
 
   function row(s, ym, at) {
     const now = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly));
-    return `<tr data-name="${esc(s.name)}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}${LTC.ageAt(s, ym) === null ? '' : `, 만 ${LTC.ageAt(s, ym)}세`}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
+    return `<tr data-name="${esc(s.name)}"><td class="w0">${LTC.ui.pickBox('staff', s.id, s.name)}</td><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}${LTC.ageAt(s, ym) === null ? '' : `, 만 ${LTC.ageAt(s, ym)}세`}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
       <td>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : esc(contractName(c)) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</td>
       <td class="nw">${esc(s.join || '–')}${s.leave ? `<span class="sub">${esc(s.leave)} 퇴사</span>` : ''}</td>
       <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td class="nw">${insText(s, at)}</td>
@@ -248,6 +248,13 @@
     const b = e.target.closest('[data-edit]');
     if (b) open(b.dataset.edit);
     if (e.target.id === 'many') openMany();
+    if (e.target.dataset.pickDel === 'staff') {
+      const ids = LTC.ui.picked('staff');
+      const used = ids.some((id) => Object.values(store.data.months).some((m) => !m.closed && (m.work[id] || m.visits.some((v) => v.staffId === id || v.staffId2 === id))));
+      if (!confirm(`직원 ${ids.length}명을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 되돌릴 수 없습니다. 퇴사한 직원이라면 삭제 대신 퇴사일을 넣으세요.`)) return;
+      store.data.staff = store.data.staff.filter((s) => !ids.includes(s.id));
+      LTC.ui.clearPicks('staff'); store.save(); render(); toast(`직원 ${ids.length}명을 삭제했습니다.`);
+    }
     if (e.target.id === 'dates' || e.target.id === 'dates2') openDates();
   });
 })();

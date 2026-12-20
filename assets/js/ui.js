@@ -181,6 +181,35 @@
   }
   document.addEventListener('input', (e) => { if (e.target.dataset.find) applyFind(e.target); });
 
+  /* 여러 줄을 골라 한꺼번에 지우기. key마다 고른 id를 기억해 화면을 다시 그려도 남는다 */
+  const picks = {};
+  const picksOf = (key) => (picks[key] = picks[key] || new Set());
+  const pickBox = (key, id, label) => `<input type="checkbox" data-pick="${key}" data-key="pick-${key}-${id}" value="${id}" aria-label="${esc(label)} 고르기"${picksOf(key).has(id) ? ' checked' : ''}>`;
+  // ids: 지금 목록에 있는 줄. 목록에서 사라진 줄은 고른 것에서 뺀다
+  function pickAll(key, ids) {
+    const set = picksOf(key);
+    Array.from(set).forEach((id) => { if (!ids.includes(id)) set.delete(id); });
+    return `<input type="checkbox" data-pick-all="${key}" data-key="pick-all-${key}" aria-label="모두 고르기"${ids.length && set.size === ids.length ? ' checked' : ''}>`;
+  }
+  const pickText = (key, unit) => (picksOf(key).size ? `고른 ${picksOf(key).size}${unit} 삭제` : '고른 것 삭제');
+  const pickDel = (key, unit) => `<button type="button" class="btn danger small" data-pick-del="${key}" data-unit="${unit}"${picksOf(key).size ? '' : ' disabled'}>${pickText(key, unit)}</button>`;
+  function syncPicks(key) {
+    const set = picksOf(key), boxes = $$(`[data-pick="${key}"]`);
+    $$(`[data-pick-all="${key}"]`).forEach((b) => { b.checked = boxes.length > 0 && boxes.every((x) => x.checked); });
+    $$(`[data-pick-del="${key}"]`).forEach((b) => { b.disabled = !set.size; b.textContent = pickText(key, b.dataset.unit); });
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.pick) { if (t.checked) picksOf(t.dataset.pick).add(t.value); else picksOf(t.dataset.pick).delete(t.value); syncPicks(t.dataset.pick); }
+    if (t.dataset.pickAll) {
+      // 이름 찾기로 숨긴 줄은 그대로 둔다
+      $$(`[data-pick="${t.dataset.pickAll}"]`).filter((b) => !b.closest('[hidden]')).forEach((b) => { b.checked = t.checked; if (t.checked) picksOf(b.dataset.pick).add(b.value); else picksOf(b.dataset.pick).delete(b.value); });
+      syncPicks(t.dataset.pickAll);
+    }
+  });
+  const picked = (key) => Array.from(picksOf(key));
+  const clearPicks = (key) => picksOf(key).clear();
+
   // 파일을 끌어다 놓거나 골라서 받는 자리
   function dropzone(el, onFiles) {
     const on = (yes) => (e) => { e.preventDefault(); el.classList.toggle('over', yes); };
@@ -292,7 +321,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),
