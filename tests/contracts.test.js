@@ -203,3 +203,9 @@ test('장기근속 장려금: 요양보호사가 아닌 대상 직종도 자동,
   const at = (job, ym) => { const p = run(who(job), [], ym).pays[0]; return p.longevity ? p.longevity.amount : 0; };
   assert.deepEqual(['social', 'nurse', 'cleaner', 'office'].map((j) => at(j, '2026-12')), [140000, 140000, 140000, 0]);
 });
+
+test('고용보험료 지원: 지원금을 더해 오른 보험료까지 맞춘다 (270,000원 → 2,430원 → 2,450원)', () => {
+  const s = worker([contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 23500, juhyuIncluded: true, annualIncluded: true, extraName: '식대' })], { ins: { np: false, hi: false, ei: 'full', wc: true } });
+  const p = run(s, [visit({ service: 'family', code: '60', count: 20 })], '2026-11').pays[0];
+  assert.deepEqual([p.taxable, line(p, 'eisup'), p.deductions.find((d) => d.key === 'ei').amount, p.gross, p.net], [272450, 2450, 2450, 472450, 470000]);
+});
