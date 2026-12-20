@@ -1,7 +1,7 @@
 /* 시급 시뮬레이션: 등록된 자료와 상관없이 방문 1회의 손익을 본다 */
 (() => {
   const LTC = window.LTC, { num, CARE_CODES } = LTC;
-  const { app, won, pct, start, render, select, number, band, legend } = LTC.ui;
+  const { app, bar, won, pct, start, render, select, number, band, legend } = LTC.ui;
   const o = { year: '', hourly: 13000, juhyu: 'included', dayType: 'normal', heavy: false, np: true, hi: true, ei: 'full', severance: true, overhead: 8, target: 5 };
 
   const pick = (f, label, list, value) => `<label class="f">${label}${select(list, value, { 'data-f': f, 'data-key': f })}</label>`;
@@ -22,7 +22,7 @@
     }));
     const main = rows.find((x) => x.code === '180');
     app.innerHTML = `
-      <h1>시급 시뮬레이션</h1>
+      ${bar('시급 시뮬레이션')}
       <p class="lead">시급을 바꾸면 방문요양 1회에 얼마가 남는지 바로 보입니다. 등록한 직원이나 실적에는 영향을 주지 않습니다.</p>
       <div class="grid" style="margin-bottom:8px">
         <label class="f">시급(원)${number(o.hourly, { 'data-f': 'hourly', 'data-key': 'hourly' })}<span class="hint${main.belowMin ? ' neg' : ''}">${main.belowMin ? `주휴를 뺀 시급 ${won(Math.floor(main.ordinary))}으로 최저임금 ${won(r.minWage)}보다 낮음` : `${r.year}년 최저임금 ${won(r.minWage)}`}</span></label>

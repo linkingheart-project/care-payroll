@@ -1,7 +1,7 @@
 /* 근무·수당: 방문 실적으로 잡히지 않는 시간과 이달만의 수당·공제 */
 (() => {
   const LTC = window.LTC, { store, fmt, num, sum, JOBS } = LTC;
-  const { app, esc, won, start, render, number, empty, notices, link } = LTC.ui;
+  const { app, bar, finder, esc, won, start, render, number, empty, notices, link } = LTC.ui;
   const opened = new Set();
   const COLS = [
     ['ot', '연장'], ['night', '야간'], ['hol', '휴일<br>8시간 이내'], ['hol8', '휴일<br>8시간 초과'], ['paidHol', '유급휴일<br>(쉰 날)'], ['annual', '연차'],
@@ -26,26 +26,27 @@
     const input = (f, label) => number(e[f], { 'data-f': f, 'data-key': f + '-' + s.id, 'aria-label': `${s.name} ${label}`, zero: f === 'weeks' });
     const isOpen = opened.has(s.id);
     const extras = (e.allow || []).length + (e.deduct || []).length;
-    return `<tr data-id="${s.id}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${(JOBS.find((j) => j.id === s.job) || JOBS[0]).label}, ${hourly ? '시급제' : '월급제'}</span></th>
+    return `<tr data-id="${s.id}" data-name="${esc(s.name)}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${(JOBS.find((j) => j.id === s.job) || JOBS[0]).label}, ${hourly ? '시급제' : '월급제'}</span></th>
       <td class="r">${visitHours ? fmt(visitHours) : '–'}</td>
       <td class="w2">${hourly ? input('hours', '방문 외 근무시간') : `${input('absent', '무급 시간')}<span class="sub">무급 시간</span>`}</td>
       ${COLS.map(([f, l]) => `<td class="w1">${input(f, l.replace('<br>', ' '))}</td>`).join('')}
-      <td class="w1">${hourly && !s.juhyuIncluded && p.weekly >= 15 ? input('weeks', '주휴 주 수') : '<span class="sub c">–</span>'}</td>
+      <td class="w1">${p.plainJuhyu ? input('weeks', '주휴 주 수') : '<span class="sub c">–</span>'}</td>
       <td class="r strong">${won(p.gross)}</td>
       <td class="r"><button type="button" class="link" data-open aria-expanded="${isOpen}">수당·공제${extras ? ` ${extras}` : ''}</button></td></tr>
-      ${isOpen ? `<tr data-id="${s.id}" class="pick"><td colspan="12" style="padding:4px 16px 18px">${extraList(s, e, 'allow')}${extraList(s, e, 'deduct')}</td></tr>` : ''}`;
+      ${isOpen ? `<tr data-id="${s.id}" data-name="${esc(s.name)}" class="pick"><td colspan="12" style="padding:4px 16px 18px">${extraList(s, e, 'allow')}${extraList(s, e, 'deduct')}</td></tr>` : ''}`;
   }
+
+  const visited = (p) => Object.keys(p.serviceHours).length > 0; // 방문한 직원을 위로
 
   start(() => {
     const m = LTC.ui.month();
     const five = m.ctx.org.five !== false;
     app.innerHTML = `
-      ${notices(m)}
-      <h1>${Number(m.ym.slice(5))}월 근무·수당</h1>
+      ${bar('근무·수당')}${notices(m)}
       <p class="lead">방문시간은 <a href="${link('services')}">서비스 실적</a>에서 가져옵니다. 여기에는 그 밖의 근무시간과 가산 대상 시간을 넣으세요.</p>
-      ${m.pays.length ? `<fieldset${m.month.closed ? ' disabled' : ''}><div class="scroll"><table>
+      ${m.pays.length ? `<fieldset data-list${m.month.closed ? ' disabled' : ''}>${m.pays.length > 8 ? `<div class="head">${finder('work')}</div>` : ''}<div class="scroll"><table>
         <thead><tr><th scope="col">직원</th><th scope="col" class="r">방문<br>시간</th><th scope="col" class="r">방문 외<br>근무시간</th>${COLS.map(([, l]) => `<th scope="col" class="r">${l}</th>`).join('')}<th scope="col" class="r">주휴<br>주 수</th><th scope="col" class="r">지급총액</th><th scope="col"><span class="sr">수당과 공제</span></th></tr></thead>
-        <tbody>${m.pays.map((p) => row(p, m.month)).join('')}</tbody>
+        <tbody>${m.pays.slice().sort((a, b) => visited(b) - visited(a)).map((p) => row(p, m.month)).join('')}</tbody>
         <tfoot><tr><th scope="row">합계</th><td class="r">${fmt(sum(m.pays, (p) => sum(Object.values(p.serviceHours))))}</td><td colspan="8"></td><td class="r">${won(m.cost.wage)}</td><td></td></tr></tfoot>
       </table></div></fieldset>
       <h2>입력 방법</h2>

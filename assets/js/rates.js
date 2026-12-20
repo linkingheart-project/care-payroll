@@ -21,7 +21,8 @@
   const SERVICES = {
     care: {
       label: '방문요양', kind: 'visit',
-      codes: CARE_CODES.map((m) => ({ id: String(m), label: m + '분 이상', hours: m / 60 })),
+      codes: CARE_CODES.map((m) => ({ id: String(m), label: m + '분 이상', hours: m / 60 }))
+        .concat({ id: '270', label: '270분 이상 (240분+30분)', hours: 4.5 }),
     },
     family: {
       label: '가족요양', kind: 'visit',

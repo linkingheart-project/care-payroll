@@ -1,7 +1,7 @@
 /* 서비스 실적: 방문과 이용일수. 여기서 매출과 요양보호사 근무시간이 함께 나온다 */
 (() => {
   const LTC = window.LTC, { store, SERVICES, GRADES, num } = LTC;
-  const { app, esc, won, pct, start, render, select, number, toast, empty, notices, link } = LTC.ui;
+  const { app, bar, finder, lazySelect, esc, won, pct, start, render, select, number, toast, empty, notices, link } = LTC.ui;
   const grade = (id) => (GRADES.find((g) => g.id === id) || {}).label || '';
   const kinds = (kind) => Object.entries(SERVICES).filter(([, s]) => s.kind === kind).map(([k, s]) => [k, s.label]);
   const codes = (service) => SERVICES[service].codes.map((c) => [c.id, c.label]);
@@ -10,27 +10,30 @@
 
   const cell = (id) => (f, label) => ({ 'data-f': f, 'data-key': f + '-' + id, 'aria-label': label });
 
+  let nameOf = {};
+  const names = (ids) => ids.map((id) => nameOf[id] || '').join(' ');
+
   function visitRow({ v, rev }, clientOpts, staffOpts) {
     const k = cell(v.id);
     const addable = v.service === 'care' || v.service === 'nurse';
-    return `<tr data-kind="visits" data-id="${v.id}">
-      <td class="w3" style="padding-left:0">${select(clientOpts, v.clientId, k('clientId', '수급자'))}</td>
+    return `<tr data-kind="visits" data-id="${v.id}" data-name="${esc(names([v.clientId, v.staffId, v.staffId2]))}">
+      <td class="w3">${lazySelect('client', clientOpts, v.clientId, k('clientId', '수급자'))}</td>
       <td class="w3">${select(kinds('visit'), v.service, k('service', '서비스'))}</td>
       <td class="w4">${select(codes(v.service), v.code, k('code', '제공시간'))}</td>
-      <td class="w3">${select(staffOpts, v.staffId, k('staffId', '담당 직원'))}${v.service === 'bath' ? `<div style="margin-top:4px">${select(staffOpts, v.staffId2, k('staffId2', '두 번째 직원'))}</div>` : ''}</td>
+      <td class="w3">${lazySelect('staff', staffOpts, v.staffId, k('staffId', '담당 직원'))}${v.service === 'bath' ? `<div style="margin-top:4px">${lazySelect('staff', staffOpts, v.staffId2, k('staffId2', '두 번째 직원'))}</div>` : ''}</td>
       <td class="w1">${number(v.count, k('count', '방문 횟수'))}</td>
       <td class="w1">${addable ? number(v.sunday, k('sunday', '그중 일요일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.holiday, k('holiday', '그중 유급휴일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.night, k('night', '그중 22~06시 횟수')) : ''}</td>
-      <td class="r strong">${won(rev.total)}${rev.severe + rev.nurse ? `<span class="sub">가산금 ${won(rev.severe + rev.nurse)} 포함</span>` : ''}</td>
+      <td class="r strong">${won(rev.total)}${v.rejected ? '<span class="sub neg">심사불능, 매출 제외</span>' : rev.claimed ? '<span class="sub">공단 청구 금액</span>' : ''}${rev.severe + rev.nurse ? `<span class="sub">가산금 ${won(rev.severe + rev.nurse)} 포함</span>` : ''}</td>
       <td class="r"><button type="button" class="link del" data-del="visits">지우기</button></td></tr>`;
   }
 
   function stayRow({ s, rev }, clientOpts) {
     const k = cell(s.id);
     const day = s.service === 'day', facility = SERVICES[s.service].facility;
-    return `<tr data-kind="stays" data-id="${s.id}">
-      <td class="w3" style="padding-left:0">${select(clientOpts, s.clientId, k('clientId', '수급자'))}</td>
+    return `<tr data-kind="stays" data-id="${s.id}" data-name="${esc(names([s.clientId]))}">
+      <td class="w3">${lazySelect('client', clientOpts, s.clientId, k('clientId', '수급자'))}</td>
       <td class="w3">${select(kinds('stay'), s.service, k('service', '서비스'))}</td>
       <td class="w4">${day ? select(codes('day'), s.code, k('code', '이용시간')) : '1일'}</td>
       <td class="w1">${number(s.days, k('days', '이용일수'))}</td>
@@ -43,9 +46,9 @@
 
   function billRow(b) {
     const use = b.limit ? b.home / b.limit : 0;
-    return `<tr><th scope="row">${esc(b.client.name)}<span class="sub">${grade(b.client.grade)}</span></th>
-      <td style="width:34%">${b.home ? `<div class="meter" role="img" aria-label="한도 ${pct(use, 0)} 사용"><i class="${b.over ? 'bad' : ''}" style="width:${Math.min(100, use * 100)}%"></i></div><span class="sub">${won(b.limit)} 중 ${pct(use, 0)}${b.bonus ? `, 주야간보호 ${b.bonus}% 추가 한도` : ''}${b.over ? `, <span class="neg">${won(b.over)} 초과</span>` : ''}</span>` : '<span class="sub">입소는 월 한도액이 없습니다</span>'}</td>
-      <td class="r">${won(b.total)}</td><td class="r">${won(b.nhis)}</td><td class="r">${won(b.selfPay)}</td></tr>`;
+    return `<tr data-name="${esc(b.client.name)}"><th scope="row">${esc(b.client.name)}<span class="sub">${grade(b.client.grade)}</span></th>
+      <td style="width:34%">${b.home ? `<div class="meter" role="img" aria-label="한도 ${pct(use, 0)} 사용"><i class="${b.over ? 'bad' : ''}" style="width:${Math.min(100, use * 100)}%"></i></div><span class="sub">${b.limit ? `${won(b.limit)} 중 ${pct(use, 0)}` : '<span class="neg">등급이 비어 있음</span>'}${b.bonus ? `, 주야간보호 ${b.bonus}% 추가 한도` : ''}${b.over ? `, <span class="neg">${won(b.over)} 초과</span>` : ''}</span>` : '<span class="sub">입소는 월 한도액이 없습니다</span>'}</td>
+      <td class="r">${won(b.total)}</td><td class="r">${won(b.nhis)}</td><td class="r">${won(b.selfPay)}${b.fromPay ? `<span class="sub">급여에서 공제 ${won(b.fromPay)}</span>` : ''}</td></tr>`;
   }
 
   start(() => {
@@ -54,16 +57,17 @@
     const clients = m.ctx.clients;
     const clientOpts = [['', '수급자 선택']].concat(clients.map((c) => [c.id, `${c.name || '이름 없음'} (${grade(c.grade)})`]));
     const staffOpts = [['', '직원 선택']].concat(m.pays.map((p) => [p.staff.id, p.staff.name]));
+    nameOf = {};
+    clients.concat(m.ctx.staff).forEach((x) => { nameOf[x.id] = x.name; });
     const prev = store.data.months[store.shiftMonth(m.ym, -1)];
     const canCopy = prev && !month.closed && (prev.visits.length || prev.stays.length) && !month.visits.length && !month.stays.length;
 
     app.innerHTML = `
-      ${notices(m)}
-      <div class="head"><div><h1>${Number(m.ym.slice(5))}월 서비스 실적</h1><p class="lead">한 줄에 수급자 한 명, 서비스 하나, 담당 직원 한 명을 넣습니다. 방문시간은 직원 급여에 바로 반영됩니다.</p></div>
-      ${canCopy ? '<div class="actions"><button type="button" class="btn" id="copy">지난달 실적 복사</button></div>' : ''}</div>
+      ${bar('서비스 실적', `${canCopy ? '<button type="button" class="btn" id="copy">지난달 실적 복사</button>' : ''}<a class="btn" href="${link('claims')}">청구내역 올리기</a>`)}${notices(m)}
+      <p class="lead">한 줄에 수급자 한 명, 서비스 하나, 담당 직원 한 명을 넣습니다. 방문시간은 직원 급여에 바로 반영됩니다.${m.visits.some((x) => x.rev.claimed) ? ' 청구내역에서 가져온 줄은 공단 금액을 쓰고, 횟수나 시간을 고치면 수가표로 다시 계산합니다.' : ''}</p>
       ${clients.length ? '' : empty('먼저 수급자를 등록해야 실적을 넣을 수 있습니다.', `<a class="btn main" href="${link('clients')}">수급자 등록하기</a>`)}
-      ${clients.length ? `<fieldset${month.closed ? ' disabled' : ''}>
-      <h2 style="margin-top:8px">방문 서비스</h2>
+      ${clients.length ? `<fieldset data-list${month.closed ? ' disabled' : ''}>
+      <div class="head"><h2>방문 서비스</h2>${m.visits.length + m.stays.length > 8 ? finder('services', '수급자·직원 이름 찾기') : ''}</div>
       ${m.visits.length ? `<div class="scroll"><table>
         <thead><tr><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1회 제공</th><th scope="col">담당 직원</th><th scope="col" class="r">횟수</th><th scope="col" class="r">그중<br>일요일</th><th scope="col" class="r">그중<br>유급휴일</th><th scope="col" class="r">그중<br>22~06시</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
         <tbody>${m.visits.map((x) => visitRow(x, clientOpts, staffOpts)).join('')}</tbody>
@@ -103,7 +107,7 @@
     }
     if (e.target.id === 'copy') {
       const prev = store.data.months[store.shiftMonth(LTC.ui.ym, -1)];
-      const copy = (x) => Object.assign({}, x, { id: store.id(), sunday: 0, holiday: 0, hol: 0, absent: 0 });
+      const copy = (x) => LTC.claims.release(Object.assign({}, x, { id: store.id(), sunday: 0, holiday: 0, hol: 0, absent: 0 }));
       month.visits = prev.visits.map(copy); month.stays = prev.stays.map(copy);
       store.save(); render(); toast('지난달 실적을 복사했습니다. 휴일 횟수는 비웠으니 새로 넣으세요.');
     }
@@ -122,6 +126,7 @@
       if (row.service !== 'bath') row.staffId2 = '';
       if (row.service !== 'day') { row.hol = 0; row.evening = 0; }
     }
+    if (f !== 'staffId' && f !== 'staffId2' && LTC.isClaimed(row)) { LTC.claims.release(row); toast('이 줄은 이제 수가표로 계산합니다.'); }
     store.save(); render();
   });
 })();

@@ -1,4 +1,4 @@
-/* 모든 페이지가 함께 쓰는 화면 부품: 왼쪽 색인, 월 선택, 띠 그래프, 입력 처리 */
+/* 모든 페이지가 함께 쓰는 화면 부품: 왼쪽 메뉴, 위쪽 줄(월 선택·제목·버튼), 아래 요약 줄, 띠 그래프, 입력 처리 */
 (function () {
   const LTC = window.LTC;
   const store = LTC.store;
@@ -8,9 +8,9 @@
 
   const PAGES = [
     { group: '이달 업무', items: [
-      ['index', '현황'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['expenses', '운영비'], ['profit', '수익률'],
+      ['index', '현황'], ['claims', '청구내역 올리기'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['expenses', '운영비'], ['profit', '수익률'],
     ] },
-    { group: '기본 정보', items: [['staff', '직원'], ['clients', '수급자']] },
+    { group: '기본 정보', items: [['staff', '직원'], ['contracts', '급여계약'], ['clients', '수급자']] },
     { group: '도구', items: [['simulator', '시급 시뮬레이션']] },
     { group: '관리', items: [['settings', '설정·백업'], ['guide', '계산 기준']] },
   ];
@@ -28,21 +28,15 @@
   const $ = (sel, el) => (el || document).querySelector(sel);
   const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
 
+  const FIRST_MONTH = '2022-01';
   let ym = store.currentMonth();
   let renderPage = () => {};
 
-  /* ---------- 왼쪽 색인 ---------- */
+  /* ---------- 왼쪽 메뉴, 위쪽 줄, 아래 요약 줄 ---------- */
   function renderRail() {
     const active = here === 'payslip' ? 'payroll' : here;
-    const closed = store.data.months[ym] && store.data.months[ym].closed;
     $('#rail').innerHTML = `
       <a class="brand" href="${link('index')}">${esc(store.data.org.name || '요양기관 급여·수익')}</a>
-      <div class="month" role="group" aria-label="작업 월">
-        <button type="button" data-month="-1" aria-label="이전 달">‹</button>
-        <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" value="${ym}" min="2026-01" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
-        <button type="button" data-month="1" aria-label="다음 달">›</button>
-      </div>
-      ${closed ? '<p class="closed-tag">급여 마감됨</p>' : ''}
       <nav aria-label="페이지">
         ${PAGES.map((g) => `<div class="tabs"><p>${g.group}</p>${g.items.map(([id, label]) =>
           `<a href="${link(id)}"${id === active ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`).join('')}
@@ -52,8 +46,36 @@
     if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 40;
   }
 
+  // 페이지마다 맨 위에 놓는 줄
+  function bar(title, actions) {
+    const closed = store.data.months[ym] && store.data.months[ym].closed;
+    return `<header class="bar">
+      <div class="month" role="group" aria-label="작업 월">
+        <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
+        <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
+        <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
+      </div>
+      <h1>${title}</h1>${closed ? '<span class="closed-tag">급여 마감됨</span>' : ''}
+      ${actions ? `<div class="actions">${actions}</div>` : ''}
+    </header>`;
+  }
+
+  // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
+  const unready = (m) => m.noPay > 0 && m.noPay * 2 >= m.pays.filter((p) => p.workedHours > 0).length;
+
+  function renderStatus() {
+    let el = $('#status');
+    if (!el) { el = document.createElement('footer'); el.id = 'status'; $('main').appendChild(el); }
+    const m = LTC.computeMonth(store.data, ym);
+    const working = m.pays.filter((p) => p.workedHours > 0).length;
+    el.hidden = !store.data.staff.length && !store.data.clients.length;
+    el.innerHTML = `<span>${monthLabel(ym)}</span><span>${working ? `일한 직원 ${working}명` : `직원 ${m.pays.length}명`}</span>${m.hasData
+      ? `<span>매출 ${won(m.revenue.total)}</span><span>인건비 ${won(m.cost.labor)}</span>${m.noPay ? `<a class="strong neg" href="${link('contracts')}">급여가 빠진 직원 ${m.noPay}명</a>` : ''}${unready(m) ? '' : `<span class="strong${m.profit < 0 ? ' neg' : ''}">${m.profit < 0 ? '모자라는 돈' : '남는 돈'} ${won(Math.abs(m.profit))}${m.margin === null ? '' : ` (${pct(m.margin)})`}</span>`}`
+      : '<span>입력한 실적 없음</span>'}`;
+  }
+
   function changeMonth(next) {
-    if (!/^\d{4}-\d{2}$/.test(next) || next < '2026-01') return;
+    if (!/^\d{4}-\d{2}$/.test(next) || next < FIRST_MONTH) return;
     ym = next;
     store.setMonth(ym);
     if (location.search.includes('m=')) {
@@ -78,19 +100,20 @@
     const a = document.activeElement;
     const key = a && a.dataset ? a.dataset.key : null;
     const scrollers = $$('.scroll').map((x) => x.scrollLeft);
-    renderPage();
+    draw();
     $$('.scroll').forEach((x, i) => { x.scrollLeft = scrollers[i] || 0; });
     if (key) {
       const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (el) { el.focus({ preventScroll: true }); if (el.select && el.tagName === 'INPUT' && el.type === 'text') el.select(); }
     }
   }
+  function draw() { renderPage(); renderStatus(); $$('[data-find]').forEach(applyFind); }
   function render() { pending = true; setTimeout(flush, 0); }
 
   function start(fn) {
     renderPage = fn;
     renderRail();
-    fn();
+    draw();
   }
 
   /* ---------- 띠 그래프: 매출이 어디로 가는지 ---------- */
@@ -131,6 +154,50 @@
     return `<input type="text" inputmode="decimal" autocomplete="off" class="num" value="${value === '' || value === undefined || value === null || (n === 0 && !(o && o.zero)) ? '' : fmt(n)}"${attrs(Object.assign({}, o, { zero: false }))}>`;
   };
 
+  // 수급자·직원처럼 목록이 길면 고를 때 채운다. 줄이 수백 개여도 화면이 느려지지 않는다
+  const lists = {};
+  function lazySelect(name, list, value, o) {
+    lists[name] = list;
+    const now = list.find(([v]) => String(v) === String(value || '')) || list[0];
+    return `<select${attrs(Object.assign({ 'data-lazy': name }, o))}>${options([now], now[0])}</select>`;
+  }
+  const fill = (e) => {
+    const el = e.target;
+    if (!el.dataset || !el.dataset.lazy) return;
+    const list = lists[el.dataset.lazy];
+    delete el.dataset.lazy;
+    el.innerHTML = options(list, el.value);
+  };
+  document.addEventListener('pointerdown', fill, true);
+  document.addEventListener('focusin', fill, true);
+
+  // 이름 찾기: 같은 [data-list] 안에서 data-name에 글자가 없는 줄을 숨긴다
+  const finds = {};
+  const finder = (key, label) => `<input type="search" class="find" data-find="${key}" data-key="find-${key}" placeholder="${label || '이름 찾기'}" aria-label="${label || '이름 찾기'}" value="${esc(finds[key] || '')}" autocomplete="off">`;
+  function applyFind(el) {
+    const text = el.value.replace(/\s/g, '');
+    finds[el.dataset.find] = el.value;
+    $$('[data-name]', el.closest('[data-list]')).forEach((x) => { x.hidden = !!text && !x.dataset.name.replace(/\s/g, '').includes(text); });
+  }
+  document.addEventListener('input', (e) => { if (e.target.dataset.find) applyFind(e.target); });
+
+  // 파일을 끌어다 놓거나 골라서 받는 자리
+  function dropzone(el, onFiles) {
+    const on = (yes) => (e) => { e.preventDefault(); el.classList.toggle('over', yes); };
+    el.addEventListener('dragover', on(true));
+    el.addEventListener('dragleave', on(false));
+    el.addEventListener('drop', (e) => { on(false)(e); if (e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files)); });
+    const input = $('input[type=file]', el);
+    input.addEventListener('change', () => { if (input.files.length) onFiles(Array.from(input.files)); input.value = ''; });
+  }
+
+  // 계약에 적힌 금액
+  function payText(c) {
+    const [label, amount] = c.payType === 'monthly' ? ['월', c.monthly] : c.payType === 'visit' ? ['1회', c.perVisit] : ['시급', c.hourly];
+    return num(amount) ? `${label} ${won(num(amount))}` : '금액 없음';
+  }
+  const payNote = (c) => [c.payType !== 'monthly' && (c.juhyuIncluded ? '주휴 포함' : '주휴 별도'), c.copayDeduct && '본인부담금 급여공제'].filter(Boolean).join(', ');
+
   function toast(text) {
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -158,7 +225,16 @@
 
   /* ---------- 공통 알림 ---------- */
   const empty = (text, action) => `<div class="empty-state"><p>${text}</p>${action || ''}</div>`;
-  const warningsHtml = (list) => `<ul class="checks">${list.map((w) => `<li class="${w.level}"><b>${w.level === 'error' ? '수정' : '확인'}</b><span>${w.who ? `<strong>${esc(w.who)}</strong> ` : ''}${esc(w.text)}</span></li>`).join('')}</ul>`;
+  // 같은 일이 여러 명에게 있으면 한 줄로 묶고, 수정할 일을 먼저 보여 준다
+  function groupWarnings(list) {
+    const groups = new Map();
+    list.forEach((w) => { const k = w.level + (w.group || w.text); groups.set(k, (groups.get(k) || []).concat(w)); });
+    return Array.from(groups.values()).map((g) => {
+      const names = Array.from(new Set(g.map((w) => w.who).filter(Boolean)));
+      return { level: g[0].level, text: g.length > 1 ? g[0].group || g[0].text : g[0].text, who: names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0] || '', names };
+    }).sort((a, b) => (a.level !== 'error') - (b.level !== 'error'));
+  }
+  const warningsHtml = (list) => `<ul class="checks">${groupWarnings(list).map((w) => `<li class="${w.level}"><b>${w.level === 'error' ? '수정' : '확인'}</b><span>${w.who ? `<strong${w.names.length > 1 ? ` title="${esc(w.names.join(', '))}"` : ''}>${esc(w.who)}</strong> ` : ''}${esc(w.text)}</span></li>`).join('')}</ul>`;
 
   function notices(month) {
     const r = month.rates;
@@ -166,6 +242,9 @@
     if (store.data.loadError) out.push('<p class="notice error">저장된 자료를 읽지 못했습니다. 지금 입력하면 기존 자료를 덮어씁니다. 설정·백업에서 백업 파일을 먼저 불러오세요.</p>');
     if (month.month.closed) out.push(`<p class="notice">${monthLabel(month.ym)} 급여는 마감했습니다. 고치려면 <a href="${link('payroll')}">급여대장</a>에서 마감을 푸세요.</p>`);
     if (store.data.sample) out.push(`<p class="notice">예시 자료를 보고 있습니다. 실제 자료를 넣기 전에 <a href="${link('settings')}#data">설정·백업</a>에서 모두 지우세요.</p>`);
+    if (month.noPay && ['index', 'payroll', 'profit'].includes(document.body.dataset.page)) {
+      out.push(`<p class="notice error">일한 직원 ${month.noPay}명의 급여가 빠져 있습니다${unready(month) ? '' : '. 실제로 남는 돈은 아래보다 적습니다'}. <a href="${link('contracts')}">급여계약에서 금액 정하기</a></p>`);
+    }
     if (r.fallback) out.push(`<p class="notice error">${month.ym.slice(0, 4)}년 기준값이 없어 ${r.year}년 값으로 계산했습니다. <a href="${link('settings')}">설정</a>에서 확인하세요.</p>`);
     return out.join('');
   }
@@ -182,8 +261,9 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, number, toast, download, csv, empty, warningsHtml, notices, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, bar, toast, download, csv, empty, groupWarnings, unready, warningsHtml, notices, bandOf,
     get ym() { return ym; },
+    goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),
     app: $('#app'),
   };

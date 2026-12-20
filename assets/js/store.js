@@ -7,7 +7,7 @@
   const blank = () => ({
     version: 1,
     org: { name: '', payday: '다음 달 10일', five: true, sundayPremium: true, longevityNet: true, target: 5 },
-    staff: [], clients: [], months: {}, rateOverrides: {}, sample: false,
+    staff: [], clients: [], months: {}, rateOverrides: {}, templates: LTC.defaultTemplates(), claimLog: [], sample: false,
   });
 
   function normalize(raw) {
@@ -89,19 +89,21 @@
       id: id(), unit: 'care', payType: 'hourly', family: 1, children: 0, taxPct: 100,
       ins: { np: true, hi: true, ei: 'full', wc: true }, severance: true, longevity: 'auto', fixed: [], meal: 0, car: 0,
     }, o);
+    const templates = LTC.defaultTemplates().map((t) => Object.assign(t, t.target === 'family' ? { perVisit: t.code === '60' ? 15000 : 21000 } : { hourly: 12900 }));
     const staff = [
       s({ name: '김하나', job: 'caregiver', hourly: 12900, juhyuIncluded: true, bathPay: 30000, join: '2022-03-02', birth: '1970-05', family: 2 }),
       s({ name: '이두리', job: 'caregiver', hourly: 12700, juhyuIncluded: true, bathPay: 30000, join: '2024-09-01', birth: '1974-11' }),
       s({ name: '박세은', job: 'caregiver', hourly: 12800, juhyuIncluded: true, join: '2019-06-01', birth: '1962-02', ins: { np: false, hi: true, ei: 'full', wc: true } }),
       s({ name: '최네온', job: 'caregiver', hourly: 12500, juhyuIncluded: true, join: '2025-11-03', birth: '1978-08' }),
       s({ name: '정다섬', job: 'nurse', unit: 'nurse', hourly: 22000, nursePay: 28000, join: '2025-02-01', birth: '1985-04', ins: { np: false, hi: false, ei: 'full', wc: true } }),
+      s({ name: '송가온', job: 'caregiver', join: '2025-06-02', birth: '1966-09', ins: { np: false, hi: false, ei: 'full', wc: true }, contracts: [LTC.contractFrom(templates[0], '', id())] }),
       s({ name: '한여름', job: 'social', payType: 'monthly', monthly: 1150000, weekly: 20, meal: 100000, join: '2023-01-02', birth: '1991-07' }),
     ];
     const c = (name, grade, copay) => ({ id: id(), name, grade, copay });
     const clients = [
       c('강보리', '1', 'general'), c('나들꽃', '2', 'cut40'), c('도라지', '3', 'general'), c('마루한', '3', 'general'),
       c('바다솔', '4', 'cut60'), c('사과향', '4', 'general'), c('오름별', '5', 'general'), c('자작숲', '3', 'cut40'),
-      c('차오름', '2', 'general'), c('하늘빛', '4', 'general'),
+      c('차오름', '2', 'general'), c('하늘빛', '4', 'general'), c('송나래', '4', 'cut40'),
     ];
     const v = (ci, si, service, code, count, o) => Object.assign({
       id: id(), clientId: clients[ci].id, staffId: staff[si].id, service, code, count, sunday: 0, holiday: 0, night: 0,
@@ -112,7 +114,7 @@
       v(4, 2, 'care', '180', 22), v(5, 2, 'care', '180', 20, { sunday: 1 }),
       v(6, 3, 'care', '120', 22), v(7, 3, 'care', '180', 22), v(9, 3, 'care', '120', 20), v(8, 2, 'care', '180', 24),
       v(0, 0, 'bath', 'home', 4, { staffId2: staff[1].id }), v(8, 0, 'bath', 'in', 4, { staffId2: staff[1].id }),
-      v(0, 4, 'nurse', '30', 4), v(1, 4, 'nurse', '30', 4), v(8, 4, 'nurse', '60', 4), v(4, 4, 'nurse', '30', 4),
+      v(10, 5, 'family', '60', 20), v(0, 4, 'nurse', '30', 4), v(1, 4, 'nurse', '30', 4), v(8, 4, 'nurse', '60', 4), v(4, 4, 'nurse', '30', 4),
     ];
     const months = {};
     const expenses = (extra) => [
@@ -124,10 +126,10 @@
       const list = visits.map((x) => Object.assign({}, x, { id: id(), count: Math.max(1, x.count - (x.service === 'care' ? back * 2 : 0)) }));
       months[k] = Object.assign(LTC.emptyMonth(), {
         visits: list, expenses: expenses(i * 15000),
-        work: { [staff[5].id]: { ot: 4 + i } },
+        work: { [staff[6].id]: { ot: 4 + i } },
       });
     });
-    return { version: 1, org: { name: '예시방문요양센터', payday: '다음 달 10일', five: true, sundayPremium: true, longevityNet: true, target: 5 }, staff, clients, months, rateOverrides: {}, sample: true };
+    return { version: 1, org: { name: '예시방문요양센터', payday: '다음 달 10일', five: true, sundayPremium: true, longevityNet: true, target: 5 }, staff, clients, months, rateOverrides: {}, templates, claimLog: [], sample: true };
   }
 
   LTC.store = {

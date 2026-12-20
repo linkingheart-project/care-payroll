@@ -1,7 +1,7 @@
 /* 수익률: 기관 전체, 유형별, 직원별, 월별 */
 (() => {
   const LTC = window.LTC, { store, SERVICES, fmt, num, sum } = LTC;
-  const { app, esc, won, pct, monthLabel, start, render, number, band, legend, empty, notices, bandOf, link } = LTC.ui;
+  const { app, bar, finder, esc, won, pct, monthLabel, start, render, number, band, legend, empty, notices, bandOf, link } = LTC.ui;
   const neg = (v) => (v < 0 ? 'neg' : '');
   const onlyLabor = (labor, left) => ({ wage: labor, insurance: 0, severance: 0, expenses: 0, profit: left });
 
@@ -31,11 +31,11 @@
     const list = m.pays.filter((p) => p.revenue > 0).map((p) => ({ p, left: p.revenue - p.laborCost })).sort((a, b) => b.left / b.p.revenue - a.left / a.p.revenue);
     const others = m.pays.filter((p) => !(p.revenue > 0) && p.laborCost > 0);
     if (!list.length) return '';
-    return `<h2>방문 직원별</h2>
+    return `<div data-list><div class="head"><h2>방문 직원별</h2>${list.length > 8 ? finder('profit') : ''}</div>
       <p class="hint">직원이 만든 매출에서 그 직원에게 든 총인건비를 뺀 금액입니다. 방문목욕 매출은 두 사람에게 반씩 나눴습니다.</p>
       <div class="scroll"><table><thead><tr><th scope="col">직원</th><th scope="col" class="r">방문시간</th><th scope="col" class="r">매출</th><th scope="col" class="r">총인건비</th><th scope="col" class="r">차액</th><th scope="col" class="r">차액 비율</th><th scope="col" style="width:26%"><span class="sr">비율 그림</span></th></tr></thead>
-        <tbody>${list.map(({ p, left }) => `<tr><th scope="row"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a></th><td class="r">${fmt(sum(Object.values(p.serviceHours)))}</td><td class="r">${won(p.revenue)}</td><td class="r">${won(p.laborCost)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${pct(left / p.revenue)}</td><td>${band({ wage: p.gross, insurance: p.employer.total, severance: p.severance, expenses: 0, profit: left })}</td></tr>`).join('')}</tbody></table></div>
-      ${others.length ? `<p class="hint" style="margin-top:10px">방문 매출이 없는 직원 ${others.length}명의 인건비 ${won(sum(others, (p) => p.laborCost))}은 위 차액에서 감당해야 합니다.</p>` : ''}`;
+        <tbody>${list.map(({ p, left }) => `<tr data-name="${esc(p.staff.name)}"><th scope="row"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a></th><td class="r">${fmt(sum(Object.values(p.serviceHours)))}</td><td class="r">${won(p.revenue)}</td><td class="r">${won(p.laborCost)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${pct(left / p.revenue)}</td><td>${band({ wage: p.gross, insurance: p.employer.total, severance: p.severance, expenses: 0, profit: left })}</td></tr>`).join('')}</tbody></table></div>
+      ${others.length ? `<p class="hint" style="margin-top:10px">방문 매출이 없는 직원 ${others.length}명의 인건비 ${won(sum(others, (p) => p.laborCost))}은 위 차액에서 감당해야 합니다.</p>` : ''}</div>`;
   }
 
   function byMonth(m) {
@@ -53,15 +53,14 @@
   start(() => {
     const m = LTC.ui.month();
     if (!m.hasData) {
-      app.innerHTML = `${notices(m)}<h1>수익률</h1><p class="lead">${monthLabel(m.ym)}</p>${empty('이달 실적이 없어 수익률을 계산할 수 없습니다.', `<a class="btn main" href="${link('services')}">서비스 실적 입력하기</a>`)}`;
+      app.innerHTML = `${bar('수익률')}${notices(m)}${empty('이달 실적이 없어 수익률을 계산할 수 없습니다.', `<a class="btn main" href="${link('services')}">서비스 실적 입력하기</a>`)}`;
       return;
     }
-    const headline = m.revenue.total
+    const headline = LTC.ui.unready(m) ? `매출은 ${won(m.revenue.total)}입니다. 급여계약을 정하면 수익률이 나옵니다.` : m.revenue.total
       ? `수익률 ${pct(m.margin)}. ${won(m.revenue.total)}을 벌어 ${won(Math.abs(m.profit))}이 ${m.profit >= 0 ? '남았습니다' : '모자랐습니다'}.`
       : '매출이 아직 없습니다.';
-    app.innerHTML = `${notices(m)}
-      <p class="over">${monthLabel(m.ym)}</p>
-      <h1 class="headline">${headline}</h1>
+    app.innerHTML = `${bar('수익률')}${notices(m)}
+      <p class="headline">${headline}</p>
       ${band(bandOf(m), { tall: true })}${legend()}
       ${m.revenue.total ? goal(m) : ''}
       ${byService(m)}${byStaff(m)}${byMonth(m)}`;

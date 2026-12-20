@@ -1,7 +1,7 @@
 /* 현황: 매출 1,000원이 어디로 갔는지 한 문장과 띠로 보여 준다 */
 (() => {
   const LTC = window.LTC, { store, fmt, num } = LTC;
-  const { app, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, warningsHtml, notices, bandOf, toast } = LTC.ui;
+  const { app, bar, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, warningsHtml, notices, bandOf, toast } = LTC.ui;
 
   let demoWage = 13000;
 
@@ -15,8 +15,8 @@
 
   function welcome() {
     app.innerHTML = `
-      ${notices(LTC.ui.month())}
-      <h1 class="headline">직원 급여를 계산하고, 매출에서 얼마가 남는지 봅니다.</h1>
+      ${bar('시작하기')}${notices(LTC.ui.month())}
+      <p class="headline">직원 급여를 계산하고, 매출에서 얼마가 남는지 봅니다.</p>
       <div class="try">
         <label class="f" for="demo-wage">주휴 포함 시급을 움직여 보세요
           <input type="range" id="demo-wage" min="11000" max="18000" step="100" value="${demoWage}"></label>
@@ -25,11 +25,11 @@
       ${legend()}
       <h2>이 순서로 쓰면 됩니다</h2>
       <ol class="steps">
-        <li><a href="${link('staff')}">직원</a>과 <a href="${link('clients')}">수급자</a> 등록<p>시급이나 월급, 4대보험 가입 여부, 장기요양등급을 넣습니다.</p></li>
-        <li><a href="${link('services')}">서비스 실적</a>과 <a href="${link('work')}">근무시간</a> 입력<p>방문 횟수를 넣으면 요양보호사 근무시간과 수가 매출이 함께 잡힙니다.</p></li>
+        <li><a href="${link('claims')}">청구내역 올리기</a><p>공단 청구내역상세 엑셀을 올리면 직원, 수급자, 방문 실적이 한 번에 들어갑니다. 파일이 없으면 <a href="${link('staff')}">직원</a>과 <a href="${link('clients')}">수급자</a>를 직접 등록하세요.</p></li>
+        <li><a href="${link('contracts')}">급여계약</a> 정하기<p>가족요양 60분, 일반요양 180분 같은 템플릿에 금액을 넣고 여러 직원에게 한 번에 적용합니다.</p></li>
         <li><a href="${link('payroll')}">급여대장</a>과 <a href="${link('profit')}">수익률</a> 확인<p>명세서를 인쇄하고, 직원별·서비스별로 얼마가 남는지 봅니다.</p></li>
       </ol>
-      <div class="actions"><a class="btn main" href="${link('staff')}">직원 등록하기</a><button type="button" class="btn" id="sample">예시 자료로 둘러보기</button></div>
+      <div class="actions"><a class="btn main" href="${link('claims')}">청구내역 올리기</a><a class="btn" href="${link('staff')}">직원 등록하기</a><button type="button" class="btn" id="sample">예시 자료로 둘러보기</button></div>
       <p class="hint" style="margin-top:16px">입력한 자료는 이 브라우저에만 저장되고 인터넷으로 보내지 않습니다.</p>`;
   }
 
@@ -37,19 +37,20 @@
     const name = Number(m.ym.slice(5)) + '월';
     if (!m.hasData) return `${name}에 입력한 실적이 아직 없습니다.`;
     if (!m.revenue.total) return `${name} 매출이 아직 없습니다. 인건비와 운영비만 잡혀 있습니다.`;
+    if (LTC.ui.unready(m)) return `${name} 매출은 ${won(m.revenue.total)}입니다. 급여계약을 정하면 얼마가 남는지 나옵니다.`;
     if (m.profit >= 0) return `${name}은 매출 1,000원에서 ${fmt(Math.round(m.margin * 1000))}원이 남았습니다.`;
     return `${name}은 1,000원을 벌어 ${fmt(Math.round((1 - m.margin) * 1000))}원을 썼습니다.`;
   }
 
   function summaryTable(m, b) {
     const cls = m.profit < 0 ? 'neg' : '';
-    return `<div class="scroll"><table class="narrow" style="margin-top:18px">
+    return `<div class="scroll"><table>
       <thead><tr><th scope="col">항목</th><th scope="col" class="r">금액</th><th scope="col" class="r">매출 대비</th></tr></thead>
       <tbody>
         <tr><th scope="row">매출<span class="sub">수가 ${won(m.revenue.benefit)}, 지원·가산금 ${won(m.revenue.grants)}${m.revenue.other ? `, 기타 ${won(m.revenue.other)}` : ''}</span></th><td class="r strong">${won(m.revenue.total)}</td><td class="r">${m.revenue.total ? '100%' : '–'}</td></tr>
         ${PARTS.slice(0, 4).map(([k, l]) => `<tr><td><i class="key p-${k}"></i>${l}</td><td class="r">${won(b[k])}</td><td class="r">${m.revenue.total ? pct(b[k] / m.revenue.total) : '–'}</td></tr>`).join('')}
       </tbody>
-      <tfoot><tr><td>${m.profit >= 0 ? '<i class="key p-profit"></i>남는 돈' : '모자라는 돈'}</td><td class="r ${cls}">${won(Math.abs(m.profit))}</td><td class="r ${cls}">${pct(m.margin)}</td></tr></tfoot>
+      <tfoot><tr>${LTC.ui.unready(m) ? '<td>남는 돈</td><td class="r" colspan="2">급여계약을 정하면 나옵니다</td>' : `<td>${m.profit >= 0 ? '<i class="key p-profit"></i>남는 돈' : '모자라는 돈'}</td><td class="r ${cls}">${won(Math.abs(m.profit))}</td><td class="r ${cls}">${pct(m.margin)}</td>`}</tr></tfoot>
     </table></div>`;
   }
 
@@ -62,22 +63,27 @@
       </table></div>`;
   }
 
+  function checks(m) {
+    const list = LTC.ui.groupWarnings(m.warnings);
+    if (!list.length) return m.hasData ? '<section class="panel"><h2>확인할 일</h2><p>고치거나 확인할 일이 없습니다.</p></section>' : '';
+    return `<section class="panel"><h2>확인할 일 ${list.length}건</h2>${warningsHtml(m.warnings)}</section>`;
+  }
+
   function overview() {
     const m = LTC.ui.month();
     const b = bandOf(m);
     const per = (v) => fmt(Math.round(v / m.revenue.total * 1000)) + '원';
     app.innerHTML = `
-      ${notices(m)}
-      <p class="over">${monthLabel(m.ym)}</p>
-      <h1 class="headline">${sentence(m)}</h1>
+      ${bar('현황', `<a class="btn" href="${link('payroll')}">급여대장 보기</a><a class="btn main" href="${link('profit')}">수익률 보기</a>`)}${notices(m)}
+      <p class="headline">${sentence(m)}</p>
       ${m.hasData
-        ? band(b, { tall: true, unit: m.revenue.total ? per : won }) + summaryTable(m, b)
-        : `<div class="actions"><a class="btn main" href="${link('services')}">서비스 실적 입력하기</a><a class="btn" href="${link('work')}">근무시간 입력하기</a></div>`}
-      ${m.warnings.length ? `<h2>확인할 일 ${m.warnings.length}건</h2>${warningsHtml(m.warnings)}` : ''}
+        ? (LTC.ui.unready(m) ? '' : band(b, { tall: true, unit: m.revenue.total ? per : won })) + `<div class="split"><div>${summaryTable(m, b)}</div>${checks(m)}</div>`
+        : `<div class="actions"><a class="btn" href="${link('claims')}">청구내역 올리기</a><a class="btn main" href="${link('services')}">서비스 실적 입력하기</a><a class="btn" href="${link('work')}">근무시간 입력하기</a></div>`}
+      ${m.hasData ? '' : checks(m)}
       ${m.pays.length && m.cost.wage ? `<h2>급여</h2>
-        <p>직원 ${m.pays.length}명에게 지급할 금액은 ${won(m.cost.wage)}, 공제 후 실수령액은 ${won(m.net)}입니다. ${m.month.closed ? '급여를 마감했습니다.' : '아직 마감하지 않았습니다.'}</p>
-        <div class="actions"><a class="btn" href="${link('payroll')}">급여대장 보기</a><a class="btn" href="${link('profit')}">수익률 자세히 보기</a></div>` : ''}
-      ${m.ratios.length ? ratioTable(m) : ''}`;
+        <p>직원 ${m.pays.filter((p) => p.gross).length}명에게 지급할 금액은 ${won(m.cost.wage)}, 공제 후 실수령액은 ${won(m.net)}입니다. ${m.month.closed ? '급여를 마감했습니다.' : '아직 마감하지 않았습니다.'}</p>
+` : ''}
+      ${m.ratios.length && !LTC.ui.unready(m) ? ratioTable(m) : ''}`;
   }
 
   start(() => (store.data.staff.length || store.data.clients.length ? overview() : welcome()));

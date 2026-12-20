@@ -1,7 +1,7 @@
 /* 설정·백업: 기관 정보, 연도별 기준값, 자료 백업 */
 (() => {
   const LTC = window.LTC, { store, num, fmt, YEARS, SERVICES, GRADES } = LTC;
-  const { app, esc, start, render, renderRail, select, number, toast, download } = LTC.ui;
+  const { app, bar, esc, start, render, renderRail, select, number, toast, download } = LTC.ui;
   let year = null;
 
   const get = (obj, path) => path.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), obj);
@@ -41,7 +41,7 @@
         ${line('단기보호 1일', 'short.d')}${line('노인요양시설 1일', 'home.d')}${line('공동생활가정 1일', 'group.d')}
       </tbody></table></div>
       <h3>방문요양 1회 수가(원)</h3>
-      <div class="grid">${SERVICES.care.codes.map((c) => rate('care.' + c.id, c.label)).join('')}</div>
+      <div class="grid">${SERVICES.care.codes.filter((c) => c.id !== '270').map((c) => rate('care.' + c.id, c.label)).join('')}</div>
       <h3>방문목욕, 방문간호 1회 수가(원)</h3>
       <div class="grid">${SERVICES.bath.codes.map((c) => rate('bath.' + c.id, '목욕, ' + c.label)).join('')}${SERVICES.nurse.codes.map((c) => rate('nurse.' + c.id, '간호, ' + c.label)).join('')}</div>
       <h3>가산</h3>
@@ -58,7 +58,7 @@
     const check = (f, label, hint) => `<label class="k"><input type="checkbox" data-org="${f}" data-key="o-${f}"${org[f] !== false ? ' checked' : ''}><span>${label}<span class="hint">${hint}</span></span></label>`;
     const Y = YEARS[year];
     app.innerHTML = `
-      <h1>설정·백업</h1>
+      ${bar('설정·백업')}
       <p class="lead">마감한 달은 여기서 값을 바꿔도 금액이 변하지 않습니다.</p>
 
       <h2>기관</h2>
