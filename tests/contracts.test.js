@@ -249,3 +249,13 @@ test('직접 고친 금액: 고친 줄은 그 금액을 쓰고 세금과 보험�
   assert.equal(q.fixes, 2);
   assert.equal(base.fixes, 0);
 });
+
+test('직접 넣은 기본 항목: 계산된 금액이 없어도 식대와 야간수당을 넣을 수 있다', () => {
+  const s = worker([contract({ hourly: 13000 })]);
+  const v = [visit({ count: 20 })];
+  const at = (fix) => L.computeMonth({ org, staff: [s], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {}, months: { '2026-12': month({ visits: v, work: { [s.id]: fix ? { fix } : {} } }) } }, '2026-12').pays[0];
+  const base = at(), q = at({ pay: { 'meal|식대': 250000, 'night|야간근로수당': 10000 }, ded: {} });
+  assert.equal(q.gross, base.gross + 260000);
+  assert.equal(q.nontax, base.nontax + 200000); // 식대는 20만 원까지만 비과세
+  assert.equal(q.taxable, base.taxable + 60000);
+});

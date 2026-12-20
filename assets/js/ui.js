@@ -278,19 +278,27 @@
     let dlg = $('#fixdlg');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'fixdlg'; dlg.setAttribute('aria-labelledby', 'fix-title'); document.body.appendChild(dlg); }
     const work = store.monthOf(ym).work, e = work[staffId] || {};
-    const pays = p.lines.filter((l) => l.key !== 'allow');
+    // 계산된 줄에 기본 항목을 더해 늘 같은 순서로 보여 준다
+    const got = p.lines.filter((l) => l.key !== 'allow'), idOf = (l) => `${l.key}|${l.label}`;
+    const std = LTC.PAY_ITEMS.map(([key, label, nontax]) => got.find((l) => idOf(l) === `${key}|${label}`) || { key, label, amount: 0, nontax: nontax ? 1 : 0, blank: true });
+    const pays = got.filter((l) => !std.includes(l) && l.key.startsWith('base')).concat(std, got.filter((l) => !std.includes(l) && !l.key.startsWith('base')));
+    const names = (list) => new Set((list || []).map((a) => a.name));
+    const allows = (e.allow || []).concat(LTC.ALLOW_ITEMS.filter(([n]) => !names(e.allow).has(n) && !got.some((l) => l.label === n)).map(([name, nontax]) => ({ name, nontax: !!nontax, amount: 0 })));
+    const deducts = (e.deduct || []).concat(LTC.DEDUCT_ITEMS.filter((n) => !names(e.deduct).has(n)).map((name) => ({ name, amount: 0 })));
+    const copay = p.deductions.find((d) => d.key === 'copay');
     const auto = (x) => (x.auto === undefined ? x.amount : x.auto);
-    const row = (kind, id, x) => `<tr><th scope="row">${esc(x.label)}<span class="sub">자동 계산 ${won(auto(x))}${x.auto !== undefined ? ', 직접 고침' : ''}</span></th><td class="r">${number(x.amount, { 'data-fix': kind, 'data-id': id, 'data-auto': auto(x), zero: true, 'aria-label': `${x.label} 금액` })}</td></tr>`;
+    const row = (kind, id, x) => `<tr><th scope="row">${esc(x.label)}<span class="sub">${kind === 'pay' ? (x.nontax ? '비과세, ' : '과세, ') : ''}자동 계산 ${won(auto(x))}${x.auto !== undefined ? ', 직접 고침' : ''}</span></th><td class="r">${number(x.amount, { 'data-fix': kind, 'data-id': id, 'data-auto': auto(x), zero: true, 'aria-label': `${x.label} 금액` })}</td></tr>`;
     const extra = (kind, a) => `<div class="row" data-extra="${kind}"><input type="text" data-n aria-label="이름" placeholder="${kind === 'allow' ? '예: 명절 상여' : '예: 가불금'}" value="${esc(a.name || '')}">${number(a.amount, { 'data-a': true, 'aria-label': '금액' })}${kind === 'allow' ? `<span style="display:flex;gap:12px"><label><input type="checkbox" data-nontax${a.nontax ? ' checked' : ''}>비과세</label><label><input type="checkbox" data-grant${a.grant ? ' checked' : ''}>공단 지원금</label></span>` : '<span></span>'}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
     const DED = ['np', 'hi', 'ltc', 'ei', 'tax', 'ltax'];
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="fix-title">${esc(p.staff.name)} ${monthLabel(ym)} 급여 고치기</h2>
       <p class="hint">금액을 바꾸면 자동 계산 대신 그 금액으로 지급합니다. 세금과 보험료는 바뀐 급여로 다시 계산합니다. 칸을 비우면 자동 계산으로 돌아갑니다. 이달 급여만 바뀝니다.</p>
       <div class="fixcols"><div><h3>지급 항목</h3>
         ${pays.length ? `<table class="bulk"><tbody>${pays.map((l) => row('pay', `${l.key}|${l.label}`, l)).join('')}</tbody></table>` : '<p class="hint">계산된 지급 항목이 없습니다.</p>'}
-        <h3>이달 수당 추가</h3><div class="mini" data-list="allow">${(e.allow || []).map((a) => extra('allow', a)).join('')}</div><button type="button" class="link" data-add="allow">수당 추가</button></div>
+        <h3>이달 수당</h3><p class="hint">금액을 넣은 줄만 저장합니다. 이름과 비과세 여부는 바꿀 수 있습니다.</p><div class="mini" data-list="allow">${allows.map((a) => extra('allow', a)).join('')}</div><button type="button" class="link" data-add="allow">수당 추가</button></div>
       <div><h3>공제 항목</h3>
-        <table class="bulk"><tbody>${p.deductions.filter((d) => DED.includes(d.key)).map((d) => row('ded', d.key, d)).join('')}</tbody></table>
-        <h3>기타 공제 추가</h3><div class="mini" data-list="deduct">${(e.deduct || []).map((a) => extra('deduct', a)).join('')}</div><button type="button" class="link" data-add="deduct">공제 추가</button></div></div>
+        <table class="bulk"><tbody>${p.deductions.filter((d) => DED.includes(d.key)).map((d) => row('ded', d.key, d)).join('')}
+          <tr><th scope="row">가족요양 본인부담금 공제<span class="sub">급여계약에서 정합니다</span></th><td class="r">${won(copay ? copay.amount : 0)}</td></tr></tbody></table>
+        <h3>기타 공제</h3><div class="mini" data-list="deduct">${deducts.map((a) => extra('deduct', a)).join('')}</div><button type="button" class="link" data-add="deduct">공제 추가</button></div></div>
       <p class="hint">계속 쓰는 금액은 <a href="${link('contracts')}">급여계약</a>에서, 보험 적용은 <a href="${link('staff')}">직원</a>에서, 연장·휴일 시간은 <a href="${link('work')}">근무·수당</a>에서 고치세요.</p></div>
       <div class="foot">${p.fixes ? '<button type="button" class="btn danger" id="fix-reset">자동 계산으로 되돌리기</button>' : ''}<button type="button" class="btn" id="fix-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = $('form', dlg);

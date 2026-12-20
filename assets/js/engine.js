@@ -6,6 +6,15 @@
   const WEEKS = 365 / 7 / 12; // 월평균 4.345주
   const NONTAX_CAP = 200000;  // 식대·차량유지비(자가운전보조금) 각각 월 20만 원까지 비과세
   const NONTAX_NAME = { meal: '식대', car: '차량유지비' };
+  // 급여 고치기 창에 늘 보이는 지급 항목. 계산된 금액이 없어도 직접 넣을 수 있다. [key, 이름, 비과세, 공단 지원금]
+  const PAY_ITEMS = [
+    ['juhyu', '주휴수당'], ['annual-in', '연차수당'], ['tenure', '근속수당'], ['severe', '중증 수급자 가산금', false, true],
+    ['ot', '연장근로수당'], ['night', '야간근로수당'], ['hol', '휴일근로수당'], ['paidhol', '유급휴일수당'],
+    ['meal', '식대', true], ['car', '차량유지비', true], ['eisup', '고용보험료 지원'], ['longevity', '장기근속 장려금', false, true],
+  ];
+  // 이름만 미리 적어 두는 이달 수당과 기타 공제. [이름, 비과세]
+  const ALLOW_ITEMS = [['원거리교통비'], ['간호가산'], ['추가근무수당'], ['비급여수당', true], ['보수교육비'], ['직책보조비', true], ['업무추진비', true], ['기타수당']];
+  const DEDUCT_ITEMS = ['기타공제1', '기타공제2'];
   const OTHER_PAY = '기타수당';
   const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
   // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
@@ -668,6 +677,12 @@
       l.nontax = l.nontax ? Math.min(a, cap) : 0;
       l.auto = l.amount; l.amount = a; l.calc = '직접 넣은 금액';
     });
+    // 계산된 금액이 없는 기본 항목에 직접 넣은 금액
+    PAY_ITEMS.forEach(([key, label, nontax, grant]) => {
+      const v = fixPay[`${key}|${label}`], a = v === undefined ? 0 : fixed(v);
+      if (!a || key === 'eisup' || lines.some((l) => l.key === key && l.label === label)) return;
+      lines.push({ key, label, amount: a, nontax: nontax ? Math.min(a, NONTAX_CAP) : 0, grant: grant ? a : 0, calc: '직접 넣은 금액', auto: 0 });
+    });
 
     // 5) 공제
     let gross = sum(lines, (l) => l.amount);
@@ -1009,6 +1024,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);
