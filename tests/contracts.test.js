@@ -197,3 +197,9 @@ test('1년 이상 일반요양: 근속수당은 시간당 500원, 장기근속 �
   const d = (tenurePay) => L.computeMonth({ org: Object.assign({}, org, { tenurePay }), staff: [who()], clients: [{ id: 'c', name: '수', grade: '3' }], rateOverrides: {}, months: { '2026-12': month({ visits: [visit({ count: 20 })] }) } }, '2026-12').pays[0];
   assert.deepEqual([line(d(700), 'tenure'), line(d(0), 'tenure')], [42000, 0]);
 });
+
+test('장기근속 장려금: 요양보호사가 아닌 대상 직종도 자동, 위생원은 2026년부터, 사무원은 대상이 아니다', () => {
+  const who = (job) => worker([contract({ payType: 'monthly', monthly: 2400000 })], { job, longevity: 'auto', join: '2022-06-01' });
+  const at = (job, ym) => { const p = run(who(job), [], ym).pays[0]; return p.longevity ? p.longevity.amount : 0; };
+  assert.deepEqual(['social', 'nurse', 'cleaner', 'office'].map((j) => at(j, '2026-12')), [140000, 140000, 140000, 0]);
+});

@@ -169,7 +169,7 @@
     { id: 'office', label: '사무원', careWorker: false, longevity: false },
     { id: 'cook', label: '조리원', careWorker: false, longevity: false },
     { id: 'driver', label: '운전원 · 관리인', careWorker: false, longevity: false },
-    { id: 'cleaner', label: '위생원', careWorker: false, longevity: false },
+    { id: 'cleaner', label: '위생원', careWorker: false, longevity: false, longevitySince: '2026-01' }, // 2026년부터 장려금 대상
   ];
 
   function deepMerge(base, over) {

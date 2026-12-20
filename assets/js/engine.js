@@ -628,7 +628,8 @@
     if (tenureRate && months >= 12 && careHours) add('tenure', '근속수당', careHours * tenureRate, { calc: `일반요양 ${fmt(careHours)}시간 × ${fmt(tenureRate)}원` });
     // 장기근속 장려금은 가족요양 시간을 빼고 월 근무시간을 따진다
     const longHours = workedHours - (v3 ? serviceHours.family || 0 : 0);
-    if (staff.longevity !== 'none' && job.longevity && ratio > 0) {
+    const longJob = job.longevity || (v3 && !!job.longevitySince && ym >= job.longevitySince);
+    if (staff.longevity !== 'none' && longJob && ratio > 0) {
       const kind = LTC.SERVICES[staff.unit || 'care'].kind === 'visit' && staff.payType !== 'monthly' ? 'visit' : 'facility';
       const tier = LTC.LONGEVITY[kind].find((t) => months >= t[0]);
       if (tier && longHours >= LTC.LONGEVITY.minHours[kind]) {
