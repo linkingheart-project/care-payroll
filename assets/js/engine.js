@@ -424,13 +424,15 @@
     const without = {}; // 맞는 계약이 없는 방문 종류
     let visitHours = 0, perVisit = [], perVisitHours = 0, severe = 0, mixedBath = 0;
     let eiPay = 0, eiOther = false; // 가족요양·방문목욕으로 번 돈과, 다른 서비스도 했는지
+    // 가족인 요양보호사에게는 중증 가산금이 없다. 가족요양을 하는 수급자에게 간 목욕도 같다
+    const kin = new Set(ctx.rules >= 3 ? visits.filter(({ v }) => v.service === 'family').map(({ v }) => v.clientId) : []);
     visits.forEach(({ v, rev, self }) => {
       const count = num(v.count);
       const h = hoursOfVisit(v);
       const code = codeOf(v.service, v.code);
       const each = count ? h / count : code ? code.hours : 0;
       serviceHours[v.service] = (serviceHours[v.service] || 0) + h;
-      severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
+      if (!kin.has(v.clientId)) severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
       const contract = contractFor(terms, v.service, v.code, v.clientId);
       let part = basic;
       if (v.service === 'family' || v.service === 'bath') {
@@ -634,7 +636,8 @@
       const tier = LTC.LONGEVITY[kind].find((t) => months >= t[0]);
       if (tier && longHours >= LTC.LONGEVITY.minHours[kind]) {
         const amount = tier[1];
-        const pay = org.longevityNet === false ? amount : floor10(amount / (1 + er + (severanceOn ? 1 / 12 : 0)));
+        // 장려금은 기관부담분을 떼지 않고 전액 준다. 계산 방식을 바꾸기 전에 마감한 달만 설정대로 뗀다
+        const pay = v3 || org.longevityNet === false ? amount : floor10(amount / (1 + er + (severanceOn ? 1 / 12 : 0)));
         longevity = { amount, pay, months, kind };
         add('longevity', '장기근속 장려금', pay, {
           grant: amount,

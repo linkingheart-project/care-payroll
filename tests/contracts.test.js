@@ -209,3 +209,15 @@ test('고용보험료 지원: 지원금을 더해 오른 보험료까지 맞춘�
   const p = run(s, [visit({ service: 'family', code: '60', count: 20 })], '2026-11').pays[0];
   assert.deepEqual([p.taxable, line(p, 'eisup'), p.deductions.find((d) => d.key === 'ei').amount, p.gross, p.net], [272450, 2450, 2450, 472450, 470000]);
 });
+
+test('중증 가산금은 가족요양과 그 수급자의 목욕에는 없고, 장기근속 장려금은 전액 준다', () => {
+  const heavy = { grade: '1' };
+  const s = worker([contract({ hourly: 13000 }), contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 }), contract({ id: 'b', target: 'bath', payType: 'visit', perVisit: 30000 })], { longevity: 'auto', join: '2025-06-01' });
+  // 일반요양 180분 20회는 가산금이 있다
+  const care = run(s, [visit({ count: 20 })], '2026-12', heavy).pays[0];
+  assert.equal(line(care, 'severe'), 20 * 6000);
+  assert.equal(line(care, 'longevity'), 50000);
+  // 가족요양과, 같은 수급자에게 간 목욕은 없다
+  const fam = run(s, [visit({ id: '1', service: 'family', code: '60', count: 20 }), visit({ id: '2', service: 'bath', code: 'home', count: 4 })], '2026-12', heavy).pays[0];
+  assert.equal(line(fam, 'severe'), 0);
+});
