@@ -956,8 +956,8 @@
 
     // 유형별 매출과 인건비
     const services = {};
-    const svc = (id) => (services[id] = services[id] || { id, revenue: 0, labor: 0, careLabor: 0, hours: 0, count: 0 });
-    visits.forEach(({ v, rev }) => { const s = svc(v.service); s.revenue += rev.total; s.count += rev.count; });
+    const svc = (id) => (services[id] = services[id] || { id, revenue: 0, added: 0, labor: 0, careLabor: 0, hours: 0, count: 0 });
+    visits.forEach(({ v, rev }) => { const s = svc(v.service); s.revenue += rev.total; s.added += rev.severe + rev.nurse; s.count += rev.count; });
     stays.forEach(({ s: st, rev }) => { const s = svc(st.service); s.revenue += rev.total; s.count += rev.days; });
 
     const byStaff = {};
@@ -1032,6 +1032,11 @@
 
     return {
       ctx, ym, month, rates: r, pays, noPay: pays.filter((p) => p.noPay).length, bills, visits, stays, services, ratios, commonLabor, warnings,
+      revenueParts: {
+        severe: sum(visits, (x) => x.rev.severe), nurseAdd: sum(visits, (x) => x.rev.nurse),
+        longevity: sum(pays, (p) => sum(p.lines.filter((l) => l.key === 'longevity'), (l) => l.grant || 0)),
+        support: sum(pays, (p) => sum(p.lines.filter((l) => l.key !== 'severe' && l.key !== 'longevity'), (l) => l.grant || 0)),
+      },
       revenue: { benefit, grants, other, total: revenue, nhis: sum(bills, (b) => b.nhis), selfPay: sum(bills, (b) => b.selfPay) },
       cost: { wage, employer, severance, labor, expenses, total: labor + expenses },
       net: sum(pays, (p) => p.net), profit, margin: revenue ? profit / revenue : null,

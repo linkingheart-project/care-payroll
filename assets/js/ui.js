@@ -133,7 +133,79 @@
       if (el) { el.focus({ preventScroll: true }); if (el.select && el.tagName === 'INPUT' && el.type === 'text') el.select(); }
     }
   }
-  function draw() { renderPage(); renderStatus(); $$('[data-find]').forEach(applyFind); }
+  function draw() { renderPage(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+
+  /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
+     명세서처럼 순서에 뜻이 있는 표와 창 안의 표는 빼고, 급여대장은 따로 정렬한다 */
+  const sorts = {}, collator = new Intl.Collator('ko', { numeric: true });
+  const SKIP = '.ledger, .paysplit, .bulk, .by, [data-nosort]';
+  const cellValue = (td) => {
+    if (!td) return '';
+    const field = td.querySelector('select, input:not([type=checkbox]):not([type=hidden])');
+    if (field) return (field.tagName === 'SELECT' ? (field.selectedOptions[0] || {}).textContent || '' : field.value).trim();
+    const t = td.textContent.replace(/\s+/g, ' ').trim();
+    return t === '–' || t === '-' ? '' : t;
+  };
+  const numberOf = (t) => { const s = t.replace(/[,\s원%명회건개월일분주시간]/g, ''); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
+  function sortableTables() {
+    return $$('table', app).filter((t) => !t.matches(SKIP) && !t.closest('dialog, .slip, .static') && t.tHead && t.tHead.rows.length === 1
+      && !t.tHead.querySelector('[colspan], [rowspan]') && (t.tBodies.length > 1 || (t.tBodies[0] && t.tBodies[0].rows.length > 1)));
+  }
+  function applySort(table, state) {
+    // 여러 줄이 한 묶음인 표는 묶음째 옮긴다: tbody가 여럿이면 tbody마다, 아니면 칸을 합친 줄은 윗줄에 붙인다
+    const many = table.tBodies.length > 1;
+    const units = [];
+    if (many) Array.from(table.tBodies).forEach((b) => { if (b.rows.length) units.push({ nodes: [b], row: b.rows[0] }); });
+    else Array.from(table.tBodies[0].rows).forEach((r) => {
+      if (units.length && r.cells[0] && r.cells[0].colSpan > 1) units[units.length - 1].nodes.push(r); else units.push({ nodes: [r], row: r });
+    });
+    units.forEach((u) => { u.text = cellValue(u.row.cells[state.col]); u.num = numberOf(u.text); });
+    const numeric = units.every((u) => u.text === '' || u.num !== null);
+    units.sort((a, b) => {
+      if ((a.text === '') !== (b.text === '')) return a.text === '' ? 1 : -1; // 빈칸은 늘 아래
+      return (numeric ? a.num - b.num : collator.compare(a.text, b.text)) * state.dir;
+    });
+    const parent = many ? table : table.tBodies[0], before = many ? table.tFoot : null;
+    units.forEach((u) => u.nodes.forEach((n) => parent.insertBefore(n, before)));
+    Array.from(table.tHead.rows[0].cells).forEach((th, i) => {
+      const b = th.querySelector('button.sort');
+      if (!b) return;
+      const on = i === state.col && state.on;
+      if (on) th.setAttribute('aria-sort', state.dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+      b.lastElementChild.textContent = on ? (state.dir > 0 ? '▲' : '▼') : '';
+    });
+  }
+  function sortTables() {
+    sortableTables().forEach((table, n) => {
+      const heads = Array.from(table.tHead.rows[0].cells);
+      const can = heads.map((th) => !!th.textContent.trim() && !th.querySelector('input, select, button') && !(th.querySelector('.sr') && th.textContent.trim() === th.querySelector('.sr').textContent.trim()));
+      const first = can.indexOf(true);
+      if (first < 0) return;
+      const key = `${n}:${heads.map((th) => th.textContent.trim()).join('|')}`;
+      table.dataset.sortKey = key;
+      heads.forEach((th, i) => {
+        if (!can[i]) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sort'; b.dataset.col = i; b.dataset.key = `sort${n}-${i}`; b.title = `${th.textContent.trim()} 순서로 정렬`;
+        while (th.firstChild) b.appendChild(th.firstChild);
+        const mark = document.createElement('span'); mark.setAttribute('aria-hidden', 'true'); b.appendChild(mark);
+        th.appendChild(b);
+      });
+      // 맨 앞 칸이 글자를 넣는 칸이면 치는 동안 줄이 움직이지 않게 처음에는 그대로 둔다
+      const typing = Array.from(table.tBodies).some((b) => Array.from(b.rows).some((r) => r.cells[first] && r.cells[first].querySelector('input:not([type=checkbox]), select')));
+      const state = sorts[key] = sorts[key] || { col: first, dir: 1, on: !typing && !table.hasAttribute('data-sort-keep') };
+      if (state.col >= heads.length || !can[state.col]) { state.col = first; state.dir = 1; }
+      if (state.on) applySort(table, state);
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest ? e.target.closest('button.sort[data-col]') : null;
+    if (!b) return;
+    const table = b.closest('table'), state = sorts[table.dataset.sortKey], col = Number(b.dataset.col);
+    if (!state) return;
+    if (state.on && state.col === col) state.dir = -state.dir; else { state.col = col; state.dir = 1; state.on = true; }
+    applySort(table, state);
+  });
   function render() { pending = true; setTimeout(flush, 0); }
 
   function start(fn) {

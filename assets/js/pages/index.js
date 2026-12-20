@@ -44,7 +44,7 @@
 
   function summaryTable(m, b) {
     const cls = m.profit < 0 ? 'neg' : '';
-    return `<div class="scroll"><table>
+    return `<div class="scroll"><table data-sort-keep>
       <thead><tr><th scope="col">항목</th><th scope="col" class="r">금액</th><th scope="col" class="r">매출 대비</th></tr></thead>
       <tbody>
         <tr><th scope="row">매출<span class="sub">수가 ${won(m.revenue.benefit)}, 지원·가산금 ${won(m.revenue.grants)}${m.revenue.other ? `, 기타 ${won(m.revenue.other)}` : ''}</span></th><td class="r strong">${won(m.revenue.total)}</td><td class="r">${m.revenue.total ? '100%' : '–'}</td></tr>

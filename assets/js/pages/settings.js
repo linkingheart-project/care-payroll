@@ -35,7 +35,7 @@
     const line = (title, path) => `<tr><th scope="row" class="nw">${title}</th>${GRADES.map((g) => rateCell(`${path}.${g.id}`, `${title} ${g.label}`)).join('')}</tr>`;
     return `
       <h3>월 한도액과 하루 단위 수가(원)</h3>
-      <div class="scroll"><table><thead><tr><th scope="col">구분</th>${grades}</tr></thead><tbody>
+      <div class="scroll"><table data-nosort><thead><tr><th scope="col">구분</th>${grades}</tr></thead><tbody>
         ${line('재가 월 한도액', 'limit')}
         ${SERVICES.day.codes.map((c) => line('주야간 ' + c.label, 'day.' + c.id)).join('')}
         ${line('단기보호 1일', 'short.d')}${line('노인요양시설 1일', 'home.d')}${line('공동생활가정 1일', 'group.d')}

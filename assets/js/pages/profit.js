@@ -16,14 +16,26 @@
         : `<span>목표를 넘었습니다. 비용을 <strong>${won(-cut)}</strong> 더 써도 목표 수익률을 지킵니다.</span>`}</p>`;
   }
 
+  // 매출이 어디서 나왔는지. 수가 말고 공단에서 따로 받는 가산금과 지원금도 매출이다
+  function income(m) {
+    const r = Object.assign({}, m.revenue, m.revenueParts);
+    const rows = [['수가 (급여비용)', r.benefit, '공단 청구액과 본인부담금'], ['중증 수급자 가산금', r.severe, '1·2등급 방문 가산'], ['방문간호 가산금', r.nurseAdd, ''],
+      ['장기근속 장려금', r.longevity, '공단이 주는 장려금'], ['그 밖의 공단 지원금', r.support, '근무·수당에서 공단 지원금으로 넣은 수당'], ['기타 수입', r.other, '운영비 화면에 넣은 수입']]
+      .filter(([, v], i) => i < 2 || v);
+    return `<h2>매출 내역</h2>
+      <div class="scroll"><table class="narrow" data-sort-keep><thead><tr><th scope="col">항목</th><th scope="col" class="r">금액</th><th scope="col" class="r">비율</th></tr></thead>
+        <tbody>${rows.map(([label, v, hint]) => `<tr><th scope="row">${label}${hint ? `<span class="sub">${hint}</span>` : ''}</th><td class="r">${won(v)}</td><td class="r">${r.total ? pct(v / r.total) : '–'}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row">매출 합계</th><td class="r">${won(r.total)}</td><td class="r">${r.total ? pct(1) : '–'}</td></tr></tfoot></table></div>`;
+  }
+
   function byService(m) {
     const list = Object.values(m.services).filter((s) => s.revenue > 0 || s.labor > 0).sort((a, b) => b.revenue - a.revenue);
     return `<h2>서비스 유형별</h2>
-      <p class="hint">직접 인건비는 그 서비스에 쓴 시간만큼 나눈 총인건비(사업주 보험료와 퇴직 적립 포함)입니다. 시설장·사무원 인건비${m.commonLabor ? ` ${won(m.commonLabor)}` : ''}와 운영비는 빼기 전입니다.</p>
-      <div class="scroll"><table><thead><tr><th scope="col">서비스</th><th scope="col" class="r">매출</th><th scope="col" class="r">직접 인건비</th><th scope="col" class="r">차액</th><th scope="col" class="r">차액 비율</th><th scope="col" style="width:30%"><span class="sr">비율 그림</span></th></tr></thead>
+      <p class="hint">직접 인건비는 그 서비스에 쓴 시간만큼 나눈 총인건비(사업주 보험료와 퇴직 적립 포함)입니다. 시설장·사무원 인건비${m.commonLabor ? ` ${won(m.commonLabor)}` : ''}와 운영비는 빼기 전입니다. 매출에는 중증 수급자 가산금 같은 가산금이 들어 있고, 장기근속 장려금은 서비스로 나눌 수 없어 위 매출 내역에만 있습니다.</p>
+      <div class="scroll"><table><thead><tr><th scope="col">서비스</th><th scope="col" class="r">매출</th><th scope="col" class="r">그중 가산금</th><th scope="col" class="r">직접 인건비</th><th scope="col" class="r">차액</th><th scope="col" class="r">차액 비율</th><th scope="col" style="width:30%"><span class="sr">비율 그림</span></th></tr></thead>
         <tbody>${list.map((s) => {
           const left = s.revenue - s.labor;
-          return `<tr><th scope="row">${SERVICES[s.id].label}</th><td class="r">${won(s.revenue)}</td><td class="r">${won(s.labor)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${s.revenue ? pct(left / s.revenue) : '–'}</td><td>${band(onlyLabor(s.labor, left))}</td></tr>`;
+          return `<tr><th scope="row">${SERVICES[s.id].label}</th><td class="r">${won(s.revenue)}</td><td class="r">${won(s.added)}</td><td class="r">${won(s.labor)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${s.revenue ? pct(left / s.revenue) : '–'}</td><td>${band(onlyLabor(s.labor, left))}</td></tr>`;
         }).join('')}</tbody></table></div>`;
   }
 
@@ -63,7 +75,7 @@
       <p class="headline">${headline}</p>
       ${band(bandOf(m), { tall: true })}${legend()}
       ${m.revenue.total ? goal(m) : ''}
-      ${byService(m)}${byStaff(m)}${byMonth(m)}`;
+      ${income(m)}${byService(m)}${byStaff(m)}${byMonth(m)}`;
   });
 
   app.addEventListener('change', (e) => {
