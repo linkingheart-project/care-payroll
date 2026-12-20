@@ -224,7 +224,7 @@
     return a.payType === b.payType && n({ monthly: 'monthly', visit: 'perVisit' }[a.payType] || 'hourly')
       && ['weekly', 'meal', 'car', 'bathPay', 'nursePay'].every(n) && !!a.copayDeduct === !!b.copayDeduct
       && (a.payType === 'monthly' || !!a.juhyuIncluded === !!b.juhyuIncluded) && annualOn(a) === annualOn(b) && extraNameOf(a) === extraNameOf(b)
-      && JSON.stringify(a.fixed || []) === JSON.stringify(b.fixed || []);
+      && JSON.stringify(a.fixed || []) === JSON.stringify(b.fixed || []) && JSON.stringify(a.adds || []) === JSON.stringify(b.adds || []);
   }
 
   const defaultTemplates = () => [
@@ -565,6 +565,15 @@
     };
     parts.forEach((p) => collect(extraNameOf(p.contract), p.split.extra, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액'));
     if (monthSplit) collect(extraNameOf(staff), monthSplit.paid, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액');
+    // 계약에 넣은 추가 수당: 1회마다, 1시간마다, 매월(그달에 그 근무를 했을 때)
+    if (ctx.rules >= 3) {
+      [basic].concat(ownParts).forEach((p) => (p.contract.adds || []).forEach((a) => {
+        const unit = num(a.amount), did = p === basic ? regular > 0 || byMonth : p.hours > 0 || p.count > 0;
+        if (a.per === 'visit') collect(a.name || '수당', p.count * unit, 'fixed', `${fmt(p.count)}회 × ${fmt(unit)}원`);
+        else if (a.per === 'hour') collect(a.name || '수당', p.hours * unit, 'fixed', `${fmt(p.hours)}시간 × ${fmt(unit)}원`);
+        else if (did) collect(a.name || '수당', unit * (p === basic ? ratio : 1), 'fixed', '매월 고정');
+      }));
+    }
     (staff.fixed || []).forEach((f) => collect(f.name || '고정수당', num(f.amount) * ratio, 'fixed', '매월 고정'));
     const allow = (e.allow || []).filter((a) => old || a.grant || !allowanceKind(a.name));
     if (!old) (e.allow || []).filter((a) => !allow.includes(a)).forEach((a) => collect(a.name, num(a.amount)));

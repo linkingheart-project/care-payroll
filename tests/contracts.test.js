@@ -221,3 +221,15 @@ test('중증 가산금은 가족요양과 그 수급자의 목욕에는 없고, 
   const fam = run(s, [visit({ id: '1', service: 'family', code: '60', count: 20 }), visit({ id: '2', service: 'bath', code: 'home', count: 4 })], '2026-12', heavy).pays[0];
   assert.equal(line(fam, 'severe'), 0);
 });
+
+test('추가 수당: 계약에 넣은 수당은 그 계약으로 계산한 방문에만 1회, 1시간, 매월로 붙는다', () => {
+  const s = worker([
+    contract({ hourly: 13000, adds: [{ name: '직책수당', per: 'month', amount: 30000 }] }),
+    contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000, adds: [{ name: '교통비', per: 'visit', amount: 1000 }, { name: '위험수당', per: 'hour', amount: 200 }] }),
+    contract({ id: 'b', target: 'bath', payType: 'visit', perVisit: 30000, adds: [{ name: '목욕수당', per: 'month', amount: 20000 }] }),
+  ]);
+  const p = run(s, [visit({ id: '1', count: 10 }), visit({ id: '2', service: 'family', code: '60', count: 20 })]).pays[0];
+  const by = (label) => (p.lines.find((l) => l.label === label) || { amount: 0 }).amount;
+  assert.deepEqual([by('직책수당'), by('교통비'), by('위험수당'), by('목욕수당')], [30000, 20000, 4000, 0]); // 목욕은 하지 않았다
+  assert.ok(!L.sameTerms(s.contracts[1], Object.assign({}, s.contracts[1], { adds: [] })));
+});

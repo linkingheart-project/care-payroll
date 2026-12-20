@@ -50,7 +50,7 @@
     const lost = {};
     m.pays.forEach((p) => p.without.filter((c) => !templates().some((t) => covers(t, c))).forEach((c) => { const k = contractKey(c); (lost[k] = lost[k] || { c, n: 0 }).n += 1; }));
     const waiting = templates().filter((t) => need(t));
-    const note = (t) => [t.name.includes(contractLabel(t)) ? '' : contractLabel(t), t.name.includes('공제') ? payNote(t).split(',')[0] : payNote(t)].filter(Boolean).join(', ');
+    const note = (t) => [t.name.includes(contractLabel(t)) ? '' : contractLabel(t), t.name.includes('공제') ? payNote(t).split(', ').filter((x) => x !== '본인부담금 급여공제').join(', ') : payNote(t)].filter(Boolean).join(', ');
     return `<div class="scroll"><table>
       <thead><tr><th scope="col" style="min-width:190px">템플릿</th><th scope="col" class="r">금액</th><th scope="col" class="r">쓰는<br>직원</th><th scope="col" class="r">계약이<br>없는 직원</th><th scope="col"><span class="sr">직원 고르기와 고치기</span></th></tr></thead>
       <tbody>${templates().map((t) => `<tr><th scope="row">${esc(t.name)}<span class="sub">${esc(note(t))}</span></th>

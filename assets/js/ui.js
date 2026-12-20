@@ -266,7 +266,8 @@
   function payNote(c) {
     const annual = LTC.annualOn(c), name = LTC.extraNameOf(c);
     const inside = c.payType === 'monthly' ? (annual ? '연차 포함' : '') : c.juhyuIncluded ? (annual ? '주휴·연차 포함' : '주휴 포함') : annual ? '연차 포함, 주휴 별도' : '주휴 별도';
-    return [inside, name !== LTC.OTHER_PAY && `나머지는 ${name}`, c.copayDeduct && '본인부담금 급여공제'].filter(Boolean).join(', ');
+    const adds = (c.adds || []).map((a) => `${a.name || '수당'} ${{ visit: '1회', hour: '1시간', month: '월' }[a.per] || '월'} ${LTC.fmt(a.amount)}원`);
+    return [inside, name !== LTC.OTHER_PAY && `나머지는 ${name}`, c.copayDeduct && '본인부담금 급여공제'].concat(adds).filter(Boolean).join(', ');
   }
 
   function backup() {

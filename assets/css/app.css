@@ -192,6 +192,7 @@ label.k .hint { display: block; }
 .unit { position: relative; display: block; }
 .mini { display: grid; gap: 6px; max-width: 620px; }
 .mini .row { display: grid; grid-template-columns: 1fr 130px auto auto; gap: 8px; align-items: center; }
+.mini.adds .row { grid-template-columns: 1fr 130px 130px auto; }
 .mini .row label { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
 
 /* ---------- 급여계약 ①~⑤, 공제 항목 ---------- */
