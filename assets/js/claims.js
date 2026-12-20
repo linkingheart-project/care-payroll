@@ -59,7 +59,8 @@
   const rank = (status) => (REJECTED.test(status) ? 3 : /지급/.test(status) ? 0 : /청구/.test(status) ? 1 : 2);
 
   /* 표 → { missing, unread, months: [{ ym, visits, ... }] }
-     visits 한 줄: { client: {name, tail}, worker, worker2, service, code, count, sunday, holiday, night, amount, severe, hours, rejected } */
+     visits 한 줄: { client: {name, tail}, worker, worker2, service, code, count, sunday, holiday, night, amount, severe, hours, over, rejected, lost }
+     rejected: 심사불능으로 남은 방문. amount·severe는 0이고 청구했던 금액은 lost에 둔다 */
   function parse({ rows, header, mapping }) {
     const lack = missing(mapping);
     if (lack.length) return { missing: lack, unread: 0, months: [] };
@@ -95,7 +96,7 @@
       list.push(r);
       return true;
     });
-    const out = { ym, rows: all.length, repeated: all.length - rows.length, rejected: 0, over: 0, noWorker: 0, unknown: {} };
+    const out = { ym, rows: all.length, repeated: all.length - rows.length, unknown: {} };
     const miss = (label) => { out.unknown[label] = (out.unknown[label] || 0) + 1; };
     const visits = [], severe = [], baths = {};
 
@@ -103,8 +104,8 @@
       const kind = kindOf(r);
       const rejected = REJECTED.test(r.status);
       if (!kind) { miss(r.label || r.code || '수가명 없음'); return; }
-      if (kind.severe) { if (!rejected) severe.push({ r, kind }); return; }
-      const v = { r, kind, rejected, workers: [r.worker], amount: rejected ? 0 : r.price, severe: 0, hours: kind.long ? Math.floor(duration(r.start, r.end) / 30) / 2 || 4.5 : null };
+      if (kind.severe) { severe.push({ r, kind, rejected }); return; }
+      const v = { r, kind, rejected, workers: [r.worker], amount: rejected ? 0 : r.price, severe: 0, lost: { amount: rejected ? r.price : 0, severe: 0 }, hours: kind.long ? Math.floor(duration(r.start, r.end) / 30) / 2 || 4.5 : null };
       if (kind.service === 'bath') { const k = [r.client, r.no, r.date].join('|'); (baths[k] = baths[k] || []).push(v); } else visits.push(v);
     });
 
@@ -122,10 +123,10 @@
       }
     });
 
-    severe.forEach(({ r, kind }) => {
-      const same = visits.filter((v) => !v.rejected && v.r.client === r.client && v.r.no === r.no && v.r.date === r.date && (v.kind.service === 'bath') === kind.bath);
+    severe.forEach(({ r, kind, rejected }) => {
+      const same = visits.filter((v) => v.rejected === rejected && v.r.client === r.client && v.r.no === r.no && v.r.date === r.date && (v.kind.service === 'bath') === kind.bath);
       const v = same.find((x) => x.workers.includes(r.worker)) || same[0];
-      if (v) v.severe += r.price; else miss(r.label + ', 짝이 되는 방문 없음');
+      if (v && rejected) v.lost.severe += r.price; else if (v) v.severe += r.price; else if (!rejected) miss(r.label + ', 짝이 되는 방문 없음');
     });
 
     const groups = {};
@@ -134,24 +135,44 @@
       const key = [v.r.client, v.r.no, workers.join('+'), v.kind.service, v.kind.code, v.rejected].join('|');
       const g = groups[key] = groups[key] || {
         client: { name: v.r.client, tail: LTC.clientImport.tailOf(v.r.no) }, worker: workers[0] || '', worker2: workers[1] || '', service: v.kind.service, code: v.kind.code,
-        count: 0, sunday: 0, holiday: 0, night: 0, amount: 0, severe: 0, hours: v.hours === null ? null : 0, rejected: v.rejected,
+        count: 0, sunday: 0, holiday: 0, night: 0, amount: 0, severe: 0, hours: v.hours === null ? null : 0, over: 0, rejected: v.rejected, lost: { amount: 0, severe: 0 },
       };
       g.count += 1;
       if (v.kind.extra) g[v.kind.extra] += 1;
       g.amount += v.amount;
       g.severe += v.severe;
+      g.lost.amount += v.lost.amount;
+      g.lost.severe += v.lost.severe;
       if (v.hours !== null) g.hours += v.hours;
-      if (v.rejected) out.rejected += 1;
-      if (v.kind.over) out.over += 1;
-      if (!workers.length) out.noWorker += 1;
+      if (v.kind.over) g.over += 1;
     });
     out.visits = Object.values(groups).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko') || a.worker.localeCompare(b.worker, 'ko') || a.service.localeCompare(b.service));
-    out.count = visits.length;
+    return sumUp(out);
+  }
+
+  // 방문 줄에서 합계와 사람 목록을 낸다
+  function sumUp(out) {
+    const count = (test) => LTC.sum(out.visits.filter(test), (v) => v.count);
+    out.count = count(() => true);
+    out.rejected = count((v) => v.rejected);
+    out.noWorker = count((v) => !v.worker);
+    out.over = LTC.sum(out.visits, (v) => v.over);
     out.total = LTC.sum(out.visits, (v) => v.amount + v.severe);
+    out.lost = LTC.sum(out.visits.filter((v) => v.rejected), (v) => v.lost.amount + v.lost.severe);
     const uniq = (list) => Array.from(new Set(list.filter(Boolean)));
     out.clients = uniq(out.visits.map((v) => v.client.name + '|' + v.client.tail)).map((k) => ({ name: k.split('|')[0], tail: k.split('|')[1] }));
     out.workers = uniq(out.visits.flatMap((v) => [v.worker, v.worker2]));
     return out;
+  }
+
+  /* 심사불능으로 남은 방문을 어떻게 넣을지
+     hours: 근무시간에만, skip: 모두 빼기, sales: 청구했던 금액을 매출에도 */
+  const REJECTED_MODES = ['sales', 'hours', 'skip'];
+  function choose(month, mode) {
+    if (mode !== 'skip' && mode !== 'sales') return month;
+    const visits = mode === 'skip' ? month.visits.filter((v) => !v.rejected)
+      : month.visits.map((v) => (v.rejected ? Object.assign({}, v, v.lost) : v));
+    return sumUp(Object.assign({}, month, { visits }));
   }
 
   const flat = (s) => String(s).replace(/\s/g, '');
@@ -210,6 +231,6 @@
     return v;
   }
 
-  LTC.claims = { FIELDS, REQUIRED, detect, missing, kindOf, parse, plan, apply, release };
+  LTC.claims = { FIELDS, REQUIRED, detect, missing, REJECTED_MODES, kindOf, parse, choose, plan, apply, release };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

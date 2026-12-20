@@ -25,7 +25,7 @@
       <td class="w1">${addable ? number(v.sunday, k('sunday', '그중 일요일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.holiday, k('holiday', '그중 유급휴일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.night, k('night', '그중 22~06시 횟수')) : ''}</td>
-      <td class="r strong">${won(rev.total)}${v.rejected ? '<span class="sub neg">심사불능, 매출 제외</span>' : rev.claimed ? '<span class="sub">공단 청구 금액</span>' : ''}${rev.severe + rev.nurse ? `<span class="sub">가산금 ${won(rev.severe + rev.nurse)} 포함</span>` : ''}</td>
+      <td class="r strong">${won(rev.total)}${v.rejected ? `<span class="sub neg">심사불능, 매출 ${rev.total ? '포함' : '제외'}</span>` : rev.claimed ? '<span class="sub">공단 청구 금액</span>' : ''}${rev.severe + rev.nurse ? `<span class="sub">가산금 ${won(rev.severe + rev.nurse)} 포함</span>` : ''}</td>
       <td class="r"><button type="button" class="link del" data-del="visits">지우기</button></td></tr>`;
   }
 

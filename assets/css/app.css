@@ -212,6 +212,7 @@ dialog .foot .danger, dialog .foot .left { margin-right: auto; }
 .plain { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .plain li { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; font-size: 15px; }
 .lost { list-style: none; margin: 0; padding: 0; } .lost li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.denied { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 270px; margin: 4px 0; } .denied select { width: auto; max-width: 100%; }
 .people { list-style: none; margin: 4px 0 14px; padding: 0 2px; max-height: 248px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #fff; }
 .people li { padding: 2px 10px; border-bottom: 1px solid var(--line); } .people li:last-child { border-bottom: 0; }
 .drop { border: 2px dashed var(--field); border-radius: 8px; padding: 18px 20px; background: var(--row); }

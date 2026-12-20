@@ -175,6 +175,24 @@ test('청구내역: 심사불능 뒤 다시 청구한 방문은 한 번만 세�
   assert.equal(m.pays[0].workedHours, 3);
 });
 
+test('청구내역: 심사불능으로 남은 방문은 모두 넣기, 근무시간만 넣기, 모두 빼기 중에 고른다', () => {
+  // 직원가 2건 중 1건 불능(중증 가산 포함), 직원나는 불능 1건뿐
+  const [raw] = parse([{}, { date: '2026-10-06', status: '심사불능' }, { date: '2026-10-06', status: '심사불능', code: 'B1703001', label: '중증 수급자 가산', price: 6000 },
+    { date: '2026-10-07', status: '심사불능', client: '수둘', no: 'L0000005678', worker: '직원나' }]).months;
+  assert.deepEqual([raw.rejected, raw.lost], [2, 57020 * 2 + 6000]);
+  const result = (mode) => {
+    const data = empty(), m = L.claims.choose(raw, mode);
+    L.claims.apply(data, m, { newId });
+    const c = L.computeMonth(data, '2026-10');
+    assert.equal(c.revenue.total, m.total);
+    return [m.count, c.revenue.total, L.sum(c.pays, (x) => x.workedHours), data.staff.length, data.clients.length];
+  };
+  assert.deepEqual(result('sales'), [3, 57020 * 3 + 6000, 9, 2, 2]);
+  assert.deepEqual(result('hours'), [3, 57020, 9, 2, 2]);
+  assert.deepEqual(result('skip'), [1, 57020, 3, 1, 1], '뺀 방문만 한 직원과 수급자는 새로 등록하지 않는다');
+  assert.deepEqual(result(undefined), result('hours'));
+});
+
 test('청구내역: 같은 날 다른 시간의 방문은 따로 센다', () => {
   assert.equal(parse([{}, { start: '15:00', end: '18:00' }]).months[0].count, 2);
 });

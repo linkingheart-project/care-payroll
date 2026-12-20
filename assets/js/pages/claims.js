@@ -8,6 +8,12 @@
   let keepManual = false;
   let done = null;      // 방금 넣은 결과
   const skip = new Set(); // 넣지 않기로 한 달
+  let modes = {};         // 달마다 고른 심사불능 처리. 고르지 않으면 그 달에 전에 고른 것, 없으면 마지막에 고른 것
+  const MODES = { sales: '모두 넣기 (급여와 매출)', hours: '근무시간만 넣기 (급여만, 매출 제외)', skip: '모두 빼기 (급여와 매출 모두 제외)' };
+  function modeOf(ym) {
+    const last = (store.data.claimLog || []).filter((x) => x.ym === ym && x.mode).pop();
+    return [modes[ym], last && last.mode, store.data.claimRejected].find((k) => MODES[k]) || 'hours';
+  }
 
   const read = (f) => { f.parsed = claims.parse(f); return f; };
 
@@ -33,23 +39,32 @@
   function months() {
     const best = {};
     files.filter((f) => f.parsed).forEach((f) => f.parsed.months.forEach((m) => {
-      const x = { m, file: f.name, plan: claims.plan(store.data, m) };
+      const x = { m, file: f.name };
       if (!best[m.ym] || best[m.ym].m.count < m.count) best[m.ym] = Object.assign(x, { other: best[m.ym] && best[m.ym].file }); else best[m.ym].other = f.name;
     }));
     const list = Object.values(best).sort((a, b) => (a.m.ym < b.m.ym ? -1 : 1));
+    list.forEach((x) => {
+      x.denied = { count: x.m.rejected, amount: x.m.lost, mode: modeOf(x.m.ym) };
+      x.m = claims.choose(x.m, x.denied.mode);
+      x.plan = claims.plan(store.data, x.m);
+    });
     const usual = list.map((x) => x.m.clients.length).concat(Object.values(store.data.months).map((m) => new Set(m.visits.map((v) => v.clientId)).size)).sort((a, b) => b - a)[0] || 0;
     list.forEach((x) => { x.few = usual >= 4 && x.m.clients.length < usual / 3; });
     return list;
   }
 
-  function notesOf({ m, plan, few, other }) {
+  function notesOf({ m, plan, few, other, denied }) {
     const out = [];
     const add = (bad, text) => out.push(`<span class="line${bad ? ' neg' : ' hint'}">${text}</span>`);
     if (plan.closed) add(true, '급여를 마감한 달이라 넣을 수 없습니다. 급여대장에서 마감을 먼저 푸세요.');
     if (few) add(true, `수급자가 ${m.clients.length}명으로 다른 달보다 훨씬 적습니다. 일부만 조회해서 받은 파일인지 확인하세요.`);
     if (plan.before) add(false, `전에 올린 ${fmt(plan.before)}건을 이 파일로 바꿉니다.`);
     if (m.repeated) add(false, `심사불능 뒤 다시 청구한 ${m.repeated}줄은 한 번만 셌습니다.`);
-    if (m.rejected) add(true, `심사불능으로 남은 ${m.rejected}건은 근무시간에만 넣고 매출에서 뺍니다.`);
+    if (denied.count) {
+      out.push(`<label class="line denied"><span class="neg">심사불능으로 남은 ${fmt(denied.count)}건 (${won(denied.amount)})</span>${select(claims.REJECTED_MODES.map((k) => [k, MODES[k]]), denied.mode, { 'data-denied': m.ym, 'data-key': 'denied-' + m.ym, disabled: plan.closed ? '' : null })}</label>`);
+      if (denied.mode === 'skip') add(false, '실제로 일한 방문이면 급여는 줘야 합니다. 잘못 올린 건일 때만 빼세요.');
+      if (denied.mode === 'sales') add(false, '공단에서 받지 못하면 매출이 실제보다 많게 나옵니다.');
+    }
     if (m.over) add(false, `월 한도 초과 ${m.over}건은 공단 청구액만 매출로 잡습니다.`);
     if (m.noWorker) add(true, `직원 이름이 없는 방문이 ${m.noWorker}건 있습니다.`);
     Object.entries(m.unknown).forEach(([label, n]) => add(true, `모르는 수가라 넣지 않음: ${esc(label)} ${n}건`));
@@ -106,7 +121,7 @@
     const log = store.data.claimLog || [];
     if (!log.length) return '';
     return `<h2>올린 기록</h2><div class="scroll"><table><thead><tr><th scope="col">올린 날</th><th scope="col">달</th><th scope="col">파일</th><th scope="col" class="r">방문</th><th scope="col" class="r">수가 합계</th></tr></thead>
-      <tbody>${log.slice().reverse().slice(0, 24).map((x) => `<tr><td class="nw">${esc(x.at)}</td><td class="nw">${monthLabel(x.ym)}</td><td>${esc(x.file)}</td><td class="r">${fmt(x.count)}건</td><td class="r">${won(x.total)}</td></tr>`).join('')}</tbody></table></div>`;
+      <tbody>${log.slice().reverse().slice(0, 24).map((x) => `<tr><td class="nw">${esc(x.at)}</td><td class="nw">${monthLabel(x.ym)}</td><td>${esc(x.file)}${x.denied ? `<span class="sub">심사불능 ${fmt(x.denied)}건 ${MODES[x.mode].split(' (')[0]}</span>` : ''}</td><td class="r">${fmt(x.count)}건</td><td class="r">${won(x.total)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   start(() => {
@@ -130,11 +145,12 @@
       render();
     }
     if (t.dataset.monthUse) { if (t.checked) skip.delete(t.dataset.monthUse); else skip.add(t.dataset.monthUse); render(); }
+    if (t.dataset.denied) { modes[t.dataset.denied] = t.value; render(); }
     if (t.id === 'manual') { keepManual = t.value === 'keep'; render(); }
   });
 
   app.addEventListener('click', (e) => {
-    if (e.target.id === 'clear') { files = []; skip.clear(); render(); }
+    if (e.target.id === 'clear') { files = []; modes = {}; skip.clear(); render(); }
     if (e.target.id !== 'apply') return;
     if (store.data.sample) {
       if (!confirm('지금은 예시 자료입니다. 예시 자료를 모두 지우고 청구내역을 넣을까요?')) return;
@@ -145,14 +161,15 @@
     const at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const total = { staff: 0, clients: 0, short: 0, months: use.map((x) => x.m.ym) };
     const before = JSON.stringify(store.data);
-    use.forEach(({ m, file }) => {
+    use.forEach(({ m, file, denied }) => {
       const added = claims.apply(store.data, m, { newId: store.id, keepManual });
       total.staff += added.staff.length; total.clients += added.clients.length; total.short += added.short.length;
-      store.data.claimLog = (store.data.claimLog || []).concat({ at, ym: m.ym, file, count: m.count, total: m.total }).slice(-60);
+      store.data.claimLog = (store.data.claimLog || []).concat(Object.assign({ at, ym: m.ym, file, count: m.count, total: m.total }, denied.count ? { denied: denied.count, mode: denied.mode } : {})).slice(-60);
+      if (denied.count) store.data.claimRejected = denied.mode;
     });
     // 저장 공간이 모자라면 넣기 전으로 되돌린다
     if (!store.save()) { store.replaceAll(JSON.parse(before)); render(); return; }
-    done = total; files = []; skip.clear();
+    done = total; files = []; modes = {}; skip.clear();
     LTC.ui.goMonth(total.months[total.months.length - 1]);
     window.scrollTo(0, 0);
     toast('실적을 넣었습니다.');
