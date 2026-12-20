@@ -19,7 +19,7 @@
     app.innerHTML = `
       ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${missing(list, ym)}
-      ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p><div class="actions">${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
+      ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p><div class="actions">${LTC.ui.pickEdit('staff', '명')}${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
         <div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('staff', list.map((s) => s.id))}</th><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
         <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
@@ -43,6 +43,77 @@
     if (join && join.slice(0, 7) === ym && join.slice(8, 10) > '01') out.push('입사한 달은 국민연금·건강보험 안 뗌');
     if (!join) out.push('입사일이 없어 근속을 모름');
     return out.join(', ');
+  }
+
+  /* 고른 직원을 한꺼번에 고친다. 바꿀 항목만 체크하고 나머지는 그대로 둔다 */
+  function openBulk() {
+    const ids = LTC.ui.picked('staff'), ym = LTC.ui.ym, dlg = $('#dlg');
+    const people = store.data.staff.filter((s) => ids.includes(s.id));
+    if (!people.length) return;
+    const names = people.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'ko'));
+    const row = (key, label, control, hint) => `<tr><td class="w0"><input type="checkbox" data-use="${key}" aria-label="${label} 바꾸기"></td><th scope="row">${label}${hint ? `<span class="sub">${hint}</span>` : ''}</th><td>${control}</td></tr>`;
+    const pick = (name, options) => select(options, options[0][0], { name, 'data-for-use': name });
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">고른 ${people.length}명 고치기</h2>
+      <p class="hint">${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
+      <p>바꿀 항목만 체크하세요. 체크하지 않은 항목은 직원마다 지금 값 그대로 둡니다.</p>
+      <div class="scroll"><table class="bulk"><thead><tr><th scope="col" class="w0"><span class="sr">바꾸기</span></th><th scope="col">항목</th><th scope="col">바꿀 값</th></tr></thead><tbody>
+        ${row('weekly', '주 소정근로시간', `<input type="text" inputmode="decimal" name="weekly" data-for-use="weekly" placeholder="예: 15" style="max-width:140px">`, '근로계약에 정한 주당 시간. 비우면 실제 근무시간으로 봅니다.')}
+        ${row('ei', '고용보험 실업급여', pick('ei', [['off', '제외 (만 65세 지나 입사)'], ['on', '적용']]))}
+        ${row('np', '국민연금', pick('np', [['auto', '자동 판단 (60시간, 만 60세)'], ['keep', '60시간 미만, 만 60세 이상도 적용'], ['off', '제외']]))}
+        ${row('hi', '건강보험, 장기요양보험', pick('hi', [['auto', '자동 판단 (60시간)'], ['keep', '60시간 미만도 적용'], ['off', '제외']]))}
+        ${row('wc', '산재보험', pick('wc', [['on', '적용'], ['off', '제외']]))}
+        ${row('severance', '퇴직금 적립', pick('severance', [['on', '적립'], ['off', '적립 안 함']]))}
+        ${row('longevity', '장기근속 장려금 자동 계산', pick('longevity', [['auto', '자동 계산'], ['none', '넣지 않음']]))}
+        ${row('job', '직종', pick('job', JOBS.map((j) => [j.id, j.label])))}
+        ${row('unit', '담당 급여 유형', pick('unit', Object.entries(SERVICES).filter(([k]) => k !== 'family').map(([k, v]) => [k, v.label])))}
+        ${row('join', '입사일', '<input type="date" name="join" data-for-use="join" style="max-width:200px">')}
+        ${row('leave', '퇴사일', '<input type="date" name="leave" data-for-use="leave" style="max-width:200px">', '비우고 체크하면 퇴사일을 지웁니다.')}
+      </tbody></table></div>
+      <p class="hint">마감하지 않은 달의 급여는 바뀐 값으로 다시 계산합니다.</p></div>
+      <div class="foot"><button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn main" id="save" disabled>저장</button></div></form>`;
+    const form = $('form', dlg), el = (name) => form.elements.namedItem(name);
+    const uses = () => Array.from(form.querySelectorAll('[data-use]')).filter((b) => b.checked).map((b) => b.dataset.use);
+    const sync = () => { const n = uses().length; $('#save', form).disabled = !n; $('#save', form).textContent = n ? `${people.length}명의 ${n}개 항목 저장` : '저장'; };
+    // 값을 건드리면 그 항목을 바꾸는 것으로 본다
+    form.addEventListener('input', (e) => { const k = e.target.dataset.forUse; if (k) form.querySelector(`[data-use="${k}"]`).checked = true; sync(); });
+    form.addEventListener('change', sync);
+    $('#cancel', form).addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const use = uses(), has = (k) => use.includes(k);
+      if (has('join') && !el('join').value) { el('join').focus(); toast('입사일을 넣어 주세요.'); return; }
+      const weekly = Math.max(0, num(el('weekly').value));
+      if (has('weekly') && weekly > 52) { el('weekly').focus(); toast('주 소정근로시간은 52시간까지 넣을 수 있습니다.'); return; }
+      let skipped = 0;
+      store.data.staff = store.data.staff.map((s) => {
+        if (!ids.includes(s.id)) return s;
+        let next = Object.assign({}, s);
+        const join = has('join') ? el('join').value : s.join, leave = has('leave') ? el('leave').value : s.leave;
+        if (join && leave && leave < join) skipped += 1; // 퇴사일이 입사일보다 빨라지는 직원은 날짜를 그대로 둔다
+        else { next.join = join || ''; next.leave = leave || ''; }
+        ['job', 'unit'].forEach((k) => { if (has(k)) next[k] = el(k).value; });
+        if (has('severance')) next.severance = el('severance').value === 'on';
+        if (has('longevity')) next.longevity = el('longevity').value;
+        if (['ei', 'np', 'hi', 'wc'].some(has)) {
+          const ins = Object.assign({}, LTC.insuranceOf(s), { set: true });
+          if (has('ei')) { const stab = LTC.eiParts(ins.ei).stab; ins.ei = el('ei').value === 'on' ? (stab ? 'full' : 'benefit') : (stab ? 'stab' : 'none'); }
+          if (has('np')) { ins.np = el('np').value !== 'off'; if (el('np').value === 'keep') ins.npKeep = true; else delete ins.npKeep; }
+          if (has('hi')) { ins.hi = el('hi').value !== 'off'; if (el('hi').value === 'keep') ins.hiKeep = true; else delete ins.hiKeep; }
+          if (has('wc')) ins.wc = el('wc').value === 'on';
+          next.ins = ins;
+        }
+        if (has('weekly')) {
+          // 주 소정근로시간은 이달에 쓰는 기본 계약에 넣는다. 기본 계약이 없으면 금액 없이 만든다
+          const base = LTC.termsAt(s, ym).base || { target: 'base', code: '', name: '', payType: 'hourly', hourly: 0, juhyuIncluded: true, annualIncluded: true, from: '' };
+          next = LTC.withContract(next, Object.assign({}, base, { id: base.id || store.id(), weekly }));
+        }
+        return next;
+      });
+      LTC.ui.clearPicks('staff'); store.save(); dlg.close(); render();
+      toast(`${people.length}명을 고쳤습니다.${skipped ? ` 퇴사일이 입사일보다 빨라지는 ${skipped}명은 날짜를 그대로 두었습니다.` : ''}`);
+    });
+    dlg.classList.remove('big');
+    dlg.showModal();
   }
 
   /* 태어난 달과 입사일을 여러 명 한꺼번에 넣는다 */
@@ -254,6 +325,7 @@
     const b = e.target.closest('[data-edit]');
     if (b) open(b.dataset.edit);
     if (e.target.id === 'many') openMany();
+    if (e.target.dataset.pickEdit === 'staff') openBulk();
     if (e.target.dataset.pickDel === 'staff') {
       const ids = LTC.ui.picked('staff');
       const used = ids.some((id) => Object.values(store.data.months).some((m) => !m.closed && (m.work[id] || m.visits.some((v) => v.staffId === id || v.staffId2 === id))));

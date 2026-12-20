@@ -149,6 +149,7 @@ tfoot .neg { color: var(--red); }
 tbody tr.pick { background: #dbe9f6; }
 .by-staff tbody tr, .by-staff tbody tr:nth-child(even) { background: none; } .by-staff tbody:nth-of-type(even) { background: var(--row); }
 tbody[hidden], tr.gone { display: none !important; }
+.bulk td, .bulk th { vertical-align: middle; } .bulk select { min-width: 240px; }
 .by-staff th, .by-staff td { vertical-align: top; } .by-staff tbody td { padding-top: 7px; padding-bottom: 7px; }
 .by-staff tr.in td.what { padding-left: 30px; }
 .pickcol { min-width: 320px; } .pickcol select { min-width: 300px; }

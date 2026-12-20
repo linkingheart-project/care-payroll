@@ -219,10 +219,13 @@
   }
   const pickText = (key, unit) => (picksOf(key).size ? `고른 ${picksOf(key).size}${unit} 삭제` : '고른 것 삭제');
   const pickDel = (key, unit) => `<button type="button" class="btn danger small" data-pick-del="${key}" data-unit="${unit}"${picksOf(key).size ? '' : ' disabled'}>${pickText(key, unit)}</button>`;
+  const editText = (key, unit) => (picksOf(key).size ? `고른 ${picksOf(key).size}${unit} 고치기` : '고른 것 고치기');
+  const pickEdit = (key, unit) => `<button type="button" class="btn small" data-pick-edit="${key}" data-unit="${unit}"${picksOf(key).size ? '' : ' disabled'}>${editText(key, unit)}</button>`;
   function syncPicks(key) {
     const set = picksOf(key), boxes = $$(`[data-pick="${key}"]`);
     $$(`[data-pick-all="${key}"]`).forEach((b) => { b.checked = boxes.length > 0 && boxes.every((x) => x.checked); });
     $$(`[data-pick-del="${key}"]`).forEach((b) => { b.disabled = !set.size; b.textContent = pickText(key, b.dataset.unit); });
+    $$(`[data-pick-edit="${key}"]`).forEach((b) => { b.disabled = !set.size; b.textContent = editText(key, b.dataset.unit); });
   }
   document.addEventListener('change', (e) => {
     const t = e.target;
@@ -347,7 +350,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),
