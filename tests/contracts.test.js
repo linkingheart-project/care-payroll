@@ -343,3 +343,21 @@ test('대표자는 고용보험과 산재보험을 계산하지 않는다', () =
   assert.equal(b.worker.hi, a.worker.hi);
   assert.equal(L.insuranceOf({ ins: { owner: false, ei: 'full' } }).ei, 'full');
 });
+
+require('../assets/js/filing.js');
+for (const [target, code, hours, weekly] of [
+  ['family', '60', 20, '4.6'], ['family', '90', 45, '10.4'],
+  ['care', '180', 60, '13.8'], ['care', '120', 40, '9.2'],
+]) {
+  test('취득 신고 계약 기준 ' + target + code, () => {
+    const s = worker([contract({ target, code, hourly: 13001 })], { join: '2026-12-21' });
+    for (const visits of [[], [visit({ service: target, code: target === 'care' ? '150' : '60', count: 2 })]]) {
+      const data = { org, staff: [s], clients: visits.length ? [{ id: 'c', grade: '3' }] : [],
+        rateOverrides: {}, months: { '2026-12': month({ visits }) } };
+      const row = L.filing.rowOf('join', { staff: s, ym: '2026-12', taxable: 123, insured: { hours: 0 } },
+        [{ kinds: ['ei'], date: s.join }], data);
+      assert.equal(row.weekly, weekly);
+      assert.equal(row.income, (Math.floor(hours * 13001 / 10) * 10).toLocaleString('ko-KR'));
+    }
+  });
+}

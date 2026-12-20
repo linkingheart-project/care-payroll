@@ -33,43 +33,62 @@
 
   /* 근로계약대로 한 달을 일했을 때의 급여와 근무시간. 취득 신고서의 월 소득액과 1주 소정근로시간에 쓴다.
      가족요양 60분은 월 20회(20시간), 90분은 월 30회(45시간), 일반요양은 월 20회(180분 60시간, 120분 40시간)로 본다.
-     그 밖의 서비스는 그달 실적 그대로 둔다. 가족요양·일반요양을 하지 않은 직원은 null */
-  const STANDARD = { family: { 60: 20, 90: 30 }, care: 20 };
-  const standardCount = (service, code) => (service === 'family' ? STANDARD.family[code] || 20 : service === 'care' ? STANDARD.care : 0);
+     서비스별 계약 시간이 없을 때만 방문 기록에서 시간을 추정한다. */
   function contractMonth(data, staff, ym) {
-    const month = data.months[ym];
-    if (!month) return null;
-    const mine = (v) => v.staffId === staff.id && !v.rejected && (v.service === 'family' || v.service === 'care');
-    // 수급자와 서비스마다 그달에 가장 많이 한 시간(분)을 계약으로 본다
-    const groups = {};
-    (month.visits || []).filter(mine).forEach((v) => {
-      const g = groups[`${v.clientId}|${v.service}`] = groups[`${v.clientId}|${v.service}`] || {};
-      g[v.code] = g[v.code] || { v, count: 0 };
-      g[v.code].count += num(v.count);
-    });
-    const keys = Object.keys(groups);
-    let standard = keys.map((k) => {
-      const best = Object.values(groups[k]).sort((a, b) => b.count - a.count)[0].v;
-      const { hours, rejected, ...rest } = best;
-      return Object.assign(rest, { id: `std-${k}`, count: standardCount(best.service, String(best.code)), sunday: 0, holiday: 0, night: 0 });
-    });
-    // 급여계약에 있는데 그달에 일한 기록이 없는 서비스도 계약대로 한 달을 일한 것으로 넣는다
-    const any = data.clients.find((c) => !['1', '2'].includes(String(c.grade))) || data.clients[0];
-    const done = (c) => standard.some((v) => v.service === c.target && String(v.code) === String(c.code) && (!c.clientId || v.clientId === c.clientId));
-    standard = standard.concat(Object.values(LTC.termsAt(staff, ym)).filter((c) => (c.target === 'family' || c.target === 'care') && c.code && !done(c))
-      .map((c, i) => ({ id: `std-c${i}`, staffId: staff.id, clientId: c.clientId || (any && any.id), service: c.target, code: c.code, count: standardCount(c.target, String(c.code)), sunday: 0, holiday: 0, night: 0 }))
-      .filter((v) => v.clientId && data.clients.some((c) => c.id === v.clientId)));
-    if (!standard.length) return null;
+    const month = data.months[ym] || LTC.emptyMonth();
+    const terms = LTC.termsAt(staff, ym);
+    const contracts = Object.values(terms).filter(c =>
+      (c.target === 'family' || c.target === 'care') && num(c.code) > 0);
+    const mine = v => v.staffId === staff.id;
+    const standard = [];
+    const placeholder = { id: 'filing-standard', grade: '3', copay: 'general' };
+    function add(service, code, clientId) {
+      standard.push({
+        id: 'std-' + standard.length, staffId: staff.id, service, code: String(code),
+        clientId: data.clients.some(c => c.id === clientId) ? clientId : placeholder.id,
+        count: service === 'family' && num(code) === 90 ? 30 : 20,
+      });
+    }
+    const groups = new Map();
+    for (const v of month.visits || []) {
+      if (!mine(v) || v.rejected || !['family', 'care'].includes(v.service) || !num(v.code)) continue;
+      const key = JSON.stringify([v.clientId, v.service]);
+      if (!groups.has(key)) groups.set(key, new Map());
+      const counts = groups.get(key);
+      counts.set(v.code, (counts.get(v.code) || 0) + num(v.count));
+    }
+    const used = new Set();
+    for (const [key, counts] of groups) {
+      const [clientId, service] = JSON.parse(key);
+      const options = contracts.filter(c => c.target === service && (!c.clientId || c.clientId === clientId));
+      const specific = options.filter(c => c.clientId);
+      const choices = specific.length ? specific : options;
+      const best = [...counts].sort((a,b) => b[1] - a[1])[0][0];
+      const match = choices.find(c => String(c.code) === String(best)) || choices[0];
+      if (match) used.add(match);
+      add(service, match ? match.code : best, clientId);
+    }
+    for (const c of contracts) {
+      if (!used.has(c) && !standard.some(v => v.service === c.target && v.code === String(c.code) && (!c.clientId || c.clientId === v.clientId))) {
+        add(c.target, c.code, c.clientId);
+      }
+    }
+    if (!standard.length && terms.base?.payType !== 'monthly') return null;
     const work = Object.assign({}, month.work); delete work[staff.id];
     const { snapshot, ...open } = month;
     // 입사한 달도 한 달을 다 일한 것으로 본다
     const whole = staff.join && staff.join.slice(0, 7) === ym ? Object.assign({}, staff, { join: `${ym}-01` }) : staff;
     const copy = Object.assign({}, data, {
+      clients: data.clients.concat(placeholder),
       staff: data.staff.map((s) => (s.id === staff.id ? whole : s)),
       months: Object.assign({}, data.months, { [ym]: Object.assign(open, { closed: null, work, visits: (month.visits || []).filter((v) => !mine(v)).concat(standard) }) }),
     });
     const p = LTC.computeMonth(copy, ym).pays.find((x) => x.staff.id === staff.id);
-    return p ? { taxable: p.taxable, hours: p.insured.hours } : null;
+    if (!p) return null;
+    const hours = standard.length
+      ? standard.reduce((sum, v) => sum + v.count * num(v.code), 0) / 60
+      : p.insured.hours;
+    return { taxable: p.taxable, hours, weekly: (!contracts.length && num(staff.weekly)) || hours / WEEKS };
   }
 
   /* 한 사람의 신고 한 줄. why가 여럿이면(국민연금 가입, 고용보험 가입) 한 줄로 합친다.
@@ -81,15 +100,14 @@
     const code = Object.assign({}, ...filings.map((x) => x.code));
     if (type === 'join') {
       const owner = !!LTC.insuranceOf(s).owner, director = s.job === 'director' || owner, work = has('ei') || has('wc');
-      // 근로계약 기준 금액이 있으면 그것을, 없으면 그달 급여를 한 달 치로 고쳐 쓴다. 10원 미만은 버린다
       const deal = contractMonth(data, s, p.ym);
-      const monthly = deal ? deal.taxable : p.ratio < 1 ? p.taxable / p.ratio : p.taxable;
-      const hours = deal ? deal.hours : p.insured.hours;
+      const monthly = deal ? deal.taxable : 0;
+      const weekly = deal ? deal.weekly : num(s.weekly);
       Object.assign(row, {
         nation: '', visa: '', ceoYes: owner, ceoNo: !director, income: comma(Math.floor(monthly / 10 + 1e-9) * 10),
         npCode: has('np') ? code.np || '01' : '', npWant: false, hiCode: '', hiCut: '', dependent: false,
         contractYes: false, contractNo: false, jobCode: work ? JOB_CODE[s.job] || '' : '',
-        weekly: work ? String(Math.round((num(s.weekly) || hours / WEEKS) * 10) / 10) : '', end: '',
+        weekly: work && weekly ? String(Math.round(weekly * 10) / 10) : '', end: '',
         // 고용보험 없이 산재만 신고하는 월 60시간 미만 근로자
         charge: has('wc') && !has('ei') && p.insured.hours < 60 ? '51' : '', chargeWhy: has('wc') && !has('ei') && p.insured.hours < 60 ? '10' : '',
       });
