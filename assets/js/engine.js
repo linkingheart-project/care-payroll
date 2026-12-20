@@ -22,6 +22,9 @@
 
   const lastDay = (ym) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
   const monthIndex = (ym) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
+  const monthAt = (i) => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
+  // 장기요양기관의 회계연도는 1월 1일부터 12월 31일까지(장기요양기관 재무·회계 규칙 제12조)
+  const fiscalYear = (ym) => ({ from: ym.slice(0, 4) + '-01', to: ym.slice(0, 4) + '-12' });
 
   /* ---------- 소득세 ---------- */
 
@@ -154,10 +157,11 @@
   const TERMS = ['payType', 'hourly', 'monthly', 'juhyuIncluded', 'annualIncluded', 'extraName', 'weekly', 'bathPay', 'nursePay', 'meal', 'car', 'fixed'];
   const TARGETS = { base: '기본 계약', family: '가족요양', care: '일반요양', bath: '방문목욕', nurse: '방문간호' };
 
-  /* 계약: { id, from, target, code, name, ... }
-     from: 적용 시작 달('YYYY-MM'). 빈칸이면 처음부터
-     target: base(모든 근무) 또는 family·care·bath·nurse(그 방문에만). code가 빈칸이면 시간과 상관없이 쓴다 */
-  const contractKey = (c) => (c.target && c.target !== 'base' ? `${c.target}-${c.code || ''}` : 'base');
+  /* 계약: { id, from, to, target, code, clientId, name, ... }
+     from, to: 계약 기간('YYYY-MM'). from이 빈칸이면 처음부터, to가 빈칸이면 끝나는 달이 없다
+     target: base(모든 근무) 또는 family·care·bath·nurse(그 방문에만). code가 빈칸이면 시간과 상관없이 쓴다
+     clientId: 이 수급자에게 간 방문에만 쓴다. 빈칸이면 모든 수급자 */
+  const contractKey = (c) => (c.target && c.target !== 'base' ? `${c.target}-${c.code || ''}${c.clientId ? '@' + c.clientId : ''}` : 'base');
   const contractLabel = (c) => (contractKey(c) === 'base' ? TARGETS.base : `${TARGETS[c.target]}${c.code ? ` ${c.code}분` : ''}`);
 
   // 계약을 따로 넣기 전 자료는 직원 정보의 급여 조건을 처음부터 쓰는 기본 계약으로 본다
@@ -168,15 +172,24 @@
     return [c];
   }
 
-  // 그달에 쓰는 계약: 대상마다 시작 달이 지난 것 중 가장 늦은 것
+  const isEnded = (c, ym) => !!c.to && c.to < ym;
+
+  /* 그달에 쓰는 계약: 대상마다 시작 달이 지난 것 중 가장 늦은 것
+     그 계약의 기간이 끝났으면 기간이 남은 다른 계약을 쓰고, 그것도 없으면 새 계약을 넣을 때까지 끝난 계약을 이어 쓴다 */
   function termsAt(staff, ym) {
     const now = {};
     contractsOf(staff).filter((c) => !c.from || c.from <= ym)
       .sort((a, b) => ((a.from || '') > (b.from || '')) - ((a.from || '') < (b.from || '')))
-      .forEach((c) => { now[contractKey(c)] = c; });
+      .forEach((c) => { const k = contractKey(c); (now[k] = now[k] || []).push(c); });
+    Object.keys(now).forEach((k) => {
+      const last = now[k][now[k].length - 1];
+      now[k] = isEnded(last, ym) ? now[k].filter((c) => !isEnded(c, ym)).pop() || last : last;
+    });
     return now;
   }
-  const contractFor = (now, service, code) => now[`${service}-${code}`] || now[service + '-'] || now.base;
+  // 방문에 맞는 계약: 그 수급자와 정한 계약, 그 서비스의 계약, 기본 계약 차례로 찾는다. 다른 서비스의 계약은 쓰지 않는다
+  const contractFor = (now, service, code, clientId) => (clientId && (now[`${service}-${code}@${clientId}`] || now[`${service}-@${clientId}`]))
+    || now[`${service}-${code}`] || now[service + '-'] || now.base;
 
   // 계약 하나를 넣은 새 직원 정보. 대상과 시작 달이 같은 계약은 새것으로 바꾼다
   function withContract(staff, contract) {
@@ -188,19 +201,39 @@
     return next;
   }
 
+  // 계약 기간 안에서는 이 계약만 쓴다: 같은 대상의 계약 가운데 이 기간에 시작한 것은 빼고, 더 나중까지 쓰기로 한 것은 그다음 달부터로 미룬다
+  function assignContract(staff, contract) {
+    const next = withContract(staff, contract), key = contractKey(contract), from = contract.from || '', to = contract.to || '';
+    next.contracts = next.contracts.map((c) => {
+      const inside = c !== contract && contractKey(c) === key && (c.from || '') >= from && (!to || c.from <= to);
+      if (!inside) return c;
+      return to && c.to && c.to > to ? Object.assign({}, c, { from: monthAt(monthIndex(to) + 1) }) : null;
+    }).filter(Boolean);
+    return next;
+  }
+
   // 템플릿을 복사해 계약을 만든다. 나중에 템플릿을 고쳐도 이미 적용한 계약은 바뀌지 않는다
-  function contractFrom(template, from, id) {
+  function contractFrom(template, from, id, to) {
     const { id: templateId, ...terms } = template;
-    return Object.assign({}, terms, { id, templateId, from: from || '' });
+    return Object.assign({}, terms, { id, templateId, from: from || '', to: to || '' });
+  }
+
+  // 시작 달과 이름이 달라도 급여 조건이 같은 계약인지
+  function sameTerms(a, b) {
+    const n = (k) => num(a[k]) === num(b[k]);
+    return a.payType === b.payType && n({ monthly: 'monthly', visit: 'perVisit' }[a.payType] || 'hourly')
+      && ['weekly', 'meal', 'car', 'bathPay', 'nursePay'].every(n) && !!a.copayDeduct === !!b.copayDeduct
+      && (a.payType === 'monthly' || !!a.juhyuIncluded === !!b.juhyuIncluded) && annualOn(a) === annualOn(b) && extraNameOf(a) === extraNameOf(b)
+      && JSON.stringify(a.fixed || []) === JSON.stringify(b.fixed || []);
   }
 
   const defaultTemplates = () => [
     ['family', '60', true], ['family', '60', false], ['family', '90', true], ['family', '90', false],
-    ['care', '120'], ['care', '180'], ['care', '240'],
+    ['care', '120'], ['care', '180'], ['care', '240'], ['bath', ''],
   ].map(([target, code, copay]) => ({
-    id: `t-${target}-${code}${copay ? '-copay' : ''}`, target, code,
-    name: `${TARGETS[target]} ${code}분${copay === undefined ? '' : copay ? ' (본인부담금 급여공제)' : ' (본인부담금 미공제)'}`,
-    payType: target === 'family' ? 'visit' : 'hourly', hourly: 0, perVisit: 0, juhyuIncluded: true, annualIncluded: true, extraName: OTHER_PAY, copayDeduct: !!copay,
+    id: `t-${target}${code && '-' + code}${copay ? '-copay' : ''}`, target, code,
+    name: `${TARGETS[target]}${code && ` ${code}분`}${copay === undefined ? '' : copay ? ' (본인부담금 급여공제)' : ' (본인부담금 미공제)'}`,
+    payType: target === 'care' ? 'hourly' : 'visit', hourly: 0, perVisit: 0, juhyuIncluded: true, annualIncluded: true, extraName: OTHER_PAY, copayDeduct: !!copay,
   }));
 
   /* ---------- 직원 급여 ---------- */
@@ -389,7 +422,7 @@
     const baseLabel = old ? '기본급' : '기본급(시급)';
     const basic = newPart(Object.assign({}, terms.base, { payType: 'hourly' }), { label: baseLabel });
     const without = {}; // 맞는 계약이 없는 방문 종류
-    let visitHours = 0, perVisit = [], perVisitHours = 0, severe = 0;
+    let visitHours = 0, perVisit = [], perVisitHours = 0, severe = 0, mixedBath = 0;
     visits.forEach(({ v, rev, self }) => {
       const count = num(v.count);
       const h = hoursOfVisit(v);
@@ -397,16 +430,17 @@
       const each = count ? h / count : code ? code.hours : 0;
       serviceHours[v.service] = (serviceHours[v.service] || 0) + h;
       severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
-      const contract = contractFor(terms, v.service, v.code);
+      const contract = contractFor(terms, v.service, v.code, v.clientId);
       let part = basic;
       if (contract && contractKey(contract) !== 'base') {
         const key = contractKey(contract);
-        part = own[key] = own[key] || newPart(contract, { key, label: contractLabel(contract) });
+        part = own[key] = own[key] || newPart(contract, { key, label: contractLabel(contract) + (contract.clientId ? ` (${(ctx.names || {})[contract.clientId] || '지운 수급자'})` : '') });
         part.hours += h;
         part.count += count;
         part.amount += contract.payType === 'visit' ? count * num(contract.perVisit) : h * num(contract.hourly);
         if (contract.copayDeduct && v.service === 'family') copayBy[v.clientId] = (copayBy[v.clientId] || 0) + num(self);
       } else {
+        if (v.service === 'bath' && h && !num(staff.bathPay)) mixedBath += h;
         const unitPay = v.service === 'bath' ? num(staff.bathPay) : v.service === 'nurse' ? num(staff.nursePay) : 0;
         if (unitPay) { perVisit.push({ service: v.service, count, pay: unitPay }); perVisitHours += h; }
         else {
@@ -641,6 +675,14 @@
       const names = Object.values(without).map(contractLabel).concat(officeHours ? '방문 외 근무' : []);
       warn('error', ownParts.length ? `${names.join(', ')}에 맞는 급여계약이 없어 그 시간의 급여가 빠졌습니다.` : '일한 시간이 있는데 급여계약에 금액이 없어 급여가 빠졌습니다.');
     }
+    // 기간이 끝난 계약도 급여가 빠지지 않게 이어 쓰고, 새로 계약하라고 알린다
+    const used = ownParts.map((p) => p.contract).concat(terms.base && (byMonth || basic.hours || perVisit.length) ? terms.base : []);
+    const ended = old || !worked ? [] : used.filter((c) => isEnded(c, ym));
+    if (ended.length) {
+      const last = ended.map((c) => c.to).sort().pop();
+      warn('info', `급여계약 기간이 ${Number(last.slice(0, 4))}년 ${Number(last.slice(5))}월에 끝났습니다. 같은 조건으로 계산했으니 급여계약에서 새 기간을 정하세요.`, '급여계약 기간이 끝났습니다. 같은 조건으로 계산했으니 급여계약에서 새 기간을 정하세요.');
+    }
+    if (!old && !byMonth && hourly && mixedBath && mixedBath < regular) warn('info', '방문목욕 계약이 없어 기본 계약 시급으로 계산했습니다. 목욕 금액이 다르면 급여계약에서 목욕 템플릿을 고르세요.');
     if (deducted > gross && deducted > 0) warn('error', `공제할 금액이 급여보다 ${fmt(deducted - gross)}원 많습니다.`);
     if (num(e.annual) && lines.some((l) => l.key === 'annual-in')) warn('info', '급여계약에 연차수당이 들어 있는데 근무·수당에도 연차를 넣었습니다. 두 번 주는지 확인하세요.');
     if (!old && five && !holidays && holidayHours > 0) {
@@ -660,8 +702,16 @@
     }
     if (weekly > 52) warn('error', `주 ${fmt(weekly)}시간으로 주 52시간을 넘습니다.`);
 
+    // 서비스마다 어떤 계약으로 얼마를 계산했는지
+    const unitOf = (c) => num(c.payType === 'visit' ? c.perVisit : c.hourly);
+    const services = old ? [] : ownParts.map((p) => ({ label: p.label, by: p.contract.payType, count: p.count, hours: p.hours, unit: unitOf(p.contract), amount: round(p.amount) }))
+      .concat(['bath', 'nurse'].map((k) => { const list = perVisit.filter((p) => p.service === k), n = sum(list, (p) => p.count); return { label: LTC.SERVICES[k].label, by: 'visit', count: n, hours: 0, unit: n ? list[0].pay : 0, amount: sum(list, (p) => p.count * p.pay) }; }))
+      .concat(!byMonth && basic.hours ? { label: ownParts.length || perVisit.length ? '그 밖의 근무' : '모든 근무', by: 'hourly', count: 0, hours: basic.hours, unit: hourly, amount: round(basic.amount) } : [])
+      .concat(byMonth ? { label: '월급', by: 'monthly', count: 0, hours: 0, unit: num(staff.monthly), amount: round(num(staff.monthly) * ratio) } : [])
+      .filter((x) => x.amount);
+
     return {
-      staff, terms, ym, ratio, lines, gross, noPay, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
+      staff, terms, ym, ratio, lines, gross, noPay, services, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
       net: gross - deducted, worker: premium.worker, employer: premium.employer, tax, localTax, insured: Object.assign(insured, { prev: ctx.prevHours ? ctx.prevHours[staff.id] : undefined }), filings, moved,
       others: sum(others, (d) => d.amount), severance, laborCost: gross + premium.employer.total + severance,
       hours: regular, workedHours, weekly, ordinary, juhyuHours, serviceHours, officeHours, longevity, grants: sum(lines, (l) => l.grant || 0), warnings,
@@ -743,7 +793,9 @@
     const ctx = contextOf(data, ym);
     const { month, rates: r } = ctx;
     const before = monthIndex(ym) - 1;
-    ctx.prevHours = hoursByStaff(data, `${Math.floor(before / 12)}-${String(before % 12 + 1).padStart(2, '0')}`);
+    ctx.prevHours = hoursByStaff(data, monthAt(before));
+    ctx.names = {};
+    ctx.clients.forEach((c) => { ctx.names[c.id] = c.name; });
     const nowHours = hoursByStaff(data, ym);
     ctx.known = !!nowHours;
     // 일한 직원이 다른 달의 절반도 안 되면 실적을 다 넣지 않은 달로 보고, 60시간이 바뀌었다는 알림을 미룬다
@@ -893,6 +945,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, contractFrom, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

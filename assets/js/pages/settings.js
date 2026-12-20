@@ -119,7 +119,7 @@
     file.text().then((text) => {
       let next;
       try { next = JSON.parse(text); } catch (err) { next = null; }
-      const ok = next && next.version === 1 && Array.isArray(next.staff) && Array.isArray(next.clients) && next.months && typeof next.months === 'object' && !Array.isArray(next.months);
+      const ok = next && [1, 2].includes(next.version) && Array.isArray(next.staff) && Array.isArray(next.clients) && next.months && typeof next.months === 'object' && !Array.isArray(next.months);
       if (!ok) { alert('이 프로그램에서 받은 백업 파일이 아닙니다. 파일을 다시 골라 주세요. 지금 자료는 그대로입니다.'); return; }
       if (!confirm(`직원 ${next.staff.length}명, 수급자 ${next.clients.length}명, ${Object.keys(next.months).length}개월 자료를 불러올까요? 지금 있는 자료는 모두 바뀝니다.`)) return;
       store.replaceAll(next); renderRail(); render(); toast('백업 파일을 불러왔습니다.');
@@ -131,10 +131,7 @@
       if (!confirm(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');
     }
-    if (e.target.id === 'backup') {
-      const { loadError, ...plain } = store.data;
-      download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
-    }
+    if (e.target.id === 'backup') LTC.ui.backup();
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
       if (!confirm('직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;

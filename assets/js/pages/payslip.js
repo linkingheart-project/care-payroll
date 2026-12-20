@@ -14,6 +14,12 @@
 
   const info = (label, value) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
 
+  // 요양과 목욕처럼 계약이 여럿이면 서비스마다 얼마인지 따로 보여 준다
+  const how = (x) => (x.by === 'monthly' ? '월급' : x.by === 'visit' ? `${fmt(x.count)}회 × ${won(x.unit)}` : `${fmt(x.hours)}시간 × ${won(x.unit)}`);
+  const byService = (p) => (p.services.length < 2 ? '' : `<table class="by"><thead><tr><th scope="col">서비스별 기본급</th><th scope="col">계산 방법</th><th scope="col" class="r">금액</th></tr></thead>
+    <tbody>${p.services.map((x) => `<tr><td>${esc(x.label)}</td><td style="color:var(--soft)">${how(x)}</td><td class="r">${fmt(x.amount)}</td></tr>`).join('')}</tbody></table>
+    <p class="hint">서비스마다 맺은 계약 금액입니다. 위 지급 항목에는 시급, 주휴·연차수당, 기타수당으로 나눠 적었습니다.</p>`);
+
   const slip = (p, m) => `<article class="slip">
     <header><h2>${monthLabel(m.ym)} 급여명세서</h2><span>${esc(m.ctx.org.name || '')}</span></header>
     <dl class="who">${info('성명', p.staff.name)}${info('직종', (JOBS.find((j) => j.id === p.staff.job) || JOBS[0]).label)}${info('지급일', payDate(m.ym, m.ctx.org.payday))}${info('근무시간', fmt(Math.round(p.workedHours * 10) / 10) + '시간')}${p.staff.join ? info('입사일', p.staff.join) : ''}</dl>
@@ -27,6 +33,7 @@
     </div>
     <div class="net"><span>실수령액</span><span>${won(p.net)}</span></div>
     <p class="hint" style="margin:12px 0 0">과세 대상 급여 ${won(p.taxable)}${p.nontax ? `, 비과세 ${won(p.nontax)}` : ''}. 통상시급 ${won(p.ordinary)}.</p>
+    ${byService(p)}
   </article>`;
 
   start(() => {

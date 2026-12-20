@@ -1,11 +1,11 @@
 /* 저장소: 모든 자료는 이 브라우저의 localStorage에만 있습니다. 서버로 보내지 않습니다. */
 (function (root) {
-  const LTC = root.LTC;
+  const LTC = root.LTC, { num } = LTC;
   const KEY = 'ltc-pay.v1';
   const MONTH_KEY = 'ltc-pay.month';
 
   const blank = () => ({
-    version: 1,
+    version: 2,
     org: { name: '', payday: '다음 달 10일', five: true, sundayPremium: true, holidayPay: true, longevityNet: true, target: 5, bizNo: '', owner: '', zip: '', address: '', tel: '', fax: '' },
     staff: [], clients: [], months: {}, rateOverrides: {}, templates: LTC.defaultTemplates(), claimLog: [], sample: false,
   });
@@ -13,6 +13,11 @@
   function normalize(raw) {
     const d = Object.assign(blank(), raw);
     d.org = Object.assign(blank().org, raw && raw.org);
+    // 2: 방문목욕 템플릿이 생기기 전 자료에는 금액이 빈 템플릿을 한 번 넣어 준다
+    if (raw && raw.templates && num(raw.version) < 2 && !d.templates.some((t) => t.target === 'bath')) {
+      d.templates = d.templates.concat(LTC.defaultTemplates().filter((t) => t.target === 'bath'));
+    }
+    d.version = 2;
     Object.keys(d.months).forEach((ym) => { d.months[ym] = Object.assign(LTC.emptyMonth(), d.months[ym]); });
     return d;
   }
@@ -89,14 +94,16 @@
       id: id(), unit: 'care', payType: 'hourly', family: 1, children: 0, taxPct: 100,
       ins: { np: true, hi: true, ei: 'full', wc: true, set: true }, severance: true, longevity: 'auto', fixed: [], meal: 0, car: 0,
     }, o);
-    const templates = LTC.defaultTemplates().map((t) => Object.assign(t, t.target === 'family' ? { perVisit: t.code === '60' ? 15000 : 21000 } : { hourly: 12900 }));
+    const templates = LTC.defaultTemplates().map((t) => Object.assign(t, t.target === 'family' ? { perVisit: t.code === '60' ? 15000 : 21000 } : t.target === 'bath' ? { perVisit: 30000 } : { hourly: 12900 }));
+    // 예시는 지난 두 달 실적도 있으므로 그 두 달이 든 회계연도부터 이달이 든 회계연도까지 계약한 것으로 둔다
+    const deal = (code) => LTC.contractFrom(templates.find((t) => t.id === code), LTC.fiscalYear(shiftMonth(ym, -2)).from, id(), LTC.fiscalYear(ym).to);
     const staff = [
-      s({ name: '김하나', job: 'caregiver', hourly: 12900, juhyuIncluded: true, bathPay: 30000, join: '2022-03-02', birth: '1970-05', family: 2 }),
+      s({ name: '김하나', job: 'caregiver', contracts: [deal('t-care-180'), deal('t-bath')], join: '2022-03-02', birth: '1970-05', family: 2 }),
       s({ name: '이두리', job: 'caregiver', hourly: 12700, juhyuIncluded: true, bathPay: 30000, join: '2024-09-01', birth: '1974-11' }),
       s({ name: '박세은', job: 'caregiver', hourly: 12800, juhyuIncluded: true, join: '2019-06-01', birth: '1962-02' }),
       s({ name: '최네온', job: 'caregiver', hourly: 12500, juhyuIncluded: true, join: '2025-11-03', birth: '1978-08' }),
       s({ name: '정다섬', job: 'nurse', unit: 'nurse', hourly: 22000, nursePay: 28000, join: '2025-02-01', birth: '1985-04' }),
-      s({ name: '송가온', job: 'caregiver', join: '2025-06-02', birth: '1966-09', contracts: [LTC.contractFrom(templates[0], '', id())] }),
+      s({ name: '송가온', job: 'caregiver', join: '2025-06-02', birth: '1966-09', contracts: [deal('t-family-60-copay')] }),
       s({ name: '한여름', job: 'social', payType: 'monthly', monthly: 1150000, weekly: 20, meal: 100000, join: '2023-01-02', birth: '1991-07' }),
       s({ name: '윤새봄', job: 'caregiver', hourly: 13200, juhyuIncluded: true, extraName: '차량유지비', join: '2025-03-04', birth: '1982-01' }),
     ];
@@ -131,7 +138,7 @@
         work: { [staff[6].id]: { ot: 4 + i } },
       });
     });
-    return { version: 1, org: { name: '예시방문요양센터', payday: '다음 달 10일', five: true, sundayPremium: true, holidayPay: true, longevityNet: true, target: 5, bizNo: '000-00-00000-0', owner: '예시대표', zip: '00000', address: '예시시 예시구 예시로 1', tel: '000-000-0000', fax: '000-000-0001' }, staff, clients, months, rateOverrides: {}, templates, claimLog: [], sample: true };
+    return { version: 2, org: { name: '예시방문요양센터', payday: '다음 달 10일', five: true, sundayPremium: true, holidayPay: true, longevityNet: true, target: 5, bizNo: '000-00-00000-0', owner: '예시대표', zip: '00000', address: '예시시 예시구 예시로 1', tel: '000-000-0000', fax: '000-000-0001' }, staff, clients, months, rateOverrides: {}, templates, claimLog: [], sample: true };
   }
 
   LTC.store = {

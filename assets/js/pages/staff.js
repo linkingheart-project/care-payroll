@@ -1,7 +1,7 @@
 /* 직원 목록과 등록 창 */
 (() => {
   const LTC = window.LTC, { store, num, JOBS, SERVICES } = LTC;
-  const { app, $, bar, finder, esc, start, render, select, number, payText, payNote, toast, empty, notices, oldInsNotice, link } = LTC.ui;
+  const { app, $, bar, finder, esc, start, render, select, number, payText, payNote, contractName, periodText, toast, empty, notices, oldInsNotice, link } = LTC.ui;
   const { insText } = LTC.form;
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
@@ -11,7 +11,8 @@
     LTC.ui.month().pays.forEach((p) => { if (p.workedHours) at[p.staff.id] = p.insured; });
     const list = store.data.staff.slice().sort((a, b) => (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
     app.innerHTML = `
-      ${bar('직원', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${missing(list, ym)}
       ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p>${list.length > 8 ? finder('staff') : ''}</div>
         <div class="scroll"><table>
         <thead><tr><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
@@ -19,10 +20,81 @@
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
+  // 태어난 달이나 입사일이 없으면 나이와 입사일로 정하는 보험을 맞출 수 없다
+  function missing(list, ym) {
+    const now = list.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym);
+    const b = now.filter((s) => !s.birth).length, j = now.filter((s) => !s.join).length;
+    if (!b && !j) return '';
+    return `<div class="notice"><p>${[b && `태어난 달이 없는 직원 ${b}명`, j && `입사일이 없는 직원 ${j}명`].filter(Boolean).join(', ')}. 넣어야 나이와 입사일에 맞춰 국민연금, 고용보험, 장기근속 장려금을 계산합니다.</p><div class="actions"><button type="button" class="btn small" id="dates2">한꺼번에 넣기</button></div></div>`;
+  }
+
+  // 태어난 달과 입사일로 정해지는 보험
+  function byAge(birth, join, ym) {
+    const age = birth ? LTC.ageAt({ birth }, ym) : null, out = [];
+    if (age === null) out.push('태어난 달이 없어 나이를 모름');
+    else out.push(age >= 60 ? `만 ${age}세: 국민연금 안 뗌` : `만 ${age}세: 국민연금 대상`);
+    if (birth && join && LTC.ageAt({ birth }, join.slice(0, 7)) >= 65) out.push('만 65세 지나 입사: 실업급여 제외');
+    if (join && join.slice(0, 7) === ym && join.slice(8, 10) > '01') out.push('입사한 달은 국민연금·건강보험 안 뗌');
+    if (!join) out.push('입사일이 없어 근속을 모름');
+    return out.join(', ');
+  }
+
+  /* 태어난 달과 입사일을 여러 명 한꺼번에 넣는다 */
+  function openDates() {
+    const ym = LTC.ui.ym, dlg = $('#dlg');
+    const list = store.data.staff.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym).sort((a, b) => (!!a.birth + !!a.join) - (!!b.birth + !!b.join) || a.name.localeCompare(b.name, 'ko'));
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body" data-list><h2 id="dlg-title">생년월·입사일 넣기</h2>
+      <p class="hint">태어난 달과 입사일에 따라 국민연금(만 60세), 고용보험(만 65세 이후 입사), 입사한 달의 보험료, 장기근속 장려금이 정해집니다. 엑셀 명단이 있으면 ‘여러 명 추가’에서 이름, 생년월일, 입사일 열을 붙여 넣고 ‘이미 등록된 직원도 고치기’를 켜도 됩니다. 주민등록번호는 저장하지 않고 태어난 달만 씁니다.</p>
+      <div class="head"><label class="k"><input type="checkbox" id="blank-only"><span>빈 직원만 보기</span></label>${finder('dates')}</div>
+      <div class="scroll tall" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">태어난 달</th><th scope="col">입사일</th><th scope="col">${Number(ym.slice(5))}월 기준</th></tr></thead>
+      <tbody>${list.map((s) => `<tr data-name="${esc(s.name)}" data-row="${s.id}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}</span></th>
+        <td class="w4"><input type="month" data-b aria-label="${esc(s.name)} 태어난 달" value="${esc(s.birth || '')}" max="${Number(ym.slice(0, 4)) - 14}-12"></td>
+        <td class="w4"><input type="date" data-j aria-label="${esc(s.name)} 입사일" value="${esc(s.join || '')}"></td>
+        <td class="hint" data-info>${byAge(s.birth, s.join, ym)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="foot"><button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = $('form', dlg);
+    $('.find', form).value = '';
+    const rows = Array.from(form.querySelectorAll('[data-row]'));
+    const val = (tr) => ({ birth: tr.querySelector('[data-b]').value, join: tr.querySelector('[data-j]').value });
+    form.addEventListener('input', (e) => {
+      const tr = e.target.closest('[data-row]');
+      if (tr) { const v = val(tr); tr.querySelector('[data-info]').textContent = byAge(v.birth, v.join, ym); }
+    });
+    form.addEventListener('change', (e) => {
+      if (e.target.id !== 'blank-only') return;
+      rows.forEach((tr) => { const v = val(tr); tr.classList.toggle('gone', e.target.checked && !!v.birth && !!v.join); });
+    });
+    $('#cancel', form).addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const next = {};
+      rows.forEach((tr) => { next[tr.dataset.row] = val(tr); });
+      let n = 0, ei = 0;
+      store.data.staff = store.data.staff.map((s) => {
+        const v = next[s.id];
+        if (!v || ((s.birth || '') === v.birth && (s.join || '') === v.join)) return s;
+        if (v.join && s.leave && s.leave < v.join) return s; // 퇴사일보다 늦은 입사일은 넣지 않는다
+        n += 1;
+        const out = Object.assign({}, s, v);
+        // 만 65세가 지나 입사한 직원은 실업급여 보험료 대상이 아니다
+        const ins = LTC.insuranceOf(s), parts = LTC.eiParts(ins.ei);
+        if (v.birth && v.join && parts.benefit && LTC.ageAt({ birth: v.birth }, v.join.slice(0, 7)) >= 65) {
+          out.ins = Object.assign({}, ins, { ei: parts.stab ? 'stab' : 'none', set: true });
+          ei += 1;
+        }
+        return out;
+      });
+      store.save(); dlg.close(); render();
+      toast(n ? `${n}명을 고쳤습니다.${ei ? ` 만 65세가 지나 입사한 ${ei}명은 실업급여를 제외했습니다.` : ''}` : '바뀐 내용이 없습니다.');
+    });
+    dlg.classList.add('big');
+    dlg.showModal();
+  }
+
   function row(s, ym, at) {
     const now = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly));
-    return `<tr data-name="${esc(s.name)}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
-      <td>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : LTC.contractLabel(c) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</td>
+    return `<tr data-name="${esc(s.name)}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}${LTC.ageAt(s, ym) === null ? '' : `, 만 ${LTC.ageAt(s, ym)}세`}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
+      <td>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : esc(contractName(c)) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</td>
       <td class="nw">${esc(s.join || '–')}${s.leave ? `<span class="sub">${esc(s.leave)} 퇴사</span>` : ''}</td>
       <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td class="nw">${insText(s, at)}</td>
       <td class="r"><button type="button" class="link" data-edit="${s.id}">고치기<span class="sr"> ${esc(s.name)}</span></button></td></tr>`;
@@ -33,7 +105,8 @@
   function open(id) {
     const person = store.data.staff.find((x) => x.id === id) || { job: 'caregiver', unit: 'care', family: 1, taxPct: 100, longevity: 'auto', contracts: [] };
     // 이달에 쓰는 기본 계약을 함께 보여 준다
-    const base = LTC.termsAt(person, LTC.ui.ym).base || { target: 'base', code: '', from: '', name: '', payType: 'hourly', juhyuIncluded: true, annualIncluded: true };
+    const found = LTC.termsAt(person, LTC.ui.ym).base, ended = found && LTC.isEnded(found, LTC.ui.ym);
+    const base = found && !ended ? found : Object.assign({ target: 'base', code: '', name: '', payType: 'hourly', juhyuIncluded: true, annualIncluded: true }, found, { id: '' }, LTC.fiscalYear(LTC.ui.ym));
     const own = Object.values(LTC.termsAt(person, LTC.ui.ym)).filter((c) => LTC.contractKey(c) !== 'base');
     const s = Object.assign({}, person);
     LTC.TERMS.forEach((k) => { s[k] = base[k]; });
@@ -52,7 +125,8 @@
           <label class="f">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"><span class="hint">국민연금과 고용보험 나이 확인용</span></label>
         </div>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
-        ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${LTC.contractLabel(c)} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.</p>` : ''}
+        ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${esc(contractName(c))} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}${ended ? `${periodText(found)} 계약이 끝났습니다. 저장하면 아래 기간으로 새 계약이 됩니다.` : `여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.`}</p>` : ''}
+        <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(base)}</div>
         <div id="terms"></div>
         <div class="grid" data-for="hourly">${n('bathPay', '방문목욕 1회 수당(원)', '비우면 1시간 시급으로 계산')}${n('nursePay', '방문간호 1회 수당(원)', '비우면 시간당 시급으로 계산')}</div>
         <h3>매월 고정 수당</h3>
@@ -79,7 +153,7 @@
     const form = $('form', dlg);
     const el = (name) => form.elements.namedItem(name);
     const current = { c: Object.assign({}, base) };
-    LTC.form.wire(form, current, true);
+    LTC.form.wire(form, current, { baseOnly: true });
     const sync = () => dlg.querySelectorAll('[data-for]').forEach((x) => { x.hidden = x.dataset.for !== el('payType').value; });
     sync();
     form.addEventListener('change', sync);
@@ -94,6 +168,8 @@
       const name = el('name').value.trim();
       if (!name) { el('name').focus(); toast('이름을 넣어 주세요.'); return; }
       if (el('leave').value && el('join').value && el('leave').value < el('join').value) { el('leave').focus(); toast('퇴사일이 입사일보다 빠릅니다.'); return; }
+      const period = LTC.form.readPeriod(form);
+      if (!period) return;
       let next = Object.assign({}, person, { id: person.id || store.id(), name });
       ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom'].forEach((k) => { next[k] = el(k).value; });
       ['children', 'npBase', 'hiBase'].forEach((k) => { next[k] = Math.max(0, num(el(k).value)); });
@@ -102,7 +178,7 @@
       next.ins = LTC.form.readInsurance(form);
       next.severance = el('severance').checked;
       next.longevity = el('longevity').checked ? 'auto' : 'none';
-      const terms = Object.assign(LTC.form.read(form, current.c), { id: base.id || store.id() });
+      const terms = Object.assign(LTC.form.read(form, current.c), period, { id: base.id || store.id() });
       ['bathPay', 'nursePay'].forEach((k) => { terms[k] = Math.max(0, num(el(k).value)); });
       terms.fixed = Array.from(form.querySelectorAll('[data-fixed]'))
         .map((x) => ({ name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
@@ -134,18 +210,19 @@
       example: '이름\t직종\t시급\t입사일\t생년월일\n김하나\t요양보호사\t12,900\t2024-03-02\t1970-05-11',
       blankName: '직원 명단 양식.csv',
       defaults: (d) => {
-        const v = Object.assign({ from: '', template: '' }, rules.DEFAULTS, d);
+        const v = Object.assign({ template: '' }, LTC.fiscalYear(ym), rules.DEFAULTS, d);
         return `<div class="grid">
           <label class="f">직종${select(JOBS.map((j) => [j.id, j.label]), v.job, { name: 'd-job' })}</label>
           <label class="f">담당 급여 유형${select(units, v.unit, { name: 'd-unit' })}</label>
           <label class="f">시급에 주휴·연차수당${select([['1', '들어 있음'], ['', '따로 줌']], v.juhyuIncluded ? '1' : '', { name: 'd-juhyu' })}</label>
           <label class="f">급여계약 템플릿${select([['', '적용 안 함']].concat(templates.map((t) => [t.id, `${t.name}, ${payText(t)}`])), v.template, { name: 'd-template' })}</label>
-          <label class="f">템플릿 적용 시작 달<input type="month" name="d-from" value="${esc(v.from)}"><span class="hint">비우면 처음부터 씁니다</span></label></div>`;
+          <label class="f">계약 시작<input type="month" name="d-from" value="${esc(v.from)}"><span class="hint">비우면 처음부터</span></label>
+          <label class="f">계약 끝<input type="month" name="d-to" value="${esc(v.to)}"><span class="hint">비우면 끝나는 달 없음</span></label></div>`;
       },
       read: (form) => {
-        if (!form) return Object.assign({ from: '', template: '' }, rules.DEFAULTS);
+        if (!form) return Object.assign({ template: '' }, LTC.fiscalYear(ym), rules.DEFAULTS);
         const v = (k) => form.elements.namedItem('d-' + k).value;
-        return Object.assign({}, rules.DEFAULTS, { job: v('job'), unit: v('unit'), juhyuIncluded: !!v('juhyu'), template: v('template'), from: v('from') });
+        return Object.assign({}, rules.DEFAULTS, { job: v('job'), unit: v('unit'), juhyuIncluded: !!v('juhyu'), template: v('template'), from: v('from'), to: v('to') });
       },
       build: (info) => rules.build(Object.assign({ existing: store.data.staff, ym, rates: LTC.ratesFor(ym, store.data.rateOverrides), templates }, info)),
       columns: [
@@ -159,8 +236,8 @@
         ['4대보험', (x) => insText(x.staff)],
       ],
       commit: (add, fix, d) => {
-        fix.forEach((x) => { store.data.staff = store.data.staff.map((s) => (s.id === x.old ? rules.merge(s, x, store.id, ym, d.from) : s)); });
-        store.data.staff = store.data.staff.concat(add.map((x) => rules.create(x, store.id, d.from)));
+        fix.forEach((x) => { store.data.staff = store.data.staff.map((s) => (s.id === x.old ? rules.merge(s, x, store.id, ym, d.from, d.to) : s)); });
+        store.data.staff = store.data.staff.concat(add.map((x) => rules.create(x, store.id, d.from, d.to)));
         store.save(); render();
         return [add.length && `직원 ${add.length}명을 추가했습니다.`, fix.length && `${fix.length}명을 고쳤습니다.`].filter(Boolean).join(' ');
       },
@@ -171,5 +248,6 @@
     const b = e.target.closest('[data-edit]');
     if (b) open(b.dataset.edit);
     if (e.target.id === 'many') openMany();
+    if (e.target.id === 'dates' || e.target.id === 'dates2') openDates();
   });
 })();

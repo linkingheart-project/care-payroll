@@ -42,10 +42,10 @@ test('계약: 같은 방문, 같은 시작 달의 계약은 새것으로 바꾼�
   assert.deepEqual(two.contracts.map((c) => [c.id, c.perVisit, c.templateId]), [['y', 16000, t.id]]);
 });
 
-test('템플릿: 가족요양 60·90분(급여공제·미공제), 일반요양 120·180·240분', () => {
+test('템플릿: 가족요양 60·90분(급여공제·미공제), 일반요양 120·180·240분, 방문목욕', () => {
   assert.deepEqual(L.defaultTemplates().map((t) => [t.target, t.code, t.copayDeduct]), [
     ['family', '60', true], ['family', '60', false], ['family', '90', true], ['family', '90', false],
-    ['care', '120', false], ['care', '180', false], ['care', '240', false],
+    ['care', '120', false], ['care', '180', false], ['care', '240', false], ['bath', '', false],
   ]);
 });
 
@@ -113,4 +113,53 @@ test('급여 마감한 달은 계약을 바꿔도 그대로다', () => {
   Object.assign(data.months['2026-12'], { closed: '2026-12-31', snapshot: JSON.parse(JSON.stringify({ staff: data.staff, clients: data.clients, org, rates: L.ratesFor('2026-12', {}) })) });
   data.staff = [L.withContract(s, contract({ id: 'n', hourly: 20000 }))];
   assert.equal(L.computeMonth(data, '2026-12').pays[0].gross, 360000);
+});
+
+/* ---------- 서비스별·수급자별 계약과 계약 기간 ---------- */
+
+test('요양 계약은 요양에만, 목욕 계약은 목욕에만 쓴다', () => {
+  const s = worker([contract({ id: 'c', target: 'care', hourly: 13000 }), contract({ id: 'b', target: 'bath', payType: 'visit', perVisit: 30000 })]);
+  const p = run(s, [visit({ id: '1', count: 10 }), visit({ id: '2', service: 'bath', code: 'home', count: 4 })]).pays[0];
+  assert.equal(p.gross, 30 * 13000 + 4 * 30000 + line(p, 'severe'));
+  assert.deepEqual(p.services.map((x) => [x.label, x.amount]), [['일반요양', 390000], ['방문목욕', 120000]]);
+  // 목욕 계약만 있으면 요양 급여는 빠졌다고 알린다
+  const only = run(worker([contract({ id: 'b', target: 'bath', payType: 'visit', perVisit: 30000 })]), [visit({ id: '1', count: 10 }), visit({ id: '2', service: 'bath', code: 'home', count: 4 })]).pays[0];
+  assert.equal(only.gross, 120000 + line(only, 'severe'));
+  assert.deepEqual(only.without, [{ target: 'care', code: '180' }]);
+});
+
+test('수급자마다 다른 계약: 그 수급자에게 간 방문만 그 계약으로 계산한다', () => {
+  const s = worker([contract({ id: 'all', target: 'care', hourly: 12000 }), contract({ id: 'x', target: 'care', code: '180', clientId: 'x', hourly: 14000 })]);
+  const d = { org, staff: [s], rateOverrides: {}, clients: [{ id: 'c', name: '수', grade: '3' }, { id: 'x', name: '다른', grade: '3' }],
+    months: { '2026-12': month({ visits: [visit({ id: '1', count: 10 }), visit({ id: '2', clientId: 'x', count: 10 })] }) } };
+  const p = L.computeMonth(d, '2026-12').pays[0];
+  assert.equal(p.gross, 30 * 12000 + 30 * 14000);
+  assert.deepEqual(p.services.map((x) => [x.label, x.hours, x.unit]), [['일반요양', 30, 12000], ['일반요양 180분 (다른)', 30, 14000]]);
+  const now = L.termsAt(s, '2026-12');
+  assert.equal(L.contractFor(now, 'care', '180', 'x').id, 'x');
+  assert.equal(L.contractFor(now, 'care', '180', 'c').id, 'all');
+  assert.equal(L.contractFor(now, 'bath', 'home', 'x'), undefined);
+});
+
+test('계약 기간: 회계연도는 1월부터 12월, 끝난 계약은 새 계약 전까지 이어 쓰고 알린다', () => {
+  assert.deepEqual(L.fiscalYear('2026-07'), { from: '2026-01', to: '2026-12' });
+  const s = worker([contract({ hourly: 12000, from: '2026-01', to: '2026-12' })]);
+  const p = run(s, [visit({ count: 10 })], '2027-01').pays[0];
+  assert.equal(line(p, 'base') + line(p, 'extra') + line(p, 'juhyu') + line(p, 'annual-in'), 360000);
+  assert.ok(p.warnings.some((w) => w.text.includes('급여계약 기간이 2026년 12월에 끝났습니다')));
+  assert.ok(!run(s, [visit({ count: 10 })], '2026-12').pays[0].warnings.some((w) => w.text.includes('끝났습니다')));
+  // 기간이 끝난 새 계약보다 기간이 남은 옛 계약을 쓴다
+  const two = worker([contract({ id: 'old', hourly: 11000 }), contract({ id: 'new', hourly: 13000, from: '2026-06', to: '2026-08' })]);
+  assert.equal(L.termsAt(two, '2026-07').base.id, 'new');
+  assert.equal(L.termsAt(two, '2026-09').base.id, 'old');
+});
+
+test('계약 적용: 기간 안에서는 새 계약만 쓰고, 그 전과 그 뒤의 계약은 남긴다', () => {
+  const s = worker([contract({ id: 'a', hourly: 11000 }), contract({ id: 'b', hourly: 12000, from: '2026-06' }), contract({ id: 'c', hourly: 12500, from: '2027-03' }), contract({ id: 'f', target: 'family', code: '60', from: '2026-06', payType: 'visit', perVisit: 1 })]);
+  const next = L.assignContract(s, contract({ id: 'n', hourly: 13000, from: '2026-01', to: '2026-12' }));
+  assert.deepEqual(next.contracts.map((c) => c.id).sort(), ['a', 'c', 'f', 'n']);
+  assert.deepEqual(['2025-12', '2026-01', '2026-06', '2026-12', '2027-03'].map((ym) => L.termsAt(next, ym).base.id), ['a', 'n', 'n', 'n', 'c']);
+  // 더 나중까지 쓰기로 한 계약은 새 기간 다음 달부터로 미룬다
+  const long = L.assignContract(worker([contract({ id: 'b', hourly: 12000, from: '2026-06', to: '2027-05' })]), contract({ id: 'n', hourly: 13000, from: '2026-01', to: '2026-12' }));
+  assert.deepEqual(long.contracts.map((c) => [c.id, c.from, c.to]), [['b', '2027-01', '2027-05'], ['n', '2026-01', '2026-12']]);
 });

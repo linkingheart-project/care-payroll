@@ -196,12 +196,25 @@
     const [label, amount] = c.payType === 'monthly' ? ['월', c.monthly] : c.payType === 'visit' ? ['1회', c.perVisit] : ['시급', c.hourly];
     return num(amount) ? `${label} ${won(num(amount))}` : '금액 없음';
   }
+  // 계약 이름. 수급자를 정한 계약이면 수급자 이름을 붙인다
+  function contractName(c) {
+    const who = c.clientId && store.data.clients.find((x) => x.id === c.clientId);
+    return LTC.contractLabel(c) + (c.clientId ? ` (${who ? who.name : '지운 수급자'})` : '');
+  }
+  function periodText(c) {
+    if (c.from && c.to) return `${monthLabel(c.from)}~${c.from.slice(0, 4) === c.to.slice(0, 4) ? `${Number(c.to.slice(5))}월` : monthLabel(c.to)}`;
+    return c.from ? monthLabel(c.from) + '부터' : c.to ? monthLabel(c.to) + '까지' : '처음부터';
+  }
   function payNote(c) {
     const annual = LTC.annualOn(c), name = LTC.extraNameOf(c);
     const inside = c.payType === 'monthly' ? (annual ? '연차 포함' : '') : c.juhyuIncluded ? (annual ? '주휴·연차 포함' : '주휴 포함') : annual ? '연차 포함, 주휴 별도' : '주휴 별도';
     return [inside, name !== LTC.OTHER_PAY && `나머지는 ${name}`, c.copayDeduct && '본인부담금 급여공제'].filter(Boolean).join(', ');
   }
 
+  function backup() {
+    const { loadError, ...plain } = store.data;
+    download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
+  }
   function toast(text) {
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -279,7 +292,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, bar, toast, download, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

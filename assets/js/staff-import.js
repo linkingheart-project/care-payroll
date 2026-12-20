@@ -268,20 +268,20 @@
   const PAY = ['hourly', 'monthly', 'pay', 'payType'];
   const TERM_FIELDS = ['juhyuIncluded', 'weekly', 'bathPay', 'nursePay', 'meal', 'car'];
 
-  const addTemplates = (staff, templates, newId, from) => templates
-    .reduce((s, t) => LTC.withContract(s, LTC.contractFrom(t, from, newId())), staff);
+  const addTemplates = (staff, templates, newId, from, to) => templates
+    .reduce((s, t) => LTC.assignContract(s, LTC.contractFrom(t, from, newId(), to)), staff);
 
-  // 새 직원: 표의 급여 조건은 처음부터 쓰는 기본 계약이 되고, 템플릿은 방문별 계약이 된다
-  function create(item, newId, from) {
+  // 새 직원: 표의 급여 조건은 기본 계약이 되고, 템플릿은 서비스별 계약이 된다. from, to: 계약 기간
+  function create(item, newId, from, to) {
     const person = Object.assign({}, item.staff, { id: newId() });
-    const base = { id: newId(), target: 'base', code: '', from: '', name: '' };
+    const base = { id: newId(), target: 'base', code: '', from: from || '', to: to || '', name: '' };
     LTC.TERMS.forEach((k) => { base[k] = person[k]; delete person[k]; });
     person.contracts = [base];
-    return addTemplates(person, item.templates, newId, from);
+    return addTemplates(person, item.templates, newId, from, to);
   }
 
   // 이미 있는 직원: 표에 적힌 항목만 바꾼다
-  function merge(old, item, newId, ym, from) {
+  function merge(old, item, newId, ym, from, to) {
     const { staff: s, given } = item;
     let next = Object.assign({}, old);
     ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
@@ -291,10 +291,12 @@
     if (PAY.some((k) => given.has(k)) && (s.hourly || s.monthly)) ['payType', 'hourly', 'monthly'].forEach((k) => { terms[k] = s[k]; });
     TERM_FIELDS.forEach((k) => { if (given.has(k)) terms[k] = s[k]; });
     if (Object.keys(terms).length) {
-      const now = LTC.termsAt(old, ym).base || { id: newId(), target: 'base', code: '', from: '', name: '', payType: 'hourly', juhyuIncluded: s.juhyuIncluded };
-      next = LTC.withContract(next, Object.assign({}, now, terms));
+      const now = LTC.termsAt(old, ym).base;
+      // 쓰던 기본 계약이 없거나 기간이 끝났으면 새 기간으로 만든다
+      const fresh = !now || LTC.isEnded(now, ym) ? { id: newId(), from: from || '', to: to || '' } : {};
+      next = LTC.withContract(next, Object.assign({ target: 'base', code: '', name: '', payType: 'hourly', juhyuIncluded: s.juhyuIncluded }, now, fresh, terms));
     }
-    return addTemplates(next, item.templates, newId, from);
+    return addTemplates(next, item.templates, newId, from, to);
   }
 
   LTC.staffImport = { FIELDS, TEMPLATE, DEFAULTS, detect, build, create, merge, parseTemplates, parseDate, parseMoney, parseYes, parseJob, parseUnit, parsePayType, isResidentNumber, maskSample };

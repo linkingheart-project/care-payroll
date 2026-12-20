@@ -20,8 +20,8 @@
 
   const line = (mark, key, name, box) => `<tr><td class="w0">${box || ''}</td><th scope="row">${mark} ${name}<span class="sub" data-how="${key}"></span></th><td class="r" data-sum="${key}"></td></tr>`;
 
-  // baseOnly: 직원 화면처럼 기본 계약만 고칠 때
-  function fields(c, baseOnly) {
+  // baseOnly: 직원 화면처럼 기본 계약만 고칠 때. clients: 수급자를 정할 수 있을 때 [[id, 이름]]
+  function fields(c, { baseOnly, clients } = {}) {
     const base = contractKey(c) === 'base';
     const n = (name, label, hint) => `<label class="f">${label}${number(c[name], { name })}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
     const tick = (name, on, label) => `<input type="checkbox" name="${name}"${on ? ' checked' : ''} aria-label="기본급에 ${label} 포함">`;
@@ -29,6 +29,7 @@
     return `<div class="grid">
       ${baseOnly ? '' : `<label class="f">어떤 근무에 쓰나요${select([['base', '모든 근무 (기본 계약)'], ['family', '가족요양'], ['care', '일반요양 (방문요양)'], ['bath', '방문목욕'], ['nurse', '방문간호']], c.target, { name: 'target' })}</label>`}
       ${!baseOnly && codesOf(c.target).length > 1 ? `<label class="f">1회 제공시간${select(codesOf(c.target), c.code, { name: 'code' })}</label>` : ''}
+      ${clients && !base ? `<label class="f">수급자${select([['', '모든 수급자']].concat(clients), c.clientId, { name: 'client' })}<span class="hint">이 수급자에게 간 방문에만 씁니다.</span></label>` : ''}
       <label class="f">금액 방식${select(typesOf(c.target), c.payType, { name: 'payType' })}</label>
       ${base ? n('weekly', '주 소정근로시간', '비우면 시급제는 실제 근무시간, 월급제는 40시간') : ''}
     </div>
@@ -52,6 +53,8 @@
     const types = typesOf(next.target).map(([id]) => id);
     next.payType = types.includes(el('payType').value) ? el('payType').value : types[0];
     if (el('target')) next.code = el('code') && codesOf(next.target).some(([id]) => id === el('code').value) ? el('code').value : '';
+    if (next.target === 'base') next.clientId = '';
+    else if (el('client')) next.clientId = el('client').value;
     const amount = Math.max(0, num(el('amount').value));
     next.hourly = next.payType === 'hourly' ? amount : 0;
     next.perVisit = next.payType === 'visit' ? amount : 0;
@@ -113,10 +116,21 @@
     say('');
   }
 
+  /* 계약 기간: 처음에는 회계연도(1월~12월)로 채운다 */
+  const periodFields = (c) => `<label class="f">계약 시작<input type="month" name="from" value="${esc(c.from || '')}"><span class="hint">비우면 처음부터</span></label>
+    <label class="f">계약 끝<input type="month" name="to" value="${esc(c.to || '')}"><span class="hint">비우면 끝나는 달 없음</span></label>`;
+  function readPeriod(form) {
+    const from = form.elements.namedItem('from').value, to = form.elements.namedItem('to').value;
+    if (!from || !to || from <= to) return { from, to };
+    form.elements.namedItem('to').focus();
+    LTC.ui.toast('계약이 끝나는 달이 시작하는 달보다 빠릅니다.');
+    return null;
+  }
+
   // 대상이나 금액 방식을 바꾸면 칸을 다시 그린다
-  function wire(form, current, baseOnly) {
+  function wire(form, current, o) {
     const box = $('#terms', form);
-    const draw = () => { box.innerHTML = fields(current.c, baseOnly); refresh(form, current.c); };
+    const draw = () => { box.innerHTML = fields(current.c, o); refresh(form, current.c); };
     const again = () => {
       current.c = read(form, current.c);
       if (form.elements.namedItem('from')) current.c.from = form.elements.namedItem('from').value;
@@ -178,5 +192,5 @@
     return [(at ? at.np : i.np) && '국민', (at ? at.hi : i.hi) && `건강·요양${num(i.hiCut) ? ` ${num(i.hiCut)}% 감경` : ''}`, ei.benefit ? '고용' : ei.stab && '고용(기관만)', i.wc && '산재', i.duru && '두루누리'].filter(Boolean).join(', ') || '없음';
   }
 
-  LTC.form = { amountOf, hasPay, blank, read, wire, insuranceFields, readInsurance, insText, insuredText };
+  LTC.form = { amountOf, hasPay, blank, read, wire, periodFields, readPeriod, insuranceFields, readInsurance, insText, insuredText };
 })();
