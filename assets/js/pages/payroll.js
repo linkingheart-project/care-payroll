@@ -75,7 +75,7 @@
     const checks = m.warnings.filter((x) => x.staffId);
     app.innerHTML = `
       ${bar('급여대장', m.pays.length ? `
-        <button type="button" class="btn" id="csv">엑셀용 파일 받기</button><button type="button" class="btn" id="print">인쇄</button>
+        <button type="button" class="btn" id="csv">엑셀용 파일 받기</button><button type="button" class="btn" id="bank">이체 파일 받기</button><button type="button" class="btn" id="print">인쇄</button>
         <a class="btn" href="${link('payslip')}">명세서 모두 보기</a>
         ${m.month.closed ? '<button type="button" class="btn" id="open">마감 풀기</button>' : '<button type="button" class="btn main" id="close">급여 마감</button>'}` : '')}${notices(m)}
       <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p><div class="tools">${kinds.length > 1 ? select([['', '모든 서비스']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', 'data-key': 'svc', 'aria-label': '서비스 종류로 골라 보기' }) : ''}${all.length > 8 ? finder('payroll') : ''}</div></div>
@@ -109,6 +109,21 @@
       out.forEach((p) => rows.push([p.staff.name, job(p.staff), serviceText(p), hours(p.workedHours, 100)].concat(COLS.map((c) => c[1](p)))));
       rows.push(['합계', '', '', hours(sum(out, (p) => p.workedHours), 100)].concat(COLS.map((c) => sum(out, c[1]))));
       csv(`급여대장_${m.ym}.csv`, rows);
+    }
+    if (e.target.id === 'bank') {
+      // 은행 대량이체 양식. 실수령액이 있는 직원을 50명씩 한 파일로 만든다
+      const paid = sorted(m.pays.filter((p) => p.net > 0).filter((p) => !svc || servicesOf(p).includes(svc)));
+      const ready = paid.filter((p) => p.staff.bank && p.staff.account), missing = paid.length - ready.length;
+      if (!ready.length) { toast(paid.length ? '은행과 계좌번호가 등록된 직원이 없습니다. 직원 화면에서 넣어 주세요.' : '이달에 지급할 급여가 없습니다.'); return; }
+      const yymm = m.ym.slice(2, 4) + m.ym.slice(5, 7), org = m.ctx.org.name || '';
+      const files = Math.ceil(ready.length / 50);
+      for (let i = 0; i < files; i += 1) {
+        const rows = [['은행코드/은행명', '입금계좌번호', '이체금액', '입금통장표시내용', '출금통장표시내용', '이체메모']]
+          .concat(ready.slice(i * 50, i * 50 + 50).map((p) => [p.staff.bank, p.staff.account, p.net, org, yymm + p.staff.name.replace(/\s/g, ''), '']));
+        const bytes = LTC.xls(rows, [4551, 4266, 3015, 5034, 4380, 3015]);
+        setTimeout(() => LTC.ui.download(`급여이체_${yymm}${files > 1 ? `_${i + 1}` : ''}.xls`, bytes, 'application/vnd.ms-excel'), i * 400);
+      }
+      toast(`${ready.length}명, 파일 ${files}개를 받았습니다.${missing ? ` 은행이나 계좌번호가 없는 ${missing}명은 빠졌습니다.` : ''}`);
     }
     if (e.target.id === 'close') {
       const bad = m.warnings.filter((x) => x.level === 'error').length;

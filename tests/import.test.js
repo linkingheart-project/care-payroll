@@ -238,3 +238,21 @@ test('청구내역: 모르는 수가는 넣지 않고 이름과 건수를 알린
   assert.equal(m.count, 1);
   assert.deepEqual(m.unknown, { '처음 보는 수가': 1 });
 });
+
+test('은행과 계좌: 이름이나 코드로 은행을 찾고 계좌번호는 숫자만 남긴다', () => {
+  assert.deepEqual(['국민', 'KB국민은행', '004', '4', '신한은행', '농협', '카카오뱅크', '모름은행', ''].map(L.bankCode), ['004', '004', '004', '004', '088', '011', '090', null, null]);
+  assert.deepEqual(['123-45-678901', '0012345678', '12ab', ''].map(L.accountOf), ['12345678901', '0012345678', null, null]);
+  assert.ok(L.staffImport.TEMPLATE.includes('은행') && L.staffImport.TEMPLATE.includes('입금계좌'));
+});
+
+test('직원 여러 명 추가: 은행명과 입금계좌 열을 읽고, 이미 있는 직원에게도 넣는다', () => {
+  const rows = [['이름', '은행명', '입금계좌번호'], ['가나다', '신한', '110-123-456789'], ['라마바', '없는은행', '12']];
+  const d = L.staffImport.detect(rows);
+  assert.deepEqual(d.mapping, ['name', 'bank', 'account']);
+  const old = { id: 'o', name: '가나다', contracts: [] };
+  const items = L.staffImport.build({ rows, header: d.header, mapping: d.mapping, defaults: {}, existing: [old], ym: '2026-12', rates: L.ratesFor('2026-12', {}), templates: [] });
+  assert.deepEqual([items[0].staff.bank, items[0].staff.account], ['088', '110123456789']);
+  assert.equal(items[1].problems.length, 2);
+  const merged = L.staffImport.merge(old, items[0], newId, '2026-12');
+  assert.deepEqual([merged.bank, merged.account], ['088', '110123456789']);
+});

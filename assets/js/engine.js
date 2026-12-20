@@ -6,6 +6,28 @@
   const WEEKS = 365 / 7 / 12; // 월평균 4.345주
   const NONTAX_CAP = 200000;  // 식대·차량유지비(자가운전보조금) 각각 월 20만 원까지 비과세
   const NONTAX_NAME = { meal: '식대', car: '차량유지비' };
+  // 은행 코드(금융결제원)와 이름. 엑셀에 적힌 이름이나 코드에서 찾을 때 쓰는 말도 함께 둔다
+  const BANKS = [
+    ['004', 'KB국민은행', /국민|^kb/i], ['088', '신한은행', /신한/], ['020', '우리은행', /우리/], ['081', '하나은행', /하나|외환/],
+    ['011', 'NH농협은행', /농협은행|^농협$|^nh/i], ['012', '지역 농·축협', /지역농|단위농|축협|농축협/], ['003', 'IBK기업은행', /기업|^ibk/i], ['002', 'KDB산업은행', /산업|^kdb/i],
+    ['007', '수협은행', /수협/], ['023', 'SC제일은행', /제일|^sc/i], ['027', '한국씨티은행', /씨티|시티|citi/i], ['031', 'iM뱅크(대구은행)', /대구|^im/i],
+    ['032', '부산은행', /부산/], ['034', '광주은행', /광주/], ['035', '제주은행', /제주/], ['037', '전북은행', /전북/], ['039', '경남은행', /경남/],
+    ['045', '새마을금고', /새마을|mg/i], ['048', '신협', /신협|신용협동/], ['071', '우체국', /우체국/], ['050', '저축은행', /저축/], ['064', '산림조합', /산림/],
+    ['090', '카카오뱅크', /카카오/], ['089', '케이뱅크', /케이뱅크|k뱅크|kbank/i], ['092', '토스뱅크', /토스/],
+  ];
+  // '국민', 'KB국민은행', '004', '4' → '004'. 모르는 은행이면 null
+  function bankCode(text) {
+    const t = String(text === undefined || text === null ? '' : text).replace(/[\s()]/g, '');
+    if (!t) return null;
+    if (/^\d{1,3}$/.test(t)) { const c = t.padStart(3, '0'); return BANKS.some((b) => b[0] === c) ? c : null; }
+    const lead = /^(\d{3})\D/.exec(t);
+    if (lead && BANKS.some((b) => b[0] === lead[1])) return lead[1];
+    const hit = BANKS.find((b) => b[2].test(t));
+    return hit ? hit[0] : null;
+  }
+  const bankName = (code) => (BANKS.find((b) => b[0] === code) || ['', ''])[1];
+  const accountOf = (text) => { const d = String(text === undefined || text === null ? '' : text).replace(/[\s-]/g, ''); return /^\d{6,20}$/.test(d) ? d : null; };
+
   // 급여 고치기 창에 늘 보이는 지급 항목. 계산된 금액이 없어도 직접 넣을 수 있다. [key, 이름, 비과세, 공단 지원금]
   const PAY_ITEMS = [
     ['juhyu', '주휴수당'], ['annual-in', '연차수당'], ['tenure', '근속수당'], ['severe', '중증 수급자 가산금', false, true],
@@ -1027,6 +1049,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

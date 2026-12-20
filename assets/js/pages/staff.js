@@ -201,6 +201,11 @@
           ${field('leave', '퇴사일', 'date')}
           <label class="f">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"><span class="hint">국민연금과 고용보험 나이 확인용</span></label>
         </div>
+        <h3>급여 받는 계좌</h3>
+        <div class="grid">
+          <label class="f">은행${select([['', '고르기']].concat(LTC.BANKS.map((b) => [b[0], `${b[1]} (${b[0]})`])), s.bank || '', { name: 'bank' })}</label>
+          <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
+        </div>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
         ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${esc(contractName(c))} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}${ended ? `${periodText(found)} 계약이 끝났습니다. 저장하면 아래 기간으로 새 계약이 됩니다.` : `여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.`}</p>` : ''}
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(base)}</div>
@@ -245,6 +250,8 @@
       const name = el('name').value.trim();
       if (!name) { el('name').focus(); toast('이름을 넣어 주세요.'); return; }
       if (el('leave').value && el('join').value && el('leave').value < el('join').value) { el('leave').focus(); toast('퇴사일이 입사일보다 빠릅니다.'); return; }
+      const account = el('account').value.replace(/[\s-]/g, '');
+      if (account && !/^\d{6,20}$/.test(account)) { el('account').focus(); toast('계좌번호는 숫자만 넣어 주세요.'); return; }
       const period = LTC.form.readPeriod(form);
       if (!period) return;
       let next = Object.assign({}, person, { id: person.id || store.id(), name });
@@ -252,6 +259,7 @@
       ['children', 'npBase', 'hiBase'].forEach((k) => { next[k] = Math.max(0, num(el(k).value)); });
       next.family = Math.max(1, num(el('family').value));
       next.taxPct = num(el('taxPct').value);
+      next.bank = el('bank').value; next.account = account;
       next.ins = LTC.form.readInsurance(form);
       next.severance = el('severance').checked;
       next.longevity = el('longevity').checked ? 'auto' : 'none';

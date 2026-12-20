@@ -19,6 +19,8 @@
     ['leave', '퇴사일', ['퇴사', '퇴직', '근무종료일'], ['퇴사일', '퇴직일']],
     ['birth', '생년월일', ['생일', '생년월', '태어난달', '주민번호'], ['생년월일', '주민등록번호']],
     ['longevityFrom', '근속 기산일', [], ['근속기산일']],
+    ['bank', '은행', ['은행', '은행명', '입금은행', '급여은행', '금융기관', '은행코드'], ['은행명', '입금은행']],
+    ['account', '입금계좌', ['계좌', '계좌번호', '급여계좌', '통장번호', '입금계좌'], ['계좌번호', '입금계좌']],
     ['meal', '식대', ['식비'], ['식대']],
     ['car', '차량유지비', ['차량보조금', '유류비'], ['차량유지비', '자가운전보조금', '자가운전보조']],
     ['bathPay', '방문목욕 1회 수당', ['목욕수당', '목욕단가'], ['방문목욕1회수당', '방문목욕수당']],
@@ -190,6 +192,8 @@
       family: Math.max(1, or(read('family', (t) => parseCount(t, '명', 20)), 1)),
       children: or(read('children', (t) => parseCount(t, '명', 15)), 0),
       taxPct: 100, npBase: 0, hiBase: 0, severance: true, longevity: 'auto', fixed: [],
+      bank: or(read('bank', LTC.bankCode), ''),
+      account: or(read('account', LTC.accountOf), ''),
     };
     ['meal', 'car', 'bathPay', 'nursePay'].forEach((k) => { s[k] = or(read(k, parseMoney), 0); });
 
@@ -284,7 +288,7 @@
   function merge(old, item, newId, ym, from, to) {
     const { staff: s, given } = item;
     let next = Object.assign({}, old);
-    ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
+    ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children', 'bank', 'account'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
     next.ins = LTC.insuranceOf(old);
     ['np', 'hi', 'ei', 'wc'].forEach((k) => { if (given.has(k)) { next.ins[k] = s.ins[k]; next.ins.set = true; } });
     const terms = {};
