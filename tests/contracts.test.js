@@ -315,3 +315,18 @@ test('급여비용 가산: 방문요양과 방문목욕은 합쳐서 계산한�
   assert.equal(a.split.care + a.split.bath, a.amount);
   assert.ok(a.split.bath > 0);
 });
+
+test('급여비용 가산: 청구명세서를 올린 급여는 명세서의 가산금액을 쓴다', () => {
+  const s = worker([contract({ hourly: 13000 })]);
+  const clients = Array.from({ length: 15 }, (x, i) => ({ id: 'c' + i, name: '수' + i, grade: '3', copay: 'general' }));
+  const visits = clients.map((c, i) => visit({ id: 'v' + i, clientId: c.id, count: 10 }));
+  visits.push(visit({ id: 'b0', clientId: 'c0', service: 'bath', code: 'in', count: 2 }));
+  const addPaid = { care: { items: { a: [3000, 70000, 82000], b: [1200, 30000, 35000] }, points: 3.2, clients: 117 } };
+  const at = (o) => L.computeMonth({ org: Object.assign({}, org, { adds: { care: { sw1: 1 } } }), staff: [s], clients, rateOverrides: {}, months: { '2026-12': Object.assign(month({ visits }), o) } }, '2026-12');
+  const base = at({}), m = at({ addPaid }), a = m.adds[0];
+  assert.equal(a.split.care, 4200);
+  assert.equal(a.split.bath, base.adds[0].split.bath); // 올리지 않은 목욕은 계산한 금액
+  assert.equal(a.calc, base.adds[0].amount);
+  assert.equal(m.revenue.total, base.revenue.total - base.adds[0].split.care + 4200);
+  assert.deepEqual(L.addPaidOf({ addPaid }).care.count, 2);
+});

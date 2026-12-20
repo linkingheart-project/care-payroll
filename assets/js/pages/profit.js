@@ -35,14 +35,17 @@
     const n = (type, k, label, hint) => `<label class="unitline" title="${hint}"><span>${label}</span>${number((o[type] || {})[k], { 'data-add': type, 'data-k': k, 'data-key': `add-${type}-${k}`, 'aria-label': `${SERVICES[type].label} ${label}` }).replace('<input ', `<input${off} `)}</label>`;
     const rate = (type) => `<label class="unitline"><span>가정 방문 수행</span><select data-add="${type}" data-k="rate" data-key="add-${type}-rate" aria-label="${SERVICES[type].label} 가정 방문 수행"${off}>${[[100, '모든 수급자 (100%)'], [80, '90% 이상 (80%)'], [50, '80% 이상 (50%)'], [0, '80% 미만 (없음)']].map(([v, t]) => `<option value="${v}"${num((o[type] || {}).rate === undefined ? 100 : o[type].rate) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     return `<h2>급여비용 가산</h2>
-      <p class="hint">장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제53조~제62조의 가산입니다. 배치한 인원이나 가산점수를 넣으면 <strong>가산 기준금액 × (가산점수 ÷ 수급자 수) × 서비스유형점수</strong>로 계산해 매출에 더합니다. 넣은 값은 다음 달에도 그대로 씁니다.</p>
-      <div class="scroll"><table data-nosort class="addtable"><thead><tr><th scope="col">급여 유형</th><th scope="col" class="r">수급자</th><th scope="col" class="r">가산 기준금액</th><th scope="col">배치 인원 또는 가산점수</th><th scope="col" class="r">가산점수</th><th scope="col" class="r">가산금액</th></tr></thead>
+      <p class="hint">장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시 제53조~제62조의 가산입니다. 배치한 인원이나 가산점수를 넣으면 <strong>가산 기준금액 × (가산점수 ÷ 수급자 수) × 서비스유형점수</strong>로 계산해 매출에 더합니다. 넣은 값은 다음 달에도 그대로 씁니다. <a href="${link('claims')}">청구내역 올리기</a>에 공단 청구명세서를 올린 달은 계산한 금액 대신 명세서의 가산금액을 씁니다.</p>
+      <div class="scroll"><table data-nosort class="addtable"><thead><tr><th scope="col">급여 유형</th><th scope="col" class="r">수급자</th><th scope="col" class="r">가산 기준금액</th><th scope="col">배치 인원 또는 가산점수</th><th scope="col" class="r">가산점수</th><th scope="col" class="r">계산한 금액</th><th scope="col" class="r">청구명세서 금액</th><th scope="col" class="r">가산금액</th></tr></thead>
         <tbody>${m.adds.map((a) => `<tr><th scope="row">${a.label}<span class="sub">서비스유형점수 ${a.score}</span></th><td class="r">${fmt(a.clients)}명</td><td class="r">${won(a.base)}</td>
           <td><div class="addin">${a.visit
             ? n(a.type, 'sw1', '의무배치 사회복지사(명)', '수급자 15명 이상 방문요양기관이 의무로 두는 사회복지사. 1명에 1.8점') + n(a.type, 'sw2', '추가 사회복지사(명)', '1명에 1.2점') + n(a.type, 'lead', '팀장급 요양보호사·간호(조무)사(명)', '1명에 1점') + rate(a.type)
             : n(a.type, 'extra', '인력추가배치(점)', '요양보호사·간호(조무)사 1명에 1.2점, 사회복지사·물리(작업)치료사 1명에 1.4점, 조리원 1~1.2점') + n(a.type, 'rn', '간호사배치(점)', '간호사 1명에 0.6점') + (a.night ? n(a.type, 'night', '야간직원배치(점)', '기관 또는 야간직원 1명에 0.9점') : '') + n(a.type, 'program', '맞춤형서비스(점)', '주 4회 또는 월 16회 이상 0.5점, 주 2~3회 또는 월 8회 이상 0.25점')}</div>${a.note ? `<span class="sub">${a.note}</span>` : ''}</td>
-          <td class="r">${a.points ? fmt(a.points) : '–'}</td><td class="r strong">${won(a.amount)}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="5">가산 합계</th><td class="r">${won(sum(m.adds, (a) => a.amount))}</td></tr></tfoot></table></div>
+          <td class="r">${a.points ? fmt(a.points) : '–'}</td>
+          <td class="r">${won(a.calc)}${Object.keys(a.calcSplit).length > 1 ? Object.keys(a.calcSplit).map((k) => `<span class="sub">${SERVICES[k].label} ${won(a.calcSplit[k])}</span>`).join('') : ''}</td>
+          <td class="r">${Object.keys(a.paid).length ? `${won(sum(Object.keys(a.paid), (k) => a.paid[k].amount))}${Object.keys(a.split).map((k) => `<span class="sub">${SERVICES[k].label} ${a.paid[k] ? `${won(a.paid[k].amount)} (${fmt(a.paid[k].count)}건)` : '올리지 않음'}</span>`).join('')}` : '–'}</td>
+          <td class="r strong">${won(a.amount)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row" colspan="7">가산 합계</th><td class="r">${won(sum(m.adds, (a) => a.amount))}</td></tr></tfoot></table></div>
       <p class="hint">가산 기준금액은 월 한도액 안의 급여비용 합에 재가 85%, 시설 80%를 곱한 금액입니다. 사회복지사 등 배치 가산은 방문요양과 방문목욕을 합쳐 계산합니다(수급자 수와 급여비용 모두 합침, 두 급여를 다 받는 수급자는 1명). 가정방문급여 수급자가 15명 이상일 때만 나오고, 인정 인원은 수급자 30명 단위로 1명씩 늘며 2명 이상이면 0.2점을 더합니다. 실제 지급액은 공단 심사 결과에 따릅니다.</p>`;
   }
 

@@ -890,6 +890,15 @@
     }
     return { points: Math.round(sum(parts, (q) => q.points) * 100) / 100, parts };
   }
+  // 청구명세서에서 읽어 둔 그달 가산금: { care: { amount, base, total, count, points, clients }, ... }
+  function addPaidOf(month) {
+    const out = {};
+    Object.keys((month && month.addPaid) || {}).forEach((kind) => {
+      const slot = month.addPaid[kind], g = out[kind] = { amount: 0, base: 0, total: 0, count: 0, points: num(slot.points), clients: num(slot.clients), at: slot.at || '', file: slot.file || '' };
+      Object.keys(slot.items || {}).forEach((k) => { const it = slot.items[k]; g.amount += num(it[0]); g.base += num(it[1]); g.total += num(it[2]); g.count += 1; });
+    });
+    return out;
+  }
   function staffingAdds(org, visits, stays, billOf) {
     const by = {}, all = new Set();
     const put = (type, clientId, benefit) => {
@@ -1015,7 +1024,14 @@
     visits.forEach(({ v, rev }) => { const s = svc(v.service); s.revenue += rev.total; s.added += rev.severe + rev.nurse; s.count += rev.count; });
     // 급여비용 가산은 넣은 설정이 있을 때만 매출에 더한다
     const adds = ctx.rules >= 3 ? staffingAdds(ctx.org, visits, stays, billOf) : [];
-    const addTotal = ctx.org.adds ? sum(adds, (a) => a.amount) : 0;
+    // 청구명세서를 올린 급여는 계산한 금액 대신 명세서의 가산금액을 쓴다
+    const paid = addPaidOf(month);
+    adds.forEach((a) => {
+      a.calc = a.amount; a.calcSplit = Object.assign({}, a.split); a.paid = {};
+      Object.keys(a.split).forEach((kind) => { if (paid[kind] && paid[kind].count) { a.paid[kind] = paid[kind]; a.split[kind] = paid[kind].amount; } });
+      a.amount = sum(Object.keys(a.split), (kind) => a.split[kind]);
+    });
+    const addTotal = sum(adds, (a) => a.amount);
     if (addTotal) adds.forEach((a) => Object.keys(a.split).forEach((kind) => { if (a.split[kind]) { const s = svc(kind); s.revenue += a.split[kind]; s.added += a.split[kind]; } }));
     stays.forEach(({ s: st, rev }) => { const s = svc(st.service); s.revenue += rev.total; s.count += rev.days; });
 
@@ -1143,6 +1159,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, addPaidOf, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

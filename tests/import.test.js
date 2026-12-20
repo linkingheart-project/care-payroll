@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const zlib = require('node:zlib');
-['tax-table', 'rates', 'engine', 'sheet', 'staff-import', 'client-import', 'claims'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'sheet', 'staff-import', 'client-import', 'claims', 'xls', 'statements'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 let n = 0;
@@ -255,4 +255,30 @@ test('직원 여러 명 추가: 은행명과 입금계좌 열을 읽고, 이미 
   assert.equal(items[1].problems.length, 2);
   const merged = L.staffImport.merge(old, items[0], newId, '2026-12');
   assert.deepEqual([merged.bank, merged.account], ['088', '110123456789']);
+});
+
+test('청구명세서(.xls): 명세서마다 가산금액을 읽어 달과 급여별로 모은다', () => {
+  // 지어낸 명세서 두 장. 실제 양식처럼 이름표 아래 줄에 금액이 있다
+  const page = (name, id, serial, total, base, amount) => [
+    ['', '방문목욕 장기요양급여비용 청구명세서'],
+    ['기관기호', '00000000000', '기관명칭', '예시센터', '일련번호', serial],
+    ['성 명', name, '장기요양\n인정번호', id],
+    ['당월급여\n개시일', '2026.11.03', '총 급여일수', 4],
+    ['장기요양\n급여비용', '총 액', '가산 후 총액', '본인부담금', '청구액', '가산 후 청구액', '가산기준금', '가산', '점수', '수급자수', '가산금액'],
+    ['', total, total + amount, 0, total, total + amount, base, '', '3.2', 117, amount],
+  ];
+  const rows = page('가나다', 'L0000000001', 1, 100000, 85000, 4180).concat(page('라마바', 'L0000000002', 2, 200000, 170000, 8370));
+  const bytes = L.xls(rows, [], '명세서');
+  const sheets = L.statements.readXls(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  assert.equal(sheets[0].rows[2][1], '가나다');
+  const groups = L.statements.parse(sheets);
+  assert.equal(groups.length, 1);
+  const g = groups[0];
+  assert.deepEqual([g.ym, g.kind, g.count, g.total, g.base, g.amount, g.points, g.clients], ['2026-11', 'bath', 2, 300000, 255000, 12550, 3.2, 117]);
+  assert.ok(!JSON.stringify(g).includes('가나다') && !JSON.stringify(g).includes('L0000000001'));
+  const month = {};
+  L.statements.apply(month, g, 'a.xls', '2026-12-20');
+  L.statements.apply(month, g, 'b.xls', '2026-12-21'); // 같은 명세서를 다시 올려도 두 번 세지 않는다
+  assert.equal(L.addPaidOf(month).bath.amount, 12550);
+  assert.equal(L.addPaidOf(month).bath.count, 2);
 });

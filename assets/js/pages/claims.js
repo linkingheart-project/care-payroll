@@ -4,6 +4,8 @@
   const { app, $, bar, esc, won, monthLabel, start, render, select, dropzone, toast, notices, link } = LTC.ui;
 
   let files = [];       // { name, rows, header, mapping, parsed, error }
+  let stmts = [];       // 청구명세서: { name, groups }
+  let stmtDone = null;  // 방금 넣은 가산금
   let reading = false;
   let keepManual = false;
   let done = null;      // 방금 넣은 결과
@@ -18,11 +20,19 @@
   const read = (f) => { f.parsed = claims.parse(f); return f; };
 
   async function open(list) {
-    reading = true; done = null; render();
+    reading = true; done = null; stmtDone = null; render();
     const next = [];
     for (const file of list) {
       try {
-        const sheets = await LTC.sheet.readSheets(await file.arrayBuffer());
+        const buffer = await file.arrayBuffer(), head = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+        // 예전 엑셀(.xls)은 공단 청구명세서로 읽는다
+        if (head[0] === 0xd0 && head[1] === 0xcf) {
+          const groups = LTC.statements.parse(LTC.statements.readXls(buffer));
+          if (!groups.length) throw Object.assign(new Error('청구명세서가 아닌 예전 엑셀(.xls) 파일입니다. 청구내역상세는 .xlsx로 받아 올리세요.'), { friendly: true });
+          stmts = stmts.filter((x) => x.name !== file.name).concat({ name: file.name, groups });
+          continue;
+        }
+        const sheets = await LTC.sheet.readSheets(buffer);
         const s = sheets.map((x) => ({ rows: x.rows, found: claims.detect(x.rows) })).sort((a, b) => b.found.mapping.filter(Boolean).length - a.found.mapping.filter(Boolean).length)[0];
         if (!s) throw Object.assign(new Error('파일에 읽을 표가 없습니다.'), { friendly: true });
         next.push(read({ name: file.name, rows: s.rows, header: Math.max(0, s.found.header), mapping: s.found.mapping }));
@@ -73,8 +83,8 @@
   }
 
   function dropHtml() {
-    return `<div class="drop big" id="drop"><p class="strong">${reading ? '파일을 읽고 있습니다…' : '공단 청구내역상세 엑셀을 여기에 끌어다 놓으세요'}</p>
-      <p class="hint">여러 달 파일을 한꺼번에 올려도 됩니다. 파일은 이 컴퓨터에서만 읽고 어디로도 보내지 않습니다.</p>
+    return `<div class="drop big" id="drop"><p class="strong">${reading ? '파일을 읽고 있습니다…' : '공단 청구내역상세 엑셀이나 청구명세서(.xls)를 여기에 끌어다 놓으세요'}</p>
+      <p class="hint">여러 달 파일을 한꺼번에 올려도 됩니다. 청구명세서를 올리면 그달의 가산금을 넣습니다. 파일은 이 컴퓨터에서만 읽고 어디로도 보내지 않습니다.</p>
       <label class="btn${files.length ? '' : ' main'}">파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.xls"></label></div>`;
   }
 
@@ -107,6 +117,32 @@
       <button type="button" class="btn main full" id="apply" style="margin-top:18px"${use.length ? '' : ' disabled'}>${use.length === 1 ? `${monthLabel(use[0].m.ym)} 실적에 넣기` : `${use.length}개월 실적에 넣기`}</button>`;
   }
 
+  /* 청구명세서: 수급자별 명세서 끝의 가산금액을 모아 그달 가산금으로 넣는다 */
+  const KIND = (k) => (LTC.SERVICES[k] ? LTC.SERVICES[k].label : k);
+  const closedMonth = (ym) => !!(store.data.months[ym] && store.data.months[ym].closed);
+  function stmtHtml() {
+    if (!stmts.length) return '';
+    const rows = stmts.flatMap((f) => f.groups.map((g) => ({ f, g })));
+    const use = rows.filter((x) => !closedMonth(x.g.ym));
+    return `<h2>읽은 청구명세서</h2>
+      <div class="scroll"><table data-nosort><thead><tr><th scope="col">파일</th><th scope="col">달</th><th scope="col">급여</th><th scope="col" class="r">명세서</th><th scope="col" class="r">급여비용 총액</th><th scope="col" class="r">가산기준금</th><th scope="col" class="r">가산점수</th><th scope="col" class="r">수급자 수</th><th scope="col" class="r">가산금액</th></tr></thead>
+        <tbody>${rows.map(({ f, g }) => `<tr class="${closedMonth(g.ym) ? 'dim' : ''}"><td>${esc(f.name)}${closedMonth(g.ym) ? '<span class="sub neg">마감한 달이라 넣지 않습니다.</span>' : ''}</td><th scope="row" class="nw">${monthLabel(g.ym)}</th><td>${KIND(g.kind)}</td><td class="r">${fmt(g.count)}건</td><td class="r">${won(g.total)}</td><td class="r">${won(g.base)}</td><td class="r">${fmt(g.points)}</td><td class="r">${fmt(g.clients)}명</td><td class="r strong">${won(g.amount)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row" colspan="8">넣을 가산금 합계</th><td class="r">${won(LTC.sum(use, (x) => x.g.amount))}</td></tr></tfoot></table></div>
+      <p class="hint">수급자 구분(일반, 의료급여 등)마다 파일이 따로 있으면 모두 올리세요. 같은 명세서를 다시 올리면 그 명세서만 바뀝니다. 이름과 인정번호는 저장하지 않습니다.</p>
+      <button type="button" class="btn main full" id="stmt-apply" style="margin-top:12px"${use.length ? '' : ' disabled'}>가산금 넣기</button>`;
+  }
+  function stmtDoneHtml() {
+    return `<section class="panel good"><h2>가산금 ${won(stmtDone.amount)}을 넣었습니다</h2>
+      <p>${stmtDone.months.map(monthLabel).join(', ')} 매출에 청구명세서의 가산금액을 씁니다.</p>
+      <div class="actions"><a class="btn main" href="${link('profit')}">수익률에서 보기</a></div></section>`;
+  }
+  function stmtSavedHtml() {
+    const rows = Object.keys(store.data.months).sort().reverse().flatMap((ym) => { const p = LTC.addPaidOf(store.data.months[ym]); return Object.keys(p).filter((k) => p[k].count).map((kind) => ({ ym, kind, p: p[kind] })); });
+    if (!rows.length) return '';
+    return `<h2>넣어 둔 청구명세서 가산금</h2><div class="scroll"><table><thead><tr><th scope="col">달</th><th scope="col">급여</th><th scope="col" class="r">명세서</th><th scope="col" class="r">가산기준금</th><th scope="col" class="r">가산금액</th><th scope="col">올린 날</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
+      <tbody>${rows.map(({ ym, kind, p }) => `<tr><th scope="row" class="nw">${monthLabel(ym)}</th><td>${KIND(kind)}</td><td class="r">${fmt(p.count)}건</td><td class="r">${won(p.base)}</td><td class="r">${won(p.amount)}</td><td class="nw">${esc(p.at)}</td><td><button type="button" class="link" data-stmt-del="${ym}|${kind}"${closedMonth(ym) ? ' disabled' : ''}>지우기</button></td></tr>`).join('')}</tbody></table></div>`;
+  }
+
   function doneHtml() {
     const { staff, clients, short, months: list } = done;
     return `<section class="panel good"><h2>${list.length === 1 ? monthLabel(list[0]) : `${list.length}개월`} 실적을 넣었습니다</h2>
@@ -126,10 +162,12 @@
 
   start(() => {
     const list = months();
-    app.innerHTML = `${bar('청구내역 올리기', files.length ? '<button type="button" class="btn" id="clear">파일 모두 빼기</button>' : '')}${notices(LTC.ui.month())}
-      ${done ? doneHtml() : ''}
+    app.innerHTML = `${bar('청구내역 올리기', files.length || stmts.length ? '<button type="button" class="btn" id="clear">파일 모두 빼기</button>' : '')}${notices(LTC.ui.month())}
+      ${done ? doneHtml() : ''}${stmtDone ? stmtDoneHtml() : ''}
       <div class="split">${dropHtml()}${mapHtml()}</div>
       ${files.length ? resultHtml(list) : ''}
+      ${stmtHtml()}
+      ${stmtSavedHtml()}
       ${logHtml()}`;
     dropzone($('#drop'), open);
   });
@@ -150,7 +188,32 @@
   });
 
   app.addEventListener('click', (e) => {
-    if (e.target.id === 'clear') { files = []; modes = {}; skip.clear(); render(); }
+    if (e.target.id === 'clear') { files = []; stmts = []; modes = {}; skip.clear(); render(); }
+    if (e.target.dataset.stmtDel) {
+      const [ym, kind] = e.target.dataset.stmtDel.split('|');
+      if (!confirm(`${monthLabel(ym)} ${KIND(kind)} 청구명세서 가산금을 지울까요? 수익률에는 다시 계산한 금액을 씁니다.`)) return;
+      const month = store.data.months[ym];
+      if (month && month.addPaid) { delete month.addPaid[kind]; if (!Object.keys(month.addPaid).length) delete month.addPaid; }
+      store.save(); render(); toast('지웠습니다.');
+      return;
+    }
+    if (e.target.id === 'stmt-apply') {
+      if (store.data.sample) {
+        if (!confirm('지금은 예시 자료입니다. 예시 자료를 모두 지우고 가산금을 넣을까요?')) return;
+        store.reset();
+      }
+      const d = new Date(), at = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const use = stmts.flatMap((f) => f.groups.map((g) => ({ f, g }))).filter((x) => !closedMonth(x.g.ym));
+      const before = JSON.stringify(store.data);
+      use.forEach(({ f, g }) => LTC.statements.apply(store.monthOf(g.ym), g, f.name, at));
+      if (!store.save()) { store.replaceAll(JSON.parse(before)); render(); return; }
+      const months = Array.from(new Set(use.map((x) => x.g.ym))).sort();
+      stmtDone = { amount: LTC.sum(use, (x) => x.g.amount), months }; stmts = [];
+      LTC.ui.goMonth(months[months.length - 1]);
+      window.scrollTo(0, 0);
+      toast('가산금을 넣었습니다.');
+      return;
+    }
     if (e.target.id !== 'apply') return;
     if (store.data.sample) {
       if (!confirm('지금은 예시 자료입니다. 예시 자료를 모두 지우고 청구내역을 넣을까요?')) return;
