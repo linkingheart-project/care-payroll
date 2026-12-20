@@ -6,7 +6,7 @@
 
   const blank = () => ({
     version: 2,
-    org: { name: '', payday: '다음 달 10일', five: true, sundayPremium: true, holidayPay: true, longevityNet: true, target: 5, bizNo: '', owner: '', zip: '', address: '', tel: '', fax: '' },
+    org: { name: '', payday: '다음 달 10일', five: true, sundayPremium: true, holidayPay: true, longevityNet: true, eiSupport: true, target: 5, bizNo: '', owner: '', zip: '', address: '', tel: '', fax: '' },
     staff: [], clients: [], months: {}, rateOverrides: {}, templates: LTC.defaultTemplates(), claimLog: [], sample: false,
   });
 

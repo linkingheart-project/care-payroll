@@ -10,7 +10,7 @@
   const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
   // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
   const ANNUAL_RATE = 15 / 260.4;
-  const RULES = 2;            // 계산 방식 번호. 마감할 때 함께 저장한다
+  const RULES = 3;            // 계산 방식 번호. 마감할 때 함께 저장한다
 
   const num = (v) => {
     const n = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v);
@@ -423,6 +423,7 @@
     const basic = newPart(Object.assign({}, terms.base, { payType: 'hourly' }), { label: baseLabel });
     const without = {}; // 맞는 계약이 없는 방문 종류
     let visitHours = 0, perVisit = [], perVisitHours = 0, severe = 0, mixedBath = 0;
+    let eiPay = 0, eiOther = false; // 가족요양·방문목욕으로 번 돈과, 다른 서비스도 했는지
     visits.forEach(({ v, rev, self }) => {
       const count = num(v.count);
       const h = hoursOfVisit(v);
@@ -432,6 +433,11 @@
       severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
       const contract = contractFor(terms, v.service, v.code, v.clientId);
       let part = basic;
+      if (v.service === 'family' || v.service === 'bath') {
+        const own = contract && contractKey(contract) !== 'base';
+        eiPay += own ? (contract.payType === 'visit' ? count * num(contract.perVisit) : h * num(contract.hourly))
+          : v.service === 'bath' && num(staff.bathPay) ? count * num(staff.bathPay) : h * hourly;
+      } else if (h) eiOther = true;
       if (contract && contractKey(contract) !== 'base') {
         const key = contractKey(contract);
         part = own[key] = own[key] || newPart(contract, { key, label: contractLabel(contract) + (contract.clientId ? ` (${(ctx.names || {})[contract.clientId] || '지운 수급자'})` : '') });
@@ -633,10 +639,17 @@
     }));
 
     // 5) 공제
-    const gross = sum(lines, (l) => l.amount);
+    let gross = sum(lines, (l) => l.amount);
     const nontaxSum = sum(lines, (l) => l.nontax);
     const taxable = Math.max(0, gross - nontaxSum);
     const premium = insurance(staff, taxable, r, on);
+    // 가족요양과 방문목욕은 직원이 낼 고용보험료를 센터가 대신 준다. 다른 일도 했으면 그 서비스로 번 몫만큼만 준다
+    if (ctx.rules >= 3 && org.eiSupport !== false && premium.worker.ei && eiPay > 0) {
+      const whole = !eiOther && !byMonth && !officeHours;
+      const support = whole ? premium.worker.ei : floor10(premium.worker.ei * Math.min(1, eiPay / taxable));
+      add('eisup', '고용보험료 지원', support, { nontax: support, calc: whole ? '가족요양·방문목욕 고용보험료를 센터가 부담' : `고용보험료 ${fmt(premium.worker.ei)}원 중 가족요양·방문목욕 몫` });
+      gross += support;
+    }
     const tax = incomeTax(taxable, staff.family, staff.children, staff.taxPct);
     const localTax = floor10(tax * 0.1);
     Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });
