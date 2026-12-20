@@ -641,15 +641,24 @@
     // 5) 공제
     let gross = sum(lines, (l) => l.amount);
     const nontaxSum = sum(lines, (l) => l.nontax);
-    const taxable = Math.max(0, gross - nontaxSum);
-    const premium = insurance(staff, taxable, r, on);
-    // 가족요양과 방문목욕은 직원이 낼 고용보험료를 센터가 대신 준다. 다른 일도 했으면 그 서비스로 번 몫만큼만 준다
-    if (ctx.rules >= 3 && org.eiSupport !== false && premium.worker.ei && eiPay > 0) {
-      const whole = !eiOther && !byMonth && !officeHours;
-      const support = whole ? premium.worker.ei : floor10(premium.worker.ei * Math.min(1, eiPay / taxable));
-      add('eisup', '고용보험료 지원', support, { nontax: support, calc: whole ? '가족요양·방문목욕 고용보험료를 센터가 부담' : `고용보험료 ${fmt(premium.worker.ei)}원 중 가족요양·방문목욕 몫` });
-      gross += support;
+    let taxable = Math.max(0, gross - nontaxSum);
+    // 가족요양과 방문목욕은 직원이 낼 고용보험료를 센터가 수당으로 준다. 다른 일도 했으면 그 서비스로 번 몫만큼만 준다.
+    // 이 수당도 과세 급여라 보험료가 조금 늘어나므로, 늘어난 보험료와 수당이 같아질 때까지 맞춘다
+    if (ctx.rules >= 3 && org.eiSupport !== false && eiPay > 0 && taxable > 0) {
+      const whole = !eiOther && !byMonth && !officeHours, share = whole ? 1 : Math.min(1, eiPay / taxable);
+      let support = 0, ei = 0;
+      for (let i = 0; i < 6; i += 1) {
+        ei = insurance(staff, taxable + support, r, on).worker.ei;
+        const next = whole ? ei : floor10(ei * share);
+        if (next === support) break;
+        support = next;
+      }
+      if (support) {
+        add('eisup', '고용보험료 지원', support, { calc: whole ? '가족요양·방문목욕 고용보험료를 센터가 부담' : `고용보험료 ${fmt(ei)}원 중 가족요양·방문목욕 몫` });
+        gross += support; taxable += support;
+      }
     }
+    const premium = insurance(staff, taxable, r, on);
     const tax = incomeTax(taxable, staff.family, staff.children, staff.taxPct);
     const localTax = floor10(tax * 0.1);
     Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });

@@ -164,14 +164,15 @@ test('계약 적용: 기간 안에서는 새 계약만 쓰고, 그 전과 그 �
   assert.deepEqual(long.contracts.map((c) => [c.id, c.from, c.to]), [['b', '2027-01', '2027-05'], ['n', '2026-01', '2026-12']]);
 });
 
-test('고용보험료 지원: 가족요양·방문목욕은 직원 고용보험료만큼 비과세로 넣는다', () => {
+test('고용보험료 지원: 가족요양·방문목욕은 직원 고용보험료만큼 과세 수당으로 넣는다', () => {
   const on = { ins: { np: false, hi: false, ei: 'full', wc: true } };
   const fam = worker([contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 })], on);
   const p = run(fam, [visit({ service: 'family', code: '60', count: 20 })]).pays[0];
   const ei = p.deductions.find((d) => d.key === 'ei').amount;
   assert.ok(ei > 0);
   assert.equal(line(p, 'eisup'), ei);
-  assert.equal(p.lines.find((l) => l.key === 'eisup').nontax, ei);
+  assert.equal(p.lines.find((l) => l.key === 'eisup').nontax, 0);
+  assert.equal(ei, Math.floor(p.gross * 0.009 / 10) * 10); // 수당을 더한 급여에 매긴 보험료와 같다
   // 일반요양도 했으면 가족요양으로 번 몫만큼만
   const both = worker([contract({ hourly: 13000 }), contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 })], on);
   const q = run(both, [visit({ id: '1', count: 10 }), visit({ id: '2', service: 'family', code: '60', count: 20 })]).pays[0];
