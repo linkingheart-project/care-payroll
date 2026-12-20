@@ -269,3 +269,17 @@ test('직접 고친 본인부담금 공제: 급여계약과 상관없이 그 금
   assert.equal(q.net, base.net - 30000);
   assert.equal(q.gross, base.gross);
 });
+
+test('본인부담금: 급여 종류마다 10원 미만을 버리고, 가족요양 공제에 그 수급자의 방문목욕도 더한다', () => {
+  const s = worker([contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000, copayDeduct: true })]);
+  const other = Object.assign({}, worker([contract({ hourly: 13000 })]), { id: 'o', name: '다른' });
+  const m = L.computeMonth({ org, staff: [s, other], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {},
+    months: { '2026-12': month({ visits: [visit({ id: '1', service: 'family', code: '60', count: 20 }), visit({ id: '2', service: 'bath', code: 'home', count: 4, staffId: 'o', staffId2: '' })] }) } }, '2026-12');
+  const b = m.bills[0], care = b.selfBy.care, bath = b.selfBy.bath;
+  assert.equal(care.self, Math.floor(care.total * 0.15 / 10) * 10);
+  assert.equal(bath.self, Math.floor(bath.total * 0.15 / 10) * 10);
+  assert.equal(b.copay, care.self + bath.self);
+  const p = m.pays.find((x) => x.staff.id === s.id);
+  assert.equal(p.copay, care.self + bath.self);
+  assert.equal(b.fromPay, b.copay);
+});

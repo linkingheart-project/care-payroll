@@ -740,7 +740,7 @@
       w.total = w.np + w.hi + w.ltc + w.ei;
       tax = pick('tax', tax); localTax = pick('ltax', localTax);
     }
-    Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });
+    Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k] + ((ctx.bathSelf || {})[k] || 0)); });
     const copayAuto = sum(Object.values(copayBy));
     // 본인부담금 공제를 직접 고치면 수급자별 금액도 같은 비율로 맞춘다
     const copay = fixDed.copay === undefined ? copayAuto : fixed(fixDed.copay);
@@ -854,7 +854,8 @@
     return { price, days, add, absent, benefit, total: benefit };
   }
 
-  function clientBill(client, visitRows, stayRows, r) {
+  const billType = (service) => (service === 'family' ? 'care' : service);
+  function clientBill(client, visitRows, stayRows, r, byType) {
     const visitSum = sum(visitRows, (x) => x.rev.benefit);
     const homeStay = stayRows.filter((x) => !LTC.SERVICES[x.s.service].facility);
     const facStay = stayRows.filter((x) => LTC.SERVICES[x.s.service].facility);
@@ -869,10 +870,24 @@
     limit = Math.floor(limit * (100 + bonus) / 100);
     const over = known ? Math.max(0, home - limit) : 0; // 등급을 모르면 한도를 따지지 않는다
     const c = LTC.COPAY[client.copay] || LTC.COPAY.general;
-    const homeCopay = floor10((home - over) * c.home / 100);
+    let homeCopay = floor10((home - over) * c.home / 100);
+    // 방문요양, 방문목욕 등은 따로 청구하고 청구명세서마다 10원 미만을 버린다(청구 및 심사·지급업무 처리기준 제10조, 제14조).
+    // 그래서 본인부담금도 급여 종류마다 계산해 더한다. 가족요양은 방문요양에 든다
+    const selfBy = {};
+    if (byType && home) {
+      const sums = {};
+      visitRows.forEach((x) => { const k = billType(x.v.service); sums[k] = (sums[k] || 0) + x.rev.benefit; });
+      homeStay.forEach((x) => { sums[x.s.service] = (sums[x.s.service] || 0) + x.rev.benefit; });
+      homeCopay = 0;
+      Object.keys(sums).forEach((k) => {
+        const part = floor10(sums[k] * (home - over) / home * c.home / 100);
+        homeCopay += part;
+        selfBy[k] = { total: sums[k], self: part + over * sums[k] / home };
+      });
+    }
     const copay = homeCopay + floor10(fac * c.facility / 100);
     const total = home + fac;
-    return { client, home, facility: fac, total, limit, bonus, over, copay, homeSelf: homeCopay + over, selfPay: copay + over, nhis: total - copay - over };
+    return { client, home, facility: fac, total, limit, bonus, over, copay, selfBy, homeSelf: homeCopay + over, selfPay: copay + over, nhis: total - copay - over };
   }
 
   /* ---------- 한 달 전체 ---------- */
@@ -915,11 +930,24 @@
     const stays = month.stays.map((s) => ({ s, rev: stayRevenue(s, clientById[s.clientId], r) }));
 
     const bills = ctx.clients.map((c) => clientBill(c,
-      visits.filter((x) => x.v.clientId === c.id), stays.filter((x) => x.s.clientId === c.id), r)).filter((b) => b.total > 0);
+      visits.filter((x) => x.v.clientId === c.id), stays.filter((x) => x.s.clientId === c.id), r, ctx.rules >= 3)).filter((b) => b.total > 0);
     // 방문마다 수급자가 낼 본인부담금. 급여에서 공제하는 계약에 쓴다
     const billOf = {};
     bills.forEach((b) => { billOf[b.client.id] = b; });
-    visits.forEach((x) => { const b = billOf[x.v.clientId]; x.self = b && b.home ? b.homeSelf * x.rev.benefit / b.home : 0; });
+    visits.forEach((x) => {
+      const b = billOf[x.v.clientId], t = b && b.selfBy[billType(x.v.service)];
+      x.self = t ? (t.total ? t.self * x.rev.benefit / t.total : 0) : b && b.home ? b.homeSelf * x.rev.benefit / b.home : 0;
+    });
+    // 가족요양 본인부담금을 급여에서 빼는 직원은 그 수급자의 방문목욕 본인부담금도 함께 뺀다. 가족이 여럿이면 나눈다
+    if (ctx.rules >= 3) {
+      const kin = {}, bath = {};
+      visits.forEach((x) => {
+        if (x.v.service === 'family') (kin[x.v.clientId] = kin[x.v.clientId] || new Set()).add(x.v.staffId);
+        if (x.v.service === 'bath') bath[x.v.clientId] = (bath[x.v.clientId] || 0) + x.self;
+      });
+      ctx.bathSelf = {};
+      Object.keys(bath).forEach((k) => { if (kin[k]) ctx.bathSelf[k] = bath[k] / kin[k].size; });
+    }
 
     const pays = ctx.staff
       .filter((s) => employedRatio(s, ym) > 0)
