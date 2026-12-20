@@ -3,18 +3,20 @@
   const LTC = window.LTC, { store, fmt, sum, JOBS } = LTC;
   const { app, bar, finder, esc, monthLabel, start, render, renderRail, csv, toast, empty, notices, warningsHtml, link } = LTC.ui;
 
-  // 지급 항목을 대장의 다섯 칸으로 묶는다
+  // 지급 항목을 대장의 여섯 칸으로 묶는다
   const groupOf = (l) => {
     if (l.grant) return 'grant';
     if (l.key.startsWith('base') || l.key === 'absent' || l.key.startsWith('visit-')) return 'base';
     if (l.key === 'juhyu') return 'juhyu';
+    if (l.key === 'annual-in' || l.key === 'annual') return 'annual';
     if (l.key === 'meal' || l.key === 'car') return 'nontax';
     return 'extra';
   };
   const pick = (g) => (p) => sum(p.lines.filter((l) => groupOf(l) === g), (l) => l.amount);
   const COLS = [
-    ['기본급', pick('base')],
+    ['기본급(시급)', pick('base')],
     ['주휴수당', pick('juhyu')],
+    ['연차수당', pick('annual')],
     ['가산·기타 수당', pick('extra')],
     ['식대·차량', pick('nontax')],
     ['공단 가산·장려금', pick('grant')],
@@ -50,7 +52,7 @@
         ${m.month.closed ? '<button type="button" class="btn" id="open">마감 풀기</button>' : '<button type="button" class="btn main" id="close">급여 마감</button>'}` : '')}${notices(m)}
       <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p>${list.length > 8 ? finder('payroll') : ''}</div>
       ${m.pays.length ? `<div class="scroll wide" tabindex="0" role="region" aria-label="${title}"><table class="ledger">
-        <thead><tr class="grp"><td class="stick"></td><td></td><th colspan="6" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
+        <thead><tr class="grp"><td class="stick"></td><td></td><th colspan="7" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
         <tr><th scope="col" class="stick">직원</th><th scope="col" class="r">근무시간</th>${COLS.map(([l, , c]) => `<th scope="col" class="r ${c || ''}">${l}</th>`).join('')}</tr></thead>
         <tbody>${list.map((p) => `<tr data-name="${esc(p.staff.name)}"><th scope="row" class="stick"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}</span></th><td class="r">${fmt(hours(p.workedHours, 10))}</td>${COLS.map(([, f, c]) => cell(f(p), c)).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" class="stick">합계 ${list.length}명</th><td class="r">${fmt(hours(sum(m.pays, (p) => p.workedHours), 10))}</td>${COLS.map(([, f, c]) => `<td class="r ${c || ''}">${fmt(sum(m.pays, f))}</td>`).join('')}</tr></tfoot>

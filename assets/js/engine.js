@@ -4,7 +4,13 @@
   const LTC = (root.LTC = root.LTC || {});
 
   const WEEKS = 365 / 7 / 12; // 월평균 4.345주
-  const NONTAX_CAP = 200000;  // 식대·자가운전보조금 각각 월 20만 원까지 비과세
+  const NONTAX_CAP = 200000;  // 식대·차량유지비(자가운전보조금) 각각 월 20만 원까지 비과세
+  const NONTAX_NAME = { meal: '식대', car: '차량유지비' };
+  const OTHER_PAY = '기타수당';
+  const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
+  // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
+  const ANNUAL_RATE = 15 / 260.4;
+  const RULES = 2;            // 계산 방식 번호. 마감할 때 함께 저장한다
 
   const num = (v) => {
     const n = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v);
@@ -57,40 +63,56 @@
 
   /* ---------- 4대보험 ---------- */
 
+  /* ins: np·hi·wc 적용 여부, ei(full 가입, stab 실업급여 제외, benefit 고용안정 제외, none 모두 제외),
+     npKeep·hiKeep 60시간 미만이어도 적용, duru 두루누리, hiCut·ltcCut 감경(%), hiFix·ltcFix·eiFix·wcFix 고정 금액 */
   function insuranceOf(staff) {
     const i = staff.ins || {};
-    return { np: i.np !== false, hi: i.hi !== false, ei: i.ei || 'full', wc: i.wc !== false };
+    return Object.assign({}, i, { np: i.np !== false, hi: i.hi !== false, ei: i.ei || 'full', wc: i.wc !== false });
   }
+  const eiParts = (ei) => ({ benefit: ei === 'full' || ei === 'benefit', stab: ei === 'full' || ei === 'stab' });
+  const isFixed = (v) => v !== undefined && v !== null && v !== '';
+  const cut = (pct) => 1 - Math.min(100, num(pct)) / 100;
+  const support = (ins) => (ins.duru ? 0.2 : 1); // 두루누리는 국민연금과 고용보험료의 80%를 지원한다
 
-  // 사업주가 임금 1원당 더 내는 보험료 비율
+  // 사업주가 임금 1원당 더 내는 보험료 비율. 금액을 고정한 보험은 임금에 따라 늘지 않는다
   function employerRate(ins, r) {
-    return ((ins.np ? r.np / 2 : 0)
-      + (ins.hi ? (r.hi / 2) * (1 + r.ltc / 100) : 0)
-      + (ins.ei === 'full' ? r.ei + r.eiStab : ins.ei === 'stab' ? r.eiStab : 0)
-      + (ins.wc ? r.wc : 0)) / 100;
+    const ei = eiParts(ins.ei);
+    const ltc = isFixed(ins.ltcFix) ? 0 : r.ltc / 100 * cut(ins.ltcCut);
+    return ((ins.np ? r.np / 2 * support(ins) : 0)
+      + (ins.hi && !isFixed(ins.hiFix) ? (r.hi / 2) * cut(ins.hiCut) * (1 + ltc) : 0)
+      + ((ei.benefit && !isFixed(ins.eiFix) ? r.ei : 0) + (ei.stab ? r.eiStab : 0)) * support(ins)
+      + (ins.wc && !isFixed(ins.wcFix) ? r.wc : 0)) / 100;
   }
 
-  function insurance(staff, taxable, r) {
-    const ins = insuranceOf(staff);
-    const pay = taxable > 0;
+  // on: 이달에 국민연금과 건강보험을 적용하는지. 없으면 직원 설정 그대로
+  function insurance(staff, taxable, r, on) {
+    const ins = Object.assign(insuranceOf(staff), on);
+    const pay = taxable > 0, ei = eiParts(ins.ei);
     let npBase = num(staff.npBase) || taxable;
     npBase = Math.floor(Math.min(r.npMax, Math.max(r.npMin, npBase)) / 1000) * 1000;
     const hiBase = num(staff.hiBase) || taxable;
-    const np = ins.np && pay ? floor10(npBase * r.np / 200) : 0;
-    const hi = ins.hi && pay ? floor10(hiBase * r.hi / 200) : 0;
-    const ltc = floor10(hi * r.ltc / 100);
-    const ei = ins.ei === 'full' ? floor10(taxable * r.ei / 100) : 0;
-    const stab = ins.ei === 'none' ? 0 : floor10(taxable * r.eiStab / 100);
-    const wc = ins.wc ? floor10(taxable * r.wc / 100) : 0;
+    const fixedOr = (v, calc) => (isFixed(v) ? num(v) : calc());
+    const np = ins.np && pay ? floor10(npBase * r.np / 200 * support(ins)) : 0;
+    const hi = ins.hi && pay ? fixedOr(ins.hiFix, () => floor10(hiBase * r.hi / 200 * cut(ins.hiCut))) : 0;
+    const ltc = ins.hi && pay ? fixedOr(ins.ltcFix, () => floor10(hi * r.ltc / 100 * cut(ins.ltcCut))) : 0;
+    const benefit = ei.benefit && pay ? fixedOr(ins.eiFix, () => floor10(taxable * r.ei / 100 * support(ins))) : 0;
+    const stab = ei.stab ? floor10(taxable * r.eiStab / 100 * support(ins)) : 0;
+    const wc = ins.wc && pay ? fixedOr(ins.wcFix, () => floor10(taxable * r.wc / 100)) : 0;
     return {
-      worker: { np, hi, ltc, ei, total: np + hi + ltc + ei },
-      employer: { np, hi, ltc, ei: ei + stab, wc, total: np + hi + ltc + ei + stab + wc },
+      worker: { np, hi, ltc, ei: benefit, total: np + hi + ltc + benefit },
+      employer: { np, hi, ltc, ei: benefit + stab, wc, total: np + hi + ltc + benefit + stab + wc },
     };
   }
 
   /* ---------- 방문 실적 ---------- */
 
   const codeOf = (service, code) => LTC.SERVICES[service].codes.find((c) => c.id === String(code));
+  // 방문 한 줄의 근무시간. 공단 자료에 실제 시간이 있으면 그 시간을 쓴다
+  function hoursOfVisit(v) {
+    if (v.hours !== undefined && v.hours !== null) return num(v.hours);
+    const code = codeOf(v.service, v.code);
+    return code ? code.hours * num(v.count) : 0;
+  }
 
   function visitPrice(service, code, r) {
     if (service === 'family') return r.care[code] || 0;
@@ -129,7 +151,7 @@
   /* ---------- 급여계약 ---------- */
 
   // 기본 계약에 담는 급여 조건. 직종, 보험, 세금은 계약이 아니라 직원에게 붙는다
-  const TERMS = ['payType', 'hourly', 'monthly', 'juhyuIncluded', 'weekly', 'bathPay', 'nursePay', 'meal', 'car', 'fixed'];
+  const TERMS = ['payType', 'hourly', 'monthly', 'juhyuIncluded', 'annualIncluded', 'extraName', 'weekly', 'bathPay', 'nursePay', 'meal', 'car', 'fixed'];
   const TARGETS = { base: '기본 계약', family: '가족요양', care: '일반요양', bath: '방문목욕', nurse: '방문간호' };
 
   /* 계약: { id, from, target, code, name, ... }
@@ -178,7 +200,7 @@
   ].map(([target, code, copay]) => ({
     id: `t-${target}-${code}${copay ? '-copay' : ''}`, target, code,
     name: `${TARGETS[target]} ${code}분${copay === undefined ? '' : copay ? ' (본인부담금 급여공제)' : ' (본인부담금 미공제)'}`,
-    payType: target === 'family' ? 'visit' : 'hourly', hourly: 0, perVisit: 0, juhyuIncluded: true, copayDeduct: !!copay,
+    payType: target === 'family' ? 'visit' : 'hourly', hourly: 0, perVisit: 0, juhyuIncluded: true, annualIncluded: true, extraName: OTHER_PAY, copayDeduct: !!copay,
   }));
 
   /* ---------- 직원 급여 ---------- */
@@ -219,9 +241,133 @@
     return sum(on, (x) => x.hours * x.rate) / sum(on, (x) => x.hours);
   }
 
-  /* person: 직원, entry: 이달 근무 입력, visits: 이 직원이 간 방문(계산된 수가 포함) */
+  /* ---------- 기본급 나누기 ---------- */
+
+  const annualOn = (c) => (c.annualIncluded === undefined ? c.payType !== 'monthly' && !!c.juhyuIncluded : !!c.annualIncluded);
+  const extraNameOf = (c) => (c.extraName || '').trim() || OTHER_PAY;
+  // 이름으로 비과세 수당을 알아본다. 식대와 차량유지비만 월 20만 원까지 비과세다
+  function allowanceKind(name) {
+    const s = String(name || '').replace(/\s/g, '');
+    return /^(식대|식비|중식대|식사대)/.test(s) ? 'meal' : /^(차량유지비|차량보조금|자가운전보조)/.test(s) ? 'car' : '';
+  }
+  // 최저시급으로 계산한 1시간분
+  const hourUnits = (minWage) => ({ wage: minWage, juhyu: round(minWage * 0.2), annual: round(minWage * ANNUAL_RATE) });
+
+  // ②시급 ③주휴수당 ④연차수당: 최저시급으로 h시간을 일했을 때 있어야 하는 금액
+  function payNeed(c, h, minWage) {
+    const u = hourUnits(minWage);
+    if (c.payType === 'monthly') {
+      const weekly = num(c.weekly) || 40;
+      const rest = weekly >= 15 ? Math.round(Math.min(weekly, 40) / 5 * WEEKS) : 0;
+      const work = monthlyPaidHours(weekly) - rest;
+      return { hours: work, rest, wage: round(u.wage * work), juhyu: round(u.wage * rest), annual: annualOn(c) ? round(u.annual * work) : 0 };
+    }
+    return { hours: h, rest: 0, wage: round(u.wage * h), juhyu: c.juhyuIncluded ? round(u.juhyu * h) : 0, annual: annualOn(c) ? round(u.annual * h) : 0 };
+  }
+
+  /* ①기본급을 ②시급, ③주휴수당, ④연차수당 순서로 채우고 남는 돈이 ⑤기타수당이다.
+     모자라면 뒤쪽 항목이 덜 채워진다 */
+  function splitPay(c, amount, h, minWage) {
+    const need = payNeed(c, h, minWage);
+    let left = round(amount);
+    const take = (want) => { const a = Math.min(left, want); left -= a; return a; };
+    const wage = take(need.wage), juhyu = take(need.juhyu), annual = take(need.annual);
+    return { need, wage, juhyu, annual, extra: left, short: Math.max(0, need.wage + need.juhyu + need.annual - round(amount)) };
+  }
+
+  /* ---------- 4대보험 적용과 신고 알림 ---------- */
+
+  // 60시간을 따질 근무시간: 주 소정근로시간을 정했으면 그 시간, 아니면 이달 실제 근무시간.
+  // 달 중간에 입사하거나 퇴사했으면 재직한 날의 비율로 한 달치를 구한다
+  function standardHours(terms, worked, ratio) {
+    const weekly = num(terms.weekly) || (terms.payType === 'monthly' ? 40 : 0);
+    return Math.round((weekly ? weekly * WEEKS : worked / (ratio || 1)) * 100) / 100;
+  }
+
+  // 이달에 국민연금과 건강보험을 떼는지와 안 떼는 까닭
+  function insuredAt(staff, ym, hours) {
+    const i = insuranceOf(staff), age = ageAt(staff, ym);
+    const late = !!staff.join && staff.join.slice(0, 7) === ym && staff.join.slice(8, 10) > '01';
+    const short = hours < 60;
+    const npWhy = !i.np ? '제외로 설정' : age !== null && age >= 60 && !i.npKeep ? '만 60세 이상' : short && !i.npKeep ? '월 60시간 미만' : late ? '입사한 달(1일 입사가 아님)' : '';
+    const hiWhy = !i.hi ? '제외로 설정' : short && !i.hiKeep ? '월 60시간 미만' : late ? '입사한 달(1일 입사가 아님)' : '';
+    return { np: !npWhy, hi: !hiWhy, npWhy, hiWhy, age, hours };
+  }
+
+  const nextDay = (date) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + 1)).toISOString().slice(0, 10);
+  const INS_NAME = { np: '국민연금', hi: '건강보험', ei: '고용보험', wc: '산재보험' };
+  const insNames = (kinds) => kinds.map((k) => INS_NAME[k]).join('·');
+
+  /* 공단에 신고할 일. type: join 가입(자격취득), leave 해지(자격상실), check 설정 확인
+     date: 취득일 또는 상실일, code: 신고서에 적는 부호 */
+  function filingsFor(staff, ym, at, prev, months) {
+    const i = insuranceOf(staff), out = [];
+    const { hours, age } = at, full = hours >= 60, first = ym + '-01';
+    const add = (why, type, kinds, text, group, o) => { if (kinds.length) out.push(Object.assign({ why, type, kinds, text, group, date: first, code: {} }, o)); };
+    const young = age === null || age < 60;
+    const of = (list) => list.filter(([, on]) => on).map(([k]) => k);
+    const h = (n) => `${fmt(n)}시간`;
+    const hired = !!staff.join && staff.join.slice(0, 7) === ym;
+    const left = !!staff.leave && staff.leave.slice(0, 7) === ym;
+    const before = prev === undefined ? null : prev; // 지난달 근무시간. 모르면 null
+
+    if (hired) {
+      const kinds = of([['np', full && young && i.np], ['hi', full && i.hi], ['ei', i.ei !== 'none'], ['wc', i.wc]]);
+      add('hire', 'join', kinds, `${staff.join} 입사. ${insNames(kinds)} 가입(자격취득) 신고가 필요합니다.${full ? '' : ' 월 60시간 미만이라 국민연금과 건강보험은 대상이 아닙니다.'}`,
+        '이달에 입사해 가입(자격취득) 신고가 필요합니다.', { date: staff.join, code: { np: '01' } });
+    }
+    if (left) {
+      const was = full || (before !== null && before >= 60);
+      const kinds = of([['np', was && young && i.np], ['hi', was && i.hi], ['ei', i.ei !== 'none'], ['wc', i.wc]]);
+      add('quit', 'leave', kinds, `${staff.leave} 퇴사. ${insNames(kinds)} 해지(자격상실) 신고가 필요합니다.`, '이달에 퇴사해 해지(자격상실) 신고가 필요합니다.',
+        { date: nextDay(staff.leave), code: { np: '3', hi: '01' }, reason: '퇴사' });
+    }
+    const up = !hired && !left && before !== null && full && before < 60;
+    const down = !hired && !left && before !== null && !full && before >= 60;
+    const income = ym >= '2027-01'; // 고용보험은 2027년부터 근무시간이 아니라 월 보수로 본다
+    if (up) {
+      const kinds = of([['np', young && !i.npKeep], ['hi', !i.hiKeep], ['ei', i.ei === 'none' && !income]]);
+      add('hours', 'join', kinds, `지난달 ${h(before)}에서 이달 ${h(hours)}으로 60시간 이상이 됐습니다. ${insNames(kinds)} 가입(자격취득) 신고가 필요합니다.${i.ei === 'none' ? '' : ' 고용보험도 아직 신고하지 않았다면 함께 가입하세요.'}${(young && !i.np) || !i.hi ? ' 신고한 뒤 공제 항목의 제외를 풀어야 보험료를 뗍니다.' : ''}`,
+        '지난달과 달리 이달 60시간 이상이 되어 국민연금·건강보험 가입(자격취득) 신고가 필요합니다. 고용보험 가입 여부도 확인하세요.', { code: { np: '01' } });
+    }
+    if (down) {
+      const fresh = !!staff.join && months < 3 && i.ei !== 'none' && !income;
+      const kinds = of([['np', young && i.np && !i.npKeep], ['hi', i.hi && !i.hiKeep], ['ei', fresh]]);
+      add('hours', 'leave', kinds, `지난달 ${h(before)}에서 이달 ${h(hours)}으로 60시간 미만이 됐습니다. ${insNames(kinds)} 해지(자격상실) 신고가 필요합니다.${fresh || i.ei === 'none' ? '' : income ? ' 고용보험은 월 보수로 판단합니다.' : ' 고용보험은 3개월 이상 계속 일하는 직원이면 그대로 둡니다.'}${hours ? '' : ' 퇴사했다면 직원 정보에 퇴사일을 넣으세요.'}`,
+        '지난달과 달리 이달 60시간 미만이 되어 국민연금·건강보험 해지(자격상실) 신고가 필요합니다. 고용보험은 3개월 이상 계속 일하는 직원이면 그대로 둡니다.',
+        { code: { np: '22', hi: '13', ei: '41' }, reason: '월 60시간 미만 근로' });
+    }
+    // 만 60세가 된 달까지 국민연금을 내고 다음 달부터 빠진다. 태어난 날은 저장하지 않아 상실일은 비워 둔다
+    if (staff.birth && i.np && !i.npKeep && !left && full) {
+      const gone = monthIndex(ym) - monthIndex(staff.birth) - 720; // 0이면 이달, 1이면 지난달에 만 60세
+      const month = `${Number(staff.birth.slice(0, 4)) + 60}-${staff.birth.slice(5, 7)}`;
+      if (gone === 0 || gone === 1) {
+        add('age', 'leave', ['np'], `${gone ? '지난달' : '이달'} 만 60세가 ${gone ? '됐습니다' : '됩니다'}. 국민연금 해지(자격상실) 신고가 필요하고, ${gone ? '이달' : '다음 달'}부터 떼지 않습니다. 계속 내고 싶은 직원은 임의계속가입을 신청하세요.`,
+          '만 60세가 되어 국민연금 해지(자격상실) 신고가 필요합니다.', { date: '', month, code: { np: '5' }, reason: '60세 도달' });
+      }
+    }
+    // 가입 대상인데 설정에서 빼 둔 경우
+    if (full && !hired && !left && !up) {
+      const kinds = of([['np', !i.np && young], ['hi', !i.hi || (isFixed(i.hiFix) && !num(i.hiFix))]]);
+      add('setting', 'join', kinds, `월 60시간 이상 일하는데 ${insNames(kinds)}이 빠져 있습니다. 가입(자격취득) 신고를 했는지 확인하고 공제 항목을 고치세요.${kinds.includes('np') && age === null ? ' 만 60세 이상이면 국민연금은 그대로 두세요.' : ''}`,
+        '월 60시간 이상 일하는데 국민연금이나 건강보험이 빠져 있습니다. 가입(자격취득) 신고를 했는지 확인하세요.', { code: { np: '01' } });
+    }
+    if (staff.job !== 'director' && !hired && !left && i.ei === 'none' && !up && (full || months >= 3) && hours > 0 && !income) {
+      add('ei', 'join', ['ei'], `고용보험이 빠져 있습니다. 월 60시간 이상이거나 3개월 이상 계속 일하는 직원은 가입 대상입니다.`, '고용보험이 빠져 있습니다. 월 60시간 이상이거나 3개월 이상 계속 일하는 직원은 가입 대상입니다.');
+    }
+    const benefit = eiParts(i.ei).benefit;
+    if (staff.join && staff.birth && benefit && ageAt(staff, staff.join.slice(0, 7)) >= 65) {
+      add('age65', 'check', ['ei'], '만 65세가 지나 입사해 실업급여 보험료 대상이 아닙니다. 공제 항목에서 실업급여 제외를 켜세요. 65세 전부터 끊기지 않고 고용보험에 가입해 온 직원이면 그대로 두세요.', '만 65세가 지나 입사한 직원입니다. 공제 항목에서 실업급여 제외를 켜야 하는지 확인하세요.');
+    }
+    if (!i.wc && hours > 0 && staff.job !== 'director') add('wc', 'check', ['wc'], '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.', '산재보험이 빠져 있습니다. 산재보험은 근무시간과 나이에 상관없이 모든 직원이 대상입니다.');
+    return out;
+  }
+
+  /* person: 직원, entry: 이달 근무 입력, visits: 이 직원이 간 방문(계산된 수가 포함)
+     ctx.rules가 1이면 계산 방식을 바꾸기 전에 마감한 달이라 그때 방식으로 계산한다 */
   function payroll(person, entry, visits, ctx) {
     const { ym, rates: r, org } = ctx;
+    const old = ctx.rules === 1;
     const terms = termsAt(person, ym);
     const staff = Object.assign({}, person);
     TERMS.forEach((k) => { staff[k] = terms.base ? terms.base[k] : undefined; });
@@ -239,13 +385,15 @@
 
     // 1) 방문 실적을 근무시간과 건당 수당으로 바꾼다. 방문별 계약이 있으면 계약마다 따로 묶는다
     const serviceHours = {}, own = {}, copayBy = {};
-    const basic = { label: '기본급', hours: 0, amount: 0, premium: 0, night: 0, included: !!staff.juhyuIncluded };
+    const newPart = (contract, o) => Object.assign({ contract, hours: 0, count: 0, amount: 0, sunday: 0, holiday: 0, night: 0 }, o);
+    const baseLabel = old ? '기본급' : '기본급(시급)';
+    const basic = newPart(Object.assign({}, terms.base, { payType: 'hourly' }), { label: baseLabel });
     const without = {}; // 맞는 계약이 없는 방문 종류
     let visitHours = 0, perVisit = [], perVisitHours = 0, severe = 0;
     visits.forEach(({ v, rev, self }) => {
-      const code = codeOf(v.service, v.code);
       const count = num(v.count);
-      const h = v.hours !== undefined && v.hours !== null ? num(v.hours) : code ? code.hours * count : 0;
+      const h = hoursOfVisit(v);
+      const code = codeOf(v.service, v.code);
       const each = count ? h / count : code ? code.hours : 0;
       serviceHours[v.service] = (serviceHours[v.service] || 0) + h;
       severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
@@ -253,7 +401,7 @@
       let part = basic;
       if (contract && contractKey(contract) !== 'base') {
         const key = contractKey(contract);
-        part = own[key] = own[key] || { key, contract, label: contractLabel(contract), hours: 0, count: 0, amount: 0, premium: 0, night: 0, included: !!contract.juhyuIncluded };
+        part = own[key] = own[key] || newPart(contract, { key, label: contractLabel(contract) });
         part.hours += h;
         part.count += count;
         part.amount += contract.payType === 'visit' ? count * num(contract.perVisit) : h * num(contract.hourly);
@@ -266,39 +414,71 @@
           if (h) { const c = { target: v.service, code: v.service === 'bath' ? '' : v.code }; without[contractKey(c)] = c; }
         }
       }
-      part.premium += each * ((org.sundayPremium !== false ? num(v.sunday) : 0) + num(v.holiday));
+      part.sunday += each * (org.sundayPremium !== false ? num(v.sunday) : 0);
+      part.holiday += each * num(v.holiday);
       part.night += each * num(v.night);
     });
     const ownParts = Object.values(own);
 
     const officeHours = num(e.hours);
-    let regular, weekly, ordinary, juhyuHours = 0, plainJuhyu = false;
+    let regular, weekly, ordinary, juhyuHours = 0, plainJuhyu = false, monthSplit = null;
     // 시간이나 횟수로 주는 몫. 월급제는 방문별 계약이 있는 방문만 월급과 따로 준다
     const parts = byMonth ? ownParts : [basic].concat(ownParts);
-    const settle = (inclusive) => parts.forEach((p) => {
-      p.inclusive = p.included && inclusive;
-      const rate = p === basic ? hourly : p.hours ? p.amount / p.hours : 0;
-      p.rate = p.inclusive ? rate / 1.2 : rate;
-      p.base = p.inclusive ? round(p.amount / 1.2) : p.amount;
+    // 통상시급에 들어가지 않는 실비 성격의 차량유지비
+    const carOf = (c, extra) => (allowanceKind(extraNameOf(c)) === 'car' ? Math.min(extra, NONTAX_CAP) : 0);
+    const settle = (eligible) => parts.forEach((p) => {
+      const c = p.contract;
+      p.inclusive = !!c.juhyuIncluded && (!old || eligible);
+      if (old) {
+        const base = p.inclusive ? round(p.amount / 1.2) : p.amount;
+        p.split = { need: {}, wage: base, juhyu: p.amount - base, annual: 0, extra: 0, short: 0 };
+        const rate = p === basic ? hourly : p.hours ? p.amount / p.hours : 0;
+        p.rate = p.inclusive ? rate / 1.2 : rate;
+      } else {
+        p.split = splitPay(c, p.amount, p.hours, r.minWage);
+        // 통상시급: 주휴·연차수당을 뺀 시급과 기타수당. 근무가 없으면 1시간분으로 구한다
+        const s = p.hours ? p.split : splitPay(c, p === basic ? hourly : 0, 1, r.minWage);
+        p.rate = (s.wage + s.extra - carOf(c, s.extra)) / (p.hours || 1);
+      }
     });
-    const ownLines = () => ownParts.forEach((p) => add('base-' + p.key, p.label, p.base, {
-      calc: p.contract.payType === 'visit'
-        ? `${fmt(p.count)}회 × ${fmt(num(p.contract.perVisit) / (p.inclusive ? 1.2 : 1))}원`
-        : `${fmt(p.hours)}시간 × ${fmt(p.rate)}원`,
-    }));
+    const partLine = (key, p) => {
+      const a = p.split.wage, exact = old ? p.amount / (p.inclusive ? 1.2 : 1) : a; // 반올림하기 전 금액으로 단가를 적는다
+      const per = p.hours ? exact / p.hours : p.rate;
+      add(key, p.label, a, { calc: p.contract.payType === 'visit' && p.count ? `${fmt(p.count)}회 × ${fmt(exact / p.count)}원` : `${fmt(p.hours)}시간 × ${fmt(per)}원` });
+    };
+    const ownLines = () => ownParts.forEach((p) => partLine('base-' + p.key, p));
+    // 기본급 안에서 나눈 주휴·연차수당은 계약이 여럿이어도 한 줄로 적는다
+    const insideLines = () => {
+      const u = hourUnits(r.minWage);
+      const one = (key, label, k) => {
+        const list = parts.filter((p) => p.split[k]), a = sum(list, (p) => p.split[k]), h = sum(list, (p) => p.hours);
+        const whole = !old && list.every((p) => p.split[k] === p.split.need[k]);
+        add(key, label, a, { calc: old ? `시급에 포함 (${fmt(h / 5)}시간분)` : whole ? `${fmt(h)}시간 × ${fmt(u[k])}원` : `기본급에 포함 (${fmt(h)}시간분)` });
+      };
+      one('juhyu', '주휴수당', 'juhyu');
+      one('annual-in', '연차수당', 'annual');
+    };
 
     if (byMonth) {
       weekly = num(staff.weekly) || 40;
       regular = weekly * WEEKS * ratio + sum(ownParts, (p) => p.hours);
       settle(false);
-      const fixedSum = sum(staff.fixed || [], (x) => num(x.amount));
+      const monthly = num(staff.monthly);
+      monthSplit = old ? { wage: monthly, juhyu: 0, annual: 0, extra: 0 } : splitPay(staff, monthly, 0, r.minWage);
+      const fixedSum = sum((staff.fixed || []).filter((x) => old || allowanceKind(x.name) !== 'car'), (x) => num(x.amount));
       const paidHours = monthlyPaidHours(weekly);
-      ordinary = paidHours ? (num(staff.monthly) + fixedSum + num(staff.meal)) / paidHours : 0;
-      add('base', '기본급', num(staff.monthly) * ratio, {
-        calc: ratio < 1 ? `월 ${fmt(num(staff.monthly))}원 × 재직 ${Math.round(ratio * lastDay(ym))}/${lastDay(ym)}일` : `월 소정 ${paidHours}시간(주휴 포함)`,
-      });
+      ordinary = paidHours ? (monthly - monthSplit.annual - carOf(staff, monthSplit.extra) + fixedSum + num(staff.meal)) / paidHours : 0;
+      const days = ratio < 1 ? ` × 재직 ${Math.round(ratio * lastDay(ym))}/${lastDay(ym)}일` : '';
+      const total = round(monthly * ratio);
+      const part = { juhyu: round(monthSplit.juhyu * ratio), annual: round(monthSplit.annual * ratio), extra: round(monthSplit.extra * ratio) };
+      const need = monthSplit.need || {};
+      add('base', baseLabel, total - part.juhyu - part.annual - part.extra, { calc: old ? (days ? `월 ${fmt(monthly)}원${days}` : `월 소정 ${paidHours}시간(주휴 포함)`) : `${fmt(need.hours)}시간 × ${fmt(monthSplit.wage / need.hours)}원${days}` });
+      add('juhyu', '주휴수당', part.juhyu, { calc: need.rest ? `${fmt(need.rest)}시간 × ${fmt(monthSplit.juhyu / need.rest)}원${days}` : '' });
+      add('annual-in', '연차수당', part.annual, { calc: `${fmt(need.hours)}시간 × ${fmt(monthSplit.annual / need.hours)}원${days}` });
+      monthSplit.paid = part.extra;
       add('absent', '무급 시간 공제', -num(e.absent) * ordinary, { calc: `${fmt(num(e.absent))}시간 × ${fmt(ordinary)}원` });
       ownLines();
+      insideLines();
     } else {
       basic.hours = visitHours + officeHours;
       basic.amount = basic.hours * hourly;
@@ -307,7 +487,7 @@
       const eligible = weekly >= 15;
       settle(eligible);
       ordinary = blend(parts) || basic.rate;
-      add('base', '기본급', basic.base, { calc: `${fmt(basic.hours)}시간 × ${fmt(basic.rate)}원` });
+      partLine('base', basic);
       ownLines();
       // 수급자가 여럿이어도 명세서에는 서비스별 한 줄로 적는다
       ['bath', 'nurse'].forEach((service) => {
@@ -315,15 +495,14 @@
         const count = sum(list, (p) => p.count);
         if (count) add('visit-' + service, LTC.SERVICES[service].label + ' 수당', sum(list, (p) => p.count * p.pay), { calc: `${count}회 × ${fmt(list[0].pay)}원` });
       });
-      const inclusive = parts.filter((p) => p.inclusive);
-      add('juhyu', '주휴수당', sum(inclusive, (p) => p.amount - p.base), { calc: `시급에 포함 (${fmt(sum(inclusive, (p) => p.hours) / 5)}시간분)` });
+      insideLines();
       // 주휴를 따로 주는 시간의 몫
       const plain = parts.filter((p) => !p.inclusive);
       const allHours = sum(parts, (p) => p.hours);
       const share = allHours ? sum(plain, (p) => p.hours) / allHours : staff.juhyuIncluded ? 0 : 1;
       if (eligible && share) {
         plainJuhyu = true;
-        const rate = blend(plain) || hourly;
+        const rate = blend(plain) || (old ? hourly : basic.rate);
         const weeks = e.weeks === undefined || e.weeks === '' || e.weeks === null ? WEEKS * ratio : num(e.weeks);
         juhyuHours = num(staff.weekly)
           ? (Math.min(weekly, 40) / 5) * weeks
@@ -333,42 +512,77 @@
       }
     }
 
-    // 2) 법정 가산수당
+    // ⑤기타수당, 고정 수당, 식대·차량유지비를 이름별로 모은다. 식대와 차량유지비는 월 20만 원까지만 그 이름으로 주고 넘는 금액은 기타수당으로 옮긴다
+    const extras = {}, pool = { meal: round(num(staff.meal) * ratio), car: round(num(staff.car) * ratio) };
+    const collect = (name, amount, key, calc) => {
+      const a = round(amount), kind = old ? '' : allowanceKind(name);
+      if (!a) return;
+      if (kind) { pool[kind] += a; return; }
+      const x = extras[name] = extras[name] || { key, amount: 0, calc };
+      x.amount += a;
+    };
+    parts.forEach((p) => collect(extraNameOf(p.contract), p.split.extra, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액'));
+    if (monthSplit) collect(extraNameOf(staff), monthSplit.paid, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액');
+    (staff.fixed || []).forEach((f) => collect(f.name || '고정수당', num(f.amount) * ratio, 'fixed', '매월 고정'));
+    const allow = (e.allow || []).filter((a) => old || a.grant || !allowanceKind(a.name));
+    if (!old) (e.allow || []).filter((a) => !allow.includes(a)).forEach((a) => collect(a.name, num(a.amount)));
+    const moved = []; // 한도를 넘어 기타수당으로 옮긴 금액
+    if (!old) {
+      Object.keys(pool).forEach((k) => {
+        const over = pool[k] - NONTAX_CAP;
+        if (over <= 0) return;
+        pool[k] = NONTAX_CAP;
+        moved.push({ kind: k, amount: over });
+        const x = extras[OTHER_PAY] = extras[OTHER_PAY] || { key: 'extra', amount: 0, calc: '' };
+        x.amount += over;
+        x.calc = [x.calc, `${NONTAX_NAME[k]} 한도 20만 원을 넘은 ${fmt(over)}원`].filter(Boolean).join(', ');
+      });
+    }
+    const extraLines = (key) => Object.entries(extras).filter(([, x]) => x.key === key).forEach(([name, x]) => add(key, name, x.amount, { calc: x.calc }));
+    extraLines('extra');
+
+    // 2) 법정 가산수당(근로기준법 제56조)과 유급휴일수당(제55조 제2항)
     const x = five ? { ot: 1.5, night: 0.5, hol: 1.5, hol8: 2, prem: 0.5 } : { ot: 1, night: 0, hol: 1, hol8: 1, prem: 0 };
-    const ratedLine = (key, label, list, m) => {
+    const ratedLine = (key, label, list, m, note) => {
       const h = sum(list, (x) => x.hours), rate = blend(list);
-      add(key, label, h * rate * m, { calc: `${fmt(h)}시간 × ${fmt(rate)}원 × ${m}` });
+      add(key, label, h * rate * m, { calc: `${fmt(h)}시간 × ${fmt(rate)}원${m === 1 ? '' : ` × ${m}`}${note ? `, ${note}` : ''}` });
     };
     const hoursLine = (key, label, h, m) => ratedLine(key, label, [{ hours: h, rate: ordinary }], m);
     hoursLine('ot', '연장근로수당', num(e.ot), x.ot);
     ratedLine('night', '야간근로수당', [{ hours: num(e.night), rate: ordinary }].concat(parts.map((p) => ({ hours: p.night, rate: p.rate }))), x.night);
     hoursLine('hol', '휴일근로수당', num(e.hol), x.hol);
     hoursLine('hol8', '휴일근로수당(8시간 초과)', num(e.hol8), x.hol8);
-    ratedLine('holprem', '휴일 방문 가산수당', parts.map((p) => ({ hours: p.premium, rate: p.rate })), x.prem);
-    hoursLine('paidhol', '유급휴일수당', num(e.paidHol), 1);
+    // 주 15시간 미만이면 주휴일과 유급휴일 규정이 적용되지 않는다(근로기준법 제18조 제3항)
+    const holidays = old || weekly >= 15;
+    const holidayHours = sum(parts, (p) => p.sunday + p.holiday);
+    if (holidays) ratedLine('holprem', '휴일 방문 가산수당', parts.map((p) => ({ hours: p.sunday + p.holiday, rate: p.rate })), x.prem);
+    // 시급제가 공휴일에 일하면 일한 몫과 별도로 그날 유급휴일분을 준다. 월급에는 이미 들어 있다
+    const paidToo = !old && !byMonth && five && holidays && org.holidayPay !== false ? parts.map((p) => ({ hours: p.holiday, rate: p.rate })) : [];
+    const paidWorked = sum(paidToo, (p) => p.hours);
+    ratedLine('paidhol', '유급휴일수당', [{ hours: num(e.paidHol), rate: ordinary }].concat(paidToo), 1, paidWorked ? `일한 공휴일 ${fmt(paidWorked)}시간분 포함` : '');
     hoursLine('annual', '연차수당', num(e.annual), 1);
 
     // 3) 고정 수당과 비과세
-    (staff.fixed || []).forEach((f) => add('fixed', f.name || '고정수당', num(f.amount) * ratio, { calc: '매월 고정' }));
-    const nontax = (key, label, amount) => {
-      const a = round(amount * ratio);
-      add(key, label, a, { nontax: Math.min(a, NONTAX_CAP), calc: a > NONTAX_CAP ? '월 20만 원까지 비과세' : '비과세' });
-    };
-    nontax('meal', '식대', num(staff.meal));
-    nontax('car', '자가운전보조금', num(staff.car));
+    extraLines('fixed');
+    Object.keys(pool).forEach((k) => {
+      const a = pool[k];
+      add(k, old && k === 'car' ? '자가운전보조금' : NONTAX_NAME[k], a, { nontax: Math.min(a, NONTAX_CAP), calc: moved.some((m) => m.kind === k) || a > NONTAX_CAP ? '월 20만 원까지 비과세' : '비과세' });
+    });
 
     // 4) 공단에서 받아 직원에게 주는 돈
     add('severe', '중증 수급자 가산금', severe, { grant: round(severe), calc: '1·2등급 방문 가산 전액' });
 
     const workedHours = regular + num(e.ot) + num(e.hol) + num(e.hol8);
+    const insured = insuredAt(staff, ym, standardHours(staff, workedHours, ratio));
     const ins = insuranceOf(staff);
-    const er = employerRate(ins, r);
+    const on = old ? { np: ins.np, hi: ins.hi } : { np: insured.np, hi: insured.hi };
+    const er = employerRate(Object.assign({}, ins, on), r);
     const severanceOn = staff.severance !== false && weekly >= 15;
     let longevity = null;
     const job = LTC.JOBS.find((j) => j.id === staff.job) || LTC.JOBS[0];
+    const months = serviceMonths(staff, ym);
     if (staff.longevity !== 'none' && job.longevity && ratio > 0) {
       const kind = LTC.SERVICES[staff.unit || 'care'].kind === 'visit' && staff.payType !== 'monthly' ? 'visit' : 'facility';
-      const months = serviceMonths(staff, ym);
       const tier = LTC.LONGEVITY[kind].find((t) => months >= t[0]);
       if (tier && workedHours >= LTC.LONGEVITY.minHours[kind]) {
         const amount = tier[1];
@@ -380,7 +594,7 @@
         });
       }
     }
-    (e.allow || []).forEach((a) => add('allow', a.name || '기타 수당', num(a.amount), {
+    allow.forEach((a) => add('allow', a.name || '기타 수당', num(a.amount), {
       nontax: a.nontax ? num(a.amount) : 0, grant: a.grant ? num(a.amount) : 0, calc: a.grant ? '공단 지원금' : '',
     }));
 
@@ -388,7 +602,7 @@
     const gross = sum(lines, (l) => l.amount);
     const nontaxSum = sum(lines, (l) => l.nontax);
     const taxable = Math.max(0, gross - nontaxSum);
-    const insured = insurance(staff, taxable, r);
+    const premium = insurance(staff, taxable, r, on);
     const tax = incomeTax(taxable, staff.family, staff.children, staff.taxPct);
     const localTax = floor10(tax * 0.1);
     Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });
@@ -396,10 +610,10 @@
     const others = (copay ? [{ key: 'copay', label: '수급자 본인부담금', amount: copay }] : [])
       .concat((e.deduct || []).filter((d) => num(d.amount)).map((d) => ({ key: 'other', label: d.name || '기타 공제', amount: num(d.amount) })));
     const deductions = [
-      { key: 'np', label: '국민연금', amount: insured.worker.np },
-      { key: 'hi', label: '건강보험', amount: insured.worker.hi },
-      { key: 'ltc', label: '장기요양보험', amount: insured.worker.ltc },
-      { key: 'ei', label: '고용보험', amount: insured.worker.ei },
+      { key: 'np', label: '국민연금', amount: premium.worker.np },
+      { key: 'hi', label: '건강보험', amount: premium.worker.hi },
+      { key: 'ltc', label: '장기요양보험', amount: premium.worker.ltc },
+      { key: 'ei', label: '고용보험', amount: premium.worker.ei },
       { key: 'tax', label: '소득세', amount: tax },
       { key: 'ltax', label: '지방소득세', amount: localTax },
     ].concat(others);
@@ -411,9 +625,14 @@
     // group: 여러 명에게 같은 일이 있을 때 한 줄로 묶어 보여 줄 문장
     const warn = (level, text, group) => warnings.push({ level, text, group: group || text, staffId: staff.id });
     const worked = gross > 0;
-    const checked = (byMonth ? [{ rate: ordinary }] : basic.hours > 0 || !ownParts.length ? [basic] : []).concat(ownParts);
-    checked.filter((p) => worked && p.rate && p.rate < r.minWage - 0.005).forEach((p) => {
-      warn('error', `${p.contract ? p.label + ' 계약은 ' : ''}주휴수당을 뺀 시급이 ${fmt(Math.floor(p.rate))}원으로 최저임금 ${fmt(r.minWage)}원보다 낮습니다.`, `주휴수당을 뺀 시급이 최저임금 ${fmt(r.minWage)}원보다 낮습니다.`);
+    if (byMonth && worked && ordinary && ordinary < r.minWage - 0.005) {
+      warn('error', `월급이 한 시간에 ${fmt(Math.floor(ordinary))}원으로 최저임금 ${fmt(r.minWage)}원보다 적습니다.`, `월급이 최저임금 ${fmt(r.minWage)}원보다 적습니다.`);
+    }
+    parts.filter((p) => worked && p.hours > 0 && p.amount > 0).forEach((p) => {
+      const juhyu = p.contract.juhyuIncluded && weekly >= 15;
+      const floor = old ? r.minWage * (juhyu ? 1.2 : 1) : (p.split.need.wage + (juhyu ? p.split.need.juhyu : 0)) / p.hours;
+      if (p.amount / p.hours >= floor - 0.005) return;
+      warn('error', `${p === basic ? '' : p.label + ' '}기본급이 한 시간에 ${fmt(Math.floor(p.amount / p.hours))}원이라 최저임금 ${fmt(r.minWage)}원${juhyu ? `에 주휴수당을 더한 ${fmt(Math.ceil(floor))}원` : ''}보다 적습니다.`, `기본급이 최저임금${juhyu ? '과 주휴수당을 더한 금액' : ''}보다 적습니다.`);
     });
     let noPay = false; // 일했는데 금액이 정해지지 않은 시간이 있다
     ownParts.filter((p) => p.hours > 0 && !p.amount).forEach((p) => { noPay = true; warn('error', `${p.label} 계약에 금액이 없습니다.`); });
@@ -423,22 +642,45 @@
       warn('error', ownParts.length ? `${names.join(', ')}에 맞는 급여계약이 없어 그 시간의 급여가 빠졌습니다.` : '일한 시간이 있는데 급여계약에 금액이 없어 급여가 빠졌습니다.');
     }
     if (deducted > gross && deducted > 0) warn('error', `공제할 금액이 급여보다 ${fmt(deducted - gross)}원 많습니다.`);
-    const age = ageAt(staff, ym);
-    if (worked && age !== null && age >= 60 && ins.np) warn('info', '만 60세가 지났습니다. 임의계속가입이 아니라면 국민연금을 끄세요.');
-    if (worked && workedHours < 60 && staff.payType !== 'monthly' && (ins.np || ins.hi)) warn('info', `이달 근무가 ${fmt(workedHours)}시간입니다. 월 60시간 미만이면 국민연금·건강보험 가입 대상이 아닐 수 있습니다.`, '이달 근무가 60시간 미만입니다. 국민연금·건강보험 가입 대상이 아닐 수 있습니다.');
-    if (worked && workedHours >= 60 && !ins.hi) warn('info', '월 60시간 이상 근무인데 건강보험이 꺼져 있습니다.');
+    if (num(e.annual) && lines.some((l) => l.key === 'annual-in')) warn('info', '급여계약에 연차수당이 들어 있는데 근무·수당에도 연차를 넣었습니다. 두 번 주는지 확인하세요.');
+    if (!old && five && !holidays && holidayHours > 0) {
+      warn('info', `주 15시간 미만이라 휴일 방문 ${fmt(holidayHours)}시간에 휴일수당을 넣지 않았습니다. 근로계약으로 주기로 했다면 이달 수당에 넣으세요.`, '주 15시간 미만이라 휴일 방문에 휴일수당을 넣지 않았습니다. 근로계약으로 주기로 했다면 이달 수당에 넣으세요.');
+    }
+    const filings = old ? [] : filingsFor(staff, ym, insured, ctx.prevHours ? ctx.prevHours[staff.id] : undefined, months).filter((f) => ctx.known !== false && !(ctx.partial && f.why === 'hours'));
+    const filed = ctx.filed || {}, before = ctx.filedBefore || {};
+    filings.forEach((f) => {
+      f.key = `${staff.id}:${f.why}:${f.type}`;
+      // 입사, 퇴사, 근무시간 변동은 달마다 새로 생기는 일이고, 나머지는 한 번 처리하면 다시 묻지 않는다
+      f.done = filed[f.key] || (['hire', 'quit', 'hours'].includes(f.why) ? '' : before[f.key] || '');
+      if (!f.done) warnings.push({ level: 'info', tag: f.type === 'check' ? '' : '신고', text: f.text, group: f.group, staffId: staff.id, filing: f.key });
+    });
     // 주 15시간 계약(3시간 × 5일)도 방문이 20회면 실제 시간으로는 15시간에 못 미친다
     if (worked && staff.payType !== 'monthly' && !num(staff.weekly) && weekly >= 13 && weekly < 15) {
-      warn('info', `실제 근무시간이 주 ${fmt(Math.round(weekly * 10) / 10)}시간이라 주휴수당과 퇴직 적립을 넣지 않았습니다. 근로계약이 주 15시간 이상이면 직원 정보에 주 소정근로시간을 넣으세요.`, '실제 근무시간이 주 15시간보다 조금 모자라 주휴수당과 퇴직 적립을 넣지 않았습니다. 근로계약이 주 15시간 이상이면 직원 정보에 주 소정근로시간을 넣으세요.');
+      warn('info', `실제 근무시간이 주 ${fmt(Math.round(weekly * 10) / 10)}시간이라 ${plainName(parts)}퇴직 적립을 넣지 않았습니다. 근로계약이 주 15시간 이상이면 직원 정보에 주 소정근로시간을 넣으세요.`, '실제 근무시간이 주 15시간보다 조금 모자라 주 15시간 미만으로 계산했습니다. 근로계약이 주 15시간 이상이면 직원 정보에 주 소정근로시간을 넣으세요.');
     }
     if (weekly > 52) warn('error', `주 ${fmt(weekly)}시간으로 주 52시간을 넘습니다.`);
 
     return {
       staff, terms, ym, ratio, lines, gross, noPay, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
-      net: gross - deducted, worker: insured.worker, employer: insured.employer, tax, localTax,
-      others: sum(others, (d) => d.amount), severance, laborCost: gross + insured.employer.total + severance,
+      net: gross - deducted, worker: premium.worker, employer: premium.employer, tax, localTax, insured: Object.assign(insured, { prev: ctx.prevHours ? ctx.prevHours[staff.id] : undefined }), filings, moved,
+      others: sum(others, (d) => d.amount), severance, laborCost: gross + premium.employer.total + severance,
       hours: regular, workedHours, weekly, ordinary, juhyuHours, serviceHours, officeHours, longevity, grants: sum(lines, (l) => l.grant || 0), warnings,
     };
+  }
+  const plainName = (parts) => (parts.some((p) => p.hours && !p.contract.juhyuIncluded) ? '주휴수당과 ' : '');
+
+  /* 한 달 동안 직원마다 일한 시간. 지난달과 견주어 60시간이 바뀌었는지 볼 때 쓴다. 입력한 실적이 없는 달이면 null */
+  function hoursByStaff(data, ym) {
+    if (!data.months[ym]) return null;
+    const ctx = contextOf(data, ym), { visits, stays, work } = ctx.month;
+    if (!visits.length && !stays.length && !Object.keys(work).some((id) => Object.keys(work[id] || {}).length)) return null;
+    const out = {}, spent = {};
+    visits.forEach((v) => [v.staffId, v.service === 'bath' ? v.staffId2 : ''].filter(Boolean).forEach((id) => { spent[id] = (spent[id] || 0) + hoursOfVisit(v); }));
+    ctx.staff.filter((s) => employedRatio(s, ym) > 0).forEach((s) => {
+      const e = work[s.id] || {};
+      out[s.id] = standardHours(termsAt(s, ym).base || {}, (spent[s.id] || 0) + num(e.hours) + num(e.ot) + num(e.hol) + num(e.hol8), employedRatio(s, ym));
+    });
+    return out;
   }
 
   /* ---------- 수급자 매출 ---------- */
@@ -481,7 +723,7 @@
 
   /* ---------- 한 달 전체 ---------- */
 
-  const emptyMonth = () => ({ work: {}, visits: [], stays: [], expenses: [], income: [], closed: null });
+  const emptyMonth = () => ({ work: {}, visits: [], stays: [], expenses: [], income: [], filed: {}, closed: null });
 
   function contextOf(data, ym) {
     const month = Object.assign(emptyMonth(), data.months[ym]);
@@ -492,12 +734,23 @@
       clients: snap ? snap.clients : data.clients,
       org: snap ? snap.org : data.org,
       rates: snap ? snap.rates : LTC.ratesFor(ym, data.rateOverrides),
+      rules: snap ? snap.rules || 1 : RULES,
+      filed: month.filed || {},
     };
   }
 
   function computeMonth(data, ym) {
     const ctx = contextOf(data, ym);
     const { month, rates: r } = ctx;
+    const before = monthIndex(ym) - 1;
+    ctx.prevHours = hoursByStaff(data, `${Math.floor(before / 12)}-${String(before % 12 + 1).padStart(2, '0')}`);
+    const nowHours = hoursByStaff(data, ym);
+    ctx.known = !!nowHours;
+    // 일한 직원이 다른 달의 절반도 안 되면 실적을 다 넣지 않은 달로 보고, 60시간이 바뀌었다는 알림을 미룬다
+    const busy = (hours) => Object.values(hours || {}).filter((h) => h > 0).length;
+    const few = (a, b) => busy(b) >= 5 && busy(a) * 2 < busy(b);
+    ctx.partial = !ctx.prevHours || !nowHours ? '' : few(nowHours, ctx.prevHours) ? 'now' : few(ctx.prevHours, nowHours) ? 'prev' : '';
+    ctx.filedBefore = Object.assign({}, ...Object.keys(data.months).filter((k) => k < ym).sort().map((k) => data.months[k].filed || {}));
     const staffById = {}, clientById = {};
     ctx.staff.forEach((s) => { staffById[s.id] = s; });
     ctx.clients.forEach((c) => { clientById[c.id] = c; });
@@ -618,7 +871,9 @@
     const load = 1 + employerRate(ins, r) + (o.severance ? 1 / 12 : 0);
     const juhyu = o.juhyu === 'extra' ? 1.2 : 1;
     const ordinary = o.juhyu === 'included' ? num(o.hourly) / 1.2 : num(o.hourly);
-    const premium = o.dayType !== 'normal' && o.five !== false ? 0.5 : 0;
+    // 주 15시간 미만(주휴 없음)이면 휴일 규정이 적용되지 않는다. 공휴일에 일한 시급제는 유급휴일분 100%를 더 받는다
+    const full = o.juhyu !== 'none';
+    const premium = o.five === false ? 0 : { night: 0.5, sunday: full ? 0.5 : 0, holiday: full ? (o.holidayPay === false ? 0.5 : 1.5) : 0 }[o.dayType] || 0;
     const wageAt = (w) => c.hours * (w * juhyu + (o.juhyu === 'included' ? w / 1.2 : w) * premium);
     const wage = wageAt(num(o.hourly)) + severe;
     const insuranceCost = wage * employerRate(ins, r);
@@ -638,6 +893,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, contractFrom, defaultTemplates,
+    computeMonth, simulateVisit, isClaimed, RULES, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, contractFrom, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

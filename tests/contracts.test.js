@@ -52,8 +52,9 @@ test('템플릿: 가족요양 60·90분(급여공제·미공제), 일반요양 1
 test('방문별 계약: 가족요양은 1회 금액, 나머지 근무는 기본 계약으로 계산한다', () => {
   const s = worker([contract({ hourly: 12000 }), contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 })]);
   const p = run(s, [visit({ id: '1', service: 'family', code: '60', count: 20 }), visit({ id: '2', count: 5 })]).pays[0];
-  assert.equal(line(p, 'base-family-60'), 300000);
-  assert.equal(line(p, 'base'), 180000);
+  assert.equal(line(p, 'base-family-60'), 20 * 10320); // 시급 몫은 최저시급, 나머지는 기타수당
+  assert.equal(line(p, 'base'), 15 * 10320);
+  assert.equal(line(p, 'extra'), 480000 - 35 * 10320);
   assert.equal(p.gross, 480000);
   assert.equal(p.workedHours, 35);
 });

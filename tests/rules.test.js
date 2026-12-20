@@ -1,0 +1,212 @@
+/* 기본급 나누기, 비과세 한도, 60시간·60세, 신고할 일, 휴일수당, 공제 항목, 신고서 */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+['tax-table', 'rates', 'engine', 'filing'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+const L = globalThis.LTC;
+
+const MIN = 10320, YM = '2026-12';
+const org = { five: true, sundayPremium: true, longevityNet: true };
+const line = (p, key) => p.lines.filter((l) => l.key === key).reduce((a, l) => a + l.amount, 0);
+const ded = (p, key) => p.deductions.find((d) => d.key === key).amount;
+const contract = (o) => Object.assign({ id: 'k', target: 'base', code: '', from: '', payType: 'hourly', hourly: 0, juhyuIncluded: true, annualIncluded: true, extraName: '기타수당' }, o);
+const worker = (c, o) => Object.assign({ id: 'a', name: '가', job: 'caregiver', longevity: 'none', birth: '1980-05', join: '2020-01-01', contracts: [].concat(c) }, o);
+const visit = (count, o) => Object.assign({ id: 'v' + count, clientId: 'c', staffId: 'a', service: 'care', code: '180', count }, o);
+// months: {'2026-11': 방문 횟수 또는 한 달 자료}
+const data = (staff, months, o) => ({
+  org: Object.assign({}, org, o), staff: [].concat(staff), clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {},
+  months: Object.fromEntries(Object.entries(months).map(([k, v]) => [k, Object.assign(L.emptyMonth(), typeof v === 'number' ? { visits: [visit(v)] } : v)])),
+});
+const pay = (staff, months, ym = YM, o) => L.computeMonth(data(staff, months, o), ym).pays[0];
+const why = (p) => p.filings.map((f) => `${f.why}:${f.type}:${f.kinds.join('+')}`);
+
+/* ---------- 기본급 나누기 ---------- */
+
+test('기본급: 시급, 주휴, 연차를 최저시급으로 채우고 남는 돈이 기타수당이다', () => {
+  const s = L.splitPay(contract({ payType: 'visit' }), 45000, 3, MIN);
+  assert.deepEqual([s.wage, s.juhyu, s.annual, s.extra, s.short], [30960, 6192, 1782, 6066, 0]);
+  const low = L.splitPay(contract({ payType: 'visit' }), 33000, 3, MIN);
+  assert.deepEqual([low.wage, low.juhyu, low.annual, low.extra], [30960, 2040, 0, 0]);
+  assert.equal(low.short, 38934 - 33000);
+});
+
+test('기본급: 월급은 근무 174시간과 주휴 35시간으로 나눈다', () => {
+  const s = L.splitPay(contract({ payType: 'monthly' }), 2600000, 0, MIN);
+  assert.deepEqual([s.wage, s.juhyu, s.annual], [174 * MIN, 35 * MIN, 174 * 594]);
+  assert.equal(s.wage + s.juhyu + s.annual + s.extra, 2600000);
+});
+
+test('기본급: 어떻게 나눠도 지급총액은 계약 금액 그대로다', () => {
+  for (const extraName of ['기타수당', '식대', '차량유지비', '교통지원비']) {
+    const p = pay(worker(contract({ hourly: 15000, extraName })), { [YM]: 26 });
+    assert.equal(p.gross, 78 * 15000);
+    assert.equal(p.lines.reduce((a, l) => a + l.amount, 0), p.gross);
+  }
+});
+
+test('식대·차량유지비: 월 20만 원까지만 비과세, 넘는 금액은 기타수당으로 옮긴다', () => {
+  const p = pay(worker(contract({ hourly: 17000, extraName: '식대' })), { [YM]: 26 });
+  const extra = 78 * (17000 - 10320 - 2064 - 594); // 시간마다 남는 돈
+  assert.equal(line(p, 'meal'), 200000);
+  assert.equal(line(p, 'extra'), extra - 200000);
+  assert.equal(p.nontax, 200000);
+  assert.deepEqual(p.moved, [{ kind: 'meal', amount: extra - 200000 }]);
+  // 기본급과 따로 주는 식대가 있으면 더해서 20만 원
+  const both = pay(worker(contract({ hourly: 14000, extraName: '식대', meal: 150000 })), { [YM]: 26 });
+  assert.equal(line(both, 'meal'), 200000);
+  assert.equal(line(both, 'extra'), 78 * 1022 + 150000 - 200000);
+  // 차량유지비는 따로 20만 원
+  const car = pay(worker(contract({ hourly: 12978, meal: 200000, car: 300000 })), { [YM]: 26 });
+  assert.deepEqual([line(car, 'meal'), line(car, 'car'), line(car, 'extra'), car.nontax], [200000, 200000, 100000, 400000]);
+});
+
+/* ---------- 60시간과 나이 ---------- */
+
+test('월 60시간 미만은 국민연금과 건강보험을, 만 60세 이상은 국민연금을 떼지 않는다', () => {
+  const c = contract({ hourly: 13000 });
+  const taken = (p) => ['np', 'hi', 'ltc', 'ei'].map((k) => ded(p, k) > 0);
+  assert.deepEqual(taken(pay(worker(c), { [YM]: 20 })), [true, true, true, true]);
+  assert.deepEqual(taken(pay(worker(c), { [YM]: 19 })), [false, false, false, true]);
+  assert.deepEqual(taken(pay(worker(c, { birth: '1966-11' }), { [YM]: 20 })), [false, true, true, true]);
+  assert.deepEqual(taken(pay(worker(c, { birth: '1966-12' }), { [YM]: 20 })), [true, true, true, true], '만 60세가 되는 달까지는 낸다');
+  assert.deepEqual(taken(pay(worker(c, { ins: { npKeep: true, hiKeep: true } }), { [YM]: 19 })), [true, true, true, true]);
+  assert.deepEqual(taken(pay(worker(c, { join: '2026-12-02' }), { [YM]: 20 })), [false, false, false, true], '1일이 아닌 날 입사한 달');
+  // 주 소정근로시간을 정했으면 그 시간으로 본다
+  assert.equal(pay(worker(contract({ hourly: 13000, weekly: 15 })), { [YM]: 19 }).insured.np, true);
+});
+
+test('신고할 일: 지난달과 견줘 60시간을 넘거나 밑돌면 알린다', () => {
+  const s = worker(contract({ hourly: 13000 }));
+  assert.deepEqual(why(pay(s, { '2026-11': 19, [YM]: 20 })), ['hours:join:np+hi']);
+  assert.deepEqual(why(pay(s, { '2026-11': 20, [YM]: 19 })), ['hours:leave:np+hi']);
+  assert.deepEqual(why(pay(s, { '2026-11': 20, [YM]: 21 })), []);
+  assert.deepEqual(why(pay(s, { [YM]: 19 })), [], '지난달 실적이 없으면 견주지 않는다');
+  // 국민연금이 빠지는 나이면 건강보험만
+  assert.deepEqual(why(pay(worker(contract({ hourly: 13000 }), { birth: '1960-01' }), { '2026-11': 19, [YM]: 20 })), ['hours:join:hi']);
+  // 고용보험이 빠져 있었다면 함께 가입
+  assert.deepEqual(why(pay(worker(contract({ hourly: 13000 }), { ins: { ei: 'none' } }), { '2026-11': 19, [YM]: 20 })), ['hours:join:np+hi+ei']);
+  // 일한 지 3개월이 안 된 직원이 60시간 미만이 되면 고용보험도 해지
+  assert.deepEqual(why(pay(worker(contract({ hourly: 13000 }), { join: '2026-11-01' }), { '2026-11': 20, [YM]: 19 })), ['hours:leave:np+hi+ei']);
+});
+
+test('신고할 일: 입사, 퇴사, 만 60세, 만 65세 이후 입사', () => {
+  const c = contract({ hourly: 13000 });
+  const hire = pay(worker(c, { join: '2026-12-01' }), { [YM]: 20 });
+  assert.deepEqual(why(hire), ['hire:join:np+hi+ei+wc']);
+  assert.equal(hire.filings[0].date, '2026-12-01');
+  const quit = pay(worker(c, { leave: '2026-12-31' }), { '2026-11': 20, [YM]: 20 });
+  assert.deepEqual(why(quit), ['quit:leave:np+hi+ei+wc']);
+  assert.equal(quit.filings[0].date, '2027-01-01', '상실일은 퇴사 다음 날');
+  assert.deepEqual(why(pay(worker(c, { birth: '1966-12' }), { '2026-11': 20, [YM]: 20 })), ['age:leave:np']);
+  assert.deepEqual(why(pay(worker(c, { birth: '1966-10' }), { '2026-11': 20, [YM]: 20 })), []);
+  assert.deepEqual(why(pay(worker(c, { birth: '1955-01', join: '2022-01-01' }), { '2026-11': 20, [YM]: 20 })), ['age65:check:ei']);
+  assert.deepEqual(why(pay(worker(c, { birth: '1955-01', join: '2022-01-01', ins: { ei: 'stab' } }), { '2026-11': 20, [YM]: 20 })), []);
+});
+
+test('신고할 일: 신고함으로 표시하면 알리지 않는다', () => {
+  const s = worker(contract({ hourly: 13000 })), months = { '2026-11': 19, [YM]: { visits: [visit(20)], filed: { 'a:hours:join': '2026-12-20' } } };
+  const m = L.computeMonth(data(s, months), YM);
+  assert.equal(m.pays[0].filings[0].done, '2026-12-20');
+  assert.ok(!m.warnings.some((w) => w.filing));
+});
+
+/* ---------- 휴일·가산수당 ---------- */
+
+test('공휴일 근무: 5인 이상 시급제는 2.5배, 설정에서 끄면 1.5배, 5인 미만은 가산 없음', () => {
+  const s = worker(contract({ hourly: 13000, juhyuIncluded: false, annualIncluded: false, weekly: 15 }));
+  const months = { [YM]: { visits: [visit(10, { holiday: 1 })] } };
+  const add = (o) => { const p = pay(s, months, YM, o); return [line(p, 'holprem'), line(p, 'paidhol')]; };
+  assert.deepEqual(add(), [3 * 13000 * 0.5, 3 * 13000]);
+  assert.deepEqual(add({ holidayPay: false }), [3 * 13000 * 0.5, 0]);
+  assert.deepEqual(add({ five: false }), [0, 0]);
+});
+
+test('주 15시간 미만이면 휴일 가산을 넣지 않고 알린다', () => {
+  const p = pay(worker(contract({ hourly: 13000 })), { [YM]: { visits: [visit(10, { holiday: 1, sunday: 1 })] } });
+  assert.deepEqual([line(p, 'holprem'), line(p, 'paidhol')], [0, 0]);
+  assert.ok(p.warnings.some((w) => w.text.includes('휴일수당을 넣지 않았습니다')));
+});
+
+test('통상시급: 기타수당은 넣고 주휴·연차수당과 차량유지비는 뺀다', () => {
+  const rate = (extraName) => pay(worker(contract({ hourly: 15000, extraName })), { [YM]: 26 }).ordinary;
+  assert.equal(rate('기타수당'), 15000 - 2064 - 594);
+  assert.equal(rate('차량유지비'), 10320);
+  const p = pay(worker(contract({ hourly: 15000 })), { [YM]: { visits: [visit(26)], work: { a: { ot: 2, hol: 8, hol8: 2, night: 4 } } } });
+  const o = 12342;
+  assert.deepEqual([line(p, 'ot'), line(p, 'hol'), line(p, 'hol8'), line(p, 'night')], [2 * o * 1.5, 8 * o * 1.5, 2 * o * 2, 4 * o * 0.5]);
+});
+
+/* ---------- 공제 항목 ---------- */
+
+test('공제 항목: 감경, 고정 금액, 두루누리, 실업급여 제외', () => {
+  const r = L.ratesFor(YM), ins = (o) => L.insurance({ ins: o }, 2000000, r);
+  assert.deepEqual([ins({}).worker.np, ins({}).worker.hi, ins({}).worker.ltc, ins({}).worker.ei], [95000, 71900, 9440, 18000]);
+  assert.equal(ins({ ltcCut: 30 }).worker.ltc, 6610);
+  assert.equal(ins({ hiCut: 50 }).worker.hi, 35950);
+  assert.equal(ins({ hiFix: 50000 }).worker.hi, 50000);
+  assert.equal(ins({ eiFix: 0 }).worker.ei, 0);
+  assert.deepEqual([ins({ duru: true }).worker.np, ins({ duru: true }).worker.ei], [19000, 3600]);
+  assert.deepEqual([ins({ ei: 'stab' }).worker.ei, ins({ ei: 'stab' }).employer.ei], [0, 5000]);
+});
+
+/* ---------- 마감한 달 ---------- */
+
+test('규칙을 바꾸기 전에 마감한 달은 그때 방식 그대로 계산한다', () => {
+  const s = worker(contract({ hourly: 12900, annualIncluded: undefined, extraName: undefined }), { ins: { np: true, hi: true, ei: 'full', wc: true } });
+  const d = data(s, { '2026-11': 19, [YM]: 19 });
+  Object.assign(d.months[YM], { closed: 'x', snapshot: { staff: d.staff, clients: d.clients, org, rates: L.ratesFor(YM) } });
+  const p = L.computeMonth(d, YM).pays[0];
+  assert.deepEqual([line(p, 'base'), line(p, 'extra'), line(p, 'annual-in')], [735300, 0, 0]);
+  assert.ok(ded(p, 'np') > 0);
+  assert.deepEqual(p.filings, []);
+  d.months[YM].snapshot.rules = L.RULES;
+  assert.equal(line(L.computeMonth(d, YM).pays[0], 'base'), 57 * MIN);
+});
+
+/* ---------- 신고서 ---------- */
+
+const rowsOf = (d, ym, type) => {
+  const compute = (k) => L.computeMonth(d, k);
+  return compute(ym).pays.map((p) => L.filing.rowOf(type, p, p.filings.filter((f) => f.type === type), d, compute));
+};
+
+test('취득 신고서: 알 수 있는 값만 채우고 주민등록번호는 비운다', () => {
+  const [r] = rowsOf(data(worker(contract({ hourly: 13000, weekly: 20 }), { join: '2026-12-01' }), { [YM]: 26 }), YM, 'join');
+  assert.deepEqual([r.np, r.hi, r.ei, r.wc], [true, true, true, true]);
+  assert.deepEqual([r.name, r.date, r.npCode, r.hiCode, r.jobCode, r.weekly, r.rrn], ['가', '2026.12.01', '01', '', '550', '20', '']);
+  assert.ok(r.need.includes('rrn') && r.need.includes('hiCode'));
+  // 달 중간에 입사하면 한 달치로 환산한 금액
+  const [half] = rowsOf(data(worker(contract({ payType: 'monthly', monthly: 2400000 }), { join: '2026-12-17' }), { [YM]: 0 }), YM, 'join');
+  assert.equal(half.income, '2,400,000');
+});
+
+test('상실 신고서: 보수 총액은 올해 자료가 모두 있을 때만 채운다', () => {
+  const s = worker(contract({ hourly: 13000 }), { join: '2026-10-01', leave: '2026-12-31' });
+  const [r] = rowsOf(data(s, { '2026-10': 20, '2026-11': 20, [YM]: 20 }), YM, 'leave');
+  assert.deepEqual([r.date, r.npCode, r.hiCode, r.months, r.reason, r.why], ['2027.01.01', '3', '01', '3', '퇴사', '']);
+  assert.equal(r.pay, r.eiPay);
+  assert.equal(r.pay, (3 * 60 * 13000).toLocaleString('ko-KR'));
+  const [gap] = rowsOf(data(s, { '2026-10': 20, [YM]: 20 }), YM, 'leave');
+  assert.deepEqual([gap.pay, gap.months], ['', '']);
+  // 60시간 미만이 된 달은 그 전달까지의 급여를 적는다
+  const t = worker(contract({ hourly: 13000 }), { join: '2026-10-01' });
+  const [down] = rowsOf(data(t, { '2026-10': 20, '2026-11': 20, [YM]: 19 }), YM, 'leave');
+  assert.deepEqual([down.date, down.npCode, down.hiCode, down.months, down.pay], ['2026.12.01', '22', '13', '2', '1,560,000']);
+});
+
+test('신고서 묶기: 신고할 보험이 같은 사람끼리 네 명씩', () => {
+  const row = (i, o) => Object.assign({ id: i, np: true, hi: true, ei: false, wc: false }, o);
+  const pages = L.filing.pagesOf([1, 2, 3, 4, 5].map((i) => row(i)).concat(row(6, { ei: true })));
+  assert.deepEqual(pages.map((p) => p.map((r) => r.id)), [[1, 2, 3, 4], [5], [6]]);
+});
+
+test('신고할 일: 실적을 일부만 넣은 달과 견줄 때는 60시간 알림을 미룬다', () => {
+  const staff = ['a', 'b', 'd', 'e', 'f'].map((id) => worker(contract({ hourly: 13000 }), { id, name: id }));
+  const all = (n) => ({ visits: n.map((count, i) => visit(count, { id: 'v' + i, staffId: staff[i].id })) });
+  const count = (before, n) => { const m = L.computeMonth(data(staff, { '2026-11': all(before), [YM]: all(n) }), YM); return m.pays.reduce((a, p) => a + p.filings.length, 0); };
+  const five = [20, 20, 20, 20, 20];
+  assert.equal(count(five, [19, 5]), 0);
+  assert.equal(count(five, [19, 20, 20]), 3);
+  assert.equal(count([20, 20], five), 0);
+  assert.equal(count([19, 19, 20], five), 4);
+});

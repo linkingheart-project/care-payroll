@@ -70,12 +70,13 @@ test('직원 여러 명: 열을 맞추고 주민등록번호에서는 태어난 
   assert.ok(!JSON.stringify(a).includes('2000000'));
   assert.equal(b.staff.job, 'social');
   assert.deepEqual([b.staff.payType, b.staff.monthly, b.staff.hourly], ['monthly', 2300000, 0]);
-  assert.equal(b.staff.ins.np, false, '만 60세가 지나면 국민연금을 뺀다');
+  assert.equal(b.staff.ins.np, true, '나이는 달마다 자동으로 따지므로 끄지 않는다');
+  assert.ok(b.notes.some((t) => t.includes('만 60세')));
 });
 
 test('직원 여러 명: 4대보험을 한 칸에 적은 명단', () => {
   const ins = staffOf('이름\t시급\t4대보험\n가\t13000\t가입\n나\t13000\t미가입\n다\t13000\t고용, 산재').map((x) => x.staff.ins);
-  assert.deepEqual(ins, [{ np: true, hi: true, ei: 'full', wc: true }, { np: false, hi: false, ei: 'none', wc: true }, { np: false, hi: false, ei: 'full', wc: true }]);
+  assert.deepEqual(ins, [{ np: true, hi: true, ei: 'full', wc: true, set: true }, { np: false, hi: false, ei: 'none', wc: true, set: true }, { np: false, hi: false, ei: 'full', wc: true, set: true }]);
 });
 
 test('직원 여러 명: 읽지 못한 값은 비우고 알리며 처음부터 골라 두지 않는다', () => {

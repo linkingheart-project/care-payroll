@@ -56,6 +56,7 @@
     if (!year) year = String(LTC.ratesFor(LTC.ui.ym, {}).year);
     const changed = Object.keys(store.data.rateOverrides[year] || {}).length > 0;
     const check = (f, label, hint) => `<label class="k"><input type="checkbox" data-org="${f}" data-key="o-${f}"${org[f] !== false ? ' checked' : ''}><span>${label}<span class="hint">${hint}</span></span></label>`;
+    const text = (f, label) => `<label class="f">${label}<input type="text" data-org="${f}" data-key="o-${f}" value="${esc(org[f])}" autocomplete="off"></label>`;
     const Y = YEARS[year];
     app.innerHTML = `
       ${bar('설정·백업')}
@@ -69,8 +70,16 @@
       <div style="margin-top:14px">
         ${check('five', '상시근로자 5인 이상 사업장', '연장·야간·휴일근로에 50% 가산수당을 줍니다. 끄면 가산 없이 계산합니다.')}
         ${check('sundayPremium', '일요일 방문을 휴일근로로 계산', '주휴일이 일요일인 기관에 맞습니다. 다른 요일을 주휴일로 정했다면 끄세요.')}
+        ${check('holidayPay', '공휴일에 일한 시급제 직원에게 유급휴일수당도 지급', '공휴일은 쉬어도 유급이라, 일한 몫 1.5배에 유급휴일분 1배를 더해 2.5배가 됩니다. 근로계약에서 공휴일을 근무일이 아닌 날로 정했다면 끄세요.')}
         ${check('longevityNet', '장기근속 장려금에서 기관부담분 빼고 지급', '장려금에는 사업주 보험료와 퇴직적립금이 포함되어 있습니다. 끄면 전액을 직원에게 줍니다.')}
       </div>
+
+      <h2 id="filing">4대보험 신고서에 넣을 기관 정보</h2>
+      <p class="hint">한 번 적어 두면 <a href="${LTC.ui.link('report')}">4대보험 신고서</a>에 자동으로 들어갑니다.</p>
+      <div class="grid">
+        ${text('bizNo', '사업장관리번호')}${text('owner', '대표자 이름')}${text('tel', '전화번호')}${text('fax', '팩스번호')}${text('zip', '우편번호')}
+      </div>
+      <div style="max-width:720px;margin-top:16px">${text('address', '소재지')}</div>
 
       <h2>연도별 기준값</h2>
       <div class="head" style="margin-bottom:14px"><div style="width:140px">${select(Object.keys(YEARS).map((y) => [y, y + '년']), year, { id: 'year', 'data-key': 'year', 'aria-label': '연도' })}</div>

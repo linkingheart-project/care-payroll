@@ -8,7 +8,7 @@
 
   const PAGES = [
     { group: '이달 업무', items: [
-      ['index', '현황'], ['claims', '청구내역 올리기'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['expenses', '운영비'], ['profit', '수익률'],
+      ['index', '현황'], ['claims', '청구내역 올리기'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['report', '4대보험 신고서'], ['expenses', '운영비'], ['profit', '수익률'],
     ] },
     { group: '기본 정보', items: [['staff', '직원'], ['contracts', '급여계약'], ['clients', '수급자']] },
     { group: '도구', items: [['simulator', '시급 시뮬레이션']] },
@@ -196,7 +196,11 @@
     const [label, amount] = c.payType === 'monthly' ? ['월', c.monthly] : c.payType === 'visit' ? ['1회', c.perVisit] : ['시급', c.hourly];
     return num(amount) ? `${label} ${won(num(amount))}` : '금액 없음';
   }
-  const payNote = (c) => [c.payType !== 'monthly' && (c.juhyuIncluded ? '주휴 포함' : '주휴 별도'), c.copayDeduct && '본인부담금 급여공제'].filter(Boolean).join(', ');
+  function payNote(c) {
+    const annual = LTC.annualOn(c), name = LTC.extraNameOf(c);
+    const inside = c.payType === 'monthly' ? (annual ? '연차 포함' : '') : c.juhyuIncluded ? (annual ? '주휴·연차 포함' : '주휴 포함') : annual ? '연차 포함, 주휴 별도' : '주휴 별도';
+    return [inside, name !== LTC.OTHER_PAY && `나머지는 ${name}`, c.copayDeduct && '본인부담금 급여공제'].filter(Boolean).join(', ');
+  }
 
   function toast(text) {
     let el = $('#toast');
@@ -231,10 +235,24 @@
     list.forEach((w) => { const k = w.level + (w.group || w.text); groups.set(k, (groups.get(k) || []).concat(w)); });
     return Array.from(groups.values()).map((g) => {
       const names = Array.from(new Set(g.map((w) => w.who).filter(Boolean)));
-      return { level: g[0].level, text: g.length > 1 ? g[0].group || g[0].text : g[0].text, who: names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0] || '', names };
-    }).sort((a, b) => (a.level !== 'error') - (b.level !== 'error'));
+      return { level: g[0].level, tag: g[0].tag, text: g.length > 1 ? g[0].group || g[0].text : g[0].text, who: names.length > 1 ? `${names[0]} 외 ${names.length - 1}명` : names[0] || '', names };
+    }).sort((a, b) => (a.level !== 'error') - (b.level !== 'error') || !a.tag - !b.tag);
   }
-  const warningsHtml = (list) => `<ul class="checks">${groupWarnings(list).map((w) => `<li class="${w.level}"><b>${w.level === 'error' ? '수정' : '확인'}</b><span>${w.who ? `<strong${w.names.length > 1 ? ` title="${esc(w.names.join(', '))}"` : ''}>${esc(w.who)}</strong> ` : ''}${esc(w.text)}</span></li>`).join('')}</ul>`;
+  const warningsHtml = (list) => `<ul class="checks">${groupWarnings(list).map((w) => `<li class="${w.level}"><b>${w.tag || (w.level === 'error' ? '수정' : '확인')}</b><span>${w.who ? `<strong${w.names.length > 1 ? ` title="${esc(w.names.join(', '))}"` : ''}>${esc(w.who)}</strong> ` : ''}${esc(w.text)}${w.tag && here !== 'report' ? ` <a href="${link('report')}">신고서 만들기</a>` : ''}</span></li>`).join('')}</ul>`;
+
+  // 예전에 국민연금과 건강보험을 함께 꺼 둔 직원. 이제 60시간과 나이로 자동 판단하므로 바꿀지 묻는다
+  const oldIns = () => store.data.staff.filter((s) => s.ins && !s.ins.set && s.ins.np === false && s.ins.hi === false);
+  function oldInsNotice() {
+    const n = oldIns().length;
+    return n ? `<div class="notice"><p>국민연금과 건강보험을 함께 꺼 둔 직원이 ${n}명 있습니다. 이제 월 60시간과 나이를 보고 자동으로 떼거나 빼므로 꺼 둘 필요가 없습니다.</p><div class="actions"><button type="button" class="btn small" data-old-ins="auto">자동 판단으로 바꾸기</button><button type="button" class="btn small" data-old-ins="keep">꺼 둔 채로 두기</button></div></div>` : '';
+  }
+  document.addEventListener('click', (e) => {
+    const how = e.target.dataset && e.target.dataset.oldIns;
+    if (!how) return;
+    const ids = new Set(oldIns().map((s) => s.id));
+    store.data.staff = store.data.staff.map((s) => (ids.has(s.id) ? Object.assign({}, s, { ins: Object.assign({}, s.ins, how === 'auto' ? { np: true, hi: true } : {}, { set: true }) }) : s));
+    store.save(); render(); toast(how === 'auto' ? `${ids.size}명을 자동 판단으로 바꿨습니다.` : '그대로 두었습니다.');
+  });
 
   function notices(month) {
     const r = month.rates;
@@ -245,7 +263,7 @@
     if (month.noPay && ['index', 'payroll', 'profit'].includes(document.body.dataset.page)) {
       out.push(`<p class="notice error">일한 직원 ${month.noPay}명의 급여가 빠져 있습니다${unready(month) ? '' : '. 실제로 남는 돈은 아래보다 적습니다'}. <a href="${link('contracts')}">급여계약에서 금액 정하기</a></p>`);
     }
-    if (r.fallback) out.push(`<p class="notice error">${month.ym.slice(0, 4)}년 기준값이 없어 ${r.year}년 값으로 계산했습니다. <a href="${link('settings')}">설정</a>에서 확인하세요.</p>`);
+    if (r.fallback) out.push(`<p class="notice error">${month.ym.slice(0, 4)}년 기준값이 없어 ${r.year}년 값으로 계산했습니다.${r.wageYear !== r.year ? ` 최저임금은 ${r.wageYear}년 값(${won(r.minWage)})을 썼습니다.` : ''} <a href="${link('settings')}">설정</a>에서 확인하세요.</p>`);
     return out.join('');
   }
 
@@ -261,7 +279,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, bar, toast, download, csv, empty, groupWarnings, unready, warningsHtml, notices, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, dropzone, payText, payNote, bar, toast, download, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

@@ -1,29 +1,30 @@
 /* 직원 목록과 등록 창 */
 (() => {
   const LTC = window.LTC, { store, num, JOBS, SERVICES } = LTC;
-  const { app, $, bar, finder, esc, won, start, render, select, number, payText, payNote, toast, empty, notices, link } = LTC.ui;
+  const { app, $, bar, finder, esc, start, render, select, number, payText, payNote, toast, empty, notices, oldInsNotice, link } = LTC.ui;
+  const { insText } = LTC.form;
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
   start(() => {
     const ym = LTC.ui.ym;
+    const at = {};
+    LTC.ui.month().pays.forEach((p) => { if (p.workedHours) at[p.staff.id] = p.insured; });
     const list = store.data.staff.slice().sort((a, b) => (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
     app.innerHTML = `
-      ${bar('직원', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}
+      ${bar('직원', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${list.length ? `<div data-list><div class="head"><p class="lead">직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.</p>${list.length > 8 ? finder('staff') : ''}</div>
         <div class="scroll"><table>
-        <thead><tr><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
-        <tbody>${list.map((s) => row(s, ym)).join('')}</tbody></table></div></div>` : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
+        <thead><tr><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
+        <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
-  function insText(i) { return [i.np && '국민', i.hi && '건강·요양', i.ei === 'full' ? '고용' : i.ei === 'stab' && '고용(사업주만)', i.wc && '산재'].filter(Boolean).join(', ') || '없음'; }
-
-  function row(s, ym) {
+  function row(s, ym, at) {
     const now = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly));
     return `<tr data-name="${esc(s.name)}"><th scope="row" class="nw">${esc(s.name)}<span class="sub">${jobLabel(s.job)}</span></th><td class="nw">${SERVICES[s.unit || 'care'].label}</td>
       <td>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : LTC.contractLabel(c) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</td>
       <td class="nw">${esc(s.join || '–')}${s.leave ? `<span class="sub">${esc(s.leave)} 퇴사</span>` : ''}</td>
-      <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td class="nw">${insText(LTC.insuranceOf(s))}</td>
+      <td class="r">${s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '–'}</td><td class="nw">${insText(s, at)}</td>
       <td class="r"><button type="button" class="link" data-edit="${s.id}">고치기<span class="sr"> ${esc(s.name)}</span></button></td></tr>`;
   }
 
@@ -32,12 +33,10 @@
   function open(id) {
     const person = store.data.staff.find((x) => x.id === id) || { job: 'caregiver', unit: 'care', family: 1, taxPct: 100, longevity: 'auto', contracts: [] };
     // 이달에 쓰는 기본 계약을 함께 보여 준다
-    const base = LTC.termsAt(person, LTC.ui.ym).base || { target: 'base', code: '', from: '', name: '', payType: 'hourly', juhyuIncluded: true };
+    const base = LTC.termsAt(person, LTC.ui.ym).base || { target: 'base', code: '', from: '', name: '', payType: 'hourly', juhyuIncluded: true, annualIncluded: true };
     const own = Object.values(LTC.termsAt(person, LTC.ui.ym)).filter((c) => LTC.contractKey(c) !== 'base');
     const s = Object.assign({}, person);
     LTC.TERMS.forEach((k) => { s[k] = base[k]; });
-    const i = LTC.insuranceOf(s);
-    const r = LTC.ratesFor(LTC.ui.ym, store.data.rateOverrides);
     const dlg = $('#dlg');
     const field = (name, label, type) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(s[name] || '')}"></label>`;
     const n = (name, label, hint) => `<label class="f">${label}${number(s[name], { name })}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
@@ -50,28 +49,19 @@
           <label class="f">담당 급여 유형${select(Object.entries(SERVICES).filter(([k]) => k !== 'family').map(([k, v]) => [k, v.label]), s.unit, { name: 'unit' })}</label>
           ${field('join', '입사일', 'date')}
           ${field('leave', '퇴사일', 'date')}
-          <label class="f">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"><span class="hint">국민연금 나이 확인용</span></label>
+          <label class="f">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"><span class="hint">국민연금과 고용보험 나이 확인용</span></label>
         </div>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
         ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${LTC.contractLabel(c)} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.</p>` : ''}
-        <div class="grid">
-          <label class="f">급여 형태${select([['hourly', '시급제'], ['monthly', '월급제']], s.payType, { name: 'payType' })}</label>
-          <div data-for="hourly">${n('hourly', '시급(원)', `${r.year}년 최저임금 ${won(r.minWage)}, 주휴 포함이면 ${won(Math.ceil(r.minWage * 1.2))}`)}</div>
-          <div data-for="monthly">${n('monthly', '월 기본급(원)', `주 40시간 최저 ${won(r.minWage * 209)}`)}</div>
-          ${n('weekly', '주 소정근로시간', '비우면 시급제는 실제 근무시간, 월급제는 40시간으로 계산')}
-          <div data-for="hourly">${n('bathPay', '방문목욕 1회 수당(원)', '비우면 1시간 시급으로 계산')}</div>
-          <div data-for="hourly">${n('nursePay', '방문간호 1회 수당(원)', '비우면 시간당 시급으로 계산')}</div>
-          ${n('meal', '식대(월, 원)', '20만 원까지 비과세')}
-          ${n('car', '자가운전보조금(월, 원)', '20만 원까지 비과세')}
-        </div>
-        <div data-for="hourly">${chk('juhyuIncluded', s.juhyuIncluded, '시급에 주휴수당이 들어 있음', '명세서에는 기본급과 주휴수당을 나눠 적습니다. 주 15시간 미만이면 전액 기본급입니다.')}</div>
+        <div id="terms"></div>
+        <div class="grid" data-for="hourly">${n('bathPay', '방문목욕 1회 수당(원)', '비우면 1시간 시급으로 계산')}${n('nursePay', '방문간호 1회 수당(원)', '비우면 시간당 시급으로 계산')}</div>
         <h3>매월 고정 수당</h3>
         <div class="mini" id="fixed">${(s.fixed || []).map(fixedRow).join('')}</div>
         <button type="button" class="link" id="add-fixed">고정 수당 추가</button>
-        <h3>4대보험과 세금</h3>
+        <h3>공제 항목</h3>
+        ${LTC.form.insuranceFields(s)}
+        <h3>세금과 신고 금액</h3>
         <div class="grid">
-          <div>${chk('np', i.np, '국민연금', '만 60세부터 제외')}${chk('hi', i.hi, '건강보험, 장기요양보험')}${chk('wc', i.wc, '산재보험')}</div>
-          <label class="f">고용보험${select([['full', '가입'], ['stab', '만 65세 이후 입사 (사업주만)'], ['none', '가입 안 함']], i.ei, { name: 'ei' })}</label>
           ${n('family', '공제대상가족 수', '본인 포함')}
           ${n('children', '그중 8~20세 자녀 수')}
           <label class="f">소득세 원천징수 비율${select([['80', '80%'], ['100', '100%'], ['120', '120%']], s.taxPct || 100, { name: 'taxPct' })}</label>
@@ -88,13 +78,11 @@
 
     const form = $('form', dlg);
     const el = (name) => form.elements.namedItem(name);
+    const current = { c: Object.assign({}, base) };
+    LTC.form.wire(form, current, true);
     const sync = () => dlg.querySelectorAll('[data-for]').forEach((x) => { x.hidden = x.dataset.for !== el('payType').value; });
     sync();
-    el('payType').addEventListener('change', sync);
-    el('birth').addEventListener('change', () => {
-      const age = LTC.ageAt({ birth: el('birth').value }, LTC.ui.ym);
-      if (age !== null && !id) el('np').checked = age < 60;
-    });
+    form.addEventListener('change', sync);
     form.addEventListener('click', (e) => {
       if (e.target.id === 'cancel') dlg.close();
       if (e.target.id === 'add-fixed') $('#fixed').insertAdjacentHTML('beforeend', fixedRow({}));
@@ -111,11 +99,11 @@
       ['children', 'npBase', 'hiBase'].forEach((k) => { next[k] = Math.max(0, num(el(k).value)); });
       next.family = Math.max(1, num(el('family').value));
       next.taxPct = num(el('taxPct').value);
-      next.ins = { np: el('np').checked, hi: el('hi').checked, ei: el('ei').value, wc: el('wc').checked };
+      next.ins = LTC.form.readInsurance(form);
       next.severance = el('severance').checked;
       next.longevity = el('longevity').checked ? 'auto' : 'none';
-      const terms = Object.assign({}, base, { id: base.id || store.id(), payType: el('payType').value, juhyuIncluded: el('juhyuIncluded').checked });
-      ['hourly', 'monthly', 'weekly', 'bathPay', 'nursePay', 'meal', 'car'].forEach((k) => { terms[k] = Math.max(0, num(el(k).value)); });
+      const terms = Object.assign(LTC.form.read(form, current.c), { id: base.id || store.id() });
+      ['bathPay', 'nursePay'].forEach((k) => { terms[k] = Math.max(0, num(el(k).value)); });
       terms.fixed = Array.from(form.querySelectorAll('[data-fixed]'))
         .map((x) => ({ name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
         .filter((f) => f.amount);
@@ -150,7 +138,7 @@
         return `<div class="grid">
           <label class="f">직종${select(JOBS.map((j) => [j.id, j.label]), v.job, { name: 'd-job' })}</label>
           <label class="f">담당 급여 유형${select(units, v.unit, { name: 'd-unit' })}</label>
-          <label class="f">시급에 주휴수당${select([['1', '들어 있음'], ['', '따로 줌']], v.juhyuIncluded ? '1' : '', { name: 'd-juhyu' })}</label>
+          <label class="f">시급에 주휴·연차수당${select([['1', '들어 있음'], ['', '따로 줌']], v.juhyuIncluded ? '1' : '', { name: 'd-juhyu' })}</label>
           <label class="f">급여계약 템플릿${select([['', '적용 안 함']].concat(templates.map((t) => [t.id, `${t.name}, ${payText(t)}`])), v.template, { name: 'd-template' })}</label>
           <label class="f">템플릿 적용 시작 달<input type="month" name="d-from" value="${esc(v.from)}"><span class="hint">비우면 처음부터 씁니다</span></label></div>`;
       },
@@ -168,7 +156,7 @@
         }],
         ['입사일', (x) => `<span class="nw">${x.staff.join || '–'}</span>${x.staff.leave ? `<span class="sub">${x.staff.leave} 퇴사</span>` : ''}`],
         ['태어난 달', (x) => x.staff.birth || '–'],
-        ['4대보험', (x) => insText(LTC.insuranceOf(x.staff))],
+        ['4대보험', (x) => insText(x.staff)],
       ],
       commit: (add, fix, d) => {
         fix.forEach((x) => { store.data.staff = store.data.staff.map((s) => (s.id === x.old ? rules.merge(s, x, store.id, ym, d.from) : s)); });

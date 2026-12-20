@@ -110,7 +110,7 @@
   function doneHtml() {
     const { staff, clients, short, months: list } = done;
     return `<section class="panel good"><h2>${list.length === 1 ? monthLabel(list[0]) : `${list.length}개월`} 실적을 넣었습니다</h2>
-      <p>${staff || clients ? `새 직원 ${staff}명, 새 수급자 ${clients}명을 함께 등록했습니다.` : '모두 이미 등록된 직원과 수급자입니다.'}${short ? ` 새 직원 중 월 60시간 미만으로 일한 ${short}명은 국민연금과 건강보험을 꺼 두었으니 실제 가입 여부를 확인하세요.` : ''}</p>
+      <p>${staff || clients ? `새 직원 ${staff}명, 새 수급자 ${clients}명을 함께 등록했습니다.` : '모두 이미 등록된 직원과 수급자입니다.'}${short ? ` 새 직원 중 월 60시간 미만으로 일한 ${short}명은 그달 국민연금과 건강보험을 떼지 않습니다.` : ''}</p>
       <h3>청구내역에 없어서 직접 넣어야 하는 것</h3>
       <ul><li>직원 급여: <a href="${link('contracts')}">급여계약</a>에서 템플릿에 금액을 넣고 한 번에 적용하세요. 그 방문을 한 직원이 골라져 있습니다.</li>
       <li>수급자 등급과 본인부담 구분: <a href="${link('clients')}">수급자</a>의 ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채워집니다.</li></ul>

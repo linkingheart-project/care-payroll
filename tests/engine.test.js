@@ -86,7 +86,8 @@ test('시급제 요양보호사: 주휴 별도', () => {
   const m = L.computeMonth(d, '2026-12');
   const p = m.pays[0];
   assert.equal(p.hours, 78);
-  assert.equal(line(p, 'base'), 936000);
+  assert.equal(line(p, 'base') + line(p, 'extra'), 936000);
+  assert.equal(line(p, 'base'), 78 * 10320);
   assert.equal(line(p, 'juhyu'), 187200); // 78h ÷ 5 = 15.6h × 12,000
   assert.equal(p.gross, 1123200);
   assert.equal(ded(p, 'np'), 53340); // 1,123,000 × 4.75% = 53,342.5
@@ -134,7 +135,7 @@ test('월급제: 209시간 통상시급, 연장·야간, 비과세 식대, 중�
   assert.equal(meal.nontax, 200000);
   assert.equal(meal.taxable, 2349000);
   const mid = L.payroll(Object.assign({}, s, { join: '2026-12-17' }), {}, [], ctx);
-  assert.equal(line(mid, 'base'), Math.round(2299000 * 15 / 31));
+  assert.equal(mid.gross, Math.round(2299000 * 15 / 31));
 });
 
 test('재직 기간 밖의 직원은 급여대장에 나오지 않는다', () => {
@@ -144,7 +145,7 @@ test('재직 기간 밖의 직원은 급여대장에 나오지 않는다', () =>
 });
 
 test('휴일 방문: 수가 가산과 임금 가산', () => {
-  const s = { id: 'a', name: '가', job: 'caregiver', payType: 'hourly', hourly: 13000, longevity: 'none' };
+  const s = { id: 'a', name: '가', job: 'caregiver', payType: 'hourly', hourly: 13000, weekly: 15, longevity: 'none' };
   const mk = (ym) => L.computeMonth(data({
     staff: [s], clients: [{ id: 'c', name: '수', grade: '3' }],
     months: { [ym]: month({ visits: [{ clientId: 'c', staffId: 'a', service: 'care', code: '180', count: 10, sunday: 2, holiday: 1 }] }) },
@@ -153,6 +154,7 @@ test('휴일 방문: 수가 가산과 임금 가산', () => {
   // 일요일 57,020×30%=17,106→17,100원 ×2, 유급휴일 50%=28,510원
   assert.equal(a.revenue.benefit, 570200 + 34200 + 28510);
   assert.equal(line(a.pays[0], 'holprem'), 9 * 13000 * 0.5);
+  assert.equal(line(a.pays[0], 'paidhol'), 3 * 13000); // 공휴일 3시간은 유급휴일수당까지 2.5배
   const b = mk('2027-01');
   // 2027년 유급휴일 60%: 59,190×60%=35,514→35,510
   assert.equal(b.revenue.benefit, 591900 + 17750 * 2 + 35510);

@@ -196,17 +196,16 @@
     const added = plan(data, month);
     added.staff.forEach((name) => data.staff.push({
       id: newId(), name, job: 'caregiver', unit: 'care', join: '', leave: '', birth: '', family: 1, children: 0, taxPct: 100, npBase: 0, hiBase: 0,
-      ins: { np: true, hi: true, ei: 'full', wc: true }, severance: true, longevity: 'auto', longevityFrom: '', contracts: [],
+      ins: { np: true, hi: true, ei: 'full', wc: true, set: true }, severance: true, longevity: 'auto', longevityFrom: '', contracts: [],
     }));
     added.clients.forEach((c) => data.clients.push({ id: newId(), name: c.name, grade: '', copay: '', tail: c.tail }));
-    // 새 직원은 이달 근무시간으로 국민연금·건강보험 가입을 정해 둔다(월 60시간 미만은 대상이 아닐 수 있다)
+    // 월 60시간 미만이라 국민연금·건강보험을 떼지 않는 새 직원 수를 알린다
     const hours = {};
     month.visits.forEach((v) => {
       const c = LTC.SERVICES[v.service].codes.find((x) => x.id === v.code);
       [v.worker, v.worker2].forEach((w) => { hours[w] = (hours[w] || 0) + (v.hours === null ? c.hours * v.count : v.hours); });
     });
     added.short = added.staff.filter((name) => hours[name] < 60);
-    added.short.forEach((name) => Object.assign(findStaff(data.staff, name).ins, { np: false, hi: false }));
     const staffId = (name) => (name ? findStaff(data.staff, name).id : '');
     const target = data.months[month.ym] = Object.assign(LTC.emptyMonth(), data.months[month.ym]);
     const rows = month.visits.map((v) => {

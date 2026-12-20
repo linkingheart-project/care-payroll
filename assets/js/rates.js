@@ -117,6 +117,8 @@
       laborRatio: { care: 87.0, bath: 49.7, nurse: 60.2, day: 48.6, short: 58.9, home: 62.6, group: 65.2 },
       // 2026. 12. 20. 확인 시점에 확정 고시를 찾지 못해 2026년 값을 임시로 쓰는 항목
       pending: [
+        { key: 'eiBase', text: '2027년부터 고용보험은 근무시간이 아니라 월 보수로 가입 대상을 정합니다. 기준 금액은 아직 입법예고 단계(월 80만 원)라 가입·해지 알림에는 넣지 않았습니다.' },
+        { key: 'form', text: '국민연금 자격취득·상실 신고서 서식은 개정안이 입법예고 중입니다. 2027년에 신고할 때는 공단 누리집에서 서식이 바뀌었는지 확인하세요.' },
         { key: 'ei', text: '고용보험 실업급여 요율은 1.0% 인상안이 입법예고된 상태라 현행 0.9%로 계산합니다.' },
         { key: 'wc', text: '2027년 산재보험료율은 고시 전이라 2026년 값(0.66%)으로 계산합니다.' },
         { key: 'laborRatio', text: '2027년 인건비 지출비율 기준은 고시 전이라 2026년 기준과 비교합니다.' },
@@ -124,6 +126,9 @@
       ],
     },
   };
+
+  // 기준값 표에 없는 지난해의 최저임금. 기본급을 시급·주휴·연차로 나눌 때 그해 값을 쓴다
+  const MIN_WAGE = { 2022: 9160, 2023: 9620, 2024: 9860, 2025: 10030 };
 
   // 국민연금 기준소득월액 상·하한: 매년 7월에 바뀜
   const NP_BASE = [
@@ -186,6 +191,8 @@
     const np = NP_BASE.find((b) => ym >= b.from) || NP_BASE[NP_BASE.length - 1];
     merged.year = use;
     merged.fallback = use !== year;
+    if (merged.fallback && MIN_WAGE[year]) merged.minWage = MIN_WAGE[year];
+    merged.wageYear = MIN_WAGE[year] ? year : use; // 최저임금이 어느 해 값인지
     merged.npMin = np.min;
     merged.npMax = np.max;
     return merged;

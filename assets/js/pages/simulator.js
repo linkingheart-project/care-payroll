@@ -12,13 +12,22 @@
     return `<tr${x.code === '180' ? ' class="pick"' : ''}><th scope="row" class="nw">${x.label.replace(' 이상', '')}</th><td class="r">${won(x.price)}</td><td class="r">${won(x.wage)}</td><td class="r">${won(x.insurance + x.severance)}</td><td class="r">${won(x.expenses)}</td><td class="r ${cls}">${won(x.profit)}</td><td class="r strong ${cls}">${pct(x.margin)}</td><td>${band(x)}</td><td class="r strong">${x.maxHourly ? won(x.maxHourly) : '–'}</td></tr>`;
   }
 
+  // 고른 날에 임금이 얼마나 붙는지
+  function premium(five) {
+    if (o.dayType === 'normal') return '';
+    if (!five) return '5인 미만 사업장으로 보아 휴일·야간 임금 가산을 하지 않았습니다.';
+    if (o.dayType === 'night') return '야간이라 임금에 50%를 더했습니다.';
+    if (o.juhyu === 'none') return '주 15시간 미만이면 휴일 규정이 적용되지 않아 임금 가산을 하지 않았습니다.';
+    return o.dayType === 'holiday' && LTC.store.data.org.holidayPay !== false ? '휴일 가산 50%와 유급휴일수당 100%를 임금에 더했습니다.' : '휴일이라 임금에 50%를 더했습니다.';
+  }
+
   start(() => {
     const overrides = LTC.store.data.rateOverrides;
     const r = LTC.ratesFor(o.year ? o.year + '-12' : LTC.ui.ym, overrides);
     const five = LTC.store.data.org.five !== false;
     const rows = CARE_CODES.map((c) => LTC.simulateVisit({
       rates: r, service: 'care', code: String(c), hourly: o.hourly, juhyu: o.juhyu, dayType: o.dayType, heavy: o.heavy,
-      ins: { np: o.np, hi: o.hi, ei: o.ei }, severance: o.severance, overhead: o.overhead, target: o.target, five,
+      ins: { np: o.np, hi: o.hi, ei: o.ei }, severance: o.severance, overhead: o.overhead, target: o.target, five, holidayPay: LTC.store.data.org.holidayPay,
     }));
     const main = rows.find((x) => x.code === '180');
     app.innerHTML = `
@@ -40,7 +49,7 @@
       <h2>제공시간별 결과</h2>
       <div class="scroll"><table><thead><tr><th scope="col">제공시간</th><th scope="col" class="r">수가</th><th scope="col" class="r">임금</th><th scope="col" class="r">보험·퇴직</th><th scope="col" class="r">운영비</th><th scope="col" class="r">남는 돈</th><th scope="col" class="r">수익률</th><th scope="col" style="width:20%"><span class="sr">비율 그림</span></th><th scope="col" class="r">목표를 지키는<br>최대 시급</th></tr></thead>
         <tbody>${rows.map(row).join('')}</tbody></table></div>
-      <p class="hint" style="margin-top:12px">${o.heavy ? '1·2등급 중증 가산금은 수가에 더하고 요양보호사에게 전액 지급하는 것으로 계산했습니다. ' : ''}휴일·야간에는 ${five ? '임금에도 50%를 가산했습니다' : '5인 미만 사업장으로 보아 임금 가산을 하지 않았습니다'}. 이동시간, 연차수당, 장기근속 장려금은 넣지 않았습니다.</p>`;
+      <p class="hint" style="margin-top:12px">${o.heavy ? '1·2등급 중증 가산금은 수가에 더하고 요양보호사에게 전액 지급하는 것으로 계산했습니다. ' : ''}${premium(five)} 이동시간, 따로 주는 연차수당, 장기근속 장려금은 넣지 않았습니다.</p>`;
   });
 
   app.addEventListener('change', (e) => {

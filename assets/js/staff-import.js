@@ -20,7 +20,7 @@
     ['birth', '생년월일', ['생일', '생년월', '태어난달', '주민번호'], ['생년월일', '주민등록번호']],
     ['longevityFrom', '근속 기산일', [], ['근속기산일']],
     ['meal', '식대', ['식비'], ['식대']],
-    ['car', '자가운전보조금', ['차량유지비', '차량보조금', '유류비'], ['자가운전보조']],
+    ['car', '차량유지비', ['차량보조금', '유류비'], ['차량유지비', '자가운전보조금', '자가운전보조']],
     ['bathPay', '방문목욕 1회 수당', ['목욕수당', '목욕단가'], ['방문목욕1회수당', '방문목욕수당']],
     ['nursePay', '방문간호 1회 수당', ['간호수당', '간호단가'], ['방문간호1회수당', '방문간호수당']],
     ['family', '공제대상가족 수', ['가족수', '부양가족', '부양가족수'], ['공제대상가족']],
@@ -232,12 +232,13 @@
     let ei = read('ei', (t) => (/사업주|65/.test(t) ? 'stab' : parseYes(t) === null ? null : parseYes(t) ? 'full' : 'none'));
     if (ei === undefined && all.length) ei = all[2] ? 'full' : 'none';
     if (all.length) ['np', 'hi', 'ei', 'wc'].forEach((k) => given.add(k));
-    if (np === undefined && age !== null && age >= 60) notes.push('만 60세가 지나 국민연금을 뺐습니다.');
+    if (np === undefined && age !== null && age >= 60) notes.push('만 60세가 지나 국민연금은 떼지 않습니다.');
     if (ei === undefined && s.join && s.birth && LTC.ageAt(s, s.join.slice(0, 7)) >= 65) {
       ei = 'stab';
       notes.push('만 65세 이후 입사로 보고 고용보험을 사업주만 내는 것으로 넣었습니다.');
     }
-    s.ins = { np: or(np, age === null || age < 60), hi: or(hi, true), ei: or(ei, 'full'), wc: or(wc, true) };
+    // 나이와 60시간은 달마다 자동으로 따지므로, 표에 적혀 있을 때만 끈다
+    s.ins = { np: or(np, true), hi: or(hi, true), ei: or(ei, 'full'), wc: or(wc, true), set: true };
     return { staff: s, templates: picked, given, problems, notes };
   }
 
@@ -285,7 +286,7 @@
     let next = Object.assign({}, old);
     ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
     next.ins = LTC.insuranceOf(old);
-    ['np', 'hi', 'ei', 'wc'].forEach((k) => { if (given.has(k)) next.ins[k] = s.ins[k]; });
+    ['np', 'hi', 'ei', 'wc'].forEach((k) => { if (given.has(k)) { next.ins[k] = s.ins[k]; next.ins.set = true; } });
     const terms = {};
     if (PAY.some((k) => given.has(k)) && (s.hourly || s.monthly)) ['payType', 'hourly', 'monthly'].forEach((k) => { terms[k] = s[k]; });
     TERM_FIELDS.forEach((k) => { if (given.has(k)) terms[k] = s[k]; });

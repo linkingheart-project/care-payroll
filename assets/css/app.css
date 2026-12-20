@@ -185,6 +185,63 @@ label.k .hint { display: block; }
 .mini .row { display: grid; grid-template-columns: 1fr 130px auto auto; gap: 8px; align-items: center; }
 .mini .row label { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
 
+/* ---------- 급여계약 ①~⑤, 공제 항목 ---------- */
+.paysplit { margin: 18px 0 8px; border-top: 2px solid var(--navy); }
+.paysplit tbody tr, .paysplit tbody tr:nth-child(even) { background: none; }
+.paysplit tbody tr:first-child { background: var(--row); }
+.paysplit th, .paysplit td { padding: 9px 10px; }
+.paysplit th:first-child, .paysplit td:first-child { padding-left: 10px; }
+.paysplit td.r { width: 168px; font-weight: 700; } .paysplit td.r input { font-weight: 700; font-size: 17px; }
+.paysplit .w0 input { display: block; }
+.pick-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .pick-name select, .pick-name input { width: auto; min-width: 150px; font-weight: 600; }
+.pick-name input[hidden] { display: none; }
+#check:empty { display: none; } #check { font-size: 15px; } #check.neg { color: var(--red); }
+#terms .grid { margin-top: 14px; } #terms > .grid:first-child { margin-top: 0; }
+.insbox { columns: 2 270px; column-gap: 14px; margin: 12px 0 0; }
+.insbox fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px 12px; margin: 0 0 12px; break-inside: avoid; }
+.insbox legend { font-weight: 700; padding: 0 4px; margin-left: -4px; }
+.unitline { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: center; font-size: 14px; margin-top: 6px; }
+
+/* ---------- 4대보험 신고서: 공단 서식과 같은 배치 ---------- */
+.papers { display: grid; gap: 20px; justify-content: start; padding: 2px 0 12px; }
+.paper { box-sizing: content-box; width: 257mm; background: #fff; color: #000; font-size: 9pt; line-height: 1.25; }
+.paper p { margin: 0; max-width: none; }
+.paper small { font-size: 7.5pt; }
+.paper .p-title { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0 7mm; font-size: 15pt; line-height: 1.3; font-weight: 700; margin: 1.5mm 0 2mm; }
+.paper .p-tip { font-size: 8pt; position: relative; margin-bottom: 1mm; } .paper .p-tip span { position: absolute; right: 0; bottom: 0; }
+.paper table { table-layout: fixed; font-size: 9pt; line-height: 1.2; border-collapse: collapse; }
+.paper tbody tr, .paper tbody tr:nth-child(even) { background: none; }
+.paper th, .paper td, .paper th:first-child, .paper td:first-child, .paper th:last-child, .paper td:last-child { padding: .4mm .6mm; border: 1px solid #666; vertical-align: middle; text-align: center; background: none; color: #000; font-weight: 400; }
+.paper thead th { font-size: 8.5pt; line-height: 1.12; } .paper thead small { font-size: 6.8pt; }
+.paper tr > :first-child { border-left: 0; } .paper tr > :last-child { border-right: 0; }
+.paper .p-gray td { background: #b2b2b2; height: 7mm; vertical-align: top; text-align: left; padding: .8mm 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.paper .p-org { border-top: 3px double #000; margin-top: .8mm; }
+.paper .p-org td { text-align: left; vertical-align: top; height: 8mm; padding: .5mm 1mm; } .paper .p-org .one td, .paper .p-org.one td { height: 6.4mm; }
+.paper .p-org i { font-style: normal; white-space: nowrap; }
+.paper .p-org .one td { vertical-align: middle; }
+.p-in, .p-addr { display: flex; align-items: center; gap: 2mm; }
+.paper .p-list { border-top: 3px double #000; border-bottom: 1.5px solid #000; margin-top: .8mm; }
+.paper .p-list .l { text-align: left; line-height: 1.45; padding-left: 1mm; }
+.paper .p-list tr.a { height: 5mm; } .paper .p-list tr.b { height: 4mm; } .paper .p-list tr.d { height: 4.8mm; } .paper .p-list tr.e { height: 6.2mm; }
+.paper .p-say { padding: 1.5mm 1mm 0; }
+.paper .p-date { text-align: right; margin: -3.6mm 1mm 0; }
+.paper .p-sign { display: flex; align-items: center; justify-content: flex-end; gap: 3mm; margin: 1mm 1mm 1mm; }
+.paper .p-sign .faint { color: #777; font-size: 8pt; } .paper .p-sign .faint + span { margin-right: 26mm; }
+.paper .p-to { font-size: 10pt; padding: 0 2mm 1mm; border-bottom: 2.5px solid #555; } .paper .p-to strong { font-size: 13pt; }
+.paper .p-size { text-align: right; font-size: 7.5pt; margin-top: .6mm; }
+.paper .pi { display: block; width: 100%; min-height: 0; height: 4.4mm; padding: 0 .5mm; border: 0; border-radius: 0; background: none; font-size: 9pt; line-height: 1.2; color: #000; }
+.paper .pi.c { text-align: center; padding: 0; } .paper .pi.zip { display: inline-block; width: 20mm; text-align: center; } .paper .pi.owner { width: 34mm; text-align: center; }
+.paper .p-list .pi { font-size: 8.5pt !important; } .paper textarea.pi { height: 9.6mm; resize: none; white-space: pre-wrap; overflow: hidden; }
+.mk { white-space: nowrap; } .mk input { appearance: none; width: auto; height: auto; display: inline; border: 0; background: none; font: inherit; color: inherit; vertical-align: baseline; }
+.mk input::before { content: '[\2002\2002]'; } .mk input:checked::before { content: '[√]'; font-weight: 700; }
+.mk input:not(:disabled), .mk input:not(:disabled) + span { cursor: pointer; }
+.ask-key { background: #fbd9d6; padding: 0 4px; border-radius: 2px; }
+@media screen {
+  .paper { border: 1px solid var(--field); padding: 2mm; }
+  .paper .pi { background: #e7f0f9; } .paper .pi.need:placeholder-shown, .paper .ask { background: #fbd9d6; }
+  .paper .pi:focus { background: #fff; }
+}
+
 dialog { border: 0; border-radius: 8px; padding: 0; width: min(840px, calc(100vw - 32px)); max-height: calc(100vh - 48px); color: var(--ink); box-shadow: 0 24px 70px rgba(22, 40, 58, .35); }
 dialog.big { width: min(1120px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgba(22, 40, 58, .45); }
@@ -266,6 +323,8 @@ dialog .foot .danger, dialog .foot .left { margin-right: auto; }
 .prose ul, .prose ol { padding-left: 1.2em; }
 
 /* ---------- 좁은 화면 ---------- */
+td.todo { min-width: 260px; }
+
 @media (max-width: 900px) {
   body { display: block; }
   #rail { position: static; height: auto; padding: 14px 0 0; overflow: visible; }
@@ -294,6 +353,8 @@ dialog .foot .danger, dialog .foot .left { margin-right: auto; }
 @page { size: A4; margin: 12mm; }
 @page ledger { size: A4 landscape; margin: 10mm; }
 body[data-page="payroll"] { page: ledger; }
+@page filing { size: A4 landscape; margin: 9mm 20mm; }
+body[data-page="report"] { page: filing; }
 @media print {
   body { display: block; background: #fff; font-size: 12px; }
   #rail, .bar, #status, .find, .actions, .notice, .no-print, #toast, .skip { display: none !important; }
@@ -307,4 +368,5 @@ body[data-page="payroll"] { page: ledger; }
   .ledger a { color: inherit; text-decoration: none; }
   .slip { border: 0; padding: 0; margin: 0; max-width: none !important; break-after: page; }
   .slip:last-child { break-after: auto; }
+  section, .papers { display: block; padding: 0; } .paper { break-after: page; break-inside: avoid; } section:last-child .paper:last-child { break-after: auto; }
 }

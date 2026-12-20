@@ -1,7 +1,8 @@
 /* 급여계약: 템플릿을 만들고 여러 직원에게 한 번에 적용한다. 계약은 시작 달부터 다음 계약 전까지 쓰인다 */
 (() => {
-  const LTC = window.LTC, { store, num, fmt, SERVICES, TARGETS, contractKey, contractLabel } = LTC;
-  const { app, $, bar, finder, esc, won, monthLabel, start, render, select, number, payText, payNote, toast, empty, notices, link } = LTC.ui;
+  const LTC = window.LTC, { store, num, contractKey, contractLabel } = LTC;
+  const { app, $, bar, finder, esc, monthLabel, start, render, select, payText, payNote, toast, empty, notices, link } = LTC.ui;
+  const { hasPay, blank, read, wire } = LTC.form;
 
   let picked = null;            // 적용할 템플릿
   let scope = 'did';            // did: 이달 그 방문을 한 직원, all: 재직 직원 모두
@@ -9,7 +10,6 @@
   let chosen = new Set();       // 고른 직원
 
   const templates = () => store.data.templates;
-  const hasPay = (c) => num(c.payType === 'monthly' ? c.monthly : c.payType === 'visit' ? c.perVisit : c.hourly) > 0;
   const sameTerms = (a, b) => payText(a) === payText(b) && payNote(a) === payNote(b);
   const fromLabel = (c) => (c.from ? monthLabel(c.from) + '부터' : '처음부터');
 
@@ -118,71 +118,7 @@
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
-  /* ---------- 계약 입력칸: 템플릿과 직원 계약이 같이 쓴다 ---------- */
-
-  const codesOf = (target) => [['', '제공시간과 상관없이']].concat(target === 'base' || target === 'bath' ? [] : SERVICES[target].codes.map((c) => [c.id, c.label]));
-  const typesOf = (target) => (target === 'base' ? [['hourly', '시급'], ['monthly', '월급']] : [['visit', '1회 금액'], ['hourly', '시급']]);
-
-  function fields(c) {
-    const base = contractKey(c) === 'base';
-    const n = (name, label, hint) => `<label class="f">${label}${number(c[name], { name })}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
-    return `<div class="grid">
-      <label class="f">어떤 근무에 쓰나요${select([['base', '모든 근무 (기본 계약)'], ['family', '가족요양'], ['care', '일반요양 (방문요양)'], ['bath', '방문목욕'], ['nurse', '방문간호']], c.target, { name: 'target' })}</label>
-      ${codesOf(c.target).length > 1 ? `<label class="f">1회 제공시간${select(codesOf(c.target), c.code, { name: 'code' })}</label>` : ''}
-      <label class="f">금액 방식${select(typesOf(c.target), c.payType, { name: 'payType' })}</label>
-      <label class="f">금액(원)${number(c.payType === 'monthly' ? c.monthly : c.payType === 'visit' ? c.perVisit : c.hourly, { name: 'amount' })}<span class="hint" id="check" aria-live="polite"></span></label>
-      ${base ? `${n('weekly', '주 소정근로시간', '비우면 시급제는 실제 근무시간, 월급제는 40시간')}${n('meal', '식대(월, 원)', '20만 원까지 비과세')}${n('car', '자가운전보조금(월, 원)', '20만 원까지 비과세')}` : ''}
-    </div>
-    ${c.payType === 'monthly' ? '' : `<label class="k"><input type="checkbox" name="juhyuIncluded"${c.juhyuIncluded ? ' checked' : ''}><span>금액에 주휴수당이 들어 있음<span class="hint">주 15시간 이상 일한 달에는 명세서에 기본급과 주휴수당을 나눠 적습니다.</span></span></label>`}
-    ${c.target === 'family' ? `<label class="k"><input type="checkbox" name="copayDeduct"${c.copayDeduct ? ' checked' : ''}><span>수급자 본인부담금을 급여에서 공제<span class="hint">이 직원이 한 가족요양의 본인부담금을 세금과 보험료를 뗀 급여에서 뺍니다. 직원의 서면 동의를 받아 두세요.</span></span></label>` : ''}`;
-  }
-
-  // 화면에 적힌 값으로 계약을 만든다
-  function read(form, c) {
-    const el = (name) => form.elements.namedItem(name);
-    const next = Object.assign({}, c, { target: el('target').value });
-    const types = typesOf(next.target).map(([id]) => id);
-    next.payType = types.includes(el('payType').value) ? el('payType').value : types[0];
-    next.code = el('code') && codesOf(next.target).some(([id]) => id === el('code').value) ? el('code').value : '';
-    const amount = Math.max(0, num(el('amount').value));
-    next.hourly = next.payType === 'hourly' ? amount : 0;
-    next.perVisit = next.payType === 'visit' ? amount : 0;
-    next.monthly = next.payType === 'monthly' ? amount : 0;
-    if (el('juhyuIncluded')) next.juhyuIncluded = el('juhyuIncluded').checked;
-    next.copayDeduct = next.target === 'family' && !!(el('copayDeduct') && el('copayDeduct').checked);
-    ['weekly', 'meal', 'car'].forEach((k) => { if (el(k)) next[k] = Math.max(0, num(el(k).value)); });
-    if (el('name')) next.name = el('name').value.trim();
-    if (el('from')) next.from = el('from').value;
-    return next;
-  }
-
-  // 최저임금과 비교한 시간당 금액
-  function check(c) {
-    const r = LTC.ratesFor(c.from || LTC.ui.ym, store.data.rateOverrides);
-    if (!hasPay(c)) return [`${r.year}년 최저임금 ${won(r.minWage)}${c.payType === 'monthly' ? '' : `, 주휴 포함이면 ${won(Math.ceil(r.minWage * 1.2))}`}`, false];
-    const code = c.target === 'base' ? null : SERVICES[c.target].codes.find((x) => x.id === c.code) || (c.target === 'bath' ? { hours: 1 } : null);
-    if (c.payType === 'visit' && !code) return ['제공시간마다 시간당 금액이 달라집니다.', false];
-    const hourly = c.payType === 'monthly' ? c.monthly / LTC.monthlyPaidHours(num(c.weekly) || 40) : (c.payType === 'visit' ? c.perVisit / code.hours : c.hourly) / (c.juhyuIncluded ? 1.2 : 1);
-    const low = hourly < r.minWage - 0.005;
-    return [`${c.payType !== 'monthly' && c.juhyuIncluded ? '주휴를 빼면 ' : ''}시간당 ${fmt(Math.floor(hourly))}원, ${r.year}년 최저임금 ${won(r.minWage)}${low ? '보다 낮음' : ' 이상'}`, low];
-  }
-
-  // 대상이나 금액 방식을 바꾸면 칸을 다시 그린다
-  function wire(form, current) {
-    const box = $('#terms', form);
-    const draw = () => { box.innerHTML = fields(current.c); note(); };
-    const note = () => { const [text, low] = check(current.c); const el = $('#check', form); el.textContent = text; el.classList.toggle('neg', low); };
-    draw();
-    form.addEventListener('input', () => { current.c = read(form, current.c); note(); });
-    form.addEventListener('change', (e) => {
-      current.c = read(form, current.c);
-      if (!['target', 'payType'].includes(e.target.name)) return;
-      draw();
-      form.elements.namedItem(e.target.name).focus();
-    });
-  }
-
-  const blank = () => ({ target: 'family', code: '60', payType: 'visit', hourly: 0, perVisit: 0, monthly: 0, juhyuIncluded: true, copayDeduct: false, name: '' });
+  /* ---------- 템플릿 ---------- */
 
   function openTemplate(id, kind) {
     const t = templates().find((x) => x.id === id);
@@ -207,6 +143,7 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const next = read(form, current.c);
+      next.name = form.elements.namedItem('name').value.trim();
       next.id = t ? t.id : store.id();
       if (!next.name) next.name = contractLabel(next) + (next.target === 'family' ? ` (본인부담금 ${next.copayDeduct ? '급여공제' : '미공제'})` : '');
       if (t) Object.assign(t, next); else templates().push(next);
@@ -229,12 +166,14 @@
       const now = Object.values(LTC.termsAt(s, LTC.ui.ym));
       const rows = LTC.contractsOf(s).filter((c) => contractKey(c) !== 'base' || hasPay(c) || num(c.meal) || num(c.car) || (c.fixed || []).length)
         .sort((a, b) => contractKey(a).localeCompare(contractKey(b)) || (b.from || '').localeCompare(a.from || ''));
-      const state = (c) => (now.includes(c) ? '<strong>지금 쓰는 계약</strong>' : c.from && c.from > LTC.ui.ym ? '앞으로 쓸 계약' : '지난 계약');
+      const at = LTC.form.insuredText(LTC.ui.month().pays.find((p) => p.staff.id === id));
+      const state = (c) => (now.some((x) => x.id === c.id) ? '<strong>지금 쓰는 계약</strong>' : c.from && c.from > LTC.ui.ym ? '앞으로 쓸 계약' : '지난 계약');
       dlg.innerHTML = `<div class="sheet"><div class="body"><h2 id="dlg-title">${esc(s.name)} 급여계약</h2>
         ${rows.length ? `<div class="scroll"><table><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">시작</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">고치기와 지우기</span></th></tr></thead>
         <tbody>${rows.map((c) => `<tr><th scope="row">${contractLabel(c)}<span class="sub">${esc(payNote(c))}</span></th><td class="r">${payText(c)}</td><td class="nw">${fromLabel(c)}</td><td class="nw">${state(c)}</td>
           <td class="r nw"><button type="button" class="link" data-c-edit="${c.id}">고치기</button> <button type="button" class="link del" data-c-del="${c.id}">지우기</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 템플릿을 고르거나 직접 추가하세요.</p>'}
-        <p class="hint" style="margin-top:14px">금액이 바뀌면 고치지 말고 새 시작 달로 추가하세요. 고치면 그 계약을 쓴 지난달 급여도 함께 바뀝니다(마감한 달 제외).</p></div>
+        <p class="hint" style="margin-top:14px">금액이 바뀌면 고치지 말고 새 시작 달로 추가하세요. 고치면 그 계약을 쓴 지난달 급여도 함께 바뀝니다(마감한 달 제외).</p>
+        <h3>공제 항목</h3><p>${esc(LTC.form.insText(s))}${at ? `<span class="sub">${esc(at)}</span>` : ''}</p><button type="button" class="btn small" data-ins>공제 항목 고치기</button></div>
         <div class="foot"><div class="left">${select([['', '템플릿으로 추가']].concat(templates().map((t) => [t.id, `${t.name}, ${payText(t)}`])), '', { id: 'c-template', 'aria-label': '템플릿으로 추가' })}</div>
         <button type="button" class="btn" data-c-edit="">직접 추가</button><button type="button" class="btn main" id="cancel">닫기</button></div></div>`;
     }
@@ -243,7 +182,8 @@
       const current = { c: Object.assign(blank(), c) };
       dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 계약 ${isNew ? '추가' : '고치기'}</h2>
         <label class="f" style="max-width:240px;margin-bottom:16px">적용 시작 달<input type="month" name="from" value="${esc(current.c.from || '')}"><span class="hint">비우면 처음부터 씁니다.</span></label>
-        <div id="terms"></div></div>
+        <div id="terms"></div>
+        <h3>공제 항목<span class="sub">계약이 여러 개여도 직원 한 명에 하나만 씁니다.</span></h3>${LTC.form.insuranceFields(staff())}</div>
         <div class="foot"><button type="button" class="btn" id="back">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
       const form = $('form', dlg);
       wire(form, current);
@@ -251,9 +191,22 @@
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const next = read(form, current.c);
+        next.from = form.elements.namedItem('from').value;
         if (!hasPay(next)) { form.elements.namedItem('amount').focus(); toast('금액을 넣어 주세요.'); return; }
-        put(LTC.withContract(staff(), next));
+        put(Object.assign(LTC.withContract(staff(), next), { ins: LTC.form.readInsurance(form) }));
         list(); render2(); toast('계약을 저장했습니다.');
+      });
+    }
+
+    function deductions() {
+      dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 공제 항목</h2>${LTC.form.insuranceFields(staff())}</div>
+        <div class="foot"><button type="button" class="btn" id="back">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      const form = $('form', dlg);
+      $('#back', form).addEventListener('click', list);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        put(Object.assign({}, staff(), { ins: LTC.form.readInsurance(form) }));
+        list(); render2(); toast('공제 항목을 저장했습니다.');
       });
     }
 
@@ -265,6 +218,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'cancel') dlg.close();
+      if (b.hasAttribute('data-ins')) deductions();
       if (b.dataset.cEdit !== undefined) {
         const c = LTC.contractsOf(staff()).find((x) => x.id === b.dataset.cEdit);
         edit(c || Object.assign(blank(), { id: store.id(), from: LTC.ui.ym }), !c);
