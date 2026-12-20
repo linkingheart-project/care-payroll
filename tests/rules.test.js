@@ -210,3 +210,20 @@ test('신고할 일: 실적을 일부만 넣은 달과 견줄 때는 60시간 �
   assert.equal(count([20, 20], five), 0);
   assert.equal(count([19, 19, 20], five), 4);
 });
+
+test('취득 신고서: 월 소득액과 1주 소정근로시간은 근로계약대로 한 달을 일한 것으로 채운다', () => {
+  const s = worker(contract({ hourly: 13000 }), { join: '2026-12-08' });
+  const make = (visits) => ({ org: {}, staff: [s], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }, { id: 'd', name: '급', grade: '3', copay: 'general' }], rateOverrides: {},
+    months: { [YM]: Object.assign(L.emptyMonth(), { visits: visits.map((v, i) => Object.assign({ id: 'v' + i, clientId: 'c', staffId: s.id, service: 'care', code: '180', count: 7, sunday: 0, holiday: 0, night: 0 }, v)) }) } });
+  const hours = (visits) => L.filing.contractMonth(make(visits), s, YM).hours;
+  assert.equal(hours([{ service: 'family', code: '60' }]), 20);
+  assert.equal(hours([{ service: 'family', code: '90' }]), 45);
+  assert.equal(hours([{ code: '180' }]), 60);
+  assert.equal(hours([{ code: '120' }]), 40);
+  assert.equal(hours([{ code: '180' }, { code: '180', clientId: 'd' }]), 120); // 수급자마다 계약 하나
+  assert.equal(hours([{ code: '180', count: 9 }, { code: '120', count: 2 }]), 60); // 한 수급자는 가장 많이 한 시간으로
+  assert.equal(L.filing.contractMonth(make([{ service: 'bath', code: 'in' }]), s, YM), null);
+  const [r] = rowsOf(make([{ code: '180' }]), YM, 'join');
+  assert.equal(r.income, '780,000'); // 60시간 × 13,000원. 실제로 일한 7회가 아니다
+  assert.equal(r.weekly, '13.8'); // 60시간 ÷ 4.345주
+});

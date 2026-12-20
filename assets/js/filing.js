@@ -31,6 +31,41 @@
     return months ? { sum, months } : null;
   }
 
+  /* 근로계약대로 한 달을 일했을 때의 급여와 근무시간. 취득 신고서의 월 소득액과 1주 소정근로시간에 쓴다.
+     가족요양 60분은 월 20회(20시간), 90분은 월 30회(45시간), 일반요양은 월 20회(180분 60시간, 120분 40시간)로 본다.
+     그 밖의 서비스는 그달 실적 그대로 둔다. 가족요양·일반요양을 하지 않은 직원은 null */
+  const STANDARD = { family: { 60: 20, 90: 30 }, care: 20 };
+  const standardCount = (service, code) => (service === 'family' ? STANDARD.family[code] || 20 : service === 'care' ? STANDARD.care : 0);
+  function contractMonth(data, staff, ym) {
+    const month = data.months[ym];
+    if (!month) return null;
+    const mine = (v) => v.staffId === staff.id && !v.rejected && (v.service === 'family' || v.service === 'care');
+    // 수급자와 서비스마다 그달에 가장 많이 한 시간(분)을 계약으로 본다
+    const groups = {};
+    (month.visits || []).filter(mine).forEach((v) => {
+      const g = groups[`${v.clientId}|${v.service}`] = groups[`${v.clientId}|${v.service}`] || {};
+      g[v.code] = g[v.code] || { v, count: 0 };
+      g[v.code].count += num(v.count);
+    });
+    const keys = Object.keys(groups);
+    if (!keys.length) return null;
+    const standard = keys.map((k) => {
+      const best = Object.values(groups[k]).sort((a, b) => b.count - a.count)[0].v;
+      const { hours, rejected, ...rest } = best;
+      return Object.assign(rest, { id: `std-${k}`, count: standardCount(best.service, String(best.code)), sunday: 0, holiday: 0, night: 0 });
+    });
+    const work = Object.assign({}, month.work); delete work[staff.id];
+    const { snapshot, ...open } = month;
+    // 입사한 달도 한 달을 다 일한 것으로 본다
+    const whole = staff.join && staff.join.slice(0, 7) === ym ? Object.assign({}, staff, { join: `${ym}-01` }) : staff;
+    const copy = Object.assign({}, data, {
+      staff: data.staff.map((s) => (s.id === staff.id ? whole : s)),
+      months: Object.assign({}, data.months, { [ym]: Object.assign(open, { closed: null, work, visits: (month.visits || []).filter((v) => !mine(v)).concat(standard) }) }),
+    });
+    const p = LTC.computeMonth(copy, ym).pays.find((x) => x.staff.id === staff.id);
+    return p ? { taxable: p.taxable, hours: p.insured.hours } : null;
+  }
+
   /* 한 사람의 신고 한 줄. why가 여럿이면(국민연금 가입, 고용보험 가입) 한 줄로 합친다.
      need: 프로그램이 알 수 없어 직접 적어야 하는 칸 */
   function rowOf(type, p, filings, data, compute) {
@@ -40,11 +75,15 @@
     const code = Object.assign({}, ...filings.map((x) => x.code));
     if (type === 'join') {
       const owner = !!LTC.insuranceOf(s).owner, director = s.job === 'director' || owner, work = has('ei') || has('wc');
+      // 근로계약 기준 금액이 있으면 그것을, 없으면 그달 급여를 한 달 치로 고쳐 쓴다. 10원 미만은 버린다
+      const deal = contractMonth(data, s, p.ym);
+      const monthly = deal ? deal.taxable : p.ratio < 1 ? p.taxable / p.ratio : p.taxable;
+      const hours = deal ? deal.hours : p.insured.hours;
       Object.assign(row, {
-        nation: '', visa: '', ceoYes: owner, ceoNo: !director, income: comma(p.ratio < 1 ? Math.round(p.taxable / p.ratio / 10) * 10 : p.taxable),
+        nation: '', visa: '', ceoYes: owner, ceoNo: !director, income: comma(Math.floor(monthly / 10 + 1e-9) * 10),
         npCode: has('np') ? code.np || '01' : '', npWant: false, hiCode: '', hiCut: '', dependent: false,
         contractYes: false, contractNo: false, jobCode: work ? JOB_CODE[s.job] || '' : '',
-        weekly: work ? String(Math.round((num(s.weekly) || p.insured.hours / WEEKS) * 10) / 10) : '', end: '',
+        weekly: work ? String(Math.round((num(s.weekly) || hours / WEEKS) * 10) / 10) : '', end: '',
         // 고용보험 없이 산재만 신고하는 월 60시간 미만 근로자
         charge: has('wc') && !has('ei') && p.insured.hours < 60 ? '51' : '', chargeWhy: has('wc') && !has('ei') && p.insured.hours < 60 ? '10' : '',
       });
@@ -81,6 +120,6 @@
       .flatMap((list) => Array.from({ length: Math.ceil(list.length / PER_PAGE) }, (_, i) => list.slice(i * PER_PAGE, (i + 1) * PER_PAGE)));
   }
 
-  LTC.filing = { rowOf, pagesOf, yearPay, JOB_CODE, PER_PAGE };
+  LTC.filing = { rowOf, pagesOf, yearPay, contractMonth, JOB_CODE, PER_PAGE };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
