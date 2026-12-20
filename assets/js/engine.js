@@ -719,8 +719,11 @@
       tax = pick('tax', tax); localTax = pick('ltax', localTax);
     }
     Object.keys(copayBy).forEach((k) => { copayBy[k] = round(copayBy[k]); });
-    const copay = sum(Object.values(copayBy));
-    const others = (copay ? [{ key: 'copay', label: '수급자 본인부담금', amount: copay }] : [])
+    const copayAuto = sum(Object.values(copayBy));
+    // 본인부담금 공제를 직접 고치면 수급자별 금액도 같은 비율로 맞춘다
+    const copay = fixDed.copay === undefined ? copayAuto : fixed(fixDed.copay);
+    if (copay !== copayAuto) Object.keys(copayBy).forEach((k) => { copayBy[k] = copayAuto ? round(copayBy[k] * copay / copayAuto) : 0; });
+    const others = (copay || fixDed.copay !== undefined ? [Object.assign({ key: 'copay', label: '수급자 본인부담금', amount: copay }, fixDed.copay === undefined ? {} : { auto: copayAuto })] : [])
       .concat((e.deduct || []).filter((d) => num(d.amount)).map((d) => ({ key: 'other', label: d.name || '기타 공제', amount: num(d.amount) })));
     const deductions = [
       { key: 'np', label: '국민연금', amount: premium.worker.np },

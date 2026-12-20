@@ -297,7 +297,7 @@
         <h3>이달 수당</h3><p class="hint">금액을 넣은 줄만 저장합니다. 이름과 비과세 여부는 바꿀 수 있습니다.</p><div class="mini" data-list="allow">${allows.map((a) => extra('allow', a)).join('')}</div><button type="button" class="link" data-add="allow">수당 추가</button></div>
       <div><h3>공제 항목</h3>
         <table class="bulk"><tbody>${p.deductions.filter((d) => DED.includes(d.key)).map((d) => row('ded', d.key, d)).join('')}
-          <tr><th scope="row">가족요양 본인부담금 공제<span class="sub">급여계약에서 정합니다</span></th><td class="r">${won(copay ? copay.amount : 0)}</td></tr></tbody></table>
+          ${row('ded', 'copay', Object.assign({}, copay || { amount: 0 }, { label: '가족요양 본인부담금 공제' }))}</tbody></table>
         <h3>기타 공제</h3><div class="mini" data-list="deduct">${deducts.map((a) => extra('deduct', a)).join('')}</div><button type="button" class="link" data-add="deduct">공제 추가</button></div></div>
       <p class="hint">계속 쓰는 금액은 <a href="${link('contracts')}">급여계약</a>에서, 보험 적용은 <a href="${link('staff')}">직원</a>에서, 연장·휴일 시간은 <a href="${link('work')}">근무·수당</a>에서 고치세요.</p></div>
       <div class="foot">${p.fixes ? '<button type="button" class="btn danger" id="fix-reset">자동 계산으로 되돌리기</button>' : ''}<button type="button" class="btn" id="fix-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;

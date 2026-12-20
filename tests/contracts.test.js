@@ -259,3 +259,13 @@ test('직접 넣은 기본 항목: 계산된 금액이 없어도 식대와 야�
   assert.equal(q.nontax, base.nontax + 200000); // 식대는 20만 원까지만 비과세
   assert.equal(q.taxable, base.taxable + 60000);
 });
+
+test('직접 고친 본인부담금 공제: 급여계약과 상관없이 그 금액을 뺀다', () => {
+  const s = worker([contract({ hourly: 13000 })]);
+  const v = [visit({ count: 20 })];
+  const at = (fix) => L.computeMonth({ org, staff: [s], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {}, months: { '2026-12': month({ visits: v, work: { [s.id]: fix ? { fix } : {} } }) } }, '2026-12').pays[0];
+  const base = at(), q = at({ pay: {}, ded: { copay: 30000 } });
+  assert.equal(q.deducted, base.deducted + 30000);
+  assert.equal(q.net, base.net - 30000);
+  assert.equal(q.gross, base.gross);
+});
