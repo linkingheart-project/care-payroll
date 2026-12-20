@@ -1,0 +1,137 @@
+/* 저장소: 모든 자료는 이 브라우저의 localStorage에만 있습니다. 서버로 보내지 않습니다. */
+(function (root) {
+  const LTC = root.LTC;
+  const KEY = 'ltc-pay.v1';
+  const MONTH_KEY = 'ltc-pay.month';
+
+  const blank = () => ({
+    version: 1,
+    org: { name: '', payday: '다음 달 10일', five: true, sundayPremium: true, longevityNet: true, target: 5 },
+    staff: [], clients: [], months: {}, rateOverrides: {}, sample: false,
+  });
+
+  function normalize(raw) {
+    const d = Object.assign(blank(), raw);
+    d.org = Object.assign(blank().org, raw && raw.org);
+    Object.keys(d.months).forEach((ym) => { d.months[ym] = Object.assign(LTC.emptyMonth(), d.months[ym]); });
+    return d;
+  }
+
+  let data;
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      data = normalize(raw ? JSON.parse(raw) : {});
+    } catch (e) {
+      data = blank();
+      data.loadError = true;
+    }
+    return data;
+  }
+
+  function save() {
+    const { loadError, ...plain } = data;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(plain));
+      return true;
+    } catch (e) {
+      alert('저장하지 못했습니다. 브라우저 저장 공간이 가득 찼거나 시크릿 창일 수 있습니다. 설정에서 백업 파일을 내려받아 두세요.');
+      return false;
+    }
+  }
+
+  const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  function thisMonth() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function currentMonth() {
+    const q = new URLSearchParams(location.search).get('m');
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(q || '')) return q;
+    let m = null;
+    try { m = localStorage.getItem(MONTH_KEY); } catch (e) { /* 저장소를 못 쓰면 이번 달 */ }
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? m : thisMonth();
+  }
+  function setMonth(ym) { try { localStorage.setItem(MONTH_KEY, ym); } catch (e) { /* 무시 */ } }
+  function shiftMonth(ym, by) {
+    const i = LTC.monthIndex(ym) + by;
+    return Math.floor(i / 12) + '-' + String((i % 12) + 1).padStart(2, '0');
+  }
+
+  // 입력용으로 한 달 자료를 꺼낸다(없으면 만든다)
+  function monthOf(ym) {
+    if (!data.months[ym]) data.months[ym] = LTC.emptyMonth();
+    return data.months[ym];
+  }
+
+  function closeMonth(ym) {
+    const m = monthOf(ym);
+    m.closed = new Date().toISOString();
+    m.snapshot = JSON.parse(JSON.stringify({
+      staff: data.staff, clients: data.clients, org: data.org, rates: LTC.ratesFor(ym, data.rateOverrides),
+    }));
+    return save();
+  }
+  function reopenMonth(ym) {
+    const m = monthOf(ym);
+    m.closed = null;
+    delete m.snapshot;
+    return save();
+  }
+
+  function replaceAll(next) { data = normalize(next); return save(); }
+  function reset() { data = blank(); return save(); }
+
+  /* 예시 자료. 모두 지어낸 이름과 숫자입니다. */
+  function sample(ym) {
+    const s = (o) => Object.assign({
+      id: id(), unit: 'care', payType: 'hourly', family: 1, children: 0, taxPct: 100,
+      ins: { np: true, hi: true, ei: 'full', wc: true }, severance: true, longevity: 'auto', fixed: [], meal: 0, car: 0,
+    }, o);
+    const staff = [
+      s({ name: '김하나', job: 'caregiver', hourly: 12900, juhyuIncluded: true, bathPay: 30000, join: '2022-03-02', birth: '1970-05', family: 2 }),
+      s({ name: '이두리', job: 'caregiver', hourly: 12700, juhyuIncluded: true, bathPay: 30000, join: '2024-09-01', birth: '1974-11' }),
+      s({ name: '박세은', job: 'caregiver', hourly: 12800, juhyuIncluded: true, join: '2019-06-01', birth: '1962-02', ins: { np: false, hi: true, ei: 'full', wc: true } }),
+      s({ name: '최네온', job: 'caregiver', hourly: 12500, juhyuIncluded: true, join: '2025-11-03', birth: '1978-08' }),
+      s({ name: '정다섬', job: 'nurse', unit: 'nurse', hourly: 22000, nursePay: 28000, join: '2025-02-01', birth: '1985-04', ins: { np: false, hi: false, ei: 'full', wc: true } }),
+      s({ name: '한여름', job: 'social', payType: 'monthly', monthly: 1150000, weekly: 20, meal: 100000, join: '2023-01-02', birth: '1991-07' }),
+    ];
+    const c = (name, grade, copay) => ({ id: id(), name, grade, copay });
+    const clients = [
+      c('강보리', '1', 'general'), c('나들꽃', '2', 'cut40'), c('도라지', '3', 'general'), c('마루한', '3', 'general'),
+      c('바다솔', '4', 'cut60'), c('사과향', '4', 'general'), c('오름별', '5', 'general'), c('자작숲', '3', 'cut40'),
+      c('차오름', '2', 'general'), c('하늘빛', '4', 'general'),
+    ];
+    const v = (ci, si, service, code, count, o) => Object.assign({
+      id: id(), clientId: clients[ci].id, staffId: staff[si].id, service, code, count, sunday: 0, holiday: 0, night: 0,
+    }, o);
+    const visits = [
+      v(0, 0, 'care', '180', 24, { holiday: 1 }), v(2, 0, 'care', '180', 20),
+      v(1, 1, 'care', '240', 22, { sunday: 2 }), v(3, 1, 'care', '120', 20),
+      v(4, 2, 'care', '180', 22), v(5, 2, 'care', '180', 20, { sunday: 1 }),
+      v(6, 3, 'care', '120', 22), v(7, 3, 'care', '180', 22), v(9, 3, 'care', '120', 20), v(8, 2, 'care', '180', 24),
+      v(0, 0, 'bath', 'home', 4, { staffId2: staff[1].id }), v(8, 0, 'bath', 'in', 4, { staffId2: staff[1].id }),
+      v(0, 4, 'nurse', '30', 4), v(1, 4, 'nurse', '30', 4), v(8, 4, 'nurse', '60', 4), v(4, 4, 'nurse', '30', 4),
+    ];
+    const months = {};
+    const expenses = (extra) => [
+      { id: id(), name: '임차료', amount: 700000 }, { id: id(), name: '통신비·전산 사용료', amount: 160000 },
+      { id: id(), name: '차량 유지비', amount: 210000 + extra }, { id: id(), name: '소모품·교육비', amount: 90000 },
+    ];
+    [2, 1, 0].forEach((back, i) => {
+      const k = shiftMonth(ym, -back);
+      const list = visits.map((x) => Object.assign({}, x, { id: id(), count: Math.max(1, x.count - (x.service === 'care' ? back * 2 : 0)) }));
+      months[k] = Object.assign(LTC.emptyMonth(), {
+        visits: list, expenses: expenses(i * 15000),
+        work: { [staff[5].id]: { ot: 4 + i } },
+      });
+    });
+    return { version: 1, org: { name: '예시방문요양센터', payday: '다음 달 10일', five: true, sundayPremium: true, longevityNet: true, target: 5 }, staff, clients, months, rateOverrides: {}, sample: true };
+  }
+
+  LTC.store = {
+    load, save, id, thisMonth, currentMonth, setMonth, shiftMonth, monthOf, closeMonth, reopenMonth, replaceAll, reset, sample,
+    get data() { return data; },
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

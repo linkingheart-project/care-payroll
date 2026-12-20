@@ -1,0 +1,79 @@
+/* 수익률: 기관 전체, 유형별, 직원별, 월별 */
+(() => {
+  const LTC = window.LTC, { store, SERVICES, fmt, num, sum } = LTC;
+  const { app, esc, won, pct, monthLabel, start, render, number, band, legend, empty, notices, bandOf, link } = LTC.ui;
+  const neg = (v) => (v < 0 ? 'neg' : '');
+  const onlyLabor = (labor, left) => ({ wage: labor, insurance: 0, severance: 0, expenses: 0, profit: left });
+
+  function goal(m) {
+    const target = num(m.ctx.org.target);
+    const gap = m.cost.total / (1 - target / 100) - m.revenue.total;
+    const cut = m.cost.total - m.revenue.total * (1 - target / 100);
+    return `<h2>목표 수익률까지</h2>
+      <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="target">목표</label> <span style="width:76px">${number(target, { id: 'target', 'data-key': 'target', zero: true })}</span>%
+      ${gap > 0
+        ? `<span>비용이 그대로라면 매출이 <strong>${won(gap)}</strong> 더 필요하고, 매출이 그대로라면 비용을 <strong>${won(cut)}</strong> 줄여야 합니다.</span>`
+        : `<span>목표를 넘었습니다. 비용을 <strong>${won(-cut)}</strong> 더 써도 목표 수익률을 지킵니다.</span>`}</p>`;
+  }
+
+  function byService(m) {
+    const list = Object.values(m.services).filter((s) => s.revenue > 0 || s.labor > 0).sort((a, b) => b.revenue - a.revenue);
+    return `<h2>서비스 유형별</h2>
+      <p class="hint">직접 인건비는 그 서비스에 쓴 시간만큼 나눈 총인건비(사업주 보험료와 퇴직 적립 포함)입니다. 시설장·사무원 인건비${m.commonLabor ? ` ${won(m.commonLabor)}` : ''}와 운영비는 빼기 전입니다.</p>
+      <div class="scroll"><table><thead><tr><th scope="col">서비스</th><th scope="col" class="r">매출</th><th scope="col" class="r">직접 인건비</th><th scope="col" class="r">차액</th><th scope="col" class="r">차액 비율</th><th scope="col" style="width:30%"><span class="sr">비율 그림</span></th></tr></thead>
+        <tbody>${list.map((s) => {
+          const left = s.revenue - s.labor;
+          return `<tr><th scope="row">${SERVICES[s.id].label}</th><td class="r">${won(s.revenue)}</td><td class="r">${won(s.labor)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${s.revenue ? pct(left / s.revenue) : '–'}</td><td>${band(onlyLabor(s.labor, left))}</td></tr>`;
+        }).join('')}</tbody></table></div>`;
+  }
+
+  function byStaff(m) {
+    const list = m.pays.filter((p) => p.revenue > 0).map((p) => ({ p, left: p.revenue - p.laborCost })).sort((a, b) => b.left / b.p.revenue - a.left / a.p.revenue);
+    const others = m.pays.filter((p) => !(p.revenue > 0) && p.laborCost > 0);
+    if (!list.length) return '';
+    return `<h2>방문 직원별</h2>
+      <p class="hint">직원이 만든 매출에서 그 직원에게 든 총인건비를 뺀 금액입니다. 방문목욕 매출은 두 사람에게 반씩 나눴습니다.</p>
+      <div class="scroll"><table><thead><tr><th scope="col">직원</th><th scope="col" class="r">방문시간</th><th scope="col" class="r">매출</th><th scope="col" class="r">총인건비</th><th scope="col" class="r">차액</th><th scope="col" class="r">차액 비율</th><th scope="col" style="width:26%"><span class="sr">비율 그림</span></th></tr></thead>
+        <tbody>${list.map(({ p, left }) => `<tr><th scope="row"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a></th><td class="r">${fmt(sum(Object.values(p.serviceHours)))}</td><td class="r">${won(p.revenue)}</td><td class="r">${won(p.laborCost)}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r strong ${neg(left)}">${pct(left / p.revenue)}</td><td>${band({ wage: p.gross, insurance: p.employer.total, severance: p.severance, expenses: 0, profit: left })}</td></tr>`).join('')}</tbody></table></div>
+      ${others.length ? `<p class="hint" style="margin-top:10px">방문 매출이 없는 직원 ${others.length}명의 인건비 ${won(sum(others, (p) => p.laborCost))}은 위 차액에서 감당해야 합니다.</p>` : ''}`;
+  }
+
+  function byMonth(m) {
+    const months = Object.keys(store.data.months).filter((k) => k <= m.ym).sort().slice(-12)
+      .map((k) => (k === m.ym ? m : LTC.computeMonth(store.data, k))).filter((x) => x.hasData);
+    if (months.length < 2) return '';
+    const t = (f) => sum(months, f);
+    const r = t((x) => x.revenue.total), p = t((x) => x.profit);
+    return `<h2>월별 추이</h2>
+      <div class="scroll"><table><thead><tr><th scope="col">월</th><th scope="col" class="r">매출</th><th scope="col" class="r">인건비</th><th scope="col" class="r">운영비</th><th scope="col" class="r">남는 돈</th><th scope="col" class="r">수익률</th><th scope="col" style="width:30%"><span class="sr">비율 그림</span></th></tr></thead>
+        <tbody>${months.map((x) => `<tr${x.ym === m.ym ? ' class="pick"' : ''}><th scope="row" class="nw">${monthLabel(x.ym)}</th><td class="r">${won(x.revenue.total)}</td><td class="r">${won(x.cost.labor)}</td><td class="r">${won(x.cost.expenses)}</td><td class="r ${neg(x.profit)}">${won(x.profit)}</td><td class="r strong ${neg(x.profit)}">${pct(x.margin)}</td><td>${band(bandOf(x))}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row">${months.length}개월 합계</th><td class="r">${won(r)}</td><td class="r">${won(t((x) => x.cost.labor))}</td><td class="r">${won(t((x) => x.cost.expenses))}</td><td class="r ${neg(p)}">${won(p)}</td><td class="r ${neg(p)}">${r ? pct(p / r) : '–'}</td><td></td></tr></tfoot></table></div>`;
+  }
+
+  start(() => {
+    const m = LTC.ui.month();
+    if (!m.hasData) {
+      app.innerHTML = `${notices(m)}<h1>수익률</h1><p class="lead">${monthLabel(m.ym)}</p>${empty('이달 실적이 없어 수익률을 계산할 수 없습니다.', `<a class="btn main" href="${link('services')}">서비스 실적 입력하기</a>`)}`;
+      return;
+    }
+    const headline = m.revenue.total
+      ? `수익률 ${pct(m.margin)}. ${won(m.revenue.total)}을 벌어 ${won(Math.abs(m.profit))}이 ${m.profit >= 0 ? '남았습니다' : '모자랐습니다'}.`
+      : '매출이 아직 없습니다.';
+    app.innerHTML = `${notices(m)}
+      <p class="over">${monthLabel(m.ym)}</p>
+      <h1 class="headline">${headline}</h1>
+      ${band(bandOf(m), { tall: true })}${legend()}
+      ${m.revenue.total ? goal(m) : ''}
+      ${byService(m)}${byStaff(m)}${byMonth(m)}`;
+  });
+
+  app.addEventListener('change', (e) => {
+    if (e.target.id !== 'target') return;
+    const v = Math.min(90, Math.max(0, num(e.target.value)));
+    store.data.org.target = v;
+    const month = store.data.months[LTC.ui.ym];
+    // 목표는 급여 금액과 무관하므로 마감한 달에도 바꿀 수 있다
+    if (month && month.snapshot) month.snapshot.org.target = v;
+    store.save(); render();
+  });
+})();
