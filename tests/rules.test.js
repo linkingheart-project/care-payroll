@@ -71,8 +71,9 @@ test('월 60시간 미만은 국민연금과 건강보험을, 만 60세 이상�
   assert.deepEqual(taken(pay(worker(c, { birth: '1966-12' }), { [YM]: 20 })), [true, true, true, true], '만 60세가 되는 달까지는 낸다');
   assert.deepEqual(taken(pay(worker(c, { ins: { npKeep: true, hiKeep: true } }), { [YM]: 19 })), [true, true, true, true]);
   assert.deepEqual(taken(pay(worker(c, { join: '2026-12-02' }), { [YM]: 20 })), [false, false, false, true], '1일이 아닌 날 입사한 달');
-  // 주 소정근로시간을 정했으면 그 시간으로 본다
-  assert.equal(pay(worker(contract({ hourly: 13000, weekly: 15 })), { [YM]: 19 }).insured.np, true);
+  // 주 소정근로시간을 정했어도 시급제는 실제 근무시간(57시간)으로 본다. 월급제는 주 소정근로시간
+  assert.equal(pay(worker(contract({ hourly: 13000, weekly: 15 })), { [YM]: 19 }).insured.np, false);
+  assert.equal(pay(worker(contract({ payType: 'monthly', monthly: 2400000, weekly: 40 })), { [YM]: 0 }).insured.np, true);
 });
 
 test('신고할 일: 지난달과 견줘 60시간을 넘거나 밑돌면 알린다', () => {
@@ -226,4 +227,17 @@ test('취득 신고서: 월 소득액과 1주 소정근로시간은 근로계약
   const [r] = rowsOf(make([{ code: '180' }]), YM, 'join');
   assert.equal(r.income, '780,000'); // 60시간 × 13,000원. 실제로 일한 7회가 아니다
   assert.equal(r.weekly, '13.8'); // 60시간 ÷ 4.345주
+});
+
+test('취득 신고서: 입사한 달에 일한 기록이 없어도 급여계약으로 월 소득액을 채운다', () => {
+  const s = worker([contract({ hourly: 0 }), contract({ id: 'f', target: 'family', code: '60', payType: 'visit', perVisit: 15000 })], { join: '2026-12-30' });
+  const d = { org: {}, staff: [s], clients: [{ id: 'c', name: '수', grade: '3', copay: 'general' }], rateOverrides: {}, months: { [YM]: L.emptyMonth() } };
+  const got = L.filing.contractMonth(d, s, YM);
+  assert.equal(got.hours, 20);
+  assert.ok(got.taxable >= 300000, '15,000원 × 20회 이상');
+  // 일한 기록이 있어도 계약에 있는 다른 서비스를 더한다 (일반요양 180분 60시간 + 가족요양 60분 20시간)
+  const both = Object.assign({}, d, { months: { [YM]: Object.assign(L.emptyMonth(), { visits: [visit(3)] }) } });
+  assert.equal(L.filing.contractMonth(both, s, YM).hours, 80);
+  // 서비스 계약이 없으면 알 수 없다
+  assert.equal(L.filing.contractMonth(d, worker(contract({ hourly: 13000 }), { join: '2026-12-30' }), YM), null);
 });

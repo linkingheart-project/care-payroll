@@ -48,12 +48,18 @@
       g[v.code].count += num(v.count);
     });
     const keys = Object.keys(groups);
-    if (!keys.length) return null;
-    const standard = keys.map((k) => {
+    let standard = keys.map((k) => {
       const best = Object.values(groups[k]).sort((a, b) => b.count - a.count)[0].v;
       const { hours, rejected, ...rest } = best;
       return Object.assign(rest, { id: `std-${k}`, count: standardCount(best.service, String(best.code)), sunday: 0, holiday: 0, night: 0 });
     });
+    // 급여계약에 있는데 그달에 일한 기록이 없는 서비스도 계약대로 한 달을 일한 것으로 넣는다
+    const any = data.clients.find((c) => !['1', '2'].includes(String(c.grade))) || data.clients[0];
+    const done = (c) => standard.some((v) => v.service === c.target && String(v.code) === String(c.code) && (!c.clientId || v.clientId === c.clientId));
+    standard = standard.concat(Object.values(LTC.termsAt(staff, ym)).filter((c) => (c.target === 'family' || c.target === 'care') && c.code && !done(c))
+      .map((c, i) => ({ id: `std-c${i}`, staffId: staff.id, clientId: c.clientId || (any && any.id), service: c.target, code: c.code, count: standardCount(c.target, String(c.code)), sunday: 0, holiday: 0, night: 0 }))
+      .filter((v) => v.clientId && data.clients.some((c) => c.id === v.clientId)));
+    if (!standard.length) return null;
     const work = Object.assign({}, month.work); delete work[staff.id];
     const { snapshot, ...open } = month;
     // 입사한 달도 한 달을 다 일한 것으로 본다

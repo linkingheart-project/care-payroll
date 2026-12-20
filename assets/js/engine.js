@@ -41,7 +41,7 @@
   const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
   // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
   const ANNUAL_RATE = 15 / 260.4;
-  const RULES = 3;            // 계산 방식 번호. 마감할 때 함께 저장한다
+  const RULES = 4;            // 계산 방식 번호. 마감할 때 함께 저장한다
 
   const num = (v) => {
     const n = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v);
@@ -343,10 +343,11 @@
 
   /* ---------- 4대보험 적용과 신고 알림 ---------- */
 
-  // 60시간을 따질 근무시간: 주 소정근로시간을 정했으면 그 시간, 아니면 이달 실제 근무시간.
+  // 60시간을 따질 근무시간: 월급제는 주 소정근로시간, 시급·건당은 이달 실제 근무시간(actual).
+  // 예전 방식(마감한 달)은 시급·건당도 주 소정근로시간을 정했으면 그 시간을 썼다.
   // 달 중간에 입사하거나 퇴사했으면 재직한 날의 비율로 한 달치를 구한다
-  function standardHours(terms, worked, ratio) {
-    const weekly = num(terms.weekly) || (terms.payType === 'monthly' ? 40 : 0);
+  function standardHours(terms, worked, ratio, actual) {
+    const weekly = terms.payType === 'monthly' ? num(terms.weekly) || 40 : actual ? 0 : num(terms.weekly);
     return Math.round((weekly ? weekly * WEEKS : worked / (ratio || 1)) * 100) / 100;
   }
 
@@ -657,7 +658,7 @@
     add('severe', '중증 수급자 가산금', severe, { grant: round(severe), calc: '1·2등급 방문 가산 전액' });
 
     const workedHours = regular + num(e.ot) + num(e.hol) + num(e.hol8);
-    const insured = insuredAt(staff, ym, standardHours(staff, workedHours, ratio));
+    const insured = insuredAt(staff, ym, standardHours(staff, workedHours, ratio, ctx.rules >= 4));
     const ins = insuranceOf(staff);
     const on = old ? { np: ins.np, hi: ins.hi } : { np: insured.np, hi: insured.hi };
     const er = employerRate(Object.assign({}, ins, on), r);
@@ -834,7 +835,7 @@
     visits.forEach((v) => [v.staffId, v.service === 'bath' ? v.staffId2 : ''].filter(Boolean).forEach((id) => { spent[id] = (spent[id] || 0) + hoursOfVisit(v); }));
     ctx.staff.filter((s) => employedRatio(s, ym) > 0).forEach((s) => {
       const e = work[s.id] || {};
-      out[s.id] = standardHours(termsAt(s, ym).base || {}, (spent[s.id] || 0) + num(e.hours) + num(e.ot) + num(e.hol) + num(e.hol8), employedRatio(s, ym));
+      out[s.id] = standardHours(termsAt(s, ym).base || {}, (spent[s.id] || 0) + num(e.hours) + num(e.ot) + num(e.hol) + num(e.hol8), employedRatio(s, ym), ctx.rules >= 4);
     });
     return out;
   }

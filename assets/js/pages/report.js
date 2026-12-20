@@ -157,7 +157,7 @@
         ${m.ctx.partial ? `<p class="notice error">${m.ctx.partial === 'now' ? '이달 실적이 있는 직원이 지난달의 절반도 안 됩니다. 이달' : '지난달 실적이 있는 직원이 이달의 절반도 안 됩니다. 지난달'} 실적을 모두 넣어야 60시간 기준이 바뀐 직원을 알 수 있습니다.</p>` : ''}
         <h2 style="margin-top:0">${monthLabel(m.ym)} 신고할 일${left ? ` ${left}건` : ''}</h2>
         ${list.length ? todoTable(m, list) : empty(m.ctx.known ? '이달에는 가입하거나 해지할 직원이 없습니다.' : '이달 근무 실적이 아직 없어 판단할 수 없습니다.')}
-        <p class="hint" style="margin-top:10px">이달 실적을 모두 넣은 뒤에 확인하세요. 근무시간이 60시간을 넘나들었는지는 지난달 실적이 있을 때만 알 수 있습니다. 주 소정근로시간을 넣은 직원은 그 시간으로, 달 중간에 입사하거나 퇴사한 직원은 한 달로 환산한 시간으로 봅니다. 건강보험은 바뀐 날부터 14일 안에, 나머지는 다음 달 15일까지 신고합니다.</p>
+        <p class="hint" style="margin-top:10px">이달 실적을 모두 넣은 뒤에 확인하세요. 근무시간이 60시간을 넘나들었는지는 지난달 실적이 있을 때만 알 수 있습니다. 60시간은 실제 근무시간으로 따지고(월급제는 주 소정근로시간), 달 중간에 입사하거나 퇴사한 직원은 한 달로 환산한 시간으로 봅니다. 건강보험은 바뀐 날부터 14일 안에, 나머지는 다음 달 15일까지 신고합니다.</p>
         <div class="actions" style="margin:16px 0 0"><span class="strong">직접 넣기</span><div style="width:180px">${select([['', '직원 고르기']].concat(m.pays.slice().sort((a, b) => a.staff.name.localeCompare(b.staff.name, 'ko')).map((p) => [p.staff.id, p.staff.name])), '', { id: 'add-who', 'aria-label': '신고서에 넣을 직원' })}</div>
           <button type="button" class="btn small" data-add="join">취득 신고서에 넣기</button><button type="button" class="btn small" data-add="leave">상실 신고서에 넣기</button></div>
         ${n ? `<p class="notice" style="margin-top:24px">색이 있는 칸은 눌러서 바로 고칠 수 있고, <span class="ask-key">붉은 칸</span>은 직접 적어야 합니다. 주민등록번호와 전화번호는 저장하지 않으니 여기서 적고 바로 인쇄하거나, 인쇄한 종이에 쓰세요. 기관 정보는 한 번 적으면 다음에도 나옵니다.<br>인쇄해서 서명한 뒤 관할 지사에 팩스로 보내세요. 지사 팩스 번호는 국민연금 1355, 건강보험 1577-1000, 근로복지공단 1588-0075에서 알려 줍니다.</p>` : ''}</div>

@@ -100,7 +100,7 @@
       <p class="hint">${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
       <p>바꿀 항목만 체크하세요. 체크하지 않은 항목은 직원마다 지금 값 그대로 둡니다.</p>
       <div class="scroll"><table class="bulk"><thead><tr><th scope="col" class="w0"><span class="sr">바꾸기</span></th><th scope="col">항목</th><th scope="col">바꿀 값</th></tr></thead><tbody>
-        ${row('weekly', '주 소정근로시간', `<input type="text" inputmode="decimal" name="weekly" data-for-use="weekly" placeholder="예: 15" style="max-width:140px">`, '근로계약에 정한 주당 시간. 비우면 실제 근무시간으로 봅니다.')}
+        ${row('weekly', '주 소정근로시간', `<input type="text" inputmode="decimal" name="weekly" data-for-use="weekly" placeholder="예: 15" style="max-width:140px">`, '근로계약에 정한 주당 시간. 주휴수당과 신고서의 1주 소정근로시간에 씁니다. 4대보험 60시간은 실제 근무시간으로 봅니다.')}
         ${row('ei', '고용보험 실업급여', pick('ei', [['off', '제외 (만 65세 지나 입사)'], ['on', '적용']]))}
         ${row('np', '국민연금', pick('np', [['auto', '자동 판단 (60시간, 만 60세)'], ['keep', '60시간 미만, 만 60세 이상도 적용'], ['off', '제외']]))}
         ${row('hi', '건강보험, 장기요양보험', pick('hi', [['auto', '자동 판단 (60시간)'], ['keep', '60시간 미만도 적용'], ['off', '제외']]))}
