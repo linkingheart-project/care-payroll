@@ -39,10 +39,11 @@
 
   start(() => {
     const m = LTC.ui.month();
-    const one = m.pays.find((p) => p.staff.id === id);
+    const ordered = m.pays.slice().sort((a, b) => a.staff.name.trim().localeCompare(b.staff.name.trim(), 'ko', { numeric: true }));
+    const one = ordered.find((p) => p.staff.id === id);
     if (id && !one) id = '';
-    const list = one ? [one] : m.pays.filter((p) => p.gross > 0);
-    app.innerHTML = `${bar('급여명세서', `<div style="width:160px">${select([['', '모든 직원']].concat(m.pays.map((p) => [p.staff.id, p.staff.name])), id, { id: 'who', 'data-key': 'who', 'aria-label': '직원 선택' })}</div>
+    const list = one ? [one] : ordered.filter((p) => p.gross > 0);
+    app.innerHTML = `${bar('급여명세서', `<div style="width:160px">${select([['', '모든 직원']].concat(ordered.map((p) => [p.staff.id, p.staff.name])), id, { id: 'who', 'data-key': 'who', 'aria-label': '직원 선택' })}</div>
       <button type="button" class="btn main" id="print"${list.length ? '' : ' disabled'}>인쇄</button><a class="btn" href="${link('payroll')}">급여대장으로</a>`)}
       <div class="no-print">${notices(m)}
       ${one && one.gross > 0 ? '<button class="btn" id="deliver">알림톡 발송 준비</button> <span class="hint">수신 불가 시 문자 대체</span>' : '<p class="hint">발송하려면 상단에서 직원 한 명을 선택하세요.</p>'}

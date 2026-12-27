@@ -56,7 +56,7 @@
     const { month } = m;
     const clients = m.ctx.clients;
     const clientOpts = [['', '수급자 선택']].concat(clients.map((c) => [c.id, `${c.name || '이름 없음'} (${grade(c.grade)})`]));
-    const staffOpts = [['', '직원 선택']].concat(m.pays.map((p) => [p.staff.id, p.staff.name]));
+    const staffOpts = [['', '직원 선택']].concat(m.pays.slice().sort((a, b) => a.staff.name.trim().localeCompare(b.staff.name.trim(), 'ko', { numeric: true })).map((p) => [p.staff.id, p.staff.name]));
     nameOf = {};
     clients.concat(m.ctx.staff).forEach((x) => { nameOf[x.id] = x.name; });
     const prev = store.data.months[store.shiftMonth(m.ym, -1)];
