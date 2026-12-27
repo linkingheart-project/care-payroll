@@ -202,7 +202,7 @@ label.k .hint { display: block; }
 .unit { position: relative; display: block; }
 .mini { display: grid; gap: 6px; max-width: 620px; }
 .mini .row { display: grid; grid-template-columns: 1fr 130px auto auto; gap: 8px; align-items: center; }
-.mini.adds .row { grid-template-columns: 1fr 130px 130px auto; }
+.mini.adds .row { grid-template-columns: minmax(0,1fr) 105px 90px 110px auto; }
 .mini .row label { display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
 
 /* ---------- 급여계약 ①~⑤, 공제 항목 ---------- */
@@ -365,7 +365,7 @@ td.todo { min-width: 260px; }
   .slip { padding: 20px 16px; }
   .band.tall i { padding-left: 6px; font-size: 13px; }
   dialog .body { padding: 20px 18px; } dialog .foot { padding: 12px 18px; }
-  .mini .row { grid-template-columns: 1fr 110px; }
+  .mini .row, .mini.adds .row { grid-template-columns: minmax(0,1fr) 110px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

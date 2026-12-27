@@ -14,7 +14,7 @@
       <div class="mini">${(e[kind] || []).map((a, i) => `<div class="row" data-kind="${kind}" data-i="${i}">
         <input type="text" data-a="name" data-key="${kind}${i}n-${s.id}" aria-label="이름" placeholder="${pay ? '예: 명절 상여' : '예: 가불금'}" value="${esc(a.name || '')}">
         ${number(a.amount, { 'data-a': 'amount', 'data-key': `${kind}${i}a-${s.id}`, 'aria-label': '금액' })}
-        ${pay ? `<span style="display:flex;gap:12px"><label><input type="checkbox" data-a="nontax"${a.nontax ? ' checked' : ''}>비과세</label><label><input type="checkbox" data-a="grant"${a.grant ? ' checked' : ''}>공단 지원금</label></span>` : '<span></span>'}
+        ${pay ? `<span style="display:flex;flex-wrap:wrap;gap:6px">${LTC.ui.select([['tax','과세'],['free','비과세']], a.taxMode || (a.nontax || (!a.grant && LTC.allowanceKind(a.name)) ? 'free':'tax'), {'data-a':'taxMode','aria-label':'과세 구분'})}<label><input type="checkbox" data-a="grant"${a.grant ? ' checked' : ''}>공단 지원금</label></span>` : '<span></span>'}
         <button type="button" class="link del" data-rowdel>지우기</button></div>`).join('')}</div>
       <button type="button" class="link" data-rowadd="${kind}">${pay ? '수당 추가' : '공제 추가'}</button></div>`;
   }
@@ -71,7 +71,7 @@
     }
     if (e.target.matches('[data-rowadd]')) {
       const kind = e.target.dataset.rowadd, en = entry(id);
-      en[kind] = (en[kind] || []).concat({ name: '', amount: 0 });
+      en[kind] = (en[kind] || []).concat({ taxMode:'tax', name: '', amount: 0 });
       store.save(); render();
     }
     if (e.target.matches('[data-rowdel]')) {
@@ -89,6 +89,7 @@
       if (t.value.trim() === '') delete en[t.dataset.f]; else en[t.dataset.f] = Math.max(0, num(t.value));
     } else if (t.dataset.a) {
       const r = t.closest('[data-kind]'), item = en[r.dataset.kind][Number(r.dataset.i)];
+      if(t.dataset.a==='taxMode') item.nontax=t.value==='free';
       item[t.dataset.a] = t.type === 'checkbox' ? t.checked : t.dataset.a === 'amount' ? Math.max(0, num(t.value)) : t.value.trim();
     } else return;
     store.save(); render();

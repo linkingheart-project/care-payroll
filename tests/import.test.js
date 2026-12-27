@@ -282,3 +282,19 @@ test('청구명세서(.xls): 명세서마다 가산금액을 읽어 달과 급�
   assert.equal(L.addPaidOf(month).bath.amount, 12550);
   assert.equal(L.addPaidOf(month).bath.count, 2);
 });
+
+test('직원 양식 생일, 휴대전화와 빈칸 보존',()=>{
+  const imp=L.staffImport;
+  const rows=[imp.TEMPLATE];
+  const add=(dob,phone)=>rows.push(rows[0].map(t=>t==='이름'?'예시':t.startsWith('생년월일')?dob:t.includes('휴대전화')?phone:''));
+  add('20000229','1000000000');
+  add('','');
+  add('2000-02','010-1');
+  const d=imp.detect(rows);
+  const [a,b,c]=imp.build({rows,...d,defaults:{},existing:[],ym:'2026-12',rates:L.ratesFor('2026-12',{}),templates:[]});
+  assert.deepEqual([a.staff.birth,a.staff.birthDay,a.staff.slipPhone],['2000-02','29','01000000000']);
+  const saved=imp.merge(imp.create(a,newId,''),b,newId,'2026-12');
+  assert.deepEqual([saved.birthDay,saved.slipPhone],['29','01000000000']);
+  assert.ok(c.problems.length);
+  assert.ok(!c.staff.birthDay);
+});

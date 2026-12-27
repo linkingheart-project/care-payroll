@@ -196,6 +196,7 @@
         if (v.join && s.leave && s.leave < v.join) return s; // 퇴사일보다 늦은 입사일은 넣지 않는다
         n += 1;
         const out = Object.assign({}, s, v);
+        if (v.birth !== s.birth) out.birthDay = "";
         // 만 65세가 지나 입사한 직원은 실업급여 보험료 대상이 아니다
         const ins = LTC.insuranceOf(s), parts = LTC.eiParts(ins.ei);
         if (v.birth && v.join && parts.benefit && LTC.ageAt({ birth: v.birth }, v.join.slice(0, 7)) >= 65) {
@@ -220,7 +221,7 @@
       <td class="r"><button type="button" class="link" data-edit="${s.id}">고치기<span class="sr"> ${esc(s.name)}</span></button></td></tr>`;
   }
 
-  const fixedRow = (f) => `<div class="row" data-fixed><input type="text" data-n placeholder="예: 직책수당" aria-label="고정 수당 이름" value="${esc(f.name || '')}">${number(f.amount, { 'data-a': true, 'aria-label': '고정 수당 금액' })}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
+  const fixedRow = (f) => `<div class="row" data-fixed><input type="text" data-n placeholder="예: 직책수당" aria-label="고정 수당 이름" value="${esc(f.name || '')}">${select([['tax','과세'],['free','비과세']], (f.nontax ?? !!LTC.allowanceKind(f.name)) ? 'free':'tax', {'data-tax':true,'aria-label':'과세 구분'})}${number(f.amount, { 'data-a': true, 'aria-label': '고정 수당 금액' })}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
 
   function open(id) {
     const person = store.data.staff.find((x) => x.id === id) || { job: 'caregiver', unit: 'care', family: 1, taxPct: 100, longevity: 'auto', contracts: [] };
@@ -246,6 +247,8 @@
         </div>
         <h3>급여 받는 계좌</h3>
         <div class="grid">
+          <label class="f">생일(일)<input type="number" min="1" max="31" name="birthDay" value="${esc(s.birthDay || '')}"><span class="hint">태어난 달과 함께 명세서 열람에 사용합니다.</span></label>
+          <label class="f">명세서 수신 휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(s.slipPhone || '')}"></label>
           <label class="f">은행${select([['', '고르기']].concat(LTC.BANKS.map((b) => [b[0], `${b[1]} (${b[0]})`])), s.bank || '', { name: 'bank' })}</label>
           <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
         </div>
@@ -302,6 +305,13 @@
       ['children', 'npBase', 'hiBase'].forEach((k) => { next[k] = Math.max(0, num(el(k).value)); });
       next.family = Math.max(1, num(el('family').value));
       next.taxPct = num(el('taxPct').value);
+      next.birthDay = el('birthDay').value;
+      if(next.birthDay) {
+        const iso = next.birth+'-'+next.birthDay.padStart(2,'0');
+        if (!Number.isFinite(Date.parse(iso)) || new Date(iso).toISOString().slice(0,10)!==iso) return toast('태어난 달과 생일을 확인하세요.');
+      }
+      next.slipPhone = el('slipPhone').value.replace(/[\s-]/g,'');
+      if(next.slipPhone && !/^010\d{8}$/.test(next.slipPhone)) return toast('휴대전화 번호 11자리를 확인하세요.');
       next.bank = el('bank').value; next.account = account;
       next.ins = LTC.form.readInsurance(form);
       next.severance = el('severance').checked;
@@ -309,7 +319,7 @@
       const terms = Object.assign(LTC.form.read(form, current.c), period, { id: base.id || store.id() });
       ['bathPay', 'nursePay'].forEach((k) => { terms[k] = Math.max(0, num(el(k).value)); });
       terms.fixed = Array.from(form.querySelectorAll('[data-fixed]'))
-        .map((x) => ({ name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
+        .map((x) => ({ nontax: x.querySelector('[data-tax]').value === 'free', name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
         .filter((f) => f.amount);
       next = LTC.withContract(next, terms);
       const at = store.data.staff.findIndex((x) => x.id === next.id);
@@ -335,7 +345,7 @@
     const units = Object.entries(SERVICES).filter(([k]) => k !== 'family').map(([k, v]) => [k, v.label]);
     LTC.openImport($('#dlg'), {
       title: '직원 여러 명 추가', who: '직원', rules,
-      example: '이름\t직종\t시급\t입사일\t생년월일\n김하나\t요양보호사\t12,900\t2024-03-02\t1970-05-11',
+      example: '이름\t직종\t시급\t입사일\t생년월일(YYYYMMDD)\t명세서 수신 휴대전화\n김하나\t요양보호사\t12,900\t2024-03-02\t19700511\t010-0000-0000',
       blankName: '직원 명단 양식.csv',
       defaults: (d) => {
         const v = Object.assign({ template: '' }, LTC.fiscalYear(ym), rules.DEFAULTS, d);
@@ -360,7 +370,8 @@
           return list.map((t) => `<span class="line">${t}</span>`).join('') || '–';
         }],
         ['입사일', (x) => `<span class="nw">${x.staff.join || '–'}</span>${x.staff.leave ? `<span class="sub">${x.staff.leave} 퇴사</span>` : ''}`],
-        ['태어난 달', (x) => x.staff.birth || '–'],
+        ['생년월일', (x) => (x.staff.birth || '–')+(x.staff.birthDay ? '-'+x.staff.birthDay:'')],
+        ['명세서 휴대전화', (x) => x.staff.slipPhone ? '010-****-'+x.staff.slipPhone.slice(-4) : '–'],
         ['4대보험', (x) => insText(x.staff)],
       ],
       commit: (add, fix, d) => {

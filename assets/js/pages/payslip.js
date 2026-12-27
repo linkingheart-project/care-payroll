@@ -21,11 +21,12 @@
     <p class="hint">서비스마다 맺은 계약 금액입니다. 위 지급 항목에는 시급, 주휴·연차수당, 기타수당으로 나눠 적었습니다.</p>`);
 
   const slip = (p, m) => `<article class="slip">
-    <header><h2>${monthLabel(m.ym)} 급여명세서</h2><span>${esc(m.ctx.org.name || '')}${m.month.closed ? '' : ` <button type="button" class="btn small no-print" data-fix-open="${p.staff.id}">금액 고치기</button>`}</span></header>
+    <header><h2>${monthLabel(m.ym)} 임금명세서</h2><span>${esc(m.ctx.org.name || '')}${m.month.closed ? '' : ` <button type="button" class="btn small no-print" data-fix-open="${p.staff.id}">금액 고치기</button>`}</span></header>
     <dl class="who">${info('성명', p.staff.name)}${info('직종', (JOBS.find((j) => j.id === p.staff.job) || JOBS[0]).label)}${info('지급일', payDate(m.ym, m.ctx.org.payday))}${info('근무시간', fmt(Math.round(p.workedHours * 10) / 10) + '시간')}${p.staff.join ? info('입사일', p.staff.join) : ''}</dl>
+    <p>연장근로 ${fmt(p.specialHours.ot)}시간　야간근로 ${fmt(p.specialHours.night)}시간　휴일근로 ${fmt(p.specialHours.holiday)}시간　(단위 원)</p>
     <div class="cols">
       <table><thead><tr><th scope="col">지급 항목</th><th scope="col">계산 방법</th><th scope="col" class="r">금액</th></tr></thead>
-        <tbody>${p.lines.map((l) => `<tr><td>${esc(l.label)}</td><td style="color:var(--soft)">${esc(l.calc)}</td><td class="r">${fmt(l.amount)}</td></tr>`).join('')}</tbody>
+        <tbody>${p.lines.map((l) => `<tr><td>${esc(l.label)}</td><td style="color:var(--soft)">${esc(l.calc || '정액')}${l.nontax && l.key !== 'meal' && l.key !== 'car' ? ' · 비과세' : ''}</td><td class="r">${fmt(l.amount)}</td></tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" colspan="2">지급총액</th><td class="r">${fmt(p.gross)}</td></tr></tfoot></table>
       <table><thead><tr><th scope="col">공제 항목</th><th scope="col" class="r">금액</th></tr></thead>
         <tbody>${p.deductions.filter((d) => d.amount).map((d) => `<tr><td>${esc(d.label)}</td><td class="r">${fmt(d.amount)}</td></tr>`).join('') || '<tr><td>공제 없음</td><td class="r">0</td></tr>'}</tbody>
@@ -43,7 +44,9 @@
     const list = one ? [one] : m.pays.filter((p) => p.gross > 0);
     app.innerHTML = `${bar('급여명세서', `<div style="width:160px">${select([['', '모든 직원']].concat(m.pays.map((p) => [p.staff.id, p.staff.name])), id, { id: 'who', 'data-key': 'who', 'aria-label': '직원 선택' })}</div>
       <button type="button" class="btn main" id="print"${list.length ? '' : ' disabled'}>인쇄</button><a class="btn" href="${link('payroll')}">급여대장으로</a>`)}
-      <div class="no-print">${notices(m)}<p class="lead">${one ? esc(one.staff.name) + ' 1명' : `급여가 있는 직원 ${list.length}명`}. 인쇄하면 한 명이 한 장에 나옵니다.</p></div>
+      <div class="no-print">${notices(m)}
+      ${one && one.gross > 0 ? '<button class="btn" id="deliver">알림톡 발송 준비</button> <span class="hint">수신 불가 시 문자 대체</span>' : '<p class="hint">발송하려면 상단에서 직원 한 명을 선택하세요.</p>'}
+      <dialog id="delivery"></dialog><p class="lead">${one ? esc(one.staff.name) + ' 1명' : `급여가 있는 직원 ${list.length}명`}. 인쇄하면 한 명이 한 장에 나옵니다.</p></div>
       ${list.length ? list.map((p) => slip(p, m)).join('') : empty('이달에 지급할 급여가 없습니다.')}`;
   });
 
@@ -56,6 +59,7 @@
     render();
   });
   app.addEventListener('click', (e) => {
+    if (e.target.id === 'deliver') LTC.prepareSlip(id);
     if (e.target.id === 'print') window.print();
     if (e.target.dataset.fixOpen) LTC.ui.openFix(e.target.dataset.fixOpen);
   });

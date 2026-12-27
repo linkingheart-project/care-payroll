@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://kcoqugnxunsfjfcrronp.supabase.co; form-action 'none'; base-uri 'none'">
+<title>임금명세서 열람</title>
+<style>body{font:16px/1.7 sans-serif;color:#17304e;margin:5vw auto;padding:1rem;max-width:44rem}input,button{padding:.7em;font:inherit;border:1px solid #678;border-radius:.4em;max-width:90%}button{background:#133b60;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3}@media print{button,form{display:none}pre{font-size:10pt}}</style></head><body>
+<form id="unlock"><h1>임금명세서 열람</h1><p>이름과 생년월일 6자리를 입력하세요. 열람 기한은 발송 후 90일입니다.</p>
+<p><label>이름<br><input id="person" required autocomplete="off" maxlength="60"></label></p>
+<p><label>생년월일 6자리<br><input id="birth" type="password" required inputmode="numeric" placeholder="YYMMDD" pattern="[0-9]{6}" maxlength="6" autocomplete="off"></label></p> <button>열기</button><p id="msg" role="alert"></p></form>
+<pre id="doc"></pre><button hidden id="print">인쇄 또는 PDF 저장</button>
+<script src="assets/js/delivery.js?v=2612224"></script></body></html>

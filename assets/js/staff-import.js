@@ -18,6 +18,7 @@
     ['join', '입사일', ['입사', '채용일', '근무시작일', '계약시작일'], ['입사일']],
     ['leave', '퇴사일', ['퇴사', '퇴직', '근무종료일'], ['퇴사일', '퇴직일']],
     ['birth', '생년월일', ['생일', '생년월', '태어난달', '주민번호'], ['생년월일', '주민등록번호']],
+    ['slipPhone','명세서 수신 휴대전화',['휴대폰','휴대전화','연락처','핸드폰','휴대폰번호','휴대전화번호','전화번호','명세서수신휴대전화'],['휴대전화','휴대폰','핸드폰']],
     ['longevityFrom', '근속 기산일', [], ['근속기산일']],
     ['bank', '은행', ['은행', '은행명', '입금은행', '급여은행', '금융기관', '은행코드'], ['은행명', '입금은행']],
     ['account', '입금계좌', ['계좌', '계좌번호', '급여계좌', '통장번호', '입금계좌'], ['계좌번호', '입금계좌']],
@@ -37,7 +38,7 @@
   const labelOf = (id) => FIELDS.find((f) => f.id === id).label;
 
   // 내려받는 빈 양식의 열. 'pay'와 'ins'는 다른 열과 겹쳐서 뺀다
-  const TEMPLATE = FIELDS.filter((f) => !['pay', 'longevityFrom', 'status', 'ins'].includes(f.id)).map((f) => f.label);
+  const TEMPLATE = FIELDS.filter((f) => !['pay', 'longevityFrom', 'status', 'ins'].includes(f.id)).map((f) => f.id === 'birth' ? '생년월일(YYYYMMDD)' : f.label);
 
   // 제목 줄이 없으면 값의 생김새로 이름, 급여, 날짜만 맞춘다
   function mapByValue(rows) {
@@ -98,6 +99,7 @@
       else return null;
     }
     if (!realDate(y, m, d)) return null;
+    if (kind === 'fullBirth') return y >= 1920 && y <= now - 14 ? pad(d) : null;
     if (birth) return y >= 1920 && y <= now - 14 ? `${y}-${pad(m)}` : null;
     return y >= 1920 && y <= 2100 ? `${y}-${pad(m)}-${pad(d)}` : null;
   }
@@ -192,9 +194,18 @@
       family: Math.max(1, or(read('family', (t) => parseCount(t, '명', 20)), 1)),
       children: or(read('children', (t) => parseCount(t, '명', 15)), 0),
       taxPct: 100, npBase: 0, hiBase: 0, severance: true, longevity: 'auto', fixed: [],
+      slipPhone: or(read('slipPhone', t => {
+        const digits = t.replace(/[\s()-]/g,'').replace(/^\+82/,'0').replace(/^10(\d{8})$/,'010$1');
+        return /^010\d{8}$/.test(digits) ? digits : null;
+      }), ''),
       bank: or(read('bank', LTC.bankCode), ''),
       account: or(read('account', LTC.accountOf), ''),
     };
+    const dob = get('birth');
+    if (s.birth && !isResidentNumber(dob) && (/^\d{8}$/.test(dob) || /^\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}/.test(dob) || /^\d{5}(\.\d+)?$/.test(dob))) {
+      s.birthDay=parseDate(dob,'fullBirth',now);
+      if (s.birthDay) given.add('birthDay');
+    }
     ['meal', 'car', 'bathPay', 'nursePay'].forEach((k) => { s[k] = or(read(k, parseMoney), 0); });
 
     const pay = read('pay', parseMoney) || 0;
@@ -259,7 +270,10 @@
       const name = get('name');
       if (!name || TOTAL.test(name.replace(/\s/g, ''))) return;
       const item = Object.assign({ line: i + 1, same: '' }, toStaff(get, base, ym, rates, templates || []));
-      const old = existing.find((x) => samePerson(x, item.staff));
+      const matches = existing.filter((x) => samePerson(x, item.staff));
+      const old = matches[0];
+      if (matches.length>1 || (old?.birthDay && item.staff.birthDay && Number(old.birthDay)!==Number(item.staff.birthDay)))
+        item.problems.push('동명이인이거나 생일이 다릅니다. 직원 화면에서 확인하세요.');
       const twin = out.find((x) => samePerson(x.staff, item.staff));
       if (old) { item.old = old.id; item.same = '이미 등록된 직원입니다.'; }
       else if (twin) item.same = `이 표의 ${twin.line}번째 줄과 같은 사람으로 보입니다.`;
@@ -289,6 +303,9 @@
     const { staff: s, given } = item;
     let next = Object.assign({}, old);
     ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children', 'bank', 'account'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
+    if (given.has('birthDay')) next.birthDay=s.birthDay;
+    else if (given.has('birth') && next.birth !== old.birth) next.birthDay = '';
+    if (given.has('slipPhone')) next.slipPhone=s.slipPhone;
     next.ins = LTC.insuranceOf(old);
     ['np', 'hi', 'ei', 'wc'].forEach((k) => { if (given.has(k)) { next.ins[k] = s.ins[k]; next.ins.set = true; } });
     const terms = {};

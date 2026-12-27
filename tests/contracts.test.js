@@ -373,3 +373,25 @@ test('취득 신고서: 매월 주 계약시간을 정수로 반올림한다', (
     }
   }
 });
+
+test('추가수당 과세 선택과 비과세 한도, 같은 이름 분리', () => {
+  const pay = adds => run(worker([contract({hourly:13000,adds})]),[visit({count:10})]).pays[0];
+  const extra = (name,amount,nontax) => ({name,per:'month',amount,nontax});
+  const p=pay([extra('교통비',30000,true),extra('교통비',40000,false),extra('식대',250000,true),extra('식대',50000,false)]);
+  assert.equal(p.gross-pay([]).gross,370000);
+  assert.equal(p.nontax,230000);
+  assert.equal(p.taxable-pay([]).taxable,140000);
+  assert.equal(pay([extra('식대',90000,undefined)]).nontax,90000);
+});
+
+test('명세서 열람은 이름과 생년월일 6자리가 모두 맞아야 한다', async () => {
+  const {birth6,proofOf}=require('../assets/js/delivery');
+  assert.equal(birth6('2000-02',29),'000229');
+  assert.equal(birth6('1999-02',29),'');
+  assert.equal(birth6('1980-12',''),'');
+  const proof=await proofOf('가 나','000229');
+  assert.equal(proof,await proofOf('가나','000229'));
+  assert.notEqual(proof,await proofOf('가나','000228'));
+  assert.notEqual(proof,await proofOf('나다','000229'));
+  await assert.rejects(proofOf('가나','00229'));
+});

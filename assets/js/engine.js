@@ -589,7 +589,7 @@
     }
 
     // ⑤기타수당, 고정 수당, 식대·차량유지비를 이름별로 모은다. 식대와 차량유지비는 월 20만 원까지만 그 이름으로 주고 넘는 금액은 기타수당으로 옮긴다
-    const extras = {}, pool = { meal: round(num(staff.meal) * ratio), car: round(num(staff.car) * ratio) };
+    const extras = Object.create(null), pool = { meal: round(num(staff.meal) * ratio), car: round(num(staff.car) * ratio) };
     const collect = (name, amount, key, calc) => {
       const a = round(amount), kind = old ? '' : allowanceKind(name);
       if (!a) return;
@@ -599,17 +599,25 @@
     };
     parts.forEach((p) => collect(extraNameOf(p.contract), p.split.extra, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액'));
     if (monthSplit) collect(extraNameOf(staff), monthSplit.paid, 'extra', '기본급에서 시급·주휴·연차를 뺀 금액');
+    const put = (a, name, amount, key, calc) => {
+      if (a.nontax === undefined || (a.nontax && allowanceKind(name))) return collect(name, amount, key, calc);
+      const label = name + (a.nontax ? ' (비과세)' : allowanceKind(name) ? ' (과세)' : '');
+      const k = a.nontax || allowanceKind(name) ? JSON.stringify([name, !!a.nontax, key]) : name;
+      const x = extras[k] = extras[k] || {label, key, amount: 0, calc: '', free: a.nontax};
+      if (amount) x.calc = [x.calc, calc].filter(Boolean).join(' + ');
+      x.amount += round(amount);
+    };
     // 계약에 넣은 추가 수당: 1회마다, 1시간마다, 매월(그달에 그 근무를 했을 때)
     if (ctx.rules >= 3) {
       [basic].concat(ownParts).forEach((p) => (p.contract.adds || []).forEach((a) => {
         const unit = num(a.amount), did = p === basic ? regular > 0 || byMonth : p.hours > 0 || p.count > 0;
-        if (a.per === 'visit') collect(a.name || '수당', p.count * unit, 'fixed', `${fmt(p.count)}회 × ${fmt(unit)}원`);
-        else if (a.per === 'hour') collect(a.name || '수당', p.hours * unit, 'fixed', `${fmt(p.hours)}시간 × ${fmt(unit)}원`);
-        else if (did) collect(a.name || '수당', unit * (p === basic ? ratio : 1), 'fixed', '매월 고정');
+        if (a.per === 'visit') put(a, a.name || '수당', p.count * unit, 'fixed', `${fmt(p.count)}회 × ${fmt(unit)}원`);
+        else if (a.per === 'hour') put(a, a.name || '수당', p.hours * unit, 'fixed', `${fmt(p.hours)}시간 × ${fmt(unit)}원`);
+        else if (did) put(a, a.name || '수당', unit * (p === basic ? ratio : 1), 'fixed', '매월 고정');
       }));
     }
-    (staff.fixed || []).forEach((f) => collect(f.name || '고정수당', num(f.amount) * ratio, 'fixed', '매월 고정'));
-    const allow = (e.allow || []).filter((a) => old || a.grant || !allowanceKind(a.name));
+    (staff.fixed || []).forEach((f) => put(f, f.name || '고정수당', num(f.amount) * ratio, 'fixed', '매월 고정'));
+    const allow = (e.allow || []).filter((a) => old || a.grant || a.taxMode === "tax" || !allowanceKind(a.name));
     if (!old) (e.allow || []).filter((a) => !allow.includes(a)).forEach((a) => collect(a.name, num(a.amount)));
     const moved = []; // 한도를 넘어 기타수당으로 옮긴 금액
     if (!old) {
@@ -623,7 +631,7 @@
         x.calc = [x.calc, `${NONTAX_NAME[k]} 한도 20만 원을 넘은 ${fmt(over)}원`].filter(Boolean).join(', ');
       });
     }
-    const extraLines = (key) => Object.entries(extras).filter(([, x]) => x.key === key).forEach(([name, x]) => add(key, name, x.amount, { calc: x.calc }));
+    const extraLines = (key) => Object.entries(extras).filter(([, x]) => x.key === key).forEach(([name, x]) => add(key, x.label || name, x.amount, { calc: x.calc, nontax: x.free ? x.amount : 0 }));
     extraLines('extra');
 
     // 2) 법정 가산수당(근로기준법 제56조)과 유급휴일수당(제55조 제2항)
@@ -821,6 +829,7 @@
       staff, terms, ym, ratio, lines, gross, noPay, fixes: lines.filter((l) => l.auto !== undefined).length + Object.keys(fixDed).length, services, without: !byMonth && !hourly ? Object.values(without) : [], copay, copayBy, plainJuhyu, nontax: nontaxSum, taxable, deductions, deducted,
       net: gross - deducted, worker: premium.worker, employer: premium.employer, tax, localTax, insured: Object.assign(insured, { prev: ctx.prevHours ? ctx.prevHours[staff.id] : undefined }), filings, moved,
       others: sum(others, (d) => d.amount), severance, laborCost: gross + premium.employer.total + severance,
+      specialHours: { ot: num(e.ot), night: num(e.night) + sum([basic].concat(ownParts), p => p.night), holiday: num(e.hol) + num(e.hol8) + sum([basic].concat(ownParts), p => p.sunday + p.holiday) },
       hours: regular, workedHours, weekly, ordinary, juhyuHours, serviceHours, officeHours, longevity, grants: sum(lines, (l) => l.grant || 0), warnings,
     };
   }

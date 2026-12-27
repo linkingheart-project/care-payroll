@@ -20,7 +20,7 @@
 
   // 기본급과 따로 더 주는 수당. per: visit 1회마다, hour 1시간마다, month 매월
   const persOf = (target) => (target === 'base' ? [['month', '매월'], ['hour', '1시간마다']] : [['visit', '1회마다'], ['hour', '1시간마다'], ['month', '매월']]);
-  const addRow = (a, target) => `<div class="row" data-add><input type="text" data-n placeholder="예: 교통비" aria-label="수당 이름" value="${esc(a.name || '')}">${select(persOf(target), a.per, { 'data-per': true, 'aria-label': '주는 방식' })}${number(a.amount, { 'data-a': true, 'aria-label': '수당 금액' })}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
+  const addRow = (a, target) => `<div class="row" data-add><input type="text" data-n placeholder="예: 교통비" aria-label="수당 이름" value="${esc(a.name || '')}">${select(persOf(target), a.per, { 'data-per': true, 'aria-label': '주는 방식' })}${select([['tax','과세'],['free','비과세']], (a.nontax ?? !!LTC.allowanceKind(a.name || '')) ? 'free':'tax', {'data-tax': true,'aria-label':'과세 구분'})}${number(a.amount, { 'data-a': true, 'aria-label': '수당 금액' })}<button type="button" class="link del" data-rowdel>지우기</button></div>`;
 
   const line = (mark, key, name, box) => `<tr><td class="w0">${box || ''}</td><th scope="row">${mark} ${name}<span class="sub" data-how="${key}"></span></th><td class="r" data-sum="${key}"></td></tr>`;
 
@@ -46,7 +46,7 @@
       <tr data-over hidden><td class="w0"></td><th scope="row">${OTHER_PAY}<span class="sub">월 한도 20만 원을 넘은 금액</span></th><td class="r" data-sum="over"></td></tr>
     </tbody></table>
     <p class="hint" id="check" aria-live="polite"></p>
-    ${baseOnly ? '' : `<h3>추가 수당</h3><p class="hint">기본급과 따로 더 주는 수당입니다. ${base ? '' : '‘매월’은 그달에 이 근무를 한 직원에게 한 번 줍니다. '}이름을 식대나 차량유지비로 쓰면 월 20만 원까지 비과세로 계산합니다.</p>
+    ${baseOnly ? '' : `<h3>추가 수당</h3><p class="hint">기본급과 따로 더 주는 수당입니다. ${base ? '' : '‘매월’은 그달에 이 근무를 한 직원에게 한 번 줍니다. '}비과세 요건을 확인한 항목만 비과세로 선택하세요. 비과세 식대와 차량유지비는 각각 월 20만 원까지 적용합니다.</p>
     <div class="mini adds" id="adds">${(c.adds || []).map((a) => addRow(a, c.target)).join('')}</div><button type="button" class="link" id="add-add">수당 추가</button>`}
     ${base ? `<div class="grid">${n('meal', '식대(월, 원)', '기본급과 따로 주는 식대')}${n('car', '차량유지비(월, 원)', '기본급과 따로 주는 차량유지비')}</div><p class="hint">식대와 차량유지비는 각각 월 20만 원까지 세금과 보험료가 붙지 않습니다. 넘는 금액은 기타수당으로 자동으로 옮깁니다.</p>` : ''}
     ${c.target === 'family' ? `<label class="k"><input type="checkbox" name="copayDeduct"${c.copayDeduct ? ' checked' : ''}><span>수급자 본인부담금을 급여에서 공제<span class="hint">이 직원이 한 가족요양의 본인부담금을 세금과 보험료를 뗀 급여에서 뺍니다. 직원의 서면 동의를 받아 두세요.</span></span></label>` : ''}`;
@@ -75,7 +75,7 @@
     if (adds) {
       const pers = persOf(next.target).map(([id]) => id);
       next.adds = Array.from(adds.querySelectorAll('[data-add]')).map((x) => ({
-        name: x.querySelector('[data-n]').value.trim(), per: pers.includes(x.querySelector('[data-per]').value) ? x.querySelector('[data-per]').value : pers[0], amount: Math.max(0, num(x.querySelector('[data-a]').value)),
+        nontax: x.querySelector('[data-tax]').value === 'free', name: x.querySelector('[data-n]').value.trim(), per: pers.includes(x.querySelector('[data-per]').value) ? x.querySelector('[data-per]').value : pers[0], amount: Math.max(0, num(x.querySelector('[data-a]').value)),
       })).filter((a) => a.amount);
     }
     return next;
