@@ -22,6 +22,7 @@
     ['longevityFrom', '근속 기산일', [], ['근속기산일']],
     ['bank', '은행', ['은행', '은행명', '입금은행', '급여은행', '금융기관', '은행코드'], ['은행명', '입금은행']],
     ['account', '입금계좌', ['계좌', '계좌번호', '급여계좌', '통장번호', '입금계좌'], ['계좌번호', '입금계좌']],
+    ['address', '주소', ['주소', '자택주소', '집주소', '거주지', '거주지주소'], ['주소']],
     ['meal', '식대', ['식비'], ['식대']],
     ['car', '차량유지비', ['차량보조금', '유류비'], ['차량유지비', '자가운전보조금', '자가운전보조']],
     ['bathPay', '방문목욕 1회 수당', ['목욕수당', '목욕단가'], ['방문목욕1회수당', '방문목욕수당']],
@@ -200,6 +201,7 @@
       }), ''),
       bank: or(read('bank', LTC.bankCode), ''),
       account: or(read('account', LTC.accountOf), ''),
+      address: or(read('address', (t) => t.trim() || null), ''),
     };
     const dob = get('birth');
     if (s.birth && !isResidentNumber(dob) && (/^\d{8}$/.test(dob) || /^\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}/.test(dob) || /^\d{5}(\.\d+)?$/.test(dob))) {
@@ -302,7 +304,7 @@
   function merge(old, item, newId, ym, from, to) {
     const { staff: s, given } = item;
     let next = Object.assign({}, old);
-    ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children', 'bank', 'account'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
+    ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom', 'family', 'children', 'bank', 'account', 'address'].forEach((k) => { if (given.has(k)) next[k] = s[k]; });
     if (given.has('birthDay')) next.birthDay=s.birthDay;
     else if (given.has('birth') && next.birth !== old.birth) next.birthDay = '';
     if (given.has('slipPhone')) next.slipPhone=s.slipPhone;

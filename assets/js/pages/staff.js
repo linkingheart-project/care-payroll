@@ -254,6 +254,7 @@
           <label class="f">은행${select([['', '고르기']].concat(LTC.BANKS.map((b) => [b[0], `${b[1]} (${b[0]})`])), s.bank || '', { name: 'bank' })}</label>
           <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
         </div>
+        <label class="f" style="display:block;margin-top:14px">주소<input type="text" name="address" autocomplete="off" value="${esc(s.address || '')}" style="width:100%"><span class="hint">근로계약서의 근로자 주소에 적습니다.</span></label>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
         ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${esc(contractName(c))} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}${ended ? `${periodText(found)} 계약이 끝났습니다. 저장하면 아래 기간으로 새 계약이 됩니다.` : `여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.`}</p>` : ''}
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(base)}</div>
@@ -312,6 +313,7 @@
         const iso = next.birth+'-'+next.birthDay.padStart(2,'0');
         if (!Number.isFinite(Date.parse(iso)) || new Date(iso).toISOString().slice(0,10)!==iso) return toast('태어난 달과 생일을 확인하세요.');
       }
+      next.address = el('address').value.trim();
       next.slipPhone = el('slipPhone').value.replace(/[\s-]/g,'');
       if(next.slipPhone && !/^010\d{8}$/.test(next.slipPhone)) return toast('휴대전화 번호 11자리를 확인하세요.');
       next.bank = el('bank').value; next.account = account;

@@ -36,7 +36,7 @@
       start: ymd(staff.join) || ymd(o.from), from: ymd(o.from), to: ymd(o.to), signed: ymd(o.signed),
       form: wages.length ? Array.from(new Set(wages.map((w) => w.form))).join('·') : '시급제', wages,
       payday: String(org.payday || '').replace('다음 달', '익월') || '익월 10일',
-      bank: staff.bank || '', account: staff.account || '', birth, phone: staff.slipPhone || staff.phone || '', home: staff.address || '',
+      bank: ((LTC.BANKS || []).find((b) => b[0] === staff.bank) || [])[1] || staff.bank || '', account: staff.account || '', birth, phone: staff.slipPhone || staff.phone || '', home: staff.address || '',
       ins: { ei: i.ei !== 'none', wc: !!i.wc, np: insured ? !!insured.np : i.np, hi: insured ? !!insured.hi : i.hi },
       workdays: o.workdays || '', retire: o.retire || '', caregiver: staff.job === 'caregiver' || !staff.job, missing,
     };
