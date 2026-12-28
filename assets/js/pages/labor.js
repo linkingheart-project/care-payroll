@@ -35,6 +35,29 @@
 
   /* ---------- 알림톡 발송 ---------- */
   const sentOf = (o) => ((store.data.org.laborSent || {})[o.year] || {}); // 연도별 발송 기록 {직원 id: {state, at, group}}
+  const signedBook = (o) => ((store.data.org.laborSigned || {})[o.year] || {}); // 연도별 서명 {직원 id: {at, sig}}
+  const dayOf = (at) => { const d = new Date(Number(at) + 9 * 3600000); return `${d.getUTCFullYear()}년 ${String(d.getUTCMonth() + 1).padStart(2, '0')}월 ${String(d.getUTCDate()).padStart(2, '0')}일`; };
+  const asked = new Set(); // 화면을 연 뒤 서명을 한 번 확인한 연도
+  /* 보낸 계약서 가운데 아직 서명이 없는 직원의 서명을 서버에서 가져온다 */
+  async function checkSigned(quiet) {
+    const m = LTC.ui.month(), o = opts(), log = sentOf(o), have = signedBook(o);
+    const list = docs(m, o).filter((d) => log[d.id] && !have[d.id]).map((d) => ({ d, t: targetOf(d, log) })).filter((x) => x.t.birth);
+    if (!list.length) { if (!quiet) toast('서명을 기다리는 계약서가 없습니다.'); return; }
+    try {
+      const server = await LTC.cloud.delivery({ action: 'status' });
+      if (!server.sign) throw Error('서버의 발송 기능이 아직 서명 받기를 지원하지 않습니다.');
+      const items = await Promise.all(list.map(async (x) => ({ ym: x.d.span[0].slice(0, 7), ref: x.d.id, proof: await LTC.proofOf(x.d.name, x.t.birth) })));
+      const out = await LTC.cloud.delivery({ action: 'signed', items });
+      const got = (out.signed || []).filter((s) => s && s.sig && s.at);
+      if (got.length) {
+        const book = store.data.org.laborSigned = store.data.org.laborSigned || {};
+        book[o.year] = Object.assign({}, book[o.year]);
+        got.forEach((s) => { book[o.year][s.ref] = { at: s.at, sig: s.sig }; });
+        store.save(); render();
+      }
+      if (!quiet || got.length) toast(got.length ? `새로 서명한 직원 ${got.length}명을 확인했습니다.` : '새로 들어온 서명이 없습니다.');
+    } catch (err) { if (!quiet) toast(err.message || '서명을 확인하지 못했습니다.'); }
+  }
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   function targetOf(d, log) {
     const s = store.data.staff.find((x) => x.id === d.id) || {}, to = s.slipPhone || '', birth = LTC.birth6(s.birth, s.birthDay), done = log[d.id];
@@ -76,7 +99,7 @@
         <div><dt>보내지 않는 직원</dt><dd>${all.length - jobs.length}명</dd></div><div><dt>예상 발송 비용</dt><dd>${cost}원</dd></div></dl>
       <p class="hint names">${esc(jobs.slice(0, 30).map((j) => j.name).join(', '))}${jobs.length > 30 ? ` 외 ${jobs.length - 30}명` : ''}</p>
       <p>${o.year}년 근로계약서를 알림톡으로 보냅니다. 직원은 받은 단추를 눌러 이름과 생년월일 6자리를 넣고 봅니다. 열람 기한은 90일입니다.</p>
-      <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보입니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못해도 문자로 대신 가지 않습니다.</p>
+      <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보이고, 전에 받은 서명은 지워져 다시 서명해야 합니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못해도 문자로 대신 가지 않습니다.</p>
       <label class="k"><input type="checkbox" id="lc-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
       '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="lc-go" disabled>실제로 발송</button>');
     dlg.querySelector('#lc-ok').onchange = (e) => { dlg.querySelector('#lc-go').disabled = !e.target.checked; };
@@ -107,6 +130,8 @@
           const proof = await LTC.proofOf(j.name, j.birth);
           const out = await LTC.cloud.delivery(Object.assign({ action: 'send', kind: 'contract', ym: j.ym, period: j.period, to: j.to, ref: j.id, proof, text: j.text, name: j.name }, again ? { again: true } : {}));
           j.state = 'ok'; record(j.id, 'ok', out && out.group);
+          // 다시 보내면 계약서가 새 것으로 바뀌므로 전에 받은 서명은 지운다
+          if (again && signedBook(o)[j.id]) { delete store.data.org.laborSigned[o.year][j.id]; store.save(); }
         } catch (err) {
           const st = err && err.status;
           if (st === 409) { j.state = 'check'; j.note = '서버에 이미 보낸 기록이 있습니다. 다시 보내려면 ‘다시 발송’을 누르세요'; record(j.id, 'check'); }
@@ -126,7 +151,7 @@
   const ol = (items) => `<ol>${items.filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ol>`;
   const row = (no, title, body) => `<section class="lc-row"><h3><span>제${no}조</span>${title}</h3><div class="lc-body">${body}</div></section>`;
   const kv = (list, cls) => `<dl${cls ? ` class="${cls}"` : ''}>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-  const paper = (d) => `<article class="paper lc" data-doc="${esc(d.id)}">
+  const paper = (d) => { const sg = signedBook(opts())[d.id]; return `<article class="paper lc" data-doc="${esc(d.id)}">
     <header class="lc-head"><h2>표준근로계약서</h2><p>재가장기요양기관용</p></header>
     <div class="lc-parties">
       <div><span>사업주</span><strong>${blank(d.org)}</strong></div>
@@ -166,21 +191,24 @@
     ${row(11, '근로계약서 교부', '<p>근로계약서 1부를 각각 작성하여 보관하도록 한다.</p>')}
     ${row(12, '기타', '<p>이 계약서에 명시되지 않은 사항은 단체협약, 취업규칙, 근로기준법 등 노동관계법령에 따르며, 사업주는 근로자의 권리와 의무를 명확히 설명해야 한다.</p>')}
     <div class="lc-end">
-      <p class="lc-date">근로계약일&emsp;${blank(d.signed)}</p>
+      ${sg ? '' : `<p class="lc-date">근로계약일&emsp;${blank(d.signed)}</p>`}
       <div class="lc-sign">
         <div><h4>사업주</h4>${kv([['기관명', blank(d.org)], ['주소', blank(d.address, 14)], ['연락처', blank(d.tel)], ['대표자', `${blank(d.owner, 6)}<span class="lc-seal">(서명 또는 인)${store.data.org.ownerSeal ? `<img src="${esc(store.data.org.ownerSeal)}" alt="대표자 인장">` : ''}</span>`]])}</div>
-        <div><h4>근로자</h4>${kv([['생년월일', blank(d.birth)], ['주소', blank(d.home, 14)], ['연락처', blank(d.phone)], ['성명', `${esc(d.name)}<span class="lc-seal">(서명 또는 인)</span>`]])}</div>
+        <div><h4>근로자</h4>${kv([['생년월일', blank(d.birth)], ['주소', blank(d.home, 14)], ['연락처', blank(d.phone)], ['성명', `${esc(d.name)}<span class="lc-seal">(서명 또는 인)${sg ? `<img class="lc-sig" src="${esc(sg.sig)}" alt="근로자 서명">` : ''}</span>`]])}</div>
       </div>
-    </div></article>`;
+      ${sg ? `<p class="lc-date">근로계약일&emsp;${dayOf(sg.at)}</p>` : ''}
+    </div></article>`; };
 
   start(() => {
-    const m = LTC.ui.month(), o = opts(), list = docs(m, o), log = sentOf(o);
+    const m = LTC.ui.month(), o = opts(), list = docs(m, o), log = sentOf(o), sgs = signedBook(o);
+    if (!asked.has(o.year) && list.some((d) => log[d.id] && !sgs[d.id])) { asked.add(o.year); setTimeout(() => checkSigned(true), 0); }
     const ids = new Set(list.map((d) => d.id));
     showing = showing.filter((id) => ids.has(id));
     const field = (k, label, type) => `<label>${label}<input type="${type || 'text'}" data-opt="${k}" data-key="lc-${k}" value="${esc(o[k])}"></label>`;
     app.innerHTML = `${bar(`${o.year}년 근로계약서`, list.length ? `
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
         <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>
+        <button type="button" class="btn" id="lc-signed">서명 확인</button>
         <button type="button" class="btn main" id="lc-send">선택한 직원 알림톡 발송</button>` : '')}${notices(m)}
       <div class="no-print">
       <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
@@ -196,9 +224,9 @@
           <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${esc(d.span[0].slice(5).replace('-', '.'))}~${esc(d.span[1].slice(5).replace('-', '.'))}${d.span[0].slice(5) !== '01-01' ? '<span class="sub">연중 입사</span>' : ''}</td>
           <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
-          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : t.state === 'ok' ? `보냄<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
+          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong>서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `보냄 · 서명 전<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
           <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 PDF로 저장할 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명한 날짜가 근로계약일로 적힌 계약서를 출력할 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
       <dialog id="delivery"></dialog></div>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });
@@ -215,6 +243,7 @@
     if (b.dataset.print) printOf([b.dataset.print]);
     if (b.id === 'lc-picked') printOf(Array.from(picked));
     if (b.dataset.send) openSend([b.dataset.send], b.dataset.again !== undefined);
+    if (b.id === 'lc-signed') checkSigned(false);
     if (b.id === 'lc-send') { if (picked.size) openSend(Array.from(picked), false); else toast('보낼 직원을 먼저 고르세요.'); }
     if (b.id === 'lc-all') printOf(Array.from(app.querySelectorAll('[data-pick]')).map((x) => x.dataset.pick));
   });

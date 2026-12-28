@@ -72,7 +72,16 @@ button:focus-visible{outline:3px solid rgba(47,127,209,.5);outline-offset:2px}
 .c-body .c-cap{border-radius:8px;margin-top:6px!important}
 .s-chips .off{background:#fff;border:1px solid var(--line);color:var(--soft);font-weight:400}
 .s-head .c-kv{margin-top:12px}.s-head .c-note{margin:10px 0 0}
-#print{margin-top:16px}
+.c-sign .c-sig{position:static;display:block;margin:4px 0 0 auto;width:auto;height:auto;max-width:200px;max-height:84px}
+.c-date.wait{font-size:14px!important;font-weight:400;color:var(--soft)}
+#sign{margin-top:16px;background:var(--blue)}
+#pad{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:10px;padding:16px;background:#fff}
+#pad h2{margin:0;font-size:20px}#pad p{margin:0;color:var(--soft);font-size:14px}
+#pad-c{flex:1;min-height:0;width:100%;border:2px dashed #9db4cb;border-radius:12px;background:#fbfdff;touch-action:none}
+#pad-msg{color:var(--bad)!important;min-height:1.5em}
+.pad-btn{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}
+.pad-btn button{padding:14px 6px}#pad-clear,#pad-close{background:#fff;color:var(--ink);border:1.5px solid #b9c7d6}
+#print{margin-top:10px}
 #pdfmsg{margin:10px 4px 0;color:var(--soft);font-size:14px}#pdfmsg:empty{display:none}
 .ver{margin:18px 0 0;text-align:center;color:#9db0c3;font-size:11px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3;margin:0}
@@ -119,9 +128,13 @@ pre:empty{display:none}
 </div></form>
 <article id="slip" hidden></article>
 <div id="old" class="card" hidden><pre id="doc"></pre></div>
+<button hidden id="sign">서명하기</button>
 <button hidden id="print">PDF 저장</button>
 <p id="pdfmsg" role="status"></p>
-<p class="ver">판 2612244</p>
+<div id="pad" hidden role="dialog" aria-modal="true" aria-label="서명"><h2>서명</h2><p>아래 칸에 손가락으로 서명해 주세요. 휴대전화를 가로로 돌리면 더 넓게 쓸 수 있습니다.</p>
+<canvas id="pad-c" aria-label="서명 칸"></canvas><p id="pad-msg" role="alert"></p>
+<div class="pad-btn"><button type="button" id="pad-clear">지우기</button><button type="button" id="pad-close">닫기</button><button type="button" id="pad-ok">서명 제출</button></div></div>
+<p class="ver">판 2612245</p>
 </main>
-<script src="assets/js/labor-view.js?v=2612244"></script>
-<script src="assets/js/delivery.js?v=2612244"></script></body></html>
+<script src="assets/js/labor-view.js?v=2612245"></script>
+<script src="assets/js/delivery.js?v=2612245"></script></body></html>

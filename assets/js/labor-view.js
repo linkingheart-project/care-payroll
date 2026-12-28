@@ -47,7 +47,9 @@
   const SIGN = '(서명 또는 인)';
 
   /* ---------- 화면 ---------- */
-  function show(box, d, seal) {
+  /* sign: 근로자가 서명했으면 {img, date}. 서명한 날짜를 근로계약일로 적는다 */
+  const dateLine = (sign) => `근로계약일  ${sign ? sign.date : '근로자가 서명한 날짜로 적힙니다'}`;
+  function show(box, d, seal, sign) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     box.textContent = '';
     const top = el('section', 'card');
@@ -81,20 +83,21 @@
       box.append(sec);
     });
     const end = el('section', 'card'), eb = el('div', 'c-body');
-    eb.append(el('p', 'c-date', `근로계약일  ${B(d.signed)}`));
-    [['사업주', ownerRows(d), seal], ['근로자', workerRows(d), null]].forEach(([name, rows, mark]) => {
+    [['사업주', ownerRows(d), seal], ['근로자', workerRows(d), null]].forEach(([name, rows, mark], n) => {
       eb.append(el('p', 'c-cap', name), kv(rows));
       const s = el('p', 'c-sign', SIGN);
       if (mark) { const c = el('canvas'); c.width = c.height = 120; c.getContext('2d').drawImage(mark, 0, 0, 120, 120); s.append(c); }
+      if (n && sign && sign.img) { const c = el('canvas', 'c-sig'); c.width = sign.img.width; c.height = sign.img.height; c.getContext('2d').drawImage(sign.img, 0, 0); s.textContent = ''; s.append(c); }
       eb.append(s);
     });
+    eb.append(el('p', sign ? 'c-date' : 'c-date wait', dateLine(sign)));
     end.append(eb);
     box.append(end);
     box.hidden = false;
   }
 
   /* ---------- PDF로 저장할 그림: A4 여러 장 ---------- */
-  function pages(d, seal) {
+  function pages(d, seal, sign) {
     const W = 1240, H = 1754, M = 84, IN = W - M * 2, TW = 190, BX = M + TW + 22, BW = W - M - BX;
     const F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif', INK = '#17304e', SOFT = '#5b6f84', LINE = '#d9e2ec';
     const out = [];
@@ -175,9 +178,8 @@
     const cols = [ownerRows(d), workerRows(d)].map((rows) => rows.map(([k, v], i) => [k, wrap(v, i === 3 ? vw - 170 : vw, i === 3 ? 23 : 19, i === 3)]));
     const hOf = (rows) => rows.reduce((a, [, ls], i) => a + Math.max(1, ls.length) * 30 + (i === 3 ? 30 : 16), 0);
     const boxH = 44 + Math.max(hOf(cols[0]), hOf(cols[1])) + 16;
-    need(90 + boxH);
-    rule(M, IN); y += 34;
-    one(`근로계약일   ${B(d.signed)}`, W / 2, y + 14, 25, { bold: true, align: 'center' }); y += 52;
+    need(100 + boxH);
+    rule(M, IN); y += 26;
     cols.forEach((rows, n) => {
       const x = M + n * (colW + 24);
       let yy = y;
@@ -189,12 +191,14 @@
         ls.forEach((ln, j) => one(ln, x + 130, yy + (last ? 30 : 23) + j * 30, last ? 23 : 19, { bold: last }));
         if (last) {
           one(SIGN, x + colW - 18, yy + 30, 17, { color: SOFT, align: 'right' });
+          if (sign && sign.img && n) { const k = Math.min(190 / sign.img.width, 72 / sign.img.height), sw = sign.img.width * k, sh = sign.img.height * k; g.drawImage(sign.img, x + colW - 14 - sw, yy + 30 - sh / 2, sw, sh); }
           if (seal && !n) { const S = 104, sw = S * Math.min(1, seal.width / seal.height), sh = S * Math.min(1, seal.height / seal.width); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(seal, x + colW - 18 - sw * 0.85, yy + 30 - sh / 2, sw, sh); g.restore(); }
         } else { g.fillStyle = LINE; g.fillRect(x + 18, yy + h - 1, colW - 36, 1); }
         yy += h;
       });
     });
-    y += boxH;
+    y += boxH + 22;
+    one(dateLine(sign).replace('  ', '   '), W / 2, y + 14, sign ? 25 : 19, { bold: !!sign, color: sign ? INK : SOFT, align: 'center' }); y += 40;
     return out;
   }
 

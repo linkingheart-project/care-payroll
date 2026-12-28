@@ -68,6 +68,14 @@
   /* ---------- PDF 저장 ----------
      명세서를 A4 한 장 그림으로 그린 뒤 PDF 파일로 싼다. 인쇄 기능이 없는 카카오톡 화면에서도 되게 하려는 것이다 */
   let shown = null, shownText = '', carry = '';
+  let signed = null, canSign = false; // 근로계약서: 근로자 서명 {sig, at}, 서명할 수 있는 상태인지
+  // 서명한 날짜(한국 시각)
+  const dayOf = (at) => { const d = new Date(Number(at) + 9 * 3600000); return `${d.getUTCFullYear()}년 ${String(d.getUTCMonth() + 1).padStart(2, '0')}월 ${String(d.getUTCDate()).padStart(2, '0')}일`; };
+  const signInfo = async () => (signed ? { img: await bitmapOf(signed.sig), date: dayOf(signed.at) } : null);
+  async function paintContract() {
+    window.LaborView.show($('#slip'), shown.d, await sealOf(shown), await signInfo());
+    const b = $('#sign'); if (b) b.hidden = !!signed || !canSign;
+  }
   function drawSlip(d, text, seal) {
     const W = 1240, M = 80, IN = W - M * 2, F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -118,8 +126,8 @@
   }
   /* 그림 한 장을 PDF로 싼다 (JPEG를 그대로 넣는 가장 단순한 PDF) */
   /* 명세서에 든 직인 그림을 푼다. 못 풀면 직인 없이 만든다 */
-  async function sealOf(d) {
-    const src = d && (d.stamp || d.seal);
+  const sealOf = (d) => bitmapOf(d && (d.stamp || d.seal));
+  async function bitmapOf(src) {
     const m = typeof src === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(src);
     if (!m || !window.createImageBitmap) return null;
     try { return await createImageBitmap(new Blob([Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0))], { type: m[1] })); } catch (e) { return null; }
@@ -147,7 +155,7 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
   // 저장할 그림들: 근로계약서는 여러 장, 명세서는 한 장
-  const drawAll = async () => (shown && shown.kind === 'contract' ? window.LaborView.pages(shown.d, await sealOf(shown)) : [drawSlip(shown, shownText, await sealOf(shown))]);
+  const drawAll = async () => (shown && shown.kind === 'contract' ? window.LaborView.pages(shown.d, await sealOf(shown), await signInfo()) : [drawSlip(shown, shownText, await sealOf(shown))]);
   async function savePdf(auto) {
     const msg = $('#pdfmsg');
     msg.textContent = '';
@@ -174,15 +182,15 @@
   }
   window.__slipPdf = async () => pdfOf(await drawAll()); // 시험용
   window.__slipCanvas = async (i) => (await drawAll())[i || 0].toDataURL('image/png'); // 시험용
-  window.__slipShow = (text) => { $('#unlock').hidden = true; return showSlip(text); }; // 시험용
+  window.__slipShow = (text, sign, can) => { $('#unlock').hidden = true; canSign = !!can; return showSlip(text, sign); }; // 시험용
 
-  function showSlip(text) {
+  function showSlip(text, sign) {
     let d = null;
     shownText = text; shown = null;
     try { d = JSON.parse(text); } catch (e) { d = fromText(text); }
     if (d && d.v === 1 && d.kind === 'contract' && d.d && window.LaborView) {
-      shown = d;
-      sealOf(d).then((seal) => window.LaborView.show($('#slip'), d.d, seal));
+      shown = d; signed = sign || null;
+      paintContract();
       document.title = '근로계약서';
       return;
     }
@@ -250,15 +258,18 @@
       try {
         if (!/^[a-f0-9]{64}$/.test(id)) throw Error();
         const anon='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb3F1Z254dW5zZmpmY3Jyb25wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MzAzMjAsImV4cCI6MjEwNzUwNjMyMH0.zduShdy0TRtj1hdz010wys7tnueKwbLeDgzkvgJwub4';
-        const res=await fetch('https://kcoqugnxunsfjfcrronp.supabase.co/functions/v1/payroll-slip',{
+        const call=(body)=>fetch('https://kcoqugnxunsfjfcrronp.supabase.co/functions/v1/payroll-slip',{
           method:'POST',cache:'no-store',referrerPolicy:'no-referrer',
           headers:{apikey:anon,Authorization:'Bearer '+anon,'Content-Type':'application/json'},
-          body:JSON.stringify({action:'read',id,proof})
+          body:JSON.stringify(body)
         });
+        const res=await call({action:'read',id,proof});
         if (res.status===429) {$('#msg').textContent='입력 횟수를 초과했습니다. 15분 후 다시 시도하세요.';return;}
         const doc=await res.json();
         if(!res.ok || !doc.text) throw Error();
-        showSlip(doc.text);
+        canSign=true;
+        showSlip(doc.text, doc.sig ? {sig:doc.sig,at:doc.at} : null);
+        window.__signSend=(sig)=>call({action:'sign',id,proof,sig});
         $('#unlock').reset();
         $('#unlock').hidden = true;
         $('#print').hidden = false;
@@ -267,6 +278,54 @@
         if (auto) savePdf(true);
       } catch { $('#msg').textContent=auto ? '이름과 생년월일을 넣어 다시 열어 주세요.' : '열람 주소와 이름, 생년월일를 확인하세요. 90일이 지났다면 센터에 문의하세요.'; }
     };
+    /* ---------- 서명 ---------- 화면 가득 큰 칸에 손가락으로 쓴다 */
+    const pad = $('#pad'), pc = $('#pad-c'), note = $('#pad-msg');
+    let ink = false, box = null, last = null, pg = null;
+    const clearPad = () => {
+      const r = pc.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+      pc.width = Math.round(r.width * k); pc.height = Math.round(r.height * k);
+      pg = pc.getContext('2d'); pg.lineWidth = 3.2 * k; pg.lineCap = pg.lineJoin = 'round'; pg.strokeStyle = '#111827';
+      ink = false; box = null; note.textContent = '';
+    };
+    const at = (e) => { const r = pc.getBoundingClientRect(); return [(e.clientX - r.left) * pc.width / r.width, (e.clientY - r.top) * pc.height / r.height]; };
+    const grow = ([x, y]) => { box = box ? [Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)] : [x, y, x, y]; };
+    pc.onpointerdown = (e) => { e.preventDefault(); pc.setPointerCapture(e.pointerId); last = at(e); grow(last); pg.beginPath(); pg.arc(last[0], last[1], pg.lineWidth / 2, 0, 7); pg.fillStyle = '#111827'; pg.fill(); ink = true; };
+    pc.onpointermove = (e) => { if (!last) return; e.preventDefault(); const p = at(e); pg.beginPath(); pg.moveTo(last[0], last[1]); pg.lineTo(p[0], p[1]); pg.stroke(); last = p; grow(p); };
+    pc.onpointerup = pc.onpointercancel = () => { last = null; };
+    // 쓴 부분만 잘라 작은 그림으로 줄인다
+    const sigOf = () => {
+      const m = pg.lineWidth * 2, x = Math.max(0, box[0] - m), y = Math.max(0, box[1] - m), w = Math.min(pc.width, box[2] + m) - x, h = Math.min(pc.height, box[3] + m) - y;
+      let k = Math.min(1, 420 / w, 210 / h), out = '';
+      for (let i = 0; i < 6; i += 1, k *= 0.8) {
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(pc, x, y, w, h, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/png');
+        if (out.length <= 16000) return out;
+      }
+      return '';
+    };
+    if ($('#sign')) {
+      $('#sign').onclick = () => { pad.hidden = false; document.body.style.overflow = 'hidden'; clearPad(); };
+      const shut = () => { pad.hidden = true; document.body.style.overflow = ''; };
+      $('#pad-close').onclick = shut;
+      $('#pad-clear').onclick = clearPad;
+      $('#pad-ok').onclick = async () => {
+        if (!ink || !box || (box[2] - box[0] < 30 && box[3] - box[1] < 30)) { note.textContent = '칸 안에 서명을 써 주세요.'; return; }
+        const sig = sigOf();
+        if (!sig) { note.textContent = '서명이 너무 복잡합니다. 지우고 조금 간단히 써 주세요.'; return; }
+        if (!confirm('이 서명으로 제출할까요? 제출한 뒤에는 고칠 수 없습니다.')) return;
+        const ok = $('#pad-ok'); ok.disabled = true; note.textContent = '제출하는 중입니다…';
+        try {
+          const res = await window.__signSend(sig), out = await res.json().catch(() => ({}));
+          if (res.status === 409) { note.textContent = '이미 서명한 계약서입니다. 화면을 닫고 다시 열어 주세요.'; return; }
+          if (!res.ok || !out.at) throw Error();
+          signed = { sig, at: out.at };
+          shut(); await paintContract();
+          $('#pdfmsg').textContent = '서명을 제출했습니다. 서명한 날짜가 근로계약일로 적혔습니다. PDF 저장을 누르면 서명이 들어간 계약서를 보관할 수 있습니다.';
+        } catch (e) { note.textContent = '제출하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
+        finally { ok.disabled = false; }
+      };
+    }
     $('#unlock').onsubmit = async e => { e.preventDefault(); openWith(await proofOf($('#person').value,$('#birth').value), false); };
     if (carried) openWith(decodeURIComponent(carried), wantPdf === 'pdf');
     return;
