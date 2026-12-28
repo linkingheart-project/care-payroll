@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -240,4 +240,23 @@ test('취득 신고서: 입사한 달에 일한 기록이 없어도 급여계약
   assert.equal(L.filing.contractMonth(both, s, YM).hours, 80);
   // 서비스 계약이 없으면 알 수 없다
   assert.equal(L.filing.contractMonth(d, worker(contract({ hourly: 13000 }), { join: '2026-12-30' }), YM), null);
+});
+
+/* ---------- 국세청 신고 자료 ---------- */
+
+test('국세청 신고 자료: 한 달 합계가 급여대장과 같고, 올해 누계는 달마다 더한 값이다', () => {
+  const s = worker(contract({ payType: 'hourly', hourly: 13000 }));
+  const d = data(s, { '2026-11': 20, '2026-12': 22, '2025-12': 20 });
+  const m = L.computeMonth(d, YM), p = m.pays[0], rep = L.taxReport.taxMonth(m), r = rep.rows[0];
+  assert.equal(rep.total.people, 1);
+  assert.deepEqual([r.gross, r.taxable, r.nontax, r.tax, r.ltax], [p.gross, p.taxable, p.nontax, ded(p, 'tax'), ded(p, 'ltax')]);
+  assert.equal(r.gross, r.taxable + r.nontax);
+  assert.equal(r.meal + r.car + r.otherFree, r.nontax);
+  const nov = L.taxReport.taxMonth(L.computeMonth(d, '2026-11')).rows[0];
+  const y = L.taxReport.taxYear(d, YM);
+  assert.deepEqual(y.months, ['2026-11', '2026-12']);
+  assert.deepEqual([y.rows[0].gross, y.rows[0].tax, y.rows[0].months], [r.gross + nov.gross, r.tax + nov.tax, 2]);
+  assert.equal(L.taxReport.taxYear(d, '2026-11').rows[0].gross, nov.gross);
+  const sheet = L.taxReport.monthSheet(rep, '센터', '2026년 12월');
+  assert.deepEqual(sheet[sheet.length - 1].slice(4, 6), [p.gross, p.taxable]);
 });

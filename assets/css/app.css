@@ -403,3 +403,11 @@ body[data-page="report"] { page: filing; }
 #delivery progress { width: 100%; height: 14px; }
 #delivery .names { overflow-wrap: anywhere; }
 @media (max-width: 640px) { #delivery .sum { grid-template-columns: repeat(2, 1fr); } }
+
+/* 국세청 신고 자료 */
+.taxsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0 24px; }
+.taxsum div { background: var(--mist); border-radius: 4px; padding: 12px 14px; }
+.taxsum dt { font-size: 13px; color: var(--soft); }
+.taxsum dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.taxsum p { margin: 4px 0 0; font-size: 12.5px; color: var(--soft); }
+.taxhelp { margin: 8px 0 12px; padding-left: 20px; } .taxhelp li { margin: 4px 0; }
