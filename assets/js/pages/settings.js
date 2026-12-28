@@ -86,6 +86,15 @@
     const changed = Object.keys(store.data.rateOverrides[year] || {}).length > 0;
     const check = (f, label, hint) => `<label class="k"><input type="checkbox" data-org="${f}" data-key="o-${f}"${org[f] !== false ? ' checked' : ''}><span>${label}<span class="hint">${hint}</span></span></label>`;
     const text = (f, label) => `<label class="f">${label}<input type="text" data-org="${f}" data-key="o-${f}" value="${esc(org[f])}" autocomplete="off"></label>`;
+    const sealBox = (key, label, use) => `<div class="stampbox">
+        <div class="stamp-view">${org[key] ? `<img src="${esc(org[key])}" alt="등록한 ${label}">` : `<span>${label} 없음</span>`}</div>
+        <div>
+          <strong>${label}</strong>
+          <p class="hint">${use} 흰 종이에 찍은 도장 사진(PNG, JPG)을 올리세요. 흰 바탕은 비쳐 보이게 처리합니다.</p>
+          <label class="btn small">${label} 사진 고르기<input type="file" data-seal="${key}" accept="image/png,image/jpeg" hidden></label>
+          ${org[key] ? `<button type="button" class="btn small" data-seal-del="${key}">${label} 지우기</button>` : ''}
+        </div>
+      </div>`;
     const Y = YEARS[year];
     app.innerHTML = `
       ${bar('설정·백업')}
@@ -96,15 +105,8 @@
         <label class="f">기관 이름<input type="text" data-org="name" data-key="o-name" value="${esc(org.name)}"></label>
         <label class="f">급여 지급일<input type="text" data-org="payday" data-key="o-payday" value="${esc(org.payday)}"><span class="hint">예: 다음 달 10일</span></label>
       </div>
-      <div class="stampbox">
-        <div class="stamp-view">${org.stamp ? `<img src="${esc(org.stamp)}" alt="등록한 직인">` : '<span>직인 없음</span>'}</div>
-        <div>
-          <strong>직인</strong>
-          <p class="hint">임금명세서 아래에 기관 이름과 함께 찍힙니다. 흰 종이에 찍은 도장 사진(PNG, JPG)을 올리세요. 흰 바탕은 비쳐 보이게 처리합니다.</p>
-          <label class="btn small">직인 사진 고르기<input type="file" id="stamp-file" accept="image/png,image/jpeg" hidden></label>
-          ${org.stamp ? '<button type="button" class="btn small" id="stamp-del">직인 지우기</button>' : ''}
-        </div>
-      </div>
+      ${sealBox('stamp', '직인', '임금명세서 아래에 기관 이름과 함께 찍힙니다.')}
+      ${sealBox('ownerSeal', '대표자 인장', '근로계약서의 사업주 대표자 (서명 또는 인) 자리에 찍힙니다.')}
       <div style="margin-top:14px">
         ${check('five', '상시근로자 5인 이상 사업장', '연장·야간·휴일근로에 50% 가산수당을 줍니다. 끄면 가산 없이 계산합니다.')}
         ${check('sundayPremium', '일요일 방문을 휴일근로로 계산', '주휴일이 일요일인 기관에 맞습니다. 다른 요일을 주휴일로 정했다면 끄세요.')}
@@ -162,12 +164,13 @@
 
   app.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.id === 'stamp-file') {
+    if (t.dataset.seal) {
+      const key = t.dataset.seal === 'ownerSeal' ? 'ownerSeal' : 'stamp', label = key === 'stamp' ? '직인' : '대표자 인장';
       const file = t.files && t.files[0];
       if (!file) return;
       stampOf(file).then((s) => {
         if (!s) { toast('사진이 너무 복잡해 줄일 수 없습니다. 도장만 보이게 잘라서 다시 올려 주세요.'); return; }
-        store.data.org.stamp = s; store.save(); render(); toast('직인을 저장했습니다.');
+        store.data.org[key] = s; store.save(); render(); toast(`${label}을 저장했습니다.`);
       }).catch(() => toast('사진을 읽지 못했습니다. PNG나 JPG 파일인지 확인해 주세요.'));
       return;
     }
@@ -195,9 +198,10 @@
   }
 
   app.addEventListener('click', (e) => {
-    if (e.target.id === 'stamp-del') {
-      if (!confirm('등록한 직인을 지울까요?')) return;
-      delete store.data.org.stamp; store.save(); render(); toast('직인을 지웠습니다.');
+    if (e.target.dataset.sealDel) {
+      const key = e.target.dataset.sealDel === 'ownerSeal' ? 'ownerSeal' : 'stamp', label = key === 'stamp' ? '직인' : '대표자 인장';
+      if (!confirm(`등록한 ${label}을 지울까요?`)) return;
+      delete store.data.org[key]; store.save(); render(); toast(`${label}을 지웠습니다.`);
     }
     if (e.target.id === 'rate-reset') {
       if (!confirm(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;

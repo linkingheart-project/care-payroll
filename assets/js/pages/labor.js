@@ -69,7 +69,7 @@
     <div class="lc-end">
       <p class="lc-date">근로계약일&emsp;${blank(d.signed)}</p>
       <div class="lc-sign">
-        <div><h4>사업주</h4>${kv([['기관명', blank(d.org)], ['주소', blank(d.address, 14)], ['연락처', blank(d.tel)], ['대표자', `${blank(d.owner, 6)}<span class="lc-seal">(서명 또는 인)${store.data.org.stamp ? `<img src="${esc(store.data.org.stamp)}" alt="직인">` : ''}</span>`]])}</div>
+        <div><h4>사업주</h4>${kv([['기관명', blank(d.org)], ['주소', blank(d.address, 14)], ['연락처', blank(d.tel)], ['대표자', `${blank(d.owner, 6)}<span class="lc-seal">(서명 또는 인)${store.data.org.ownerSeal ? `<img src="${esc(store.data.org.ownerSeal)}" alt="대표자 인장">` : ''}</span>`]])}</div>
         <div><h4>근로자</h4>${kv([['생년월일', blank(d.birth)], ['주소', blank(d.home, 14)], ['연락처', blank(d.phone)], ['성명', `${esc(d.name)}<span class="lc-seal">(서명 또는 인)</span>`]])}</div>
       </div>
     </div></article>`;
@@ -83,7 +83,7 @@
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
         <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>` : '')}${notices(m)}
       <div class="no-print">
-      <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자는 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
+      <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
       <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
         <div class="grid">${field('signed', '근로계약일', 'date')}${field('from', '급여적용기간 시작', 'date')}${field('to', '급여적용기간 끝', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
         <div style="margin-top:14px">${field('workdays', '근무일')}</div>
