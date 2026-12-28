@@ -52,7 +52,8 @@
       if (got.length) {
         const book = store.data.org.laborSigned = store.data.org.laborSigned || {};
         book[o.year] = Object.assign({}, book[o.year]);
-        got.forEach((s) => { book[o.year][s.ref] = { at: s.at, sig: s.sig }; });
+        // 서명 당시의 계약서 내용을 함께 굳힌다. 보낸 내용을 적어 두지 않은 예전 발송분은 지금 내용으로 굳힌다
+        got.forEach((s) => { const x = list.find((y) => y.d.id === s.ref); book[o.year][s.ref] = { at: s.at, sig: s.sig, doc: (log[s.ref] && log[s.ref].doc) || (x ? bodyOf(x.d) : undefined) }; });
         store.save(); render();
       }
       if (!quiet || got.length) toast(got.length ? `새로 서명한 직원 ${got.length}명을 확인했습니다.` : '새로 들어온 서명이 없습니다.');
@@ -65,8 +66,9 @@
       : !d.signed || !d.from || !d.to ? '계약일·급여적용기간 없음' : !d.org || !d.owner ? '기관 이름·대표자 없음' : '';
     return { to, birth, reason, state: done ? done.state : '', at: done ? done.at || '' : '' };
   }
+  const bodyOf = (d) => { const { id, missing, span, ...body } = d; return body; }; // 계약서에 적히는 내용만
   const payloadOf = (d) => {
-    const { id, missing, span, ...body } = d;
+    const body = bodyOf(d);
     return JSON.stringify({ v: 1, kind: 'contract', title: '근로계약서', name: d.name, d: body, seal: store.data.org.ownerSeal || undefined });
   };
   async function openSend(ids, again) {
@@ -103,9 +105,11 @@
       <label class="k"><input type="checkbox" id="lc-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
       '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="lc-go" disabled>실제로 발송</button>');
     dlg.querySelector('#lc-ok').onchange = (e) => { dlg.querySelector('#lc-go').disabled = !e.target.checked; };
-    const record = (id, state, group) => {
+    const record = (id, state, group, doc) => {
       const book = store.data.org.laborSent = store.data.org.laborSent || {};
-      book[o.year] = Object.assign({}, book[o.year], { [id]: { state, at: new Date().toISOString(), group: group || '' } });
+      const old = (book[o.year] || {})[id] || {};
+      // doc: 보낸 계약서 내용. 서명이 들어오면 이 내용으로 굳힌다
+      book[o.year] = Object.assign({}, book[o.year], { [id]: { state, at: new Date().toISOString(), group: group || '', doc: doc || old.doc } });
       store.save();
     };
     const LABEL = { wait: '기다리는 중', ok: '접수 성공', check: '접수 확인 필요', fail: '실패', stop: '보내지 않음' };
@@ -129,7 +133,7 @@
         try {
           const proof = await LTC.proofOf(j.name, j.birth);
           const out = await LTC.cloud.delivery(Object.assign({ action: 'send', kind: 'contract', ym: j.ym, period: j.period, to: j.to, ref: j.id, proof, text: j.text, name: j.name }, again ? { again: true } : {}));
-          j.state = 'ok'; record(j.id, 'ok', out && out.group);
+          j.state = 'ok'; record(j.id, 'ok', out && out.group, JSON.parse(j.text).d);
           // 다시 보내면 계약서가 새 것으로 바뀌므로 전에 받은 서명은 지운다
           if (again && signedBook(o)[j.id]) { delete store.data.org.laborSigned[o.year][j.id]; store.save(); }
         } catch (err) {
@@ -151,7 +155,10 @@
   const ol = (items) => `<ol>${items.filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ol>`;
   const row = (no, title, body) => `<section class="lc-row"><h3><span>제${no}조</span>${title}</h3><div class="lc-body">${body}</div></section>`;
   const kv = (list, cls) => `<dl${cls ? ` class="${cls}"` : ''}>${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-  const paper = (d) => { const sg = signedBook(opts())[d.id]; return `<article class="paper lc" data-doc="${esc(d.id)}">
+  const paper = (now) => {
+    const sg = signedBook(opts())[now.id];
+    const d = sg && sg.doc ? Object.assign({}, sg.doc, { id: now.id }) : now; // 서명한 계약서는 서명 당시 내용 그대로
+    return `<article class="paper lc" data-doc="${esc(d.id)}">
     <header class="lc-head"><h2>표준근로계약서</h2><p>재가장기요양기관용</p></header>
     <div class="lc-parties">
       <div><span>사업주</span><strong>${blank(d.org)}</strong></div>
@@ -226,7 +233,7 @@
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
           <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong>서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `보냄 · 서명 전<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
           <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명한 날짜가 근로계약일로 적힌 계약서를 출력할 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명한 날짜가 근로계약일로 적힌 계약서를 출력할 수 있습니다. 서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
       <dialog id="delivery"></dialog></div>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });
