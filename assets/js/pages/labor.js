@@ -44,14 +44,14 @@
   const askedRes = new Set();
   const resOf = (x) => (x && x.res && x.res.g === x.group ? x.res : null); // 다시 보낸 뒤에는 예전 결과를 쓰지 않는다
   function checkResults(quiet) {
-    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && !/^(wait|none)$/.test(resOf(x).s)));
+    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(resOf(x) && resOf(x).s === 'ok') && !(quiet && resOf(x) && !/^(wait|none)$/.test(resOf(x).s))); // 이미 전달된 건은 다시 묻지 않는다
     return LTC.deliveryResults(todo.map((x) => x.group)).then((got) => {
       const next = Object.assign({}, book.get());
       let n = 0, bad = 0, none = 0;
       Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; if (v.s === 'none') none += 1; } });
       if (n) { book.set(next); LTC.store.save(); }
       if (n || !quiet) RENDER();
-      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}${none ? ` ${none}건은 결과를 확인하지 못했습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}${none ? ` ${none}건은 결과를 확인하지 못했습니다.` : ''}` : (todo.length ? '가져올 전달 결과가 없습니다.' : '새로 확인할 건이 없습니다. 이미 전달된 건은 다시 조회하지 않습니다.'));
     }).catch((err) => { if (quiet) askedRes.clear(); /* 로그인 전이면 다음에 화면을 그릴 때 다시 해 본다 */ else { RENDER(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); } });
   }
 
