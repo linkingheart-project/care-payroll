@@ -69,6 +69,9 @@
     const same = rows.filter((r) => r.status === 'ready' && r.same > 1).length;
     const can = !!m.month.closed && ready > 0;
     const picked = LTC.slipPick(rows, LTC.ui.picked('slip')).length;
+    const log = logOf(m.ym);
+    // 솔라피에서 가져온 실제 전달 결과
+    const res = (r) => { const x = (log[r.id] || {}).res; return x ? ` · <span class="${x.s === 'fail' ? 'neg' : ''}">${esc(LTC.resultLabel(x))}</span>` : ''; };
     return `<section class="no-print slipbulk" data-list>
       <h2>알림톡 일괄 발송</h2>
       <p class="lead">급여가 있는 직원 ${rows.length}명 가운데 <strong>발송 가능 ${ready}명</strong>${fix ? `, <span class="neg">수정 필요 ${fix}명</span>` : ''}${sent ? `, 이미 접수 ${sent}명` : ''}${check ? `, <span class="neg">접수 확인 필요 ${check}명</span>` : ''}.${same ? ` 같은 번호를 쓰는 직원이 ${same}명 있습니다.` : ''}</p>
@@ -76,6 +79,7 @@
       <div class="head"><div class="actions">
         <button type="button" class="btn main" id="send-all"${can ? '' : ' disabled'}>전체 직원 일괄 발송 (${ready}명)</button>
         <button type="button" class="btn" id="send-picked"${can && picked ? '' : ' disabled'}>선택 직원 일괄 발송 (${picked}명)</button>
+        <button type="button" class="btn" id="slip-result"${sent + check ? '' : ' disabled'}>전달 결과 확인</button>
         ${rows.length > 8 ? LTC.ui.finder('slip') : ''}</div></div>
       <div class="scroll tall" tabindex="0"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('slip', rows.filter((r) => r.status === 'ready').map((r) => r.id))}</th><th scope="col">직원명</th><th scope="col">휴대전화</th><th scope="col" class="r">지급총액</th><th scope="col" class="r">실수령액</th><th scope="col">발송 상태</th><th scope="col"><span class="sr">따로 보기</span></th></tr></thead>
@@ -83,10 +87,10 @@
           <th scope="row" class="nw">${esc(r.name)}</th><td class="nw">${r.phone || '<span class="neg">미등록</span>'}${r.same > 1 ? `<span class="sub">같은 번호 ${r.same}명</span>` : ''}</td>
           <td class="r">${fmt(r.gross)}</td><td class="r">${fmt(r.net)}</td>
           <td>${r.status === 'fix' ? `<strong class="neg">수정 필요</strong><span class="sub">${esc(r.reason)} · <a href="${editLink(r.id)}">직원 정보 고치기</a></span>`
-            : r.status === 'sent' ? `접수함<span class="sub">${when(r.at)}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>`
+            : r.status === 'sent' ? `접수함${res(r)}<span class="sub">${when(r.at)}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>`
             : r.status === 'check' ? `<strong class="neg">접수 확인 필요</strong><span class="sub">솔라피 발송 내역을 확인하세요${r.at ? ' · ' + when(r.at) : ''}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>` : STATE.ready}</td>
           <td class="r"><button type="button" class="link" data-one="${r.id}">명세서 보기<span class="sr"> ${esc(r.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
-      <p class="hint">직원은 받은 주소에서 이름과 생년월일 6자리를 넣어 명세서를 봅니다. 이미 접수한 직원은 ‘다시 보내기’로 한 번 더 보낼 수 있고, 그때는 전에 보낸 주소에서도 새 내용이 보입니다. ‘접수함’은 발송 회사가 접수했다는 뜻이고, 실제로 전달됐는지는 솔라피에서 확인합니다.</p>
+      <p class="hint">직원은 받은 주소에서 이름과 생년월일 6자리를 넣어 명세서를 봅니다. 이미 접수한 직원은 ‘다시 보내기’로 한 번 더 보낼 수 있고, 그때는 전에 보낸 주소에서도 새 내용이 보입니다. ‘접수함’은 발송 회사가 접수했다는 뜻입니다. ‘전달 결과 확인’을 누르면 실제로 전달됐는지, 알림톡으로 갔는지 문자로 갔는지, 실패했다면 까닭이 무엇인지 가져옵니다.</p>
     </section>`;
   }
 
@@ -244,6 +248,17 @@
     if (e.target.id === 'send-all') openBulk(null);
     if (e.target.id === 'send-picked') openBulk(LTC.ui.picked('slip'));
     if (e.target.dataset.again) openBulk([e.target.dataset.again], true);
+    if (e.target.id === 'slip-result') {
+      const b = e.target, ym = LTC.ui.ym, log = logOf(ym);
+      b.disabled = true; b.textContent = '확인하는 중…';
+      LTC.deliveryResults(Object.values(log).map((x) => x.group)).then((got) => {
+        const month = LTC.store.data.months[ym], next = Object.assign({}, month.slips);
+        let n = 0, bad = 0;
+        Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: v }); n += 1; if (v.s === 'fail') bad += 1; } });
+        month.slips = next; LTC.store.save(); render();
+        LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+      }).catch((err) => { render(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); });
+    }
     if (e.target.dataset.one) { id = e.target.dataset.one; render(); window.scrollTo(0, 0); }
     if (e.target.id === 'print') window.print();
     if (e.target.dataset.fixOpen) LTC.ui.openFix(e.target.dataset.fixOpen);

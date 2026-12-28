@@ -30,8 +30,21 @@
   }
   // 한 번에 보낼 사람: ids를 주면 그중 보낼 수 있는 사람만, 없으면 보낼 수 있는 모든 사람
   const slipPick = (rows, ids, again) => rows.filter((r) => (again ? r.again : r.status === 'ready') && (!ids || ids.includes(r.id)));
+  /* 솔라피가 알려 준 한 접수 건의 메시지들 [{type, status, code, reason}] → 전달 결과 {s: ok 전달됨 | wait 전달 중 | fail 실패, via, why}.
+     알림톡이 실패해 문자로 대신 갔으면 문자 쪽 결과를 본다 */
+  function resultOf(list) {
+    const ms = Array.isArray(list) ? list : [];
+    if (!ms.length) return null;
+    const via = (m) => (m.type === 'ATA' ? '알림톡' : /^(SMS|LMS|MMS)$/.test(m.type) ? '문자' : String(m.type || ''));
+    const ok = ms.find((m) => m.code === '4000');
+    if (ok) return { s: 'ok', via: via(ok), why: '' };
+    if (ms.some((m) => m.status !== 'COMPLETE' || m.code === '2000' || m.code === '3000')) return { s: 'wait', via: '', why: '' };
+    const bad = ms.find((m) => m.type === 'ATA') || ms[0];
+    return { s: 'fail', via: via(bad), why: String(bad.reason || '사유 없음').slice(0, 60) + (bad.code ? ` (${bad.code})` : '') };
+  }
+  const resultLabel = (r) => (!r ? '' : r.s === 'ok' ? `전달됨 (${r.via})` : r.s === 'wait' ? '전달 중' : `전달 실패: ${r.why}`);
   const SLIP_COST = 14.3; // 알림톡 1건 값(원, 부가세 포함). 문자로 대체되면 달라진다
-  if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST}; return;}
+  if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST,resultOf,resultLabel}; return;}
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const num = (n) => Number(n || 0).toLocaleString('ko-KR');
@@ -330,7 +343,18 @@
     if (carried) openWith(decodeURIComponent(carried), wantPdf === 'pdf');
     return;
   }
-  Object.assign(window.LTC, { slipTargets, slipPick, birth6, proofOf, SLIP_COST });
+  Object.assign(window.LTC, { slipTargets, slipPick, birth6, proofOf, SLIP_COST, resultOf, resultLabel });
+  /* 접수 번호들의 실제 전달 결과를 솔라피에서 가져온다 → {접수 번호: 결과} */
+  window.LTC.deliveryResults = async (groups) => {
+    const L = window.LTC, list = Array.from(new Set(groups.filter(Boolean))), out = {};
+    if (!list.length) return out;
+    if (!(await L.cloud.delivery({ action: 'status' })).result) throw Error('서버의 발송 기능이 아직 전달 결과 확인을 지원하지 않습니다.');
+    for (let i = 0; i < list.length; i += 40) {
+      const r = await L.cloud.delivery({ action: 'result', groups: list.slice(i, i + 40) });
+      (r.results || []).forEach((x) => { const v = x && !x.error ? resultOf(x.messages) : null; if (v) out[x.group] = Object.assign(v, { at: new Date().toISOString() }); });
+    }
+    return out;
+  };
   window.LTC.prepareSlip = async id => {
     const L=window.LTC, m=L.ui.month(), dlg=$('#delivery');
     const phone=()=>L.store.data.staff.find(s=>s.id===id)?.slipPhone;

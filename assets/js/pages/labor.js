@@ -214,6 +214,7 @@
     app.innerHTML = `${bar(`${o.year}년 근로계약서`, list.length ? `
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
         <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>
+        <button type="button" class="btn" id="lc-result">전달 결과 확인</button>
         <button type="button" class="btn" id="lc-signed">서명 확인</button>
         <button type="button" class="btn main" id="lc-send">선택한 직원 알림톡 발송</button>` : '')}${notices(m)}
       <div class="no-print">
@@ -230,7 +231,7 @@
           <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${esc(d.span[0].slice(5).replace('-', '.'))}~${esc(d.span[1].slice(5).replace('-', '.'))}${d.span[0].slice(5) !== '01-01' ? '<span class="sub">연중 입사</span>' : ''}</td>
           <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
-          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong>서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `보냄 · 서명 전<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
+          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong>서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `보냄 · 서명 전<span class="sub">${when(t.at)}${log[d.id].res ? ` · <span class="${log[d.id].res.s === 'fail' ? 'need-fix' : ''}">${esc(LTC.resultLabel(log[d.id].res))}</span>` : ''}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
           <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
         <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명이 들어간 계약서를 출력할 수 있습니다. 근로계약일과 서명 아래의 서명일은 모두 근로 시작일(급여적용 시작일)로 적고, 실제로 서명한 날짜는 이 표에만 보입니다. 서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
       <dialog id="delivery"></dialog></div>
@@ -250,6 +251,17 @@
     if (b.id === 'lc-picked') printOf(Array.from(picked));
     if (b.dataset.send) openSend([b.dataset.send], b.dataset.again !== undefined);
     if (b.id === 'lc-signed') checkSigned(false);
+    if (b.id === 'lc-result') {
+      const o = opts(), log = sentOf(o);
+      b.disabled = true; b.textContent = '확인하는 중…';
+      LTC.deliveryResults(Object.values(log).map((x) => x.group)).then((got) => {
+        const book = store.data.org.laborSent = store.data.org.laborSent || {}, next = Object.assign({}, book[o.year]);
+        let n = 0, bad = 0;
+        Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: v }); n += 1; if (v.s === 'fail') bad += 1; } });
+        book[o.year] = next; store.save(); render();
+        toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+      }).catch((err) => { render(); toast(err.message || '전달 결과를 가져오지 못했습니다.'); });
+    }
     if (b.id === 'lc-send') { if (picked.size) openSend(Array.from(picked), false); else toast('보낼 직원을 먼저 고르세요.'); }
     if (b.id === 'lc-all') printOf(Array.from(app.querySelectorAll('[data-pick]')).map((x) => x.dataset.pick));
   });

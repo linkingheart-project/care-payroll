@@ -417,3 +417,14 @@ test('명세서 일괄 발송 대상: 보낼 수 있는 직원만 고르고, 이
   assert.deepEqual(rows.filter((r) => r.again).map((r) => r.name), ['가', '바'], '이미 접수한 직원만 다시 보낼 수 있다');
   assert.deepEqual(slipPick(rows, ['1001', '1006'], true).map((r) => r.name), ['바'], '다시 보내기는 접수한 직원만');
 });
+
+test('전달 결과: 알림톡이 실패해 문자로 대신 갔으면 문자 결과를 보고, 아직 처리 중이면 기다린다', () => {
+  const { resultOf, resultLabel } = require('../assets/js/delivery');
+  const m = (type, status, code, reason) => ({ type, status, code, reason });
+  assert.equal(resultOf([]), null);
+  assert.equal(resultLabel(resultOf([m('ATA', 'COMPLETE', '4000', '정상 처리')])), '전달됨 (알림톡)');
+  assert.equal(resultLabel(resultOf([m('ATA', 'COMPLETE', '3104', '카카오톡 미사용자'), m('LMS', 'COMPLETE', '4000', '정상 처리')])), '전달됨 (문자)');
+  assert.equal(resultLabel(resultOf([m('ATA', 'COMPLETE', '3104', '카카오톡 미사용자'), m('LMS', 'SENDING', '3000', '')])), '전달 중');
+  assert.equal(resultLabel(resultOf([m('ATA', 'PENDING', '2000', '')])), '전달 중');
+  assert.equal(resultLabel(resultOf([m('ATA', 'COMPLETE', '3107', '알림톡 차단한 사용자')])), '전달 실패: 알림톡 차단한 사용자 (3107)');
+});
