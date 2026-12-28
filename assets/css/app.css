@@ -631,7 +631,7 @@ body[data-page="report"] { page: filing; }
   .panel .checks li:last-child { border-bottom: 1px solid var(--line); } .panel .checks li.error:last-child { border-bottom-color: var(--red); }
 
   /* 숫자 카드, 현황 */
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin: 0 0 24px; max-width: none !important; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin: 0 0 24px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .kpi .k { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--soft); }
   .kpi .v { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -.3px; text-align: right; white-space: nowrap; }
@@ -642,7 +642,7 @@ body[data-page="report"] { page: filing; }
   .kpi.surplus { background: var(--sur-bg); border: 2px solid var(--sur-bd); } .kpi.surplus .k, .kpi.surplus .v, .kpi.surplus .s { color: var(--sur-tx); }
   .kpi .chip { padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; background: #fff; font-size: 12px; white-space: nowrap; }
   .kpis.big .kpi { padding: 24px; gap: 8px; min-height: 150px; } .kpis.big .k { font-size: 15px; line-height: 22px; } .kpis.big .v { font-size: 34px; line-height: 42px; letter-spacing: -.5px; margin-top: auto; } .kpis.big .s { font-size: 14px; line-height: 21px; }
-  .bento { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin: 0 0 24px; max-width: none !important; align-items: start; }
+  .bento { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin: 0 0 24px; align-items: start; }
   .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 16px; } .card-head h2 { margin: 0; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; background: var(--p-c); color: var(--blue-deep); }
   .pill.err { background: var(--red); color: #fff; } .pill.ok { background: var(--s-c); color: var(--on-s-c); } .pill.gray { background: var(--mist); color: var(--soft); }
@@ -719,6 +719,10 @@ body[data-page="report"] { page: filing; }
   .ledger2 tfoot td, .ledger2 tfoot th { font-weight: 700; border-top: 2px solid var(--line); }
   .legend2 { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
   .legend2 span { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); } .legend2 .lb { background: var(--row); margin-left: 12px; }
+
+  /* 넓은 화면: 모든 내용이 같은 오른쪽 끝(1360px)에서 멈춘다 */
+  #app > .wide, #app > .notice, .slipbulk, #app .notice { max-width: 1360px; }
+  @media (min-width: 1024px) { #app > .bar, #status { padding-right: max(24px, calc(100% - 1336px)); } }
 
   /* 창, 알림 띠 */
   dialog { border-radius: 16px; box-shadow: 0 24px 70px rgba(26, 24, 27, .28); }
