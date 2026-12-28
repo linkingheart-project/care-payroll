@@ -120,7 +120,7 @@
   /* 명세서에 든 직인 그림을 푼다. 못 풀면 직인 없이 만든다 */
   async function sealOf(d) {
     const src = d && (d.stamp || d.seal);
-    const m = typeof src === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(d.stamp);
+    const m = typeof src === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(src);
     if (!m || !window.createImageBitmap) return null;
     try { return await createImageBitmap(new Blob([Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0))], { type: m[1] })); } catch (e) { return null; }
   }
