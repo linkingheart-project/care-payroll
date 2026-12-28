@@ -57,11 +57,12 @@ button:focus-visible{outline:3px solid rgba(47,127,209,.5);outline-offset:2px}
 .s-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .s-chips span{padding:3px 10px;border-radius:999px;background:var(--mist);color:var(--ink);font-size:13px;font-weight:600}
 #print{margin-top:16px}
+#pdfmsg{margin:10px 4px 0;color:var(--soft);font-size:14px}#pdfmsg:empty{display:none}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3;margin:0}
 pre:empty{display:none}
 #old{padding:22px}
 [hidden]{display:none!important}
-@media print{body{background:#fff}.top,#print,form{display:none!important}main{max-width:none;padding:0}.card{box-shadow:none;border-radius:0}
+@media print{body{background:#fff}.top,#print,#pdfmsg,form{display:none!important}main{max-width:none;padding:0}.card{box-shadow:none;border-radius:0}
   .s-net{background:#fff;color:#000;border:2px solid #000}.s-calc{border-top-color:#999}.card{border:1px solid #bbb;break-inside:avoid}#slip{gap:8px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div class="top">임금명세서</div>
@@ -101,6 +102,7 @@ pre:empty{display:none}
 </div></form>
 <article id="slip" hidden></article>
 <div id="old" class="card" hidden><pre id="doc"></pre></div>
-<button hidden id="print">인쇄 또는 PDF 저장</button>
+<button hidden id="print">PDF 저장</button>
+<p id="pdfmsg" role="status"></p>
 </main>
-<script src="assets/js/delivery.js?v=2612229"></script></body></html>
+<script src="assets/js/delivery.js?v=2612230"></script></body></html>

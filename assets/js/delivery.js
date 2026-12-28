@@ -64,10 +64,100 @@
       note: (L.find((x) => x.startsWith('과세 대상')) || '') + ' 금액 단위는 원입니다.',
     };
   }
+  /* ---------- PDF 저장 ----------
+     명세서를 A4 한 장 그림으로 그린 뒤 PDF 파일로 싼다. 인쇄 기능이 없는 카카오톡 화면에서도 되게 하려는 것이다 */
+  let shown = null, shownText = '';
+  function drawSlip(d, text) {
+    const W = 1240, M = 80, IN = W - M * 2, F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const plan = []; // 그릴 일을 먼저 모아 높이를 잰 뒤 한 번에 그린다
+    let y = M;
+    const font = (px, bold) => `${bold ? '700' : '400'} ${px}px ${F}`;
+    const fit = (t, max, px, bold) => { let p = px; g.font = font(p, bold); while (p > 15 && g.measureText(t).width > max) { p -= 1; g.font = font(p, bold); } let s = String(t); while (s.length > 1 && g.measureText(s).width > max) s = s.slice(0, -2) + '…'; return [s, p]; };
+    const text_ = (t, x, yy, px, o = {}) => plan.push(() => { const [s, p] = fit(t, o.max || IN, px, o.bold); g.font = font(p, o.bold); g.fillStyle = o.color || '#17304e'; g.textAlign = o.align || 'left'; g.textBaseline = 'middle'; g.fillText(s, x, yy); });
+    const rect = (x, yy, w, h, color) => plan.push(() => { g.fillStyle = color; g.fillRect(x, yy, w, h); });
+    const line = (yy, color = '#d9e2ec', h = 1) => rect(M, yy, IN, h, color);
+    if (!d) {
+      String(text).split('\n').forEach((t) => { text_(t.replace(/\t/g, '   '), M, y + 16, 22); y += 36; });
+    } else {
+      text_(d.org || '', M, y + 12, 22, { color: '#5b6f84' }); y += 40;
+      text_(d.title, M, y + 22, 40, { bold: true }); y += 64;
+      line(y, '#17304e', 3); y += 3;
+      const info = [['성명', d.name], ['직종', d.job || '–'], ['지급일', d.payday || '–'], ['근무시간', d.hours || '–'], ['입사일', d.join || '–']].concat((d.special || []).filter(([, v]) => v && !/^0시간$/.test(v)));
+      const cw = IN / 3;
+      info.forEach(([k, v], i) => { const x = M + (i % 3) * cw, yy = y + Math.floor(i / 3) * 46 + 23; text_(k, x + 12, yy, 19, { color: '#5b6f84', max: 90 }); text_(v, x + 110, yy, 21, { bold: true, max: cw - 122 }); });
+      y += Math.ceil(info.length / 3) * 46; line(y); y += 22;
+      const table = (title, rows, sumLabel, sum, tint) => {
+        rect(M, y, IN, 46, tint); text_(title, M + 14, y + 23, 22, { bold: true });
+        if (rows.some((r) => r[1])) text_('계산 방법', M + 330, y + 23, 19, { color: '#5b6f84' });
+        text_('금액(원)', M + IN - 14, y + 23, 19, { color: '#5b6f84', align: 'right' }); y += 46;
+        rows.forEach(([label, note, amount]) => { text_(label, M + 14, y + 20, 21, { max: 300 }); if (note) text_(note, M + 330, y + 20, 18, { color: '#5b6f84', max: IN - 330 - 190 }); text_(num(amount), M + IN - 14, y + 20, 21, { align: 'right' }); y += 40; line(y); });
+        if (sumLabel) { rect(M, y, IN, 2, '#17304e'); text_(sumLabel, M + 14, y + 26, 22, { bold: true }); text_(num(sum), M + IN - 14, y + 26, 23, { bold: true, align: 'right' }); y += 50; }
+        y += 18;
+      };
+      table('지급 내역', d.pay, '지급총액', d.gross, '#e6f0fa');
+      table('공제 내역', d.ded.length ? d.ded.map(([l, a]) => [l, '', a]) : [['공제 없음', '', 0]], '공제총액', d.deducted, '#fdecea');
+      rect(M, y, IN, 84, '#133b60'); text_('실수령액', M + 24, y + 42, 24, { color: '#fff' }); text_(num(d.net) + '원', M + IN - 24, y + 42, 40, { bold: true, color: '#fff', align: 'right' }); y += 84 + 26;
+      if (d.services && d.services.length) table('서비스별 기본급', d.services, '', 0, '#eef3f8');
+      text_(d.note || '', M, y + 12, 18, { color: '#5b6f84' }); y += 30;
+    }
+    const H = Math.max(1754, y + M); // A4 한 장, 항목이 많으면 아래로 길어진다
+    c.width = W; c.height = H;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    plan.forEach((f) => f());
+    return c;
+  }
+  /* 그림 한 장을 PDF로 싼다 (JPEG를 그대로 넣는 가장 단순한 PDF) */
+  function pdfOf(canvas) {
+    const jpg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]), (ch) => ch.charCodeAt(0));
+    const pw = 595.28, ph = Math.round(pw * canvas.height / canvas.width * 100) / 100;
+    const enc = new TextEncoder(), parts = [], at = [];
+    let size = 0;
+    const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
+    const obj = (n, body, stream) => { at[n] = size; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+    const draw = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+    put('%PDF-1.4\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+    obj(4, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+    obj(5, `<< /Length ${draw.length} >>`, draw);
+    const xref = size;
+    put('xref\n0 6\n0000000000 65535 f \n' + [1, 2, 3, 4, 5].map((n) => String(at[n]).padStart(10, '0') + ' 00000 n \n').join(''));
+    put(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  async function savePdf() {
+    const msg = $('#pdfmsg');
+    msg.textContent = '';
+    try {
+      const blob = pdfOf(drawSlip(shown, shownText));
+      const name = (shown ? `${shown.title}_${shown.name}` : '임금명세서').replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf';
+      const file = new File([blob], name, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      if (/KAKAOTALK/i.test(navigator.userAgent)) {
+        // 카카오톡 안의 화면은 파일 저장을 막는다. 기본 브라우저로 다시 열어 준다
+        msg.textContent = '카카오톡 화면에서는 저장이 되지 않아 기본 브라우저로 엽니다. 거기서 한 번 더 본인 확인을 하고 PDF 저장을 눌러 주세요.';
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      msg.textContent = 'PDF 파일을 저장했습니다. 내려받기(다운로드) 폴더에서 볼 수 있습니다.';
+    } catch (e) { msg.textContent = 'PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
+  }
+  window.__slipPdf = () => pdfOf(drawSlip(shown, shownText)); // 시험용
+
   function showSlip(text) {
     let d = null;
+    shownText = text; shown = null;
     try { d = JSON.parse(text); } catch (e) { d = fromText(text); }
     if (!d || d.v !== 1 || !Array.isArray(d.pay)) { $('#doc').textContent = text; $('#old').hidden = false; return; }
+    shown = d;
     const box = $('#slip');
     box.textContent = '';
     const card = (cls) => el('section', 'card ' + cls);
@@ -136,7 +226,7 @@
         $('#unlock').reset();
         $('#unlock').hidden = true;
         $('#print').hidden = false;
-        $('#print').onclick = () => window.print();
+        $('#print').onclick = savePdf;
       } catch { $('#msg').textContent='열람 주소와 이름, 생년월일를 확인하세요. 90일이 지났다면 센터에 문의하세요.'; }
     };
     return;
