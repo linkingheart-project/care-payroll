@@ -261,6 +261,20 @@ test('국세청 신고 자료: 한 달 합계가 급여대장과 같고, 올해 
   assert.deepEqual(sheet[sheet.length - 1].slice(4, 6), [p.gross, p.taxable]);
 });
 
+test('간이지급명세서: 반기의 월별 과세 급여를 홈택스 서식 열 순서로 만든다', () => {
+  const s = worker(contract({ payType: 'hourly', hourly: 13000 }));
+  const d = data(s, { '2026-11': 20, '2026-12': 22, '2026-06': 20 });
+  const h = L.taxReport.taxHalf(d, YM), r = h.rows[0];
+  const tx = (k) => L.computeMonth(d, k).pays[0].taxable;
+  assert.deepEqual([h.half, h.rows.length, r.start, r.end], ['하', 1, '2026-07-01', '2026-12-31']);
+  assert.deepEqual(r.pay, [0, 0, 0, 0, tx('2026-11'), tx('2026-12')]);
+  const sheet = L.taxReport.halfSheet(h);
+  assert.equal(sheet[0].length, 20);
+  assert.deepEqual(sheet[1].slice(0, 8), [1, '', s.name, '1', '1', '', '20260701', '20261231']);
+  assert.deepEqual(sheet[1].slice(16), [tx('2026-11'), 0, tx('2026-12'), 0]);
+  assert.equal(L.taxReport.taxHalf(d, '2026-06').rows[0].pay[5], tx('2026-06'));
+});
+
 /* ---------- 근로계약서 ---------- */
 
 test('근로계약서: 급여 항목을 최저시급 기준으로 나누고, 적용기간에 걸친 계약만 쓴다', () => {

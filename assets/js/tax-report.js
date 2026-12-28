@@ -64,6 +64,36 @@
     ].concat(rep.rows.map((r) => line(r).concat(r.months)), [totalLine(rep.total, '합계')]);
   }
 
-  LTC.taxReport = { taxMonth, taxYear, monthSheet, yearSheet };
+  /* 간이지급명세서(근로소득): 고른 달이 든 반기의 직원별 월별 과세 급여 */
+  function taxHalf(data, ym, compute) {
+    const year = ym.slice(0, 4), first = Number(ym.slice(5)) <= 6 ? 1 : 7;
+    const keys = [0, 1, 2, 3, 4, 5].map((i) => `${year}-${String(first + i).padStart(2, '0')}`);
+    const from = `${keys[0]}-01`, to = first === 1 ? `${year}-06-30` : `${year}-12-31`;
+    const by = new Map();
+    keys.forEach((k, i) => {
+      if (!(data.months || {})[k]) return;
+      taxMonth((compute || ((x) => LTC.computeMonth(data, x)))(k)).rows.forEach((r) => {
+        const x = by.get(r.id) || { id: r.id, name: r.name, join: r.join, leave: r.leave, pay: [0, 0, 0, 0, 0, 0] };
+        x.pay[i] += r.taxable; x.name = r.name; x.leave = r.leave;
+        by.set(r.id, x);
+      });
+    });
+    const day = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : '');
+    const rows = Array.from(by.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((x) => {
+      const j = day(x.join), l = day(x.leave);
+      return Object.assign(x, { start: j && j > from && j <= to ? j : from, end: l && l >= from && l < to ? l : to, total: sum(x.pay, (v) => v) });
+    });
+    return { year, half: first === 1 ? '상' : '하', keys, rows, total: sum(rows, (r) => r.total) };
+  }
+  /* 홈택스 '엑셀서식작성'에 올리는 서식 그대로 (시트 이름 '자료작성', 2행부터 자료). 주민등록번호는 비워 둔다 */
+  function halfSheet(rep) {
+    const a = rep.half === '상' ? 1 : 7, pair = [0, 1, 2, 3, 4, 5].flatMap((i) => [`급여 등\n( ${i + 1}월/${i + 7}월 )`, `인정상여\n( ${i + 1}월/${i + 7}월 )`]);
+    const ymd = (d) => d.replace(/-/g, '');
+    return [['일련번호\n1부터 순차로 기재', '주민등록번호', '성명', "내·외국인\n  - 내국인 : '1' \n  - 외국인 : '9'  기재", "거주자구분\n- 내국인 : '1' \n- 비거주자 : '2' 기재", '거주지국코드',
+      '근무기간시작일자\n시작년월일 기재\n예) 20210701', '근무기간종료일자\n종료년월일 기재\n예) 20211231'].concat(pair)]
+      .concat(rep.rows.map((r, i) => [i + 1, '', r.name, '1', '1', '', ymd(r.start), ymd(r.end)].concat(r.pay.flatMap((v) => [v, 0]))));
+  }
+
+  LTC.taxReport = { taxMonth, taxYear, monthSheet, yearSheet, taxHalf, halfSheet };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
