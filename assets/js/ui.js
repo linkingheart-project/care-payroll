@@ -10,7 +10,7 @@
     { group: '이달 업무', items: [
       ['index', '현황'], ['claims', '청구내역 올리기'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['report', '4대보험 신고서'], ['tax', '국세청 신고 자료'], ['expenses', '운영비'], ['profit', '수익률'],
     ] },
-    { group: '기본 정보', items: [['staff', '직원'], ['contracts', '급여계약'], ['clients', '수급자']] },
+    { group: '기본 정보', items: [['staff', '직원'], ['contracts', '급여계약'], ['labor', '근로계약서'], ['clients', '수급자']] },
     { group: '도구', items: [['simulator', '시급 시뮬레이션']] },
     { group: '관리', items: [['settings', '설정·백업'], ['guide', '계산 기준']] },
   ];

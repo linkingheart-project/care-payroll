@@ -1,0 +1,113 @@
+/* 근로계약서: 직원 정보와 급여계약으로 표준근로계약서(재가용)를 채워 한 명씩 또는 여러 명을 한 번에 인쇄한다 */
+(() => {
+  const LTC = window.LTC, { store } = LTC;
+  const { app, bar, esc, start, render, toast, empty, notices, link } = LTC.ui;
+  const { laborDoc } = LTC.labor;
+  const picked = new Set();
+  let showing = []; // 아래에 펼쳐 보이는(인쇄할) 직원 id
+
+  /* 계약서 공통 값. 기관 설정에 함께 저장한다 */
+  function opts() {
+    const y = Number(LTC.ui.ym.slice(0, 4)) + (LTC.ui.ym.slice(5) >= '11' ? 1 : 0); // 11~12월에는 다음 해 계약을 만든다
+    const o = store.data.org.labor = store.data.org.labor || {};
+    return Object.assign({ signed: `${y}-01-01`, from: `${y}-01-01`, to: `${y}-12-31`, workdays: '주 7일(수급자 요청이 있을 경우 주당 근로일은 변경될 수 있다.)', retire: '퇴직연금 DC형' }, o);
+  }
+  const docs = (m, o) => {
+    const min = LTC.ratesFor((o.from || LTC.ui.ym).slice(0, 7), store.data.rateOverrides).minWage;
+    return store.data.staff.filter((s) => !s.leave || s.leave >= o.from).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => {
+      const p = m.pays.find((x) => x.staff.id === s.id);
+      const took = (k) => p.deductions.some((d) => d.key === k && d.amount > 0);
+      return laborDoc(s, store.data.org, o, min, p && p.gross > 0 ? { np: took('np'), hi: took('hi') } : null);
+    });
+  };
+
+  const won = (n) => LTC.fmt(n) + '원';
+  const box = (on) => `<span class="lc-box">${on ? '☑' : '☐'}</span>`;
+  const blank = (v, w) => (v ? esc(v) : `<span class="lc-blank" style="min-width:${w || 9}em"></span>`);
+  const paper = (d) => `<article class="paper lc" data-doc="${esc(d.id)}">
+    <h2>표준근로계약서 (재가용)</h2>
+    <p>${blank(d.org)}(이하 ‘사업주(사업주의 위임을 받은 사용자 포함)’라 함)와 <strong>${esc(d.name)}</strong>(이하 ‘근로자’라 함)은(는) 다음과 같이 근로계약을 체결한다.</p>
+    <h3>1. 근로개시일</h3><p class="in">${blank(d.start)}부터 (기한이 없는 근로계약)</p>
+    <h3>2. 근무장소</h3><p class="in">${esc(d.org)} 내, 수급자 자택 및 기타 협의된 장소<br><small>* ‘사업주’가 지정하는 장소(단, 업무상 필요한 경우 ‘사업주’가 ‘근로자’와 협의하에 근무장소를 변경할 수 있다)</small></p>
+    <h3>3. 근무직종 및 업무 내용</h3>
+    <p class="in">1) 직종 : ${esc(d.job)}<br>2) 업무내용 : 노인복지법 및 노인장기요양보험법 등에서 정한 ${d.caregiver ? '장기요양요원의 업무 중 요양보호사 업무' : esc(d.job) + ' 업무'} 및 대표자가 지정한 업무</p>
+    <h3>4. 근로시간 및 휴게시간</h3>
+    <p class="in">1) 근무형태, 근무시간, 휴게시간은 다음 각호와 같다.<br>&emsp;① 근무형태 : 정규직(${esc(d.form)})<br>&emsp;② 근무시간 : ${d.caregiver ? '수급자 계약 시간에 따른 근무' : '근무 일정표에 따른 근무'}<br>&emsp;③ 휴게시간 : 4시간 근무시 30분, 8시간 근무시 1시간의 휴게시간을 원칙으로 한다.<br>
+      2) 방문 요양보호사의 경우 근무 일정표에 따른다.<br>3) 1주간의 근로시간은 휴게시간을 제외하고 40시간을 초과할 수 없다. 단, 당사자 간의 합의에 따라 1주 12시간을 한도로 근무시간을 연장할 수 있다.</p>
+    <h3>5. 근무일 및 휴일</h3>
+    <p class="in">1) 근무일 : ${esc(d.workdays)}<br>2) 휴&emsp;일 : 매주 1회의 유급휴가를 부여한다.<br>&emsp;① 주휴일(매주 일요일)&emsp;② 근로자의 날(5.1.)<br>&emsp;③ 근로기준법 시행령 제30조 제2항에서 정하고 있는 공휴일 및 대체공휴일<br>
+      <small>※ 위 명시된 휴일에는 근무하지 않음을 원칙으로 하나, 불가피한 사유로 수급자(보호자) 요청이 있을 시 근무할 수 있다.</small></p>
+    <h3>6. 임금</h3>
+    <p class="in">1) 급여적용기간 : ${blank(d.from)}부터 ${blank(d.to)}까지<br>2) 급여항목 : ${esc(d.form)}</p>
+    ${d.wages.length ? d.wages.map((w) => `<table class="lc-pay" data-nosort><caption>${esc(w.label)} — ${esc(w.unit)} ${won(w.amount)}</caption>
+      <thead><tr><th scope="col">항 목</th><th scope="col">금 액</th></tr></thead>
+      <tbody>${w.rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${won(v)}</td></tr>`).join('')}</tbody></table>`).join('') : '<p class="in need-fix">급여계약이 없습니다. 급여계약에서 먼저 정해 주세요.</p>'}
+    <p class="in"><small>※ 식대가 법정 비과세 범위(20만원) 초과 시 기타수당으로 지급</small><br>
+      3) 연장, 야간, 휴일근로를 한 경우에는 해당 시간에 대해 근로기준법 제56조에 따라 가산수당을 지급한다.<br>
+      4) 임금지급일 : 급여는 매월 1일부터 말일까지 정산하여 ${esc(d.payday)}에 지급한다(휴일의 경우는 전일 또는 익일 지급)<br>
+      5) 임금지급방법 : 계좌이체(등록된 본인의 예금계좌로 입금)로 지급한다.<br>&emsp;( ${blank(d.bank, 5)} / 계좌번호 : ${blank(d.account, 10)} 예금주 ${esc(d.name)} )</p>
+    <h3>7. 연차유급휴가</h3>
+    <p class="in">1) 1년간 80퍼센트 이상 출근한 경우 15일의 유급휴가를 부여한다. 계속하여 근로한 기간이 1년 미만인 경우 또는 1년간 80퍼센트 미만 출근한 경우에는 1개월 개근 시 1일의 유급휴가를 부여한다.<br>
+      2) 사용자는 근로자가 청구한 시기에 휴가를 주어야 한다. 다만, 청구한 시기에 휴가를 주는 것이 시설 운영에 막대한 지장이 있는 경우에는 그 시기를 변경할 수 있다.<br>3) 기타 사항은 근로기준법 및 취업규칙 등에서 정하는 바에 따른다.</p>
+    <h3>8. 사회보험 적용 및 신고</h3>
+    <p class="in">사업주는 근로자에 대하여 관계법령에 따라 사회보험을 신고한다.<br>${box(d.ins.ei)} 고용보험&emsp;${box(d.ins.wc)} 산재보험&emsp;${box(d.ins.np)} 국민연금&emsp;${box(d.ins.hi)} 건강보험</p>
+    <h3>9. 퇴직급여</h3>
+    <p class="in">1) 퇴직급여제도의 종류 : ${esc(d.retire)}<br>2) 사업주는 계속근로기간이 1년 이상, 1주간 평균 15시간 이상 근무한 자가 퇴직하는 경우 그 지급 사유가 발생한 날로부터 14일 이내에 퇴직급여를 지급하여야 한다.<br>
+      3) 근로자가 퇴직금을 받을 권리는 3년간 보장된다.<br>4) 퇴직금과 관련한 그 외 구체적인 사항은 근로자퇴직급여보장법이 정한 바에 따른다.</p>
+    <h3>10. 근로계약 해지 및 해고의 제한</h3>
+    <p class="in">수급자의 사망, 시설입소 등의 사유 또는 보호자의 근무자 교체 요청 시 근로계약은 종료된 것으로 본다. 단체협약, 취업규칙, 근로기준법 등 노동관계법령에 따른다.</p>
+    <h3>11. 근로계약서 교부</h3><p class="in">근로계약서 1부를 각각 작성하여 보관하도록 한다.</p>
+    <h3>12. 기타</h3><p class="in">이 계약서에 명시되지 않은 사항은 단체협약, 취업규칙, 근로기준법 등 노동관계법령에 따르며, 사업주는 근로자의 권리와 의무를 명확히 설명해야 한다.</p>
+    <p class="lc-date">근로계약일 : ${blank(d.signed)}</p>
+    <div class="lc-sign">
+      <div><strong>(사업주)</strong><br>기관명 : ${blank(d.org)}<br>주&emsp;소 : ${blank(d.address, 16)}<br>연락처 : ${blank(d.tel)}<br>대표자 : ${blank(d.owner, 6)}&emsp;(서명)</div>
+      <div><strong>(근로자)</strong><br>생년월일 : ${blank(d.birth)}<br>주&emsp;소 : ${blank(d.home, 16)}<br>연락처 : ${blank(d.phone)}<br>성&emsp;명 : ${esc(d.name)}&emsp;(서명)</div>
+    </div></article>`;
+
+  start(() => {
+    const m = LTC.ui.month(), o = opts(), list = docs(m, o);
+    const ids = new Set(list.map((d) => d.id));
+    showing = showing.filter((id) => ids.has(id));
+    const field = (k, label, type) => `<label>${label}<input type="${type || 'text'}" data-opt="${k}" data-key="lc-${k}" value="${esc(o[k])}"></label>`;
+    app.innerHTML = `${bar('근로계약서', list.length ? `
+        <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
+        <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>` : '')}${notices(m)}
+      <div class="no-print">
+      <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자는 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
+      <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
+        <div class="grid">${field('signed', '근로계약일', 'date')}${field('from', '급여적용기간 시작', 'date')}${field('to', '급여적용기간 끝', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
+        <div style="margin-top:14px">${field('workdays', '근무일')}</div>
+      </fieldset>
+      ${list.length ? `<div class="scroll"><table>
+        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col"></th></tr></thead>
+        <tbody>${list.map((d) => `<tr>
+          <td class="w0"><input type="checkbox" data-pick="${esc(d.id)}" aria-label="${esc(d.name)} 고르기"${picked.has(d.id) ? ' checked' : ''}></td>
+          <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td>
+          <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
+          <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
+          <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button></td></tr>`).join('')}</tbody></table></div>
+        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+      </div>
+      <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
+  });
+
+  const printOf = (ids) => {
+    if (!ids.length) { toast('출력할 직원을 먼저 고르세요.'); return; }
+    showing = ids; render();
+    setTimeout(() => window.print(), 50);
+  };
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.show) { showing = showing.length === 1 && showing[0] === b.dataset.show ? [] : [b.dataset.show]; render(); const p = app.querySelector('.lc'); if (p) p.scrollIntoView({ block: 'start' }); }
+    if (b.dataset.print) printOf([b.dataset.print]);
+    if (b.id === 'lc-picked') printOf(Array.from(picked));
+    if (b.id === 'lc-all') printOf(Array.from(app.querySelectorAll('[data-pick]')).map((x) => x.dataset.pick));
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.pick) { if (t.checked) picked.add(t.dataset.pick); else picked.delete(t.dataset.pick); render(); }
+    if (t.id === 'lc-every') { app.querySelectorAll('[data-pick]').forEach((x) => { if (t.checked) picked.add(x.dataset.pick); else picked.delete(x.dataset.pick); }); render(); }
+    if (t.dataset.opt) { const o = store.data.org.labor = store.data.org.labor || {}; o[t.dataset.opt] = t.value; store.save(); render(); }
+  });
+})();

@@ -411,3 +411,25 @@ body[data-page="report"] { page: filing; }
 .taxsum dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .taxsum p { margin: 4px 0 0; font-size: 12.5px; color: var(--soft); }
 .taxhelp { margin: 8px 0 12px; padding-left: 20px; } .taxhelp li { margin: 4px 0; }
+
+/* 근로계약서 */
+.lc-opts { margin: 0 0 20px; } .lc-opts label { display: block; } .lc-opts input { width: 100%; }
+.lc-papers { margin-top: 28px; }
+.lc { max-width: 800px; margin: 0 auto 24px; padding: 36px 40px; background: #fff; border: 1px solid var(--line); color: #000; font-size: 14px; line-height: 1.6; }
+.lc h2 { margin: 0 0 14px; text-align: center; font-size: 22px; letter-spacing: .02em; }
+.lc h3 { margin: 12px 0 2px; font-size: 14.5px; }
+.lc p { margin: 0 0 4px; } .lc .in { padding-left: 1em; } .lc small { font-size: 12px; color: #333; }
+.lc-blank { display: inline-block; border-bottom: 1px solid #000; height: 1.1em; vertical-align: baseline; }
+.lc-box { font-size: 16px; }
+.lc-pay { width: auto; min-width: 320px; margin: 6px 0 8px 1em; border-collapse: collapse; }
+.lc-pay caption { text-align: left; font-weight: 700; padding-bottom: 3px; color: #000; }
+.lc-pay th, .lc-pay td { border: 1px solid #000; padding: 3px 14px; background: #fff !important; color: #000; font-weight: 400; }
+.lc-pay thead th { text-align: center; font-weight: 700; } .lc-pay td { text-align: right; }
+.lc-date { margin: 18px 0 10px !important; text-align: center; font-weight: 700; }
+.lc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; break-inside: avoid; line-height: 1.9; }
+@media print {
+  .lc { max-width: none; margin: 0; padding: 0; border: 0; font-size: 10.5pt; line-height: 1.5; break-inside: auto !important; }
+  .lc h2 { font-size: 16pt; } .lc h3 { font-size: 10.5pt; break-after: avoid; } .lc small { font-size: 9pt; }
+  .lc-pay { break-inside: avoid; } .lc-papers { margin: 0; }
+  .lc-pay th, .lc-pay td { border: 1px solid #000 !important; }
+}

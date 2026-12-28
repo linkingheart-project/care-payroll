@@ -1,0 +1,47 @@
+/* 근로계약서에 적을 값을 만든다. 화면과 무관한 순수 함수만 둔다 */
+(function (root) {
+  const LTC = root.LTC = root.LTC || {};
+  const { num } = LTC;
+  const ymd = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[1]}년 ${m[2]}월 ${m[3]}일` : ''; };
+  const PAY_FORM = { hourly: '시급제', visit: '시급제', monthly: '월급제' };
+
+  /* 급여적용기간에 걸친 급여계약. 하나도 없으면 가진 계약을 모두 쓴다 */
+  function dealsIn(staff, from, to) {
+    const all = (staff.contracts || []).filter((c) => num(c.payType === 'monthly' ? c.monthly : c.payType === 'visit' ? c.perVisit : c.hourly));
+    const a = (from || '').slice(0, 7), b = (to || '').slice(0, 7);
+    const hit = all.filter((c) => (!c.from || !b || c.from <= b) && (!c.to || !a || c.to >= a));
+    return hit.length ? hit : all;
+  }
+
+  /* 계약 하나의 급여 항목: 기본시급·주휴·연차를 최저시급으로 채우고 남는 돈은 계약에 정한 이름(식대 등)으로 */
+  function wageOf(c, minWage) {
+    const monthly = c.payType === 'monthly', visit = c.payType === 'visit';
+    const minutes = num(c.code), h = monthly ? 0 : visit ? (minutes ? minutes / 60 : 1) : 1;
+    const amount = num(monthly ? c.monthly : visit ? c.perVisit : c.hourly);
+    const s = LTC.splitPay(c, amount, h, minWage);
+    const unit = monthly ? '월' : visit ? `1회${minutes ? ` (${minutes}분)` : ''}` : '1시간';
+    const rows = [[monthly ? '기본급' : '기본시급', s.wage], ['주휴수당', s.juhyu], ['연차수당', s.annual], [LTC.extraNameOf(c), s.extra]].filter((r) => r[1] > 0);
+    (c.adds || []).filter((a) => num(a.amount)).forEach((a) => rows.push([`${a.name || '수당'} (${{ visit: '1회', hour: '1시간', month: '월' }[a.per] || '월'})`, num(a.amount)]));
+    return { label: LTC.contractLabel(c), unit, amount, rows, form: PAY_FORM[c.payType] || '시급제' };
+  }
+
+  /* 직원 한 명의 근로계약서. o: {signed, from, to, workdays, retire}, insured: {np, hi} (이달 급여에서 뗐는지) */
+  function laborDoc(staff, org, o, minWage, insured) {
+    const i = LTC.insuranceOf(staff), job = (LTC.JOBS.find((j) => j.id === staff.job) || LTC.JOBS[0]).label;
+    const wages = dealsIn(staff, o.from, o.to).map((c) => wageOf(c, minWage));
+    const birth = staff.birth ? `${staff.birth.replace('-', '.')}.${staff.birthDay ? String(staff.birthDay).padStart(2, '0') + '.' : ''}` : '';
+    const missing = [!wages.length && '급여계약', !staff.birth && '생년월일', !(staff.bank && staff.account) && '계좌', !org.owner && '대표자 이름', !org.address && '기관 주소'].filter(Boolean);
+    return {
+      id: staff.id, name: staff.name, job, org: org.name || '', owner: org.owner || '', address: org.address || '', tel: org.tel || '',
+      start: ymd(staff.join) || ymd(o.from), from: ymd(o.from), to: ymd(o.to), signed: ymd(o.signed),
+      form: wages.length ? Array.from(new Set(wages.map((w) => w.form))).join('·') : '시급제', wages,
+      payday: String(org.payday || '').replace('다음 달', '익월') || '익월 10일',
+      bank: staff.bank || '', account: staff.account || '', birth, phone: staff.slipPhone || staff.phone || '', home: staff.address || '',
+      ins: { ei: i.ei !== 'none', wc: !!i.wc, np: insured ? !!insured.np : i.np, hi: insured ? !!insured.hi : i.hi },
+      workdays: o.workdays || '', retire: o.retire || '', caregiver: staff.job === 'caregiver' || !staff.job, missing,
+    };
+  }
+
+  LTC.labor = { laborDoc, dealsIn, wageOf, ymd };
+  if (typeof module === 'object') module.exports = LTC;
+})(typeof window === 'undefined' ? globalThis : window);

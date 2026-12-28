@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -259,4 +259,20 @@ test('국세청 신고 자료: 한 달 합계가 급여대장과 같고, 올해 
   assert.equal(L.taxReport.taxYear(d, '2026-11').rows[0].gross, nov.gross);
   const sheet = L.taxReport.monthSheet(rep, '센터', '2026년 12월');
   assert.deepEqual(sheet[sheet.length - 1].slice(4, 6), [p.gross, p.taxable]);
+});
+
+/* ---------- 근로계약서 ---------- */
+
+test('근로계약서: 급여 항목을 최저시급 기준으로 나누고, 적용기간에 걸친 계약만 쓴다', () => {
+  const visit90 = contract({ target: 'family', code: '90', payType: 'visit', perVisit: 32010, extraName: '식대', from: '2027-01', to: '2027-12' });
+  const old = contract({ id: 'o', target: 'family', code: '60', payType: 'visit', perVisit: 20000, from: '2026-01', to: '2026-12' });
+  const s = worker([visit90, old], { birthDay: 3, bank: '국민은행', account: '123' });
+  const d = L.labor.laborDoc(s, { name: '센터', owner: '대표', address: '주소', payday: '다음 달 20일' }, { signed: '2027-01-01', from: '2027-01-01', to: '2027-12-31' }, 10700, { np: false, hi: false });
+  assert.equal(d.wages.length, 1);
+  assert.deepEqual(d.wages[0].rows, [['기본시급', 16050], ['주휴수당', 3210], ['연차수당', 924], ['식대', 11826]]);
+  assert.equal(d.wages[0].rows.reduce((a, r) => a + r[1], 0), 32010);
+  assert.deepEqual([d.start, d.from, d.payday, d.birth], ['2020년 01월 01일', '2027년 01월 01일', '익월 20일', '1980.05.03.']);
+  assert.deepEqual(d.ins, { ei: true, wc: true, np: false, hi: false });
+  assert.deepEqual(d.missing, []);
+  assert.deepEqual(L.labor.laborDoc(worker([]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).missing, ['급여계약', '계좌', '대표자 이름', '기관 주소']);
 });
