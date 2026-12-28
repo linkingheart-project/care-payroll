@@ -415,23 +415,64 @@ body[data-page="report"] { page: filing; }
 /* 근로계약서 */
 .lc-opts { margin: 0 0 20px; } .lc-opts label { display: block; } .lc-opts input { width: 100%; }
 .lc-papers { margin-top: 28px; }
-.lc { max-width: 800px; margin: 0 auto 24px; padding: 36px 40px; background: #fff; border: 1px solid var(--line); color: #000; font-size: 14px; line-height: 1.6; }
-.lc h2 { margin: 0 0 14px; text-align: center; font-size: 22px; letter-spacing: .02em; }
-.lc h3 { margin: 12px 0 2px; font-size: 14.5px; }
-.lc p { margin: 0 0 4px; } .lc .in { padding-left: 1em; } .lc small { font-size: 12px; color: #333; }
-.lc-blank { display: inline-block; border-bottom: 1px solid #000; height: 1.1em; vertical-align: baseline; }
-.lc-box { font-size: 16px; }
-.lc-pay { width: auto; min-width: 320px; margin: 6px 0 8px 1em; border-collapse: collapse; }
-.lc-pay caption { text-align: left; font-weight: 700; padding-bottom: 3px; color: #000; }
-.lc-pay th, .lc-pay td { border: 1px solid #000; padding: 3px 14px; background: #fff !important; color: #000; font-weight: 400; }
-.lc-pay thead th { text-align: center; font-weight: 700; } .lc-pay td { text-align: right; }
-.lc-date { margin: 18px 0 10px !important; text-align: center; font-weight: 700; }
-.lc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; break-inside: avoid; line-height: 1.9; }
+.lc { box-sizing: border-box; width: auto; max-width: 820px; margin: 0 auto 24px; padding: 44px 48px; background: #fff; border: 1px solid var(--line); color: #1a2330; font-size: 13.5px; line-height: 1.65; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.lc p { margin: 0; max-width: none; } .lc small { font-size: 12px; color: #55616e; }
+.lc-head { text-align: center; padding-bottom: 14px; border-bottom: 3px solid #17304e; }
+.lc-head h2 { margin: 0; font-size: 26px; letter-spacing: .28em; padding-left: .28em; color: #17304e; }
+.lc-head p { margin-top: 2px; font-size: 12.5px; color: #55616e; letter-spacing: .08em; }
+.lc-parties { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; border: 1px solid #c3ced9; }
+.lc-parties div { display: flex; align-items: center; gap: 14px; padding: 9px 14px; }
+.lc-parties div + div { border-left: 1px solid #c3ced9; }
+.lc-parties span { flex: none; font-size: 12px; color: #fff; background: #17304e; padding: 1px 9px; }
+.lc-parties strong { font-size: 15.5px; }
+.lc-intro { margin: 10px 0 6px !important; color: #3c4855; }
+.lc-row { display: grid; grid-template-columns: 128px 1fr; border-top: 1px solid #d5dde6; }
+.lc-row:last-of-type { border-bottom: 1px solid #d5dde6; }
+.lc-row h3 { margin: 0; padding: 9px 10px; background: #f1f5f9; font-size: 13.5px; line-height: 1.4; color: #17304e; break-after: avoid; }
+.lc-row h3 span { display: block; font-size: 11.5px; font-weight: 400; color: #5b6f84; }
+.lc-body { padding: 9px 4px 9px 16px; min-width: 0; }
+.lc-body ol { margin: 0; padding: 0; list-style: none; counter-reset: lc; }
+.lc-body ol > li { position: relative; padding-left: 1.5em; counter-increment: lc; }
+.lc-body ol > li + li { margin-top: 3px; }
+.lc-body ol > li::before { content: counter(lc) ")"; position: absolute; left: 0; color: #5b6f84; }
+.lc-body dl { margin: 4px 0 2px; }
+.lc-body dl div { display: grid; grid-template-columns: 5em 1fr; }
+.lc-body dl.n div { grid-template-columns: 1.6em 1fr; }
+.lc-body dt { color: #5b6f84; } .lc-body dd { margin: 0; }
+.lc-note { margin-top: 3px !important; padding-left: .9em; font-size: 12px; color: #55616e; position: relative; }
+.lc-note::before { content: "※"; position: absolute; left: -.35em; }
+.lc-blank { display: inline-block; border-bottom: 1px solid #1a2330; height: 1.1em; vertical-align: baseline; }
+.lc-box { font-size: 16px; line-height: 1; }
+.lc-pay { width: 100%; max-width: 420px; margin: 6px 0 4px; border-collapse: collapse; break-inside: avoid; }
+.lc-pay caption { text-align: left; font-weight: 700; padding: 0 0 3px; color: #17304e; }
+.lc-pay th, .lc-pay td, .lc-pay th:first-child, .lc-pay td:last-child { border: 0; border-bottom: 1px solid #d5dde6; padding: 4px 12px; background: #fff !important; color: #1a2330; font-weight: 400; text-align: left; }
+.lc-pay thead th, .lc-pay thead th:first-child { background: #e6eef6 !important; font-weight: 700; border-bottom: 0; }
+.lc-pay td, .lc-pay thead th:last-child { text-align: right !important; font-variant-numeric: tabular-nums; }
+.lc-pay tfoot th, .lc-pay tfoot td { border-top: 2px solid #17304e; border-bottom: 0; font-weight: 700; }
+.lc .lc-pay th, .lc .lc-pay td { border: 0 !important; border-bottom: 1px solid #d5dde6 !important; padding: 4px 12px !important; }
+.lc .lc-pay thead th { border-bottom: 0 !important; }
+.lc .lc-pay tfoot th, .lc .lc-pay tfoot td { border-top: 2px solid #17304e !important; border-bottom: 0 !important; font-weight: 700 !important; }
+.lc-ins { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.lc-ins li { display: flex; align-items: center; gap: 5px; border: 1px solid #c3ced9; padding: 3px 12px 3px 8px; color: #55616e; }
+.lc-ins li.on { border-color: #17304e; color: #17304e; font-weight: 700; }
+.lc-end { break-inside: avoid; }
+.lc-date { margin: 22px 0 12px !important; text-align: center; font-size: 15px; font-weight: 700; }
+.lc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lc-sign > div { border: 1px solid #c3ced9; }
+.lc-sign h4 { margin: 0; padding: 5px 14px; background: #17304e; color: #fff; font-size: 13px; }
+.lc-sign dl { margin: 0; padding: 8px 14px 10px; }
+.lc-sign dl div { display: grid; grid-template-columns: 4.6em 1fr; align-items: baseline; padding: 4px 0; }
+.lc-sign dl div + div { border-top: 1px dotted #c3ced9; }
+.lc-sign dt { color: #5b6f84; font-size: 12.5px; } .lc-sign dd { margin: 0; min-width: 0; }
+.lc-sign dl div:last-child { padding-top: 10px; } .lc-sign dl div:last-child dd { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.lc-seal { position: relative; font-size: 12px; font-weight: 400; color: #5b6f84; }
+.lc-seal img { position: absolute; right: -6px; top: 50%; width: 58px; height: 58px; object-fit: contain; transform: translateY(-50%); mix-blend-mode: multiply; }
+@media (max-width: 640px) { .lc { padding: 24px 18px; } .lc-row { grid-template-columns: 1fr; } .lc-row h3 br { display: none; } .lc-row h3 span { display: inline; margin-right: 6px; } .lc-sign, .lc-parties { grid-template-columns: 1fr; } .lc-parties div + div { border-left: 0; border-top: 1px solid #c3ced9; } }
 @media print {
-  .lc { max-width: none; margin: 0; padding: 0; border: 0; font-size: 10.5pt; line-height: 1.5; break-inside: auto !important; }
-  .lc h2 { font-size: 16pt; } .lc h3 { font-size: 10.5pt; break-after: avoid; } .lc small { font-size: 9pt; }
-  .lc-pay { break-inside: avoid; } .lc-papers { margin: 0; }
-  .lc-pay th, .lc-pay td { border: 1px solid #000 !important; }
+  .lc { max-width: none; margin: 0; padding: 0; border: 0; font-size: 9.6pt; line-height: 1.5; break-inside: auto !important; }
+  .lc-head h2 { font-size: 19pt; } .lc small, .lc-note { font-size: 8.4pt; }
+  .lc-row { grid-template-columns: 31mm 1fr; } .lc-row h3 { font-size: 9.6pt; } .lc-papers { margin: 0; }
+  .lc + .lc { break-before: page; }
 }
 
 /* 직인 */
