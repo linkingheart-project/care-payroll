@@ -434,7 +434,22 @@
     dlg.showModal();
   }
 
+  /* 저장·백업 이력. 이 기기에만 남기고 서버로 보내지 않는다 */
+  const LOGKEY = 'ltc-pay.log';
+  const eventLog = () => { try { return JSON.parse(localStorage.getItem(LOGKEY)) || []; } catch (e) { return []; } };
+  function logEvent(kind) {
+    const d = store.data, note = `직원 ${d.staff.length}명 · 수급자 ${d.clients.length}명 · ${Object.keys(d.months).length}개월`;
+    try { localStorage.setItem(LOGKEY, JSON.stringify([{ at: new Date().toISOString(), kind, note }].concat(eventLog()).slice(0, 30))); } catch (e) { /* 무시 */ }
+  }
+  // 서버에 저장한 때가 바뀌면 적어 둔다
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!LTC.cloud) return;
+    let last = LTC.cloud.state.at;
+    LTC.cloud.onChange(() => { const at = LTC.cloud.state.at; if (at && at !== last) { last = at; logEvent('서버 저장'); } });
+  });
+
   function backup() {
+    logEvent('백업 파일 받기');
     const { loadError, ...plain } = store.data;
     download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
   }
@@ -566,7 +581,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

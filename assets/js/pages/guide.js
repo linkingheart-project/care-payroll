@@ -23,6 +23,8 @@
     const half = (n) => rate(n / 2);
     app.innerHTML = `${bar('계산 기준')}<div class="prose">
       <p class="lead">${monthLabel(ym)}에 적용하는 값입니다. 왼쪽 위에서 달을 바꾸면 그달 기준으로 바뀝니다.</p>
+      <div class="chips no-print" role="group" aria-label="연도 골라 보기">${Object.keys(LTC.YEARS).sort().map((y) => `<button type="button" class="btn small" data-year="${y}" data-key="year-${y}" aria-pressed="${ym.slice(0, 4) === y}">${y}년${ym.slice(0, 4) === y ? ' (보는 중)' : ''}</button>`).join('')}</div>
+      <p class="hint no-print">요율과 수가는 법령·고시 값이라 여기서는 보기만 합니다. 기관마다 다른 값은 <a href="${link('settings')}">설정</a>의 연도별 기준값에서 고칩니다.</p>
 
       <h2>4대보험</h2>
       <div class="scroll"><table class="narrow"><thead><tr><th scope="col">보험</th><th scope="col" class="r">직원</th><th scope="col" class="r">기관</th></tr></thead><tbody>
@@ -112,4 +114,7 @@
       <p class="hint">2026년 12월 20일에 확인한 내용입니다.</p>
     </div>`;
   });
+
+  // 연도 단추: 같은 달의 그 연도로 옮겨 그해 기준을 보여 준다
+  app.addEventListener('click', (e) => { const y = e.target.dataset.year; if (y) LTC.ui.goMonth(`${y}-${LTC.ui.ym.slice(5)}`); });
 })();

@@ -135,11 +135,17 @@
       </div>
       <details style="margin-top:20px"${openPrices ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">수가와 월 한도액 보기·고치기</summary>${priceTables()}</details>
 
+      <h2 class="no-print">저장 상태</h2>
+      ${LTC.ui.kpis([['저장하는 곳', cloud && cloud.state.on ? '서버 저장 중' : '이 기기에만 저장', cloud && cloud.state.on && cloud.state.at ? `마지막 저장 ${esc(when(cloud.state.at))}` : '', cloud && cloud.state.on ? 'teal' : ''], ['저장된 자료', `직원 ${store.data.staff.length}명 · 수급자 ${store.data.clients.length}명`, `${Object.keys(store.data.months).length}개월`], ((n) => ['올리지 못한 변경', n ? '있음' : '없음', '', n ? 'bad' : ''])(cloud && cloud.state.on && cloud.state.dirty)])}
       ${cloudBox()}
       <h2 id="data">자료 백업</h2>
       <p>${cloud && cloud.state.on ? '서버에 저장하고 있어도 급여를 마감할 때마다 백업 파일을 받아 두면 안전합니다.' : '로그인하지 않으면 입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.'}</p>
       <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>
       <button type="button" class="btn danger" id="wipe">모든 자료 지우기</button></div>
+      <div class="no-print"><h3>최근 저장 및 백업 이력</h3>
+      ${LTC.ui.eventLog().length ? `<div class="scroll"><table class="narrow" data-nosort><thead><tr><th scope="col">일시</th><th scope="col">작업</th><th scope="col">그때 자료</th></tr></thead>
+        <tbody>${LTC.ui.eventLog().slice(0, 10).map((x) => `<tr><td class="nw">${esc(when(x.at))}</td><td class="c nw">${esc(x.kind)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다. 이제부터 서버에 저장하거나 백업 파일을 받으면 여기에 적힙니다.</p>'}
+      <p class="hint">이력은 이 기기에서 한 일만, 최근 것부터 10건 보여 줍니다.</p></div>
       <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>`;
     const d = app.querySelector('details');
     d.addEventListener('toggle', () => { openPrices = d.open; });

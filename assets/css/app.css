@@ -686,6 +686,7 @@ body[data-page="report"] { page: filing; }
   .tcard .top { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; margin-bottom: 4px; }
   .tcard h3 { margin: 0; font-size: 15px; line-height: 22px; } .tcard .pay { margin: 0; font-size: 14px; font-weight: 600; color: var(--navy); } .tcard .sub { margin: 0 0 8px; }
   .tcard .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; } .tcard .acts .btn { justify-content: center; }
+  tr.bad td, tr.bad th { background: #FEF7F7; } a.pill { text-decoration: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; } .chips .btn { border-radius: 999px; }
   .figures { border: 0; background: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
   .figures div, .figures div:nth-child(odd) { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
@@ -742,5 +743,5 @@ body[data-page="report"] { page: filing; }
     .ledger2 { min-width: 860px; }
     .pagehead .actions { width: 100%; }
   }
-  @media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .kpis.big { grid-template-columns: 1fr; } .kpi .v { font-size: 19px; } .counts { display: none; } h1 { font-size: 21px; } }
+  @media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .kpis.big { grid-template-columns: 1fr; } .kpi .v { font-size: 19px; white-space: normal; line-height: 26px; } .counts { display: none; } h1 { font-size: 21px; } }
 }

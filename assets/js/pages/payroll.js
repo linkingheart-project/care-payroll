@@ -71,7 +71,7 @@
     return `<div class="scroll no-print" tabindex="0" role="region" aria-label="${title}"><table class="ledger2" data-nosort>
       <thead><tr class="a">${span(head('name', '직원', 'who'))}${span(head('svc', '서비스', ''))}${span(head('hours', '근무<br>시간', ''))}${top.map(([l, , c], i) => (i === PAYN - 1 ? wide(head(i, l, c || '')) : head(i, l, c || ''))).join('')}</tr>
         <tr class="b">${low.map(([l, , c], i) => head(PAYN + i, l, c || '')).join('')}</tr></thead>
-      ${list.map((p) => `<tbody><tr class="a" data-name="${esc(p.staff.name)}"><th scope="row" rowspan="2" class="who"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}${p.fixes ? ', 직접 고침' : ''}</span>${m.month.closed ? '' : `<button type="button" class="link" data-fix-open="${p.staff.id}" aria-label="${esc(p.staff.name)} 급여 고치기">고치기</button>`}</th><td rowspan="2" class="c svc">${esc(serviceText(p)) || '–'}</td><td rowspan="2" class="r">${fmt(hours(p.workedHours, 10))}</td>${top.map(([, f, c], i) => c2(f(p), c, i === PAYN - 1)).join('')}</tr>
+      ${list.map((p) => `<tbody><tr class="a" data-name="${esc(p.staff.name)}"><th scope="row" rowspan="2" class="who"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}" data-slip="${p.staff.id}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}${p.fixes ? ', 직접 고침' : ''}</span>${m.month.closed ? '' : `<button type="button" class="link" data-fix-open="${p.staff.id}" aria-label="${esc(p.staff.name)} 급여 고치기">고치기</button>`}</th><td rowspan="2" class="c svc">${esc(serviceText(p)) || '–'}</td><td rowspan="2" class="r">${fmt(hours(p.workedHours, 10))}</td>${top.map(([, f, c], i) => c2(f(p), c, i === PAYN - 1)).join('')}</tr>
         <tr class="b" data-name="${esc(p.staff.name)}">${low.map(([, f, c]) => c2(f(p), c)).join('')}</tr></tbody>`).join('')}
       <tfoot><tr class="a"><th scope="row" rowspan="2" class="who">합계 ${list.length}명</th><td rowspan="2"></td><td rowspan="2" class="r">${fmt(hours(sum(list, (p) => p.workedHours), 10))}</td>${top.map(([, f, c], i) => c2(sum(list, f), c, i === PAYN - 1)).join('')}</tr>
         <tr class="b">${low.map(([, f, c]) => c2(sum(list, f), c)).join('')}</tr></tfoot></table></div>
@@ -127,7 +127,29 @@
       rows.push(['합계', '', '', hours(sum(out, (p) => p.workedHours), 100)].concat(COLS.map((c) => sum(out, c[1]))));
       csv(`급여대장_${m.ym}.csv`, rows);
     }
+    const slipLink = e.target.closest('[data-slip]');
+    if (slipLink && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); LTC.openSlip(slipLink.dataset.slip); return; }
+    if (e.target.closest('#bankdlg [data-close]')) { app.querySelector('#bankdlg').close(); return; }
     if (e.target.id === 'bank') {
+      // 이체 현황: 누구에게 얼마를 보내는지, 계좌가 빠진 직원이 있는지 먼저 보여 준다
+      const paid = sorted(m.pays.filter((p) => p.net > 0).filter((p) => !svc || servicesOf(p).includes(svc)));
+      const ok = (p) => p.staff.bank && p.staff.account, ready = paid.filter(ok), missing = paid.length - ready.length;
+      const bankName = (c) => (LTC.BANKS.find((x) => x[0] === c) || [])[1] || '';
+      const edit = (sid) => { const u = link('staff'); return `${u}${u.includes('?') ? '&' : '?'}edit=${encodeURIComponent(sid)}`; };
+      let dlg = app.querySelector('#bankdlg');
+      if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'bankdlg'; dlg.className = 'big'; dlg.setAttribute('aria-labelledby', 'bank-title'); app.appendChild(dlg); }
+      dlg.innerHTML = `<div class="sheet"><div class="body"><button type="button" class="link dlg-back" data-close>← 급여대장으로 돌아가기</button>
+        <h2 id="bank-title">${monthLabel(m.ym)} 급여 이체파일</h2>
+        <p class="hint">은행 대량이체 양식으로 만듭니다. 50명마다 파일 하나로 나누고, 실제 이체는 은행 사이트에서 하세요.${svc ? ` 지금 고른 서비스(${LTC.SERVICES[svc].label}) 직원만 들어갑니다.` : ''}</p>
+        ${LTC.ui.kpis([['이체 대상 직원', `${ready.length}명`, `실수령액이 있는 직원 ${paid.length}명`], ['총 이체 예정액', LTC.ui.won(sum(ready, (p) => p.net)), '', 'plum'], ['계좌 확인 필요', `${missing}명`, missing ? '은행이나 계좌번호가 없어 파일에서 빠집니다' : '', missing ? 'bad' : '']])}
+        ${paid.length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">성명</th><th scope="col">직종</th><th scope="col">은행</th><th scope="col">계좌번호</th><th scope="col" class="r">이체 금액</th><th scope="col">상태</th></tr></thead>
+          <tbody>${paid.map((p) => `<tr${ok(p) ? '' : ' class="bad"'}><th scope="row" class="nw">${esc(p.staff.name)}</th><td class="c nw">${job(p.staff)}</td><td class="c nw">${esc(bankName(p.staff.bank)) || '<span class="neg">미입력</span>'}</td><td class="c nw">${esc(p.staff.account || '') || '<span class="neg">미입력</span>'}</td><td class="r">${fmt(p.net)}</td>
+            <td class="c nw">${ok(p) ? '<span class="pill ok">이체 준비</span>' : `<a class="pill err" href="${edit(p.staff.id)}">계좌 입력</a>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">이달에 지급할 급여가 없습니다.</p>'}</div>
+        <div class="foot"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" id="bank-go"${ready.length ? '' : ' disabled'}>이체파일 내려받기 (${ready.length}명)</button></div></div>`;
+      dlg.showModal(); return;
+    }
+    if (e.target.id === 'bank-go') {
+      app.querySelector('#bankdlg').close();
       // 은행 대량이체 양식. 실수령액이 있는 직원을 50명씩 한 파일로 만든다
       const paid = sorted(m.pays.filter((p) => p.net > 0).filter((p) => !svc || servicesOf(p).includes(svc)));
       const ready = paid.filter((p) => p.staff.bank && p.staff.account), missing = paid.length - ready.length;
