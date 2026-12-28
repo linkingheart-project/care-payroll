@@ -345,14 +345,24 @@
   }
   Object.assign(window.LTC, { slipTargets, slipPick, birth6, proofOf, SLIP_COST, resultOf, resultLabel });
   /* 접수 번호들의 실제 전달 결과를 솔라피에서 가져온다 → {접수 번호: 결과} */
+  window.LTC.RESULT_GAP = 1500; // 나눠 묻는 사이 쉬는 시간(ms)
   window.LTC.deliveryResults = async (groups) => {
     const L = window.LTC, list = Array.from(new Set(groups.filter(Boolean))), out = {};
     if (!list.length) return out;
     if (!(await L.cloud.delivery({ action: 'status' })).result) throw Error('서버의 발송 기능이 아직 전달 결과 확인을 지원하지 않습니다.');
-    for (let i = 0; i < list.length; i += 40) {
-      const r = await L.cloud.delivery({ action: 'result', groups: list.slice(i, i + 40) });
-      // 솔라피가 답하지 않았거나 내역이 비어 있으면 그 까닭을 적어 둔다 (다음에 화면을 열 때 다시 해 본다)
+    // 솔라피는 짧은 시간에 많이 물으면 막는다(429). 몇 건씩 나눠 쉬어 가며 묻고, 막힌 건은 조금 뒤 다시 묻는다
+    const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ask = async (part) => {
+      const r = await L.cloud.delivery({ action: 'result', groups: part });
       (r.results || []).forEach((x) => { if (!x) return; const v = x.error ? { s: 'none', via: '', why: '솔라피 응답 오류' + (typeof x.error === 'string' ? ' ' + x.error : '') } : resultOf(x.messages) || { s: 'none', via: '', why: '솔라피에 내역 없음' }; out[x.group] = Object.assign(v, { at: new Date().toISOString() }); });
+    };
+    const round = async (items, size, gap) => { for (let i = 0; i < items.length; i += size) { if (i) await rest(gap); await ask(items.slice(i, i + size)); } };
+    await round(list, 4, window.LTC.RESULT_GAP);
+    for (let n = 0; n < 2; n++) {
+      const again = list.filter((g) => out[g] && out[g].s === 'none' && /오류/.test(out[g].why));
+      if (!again.length) break;
+      await rest(window.LTC.RESULT_GAP * 3);
+      await round(again, 2, window.LTC.RESULT_GAP * 1.5);
     }
     return out;
   };
