@@ -53,7 +53,7 @@
     });
   }
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     if (e.target.id === 'many') openMany();
     if (e.target.id === 'add') {
       const c = { id: store.id(), name: '', grade: '', copay: '' };
@@ -64,7 +64,7 @@
       const ids = LTC.ui.picked('clients');
       const has = (m) => m.visits.some((v) => ids.includes(v.clientId)) || m.stays.some((s) => ids.includes(s.clientId));
       const open = Object.values(store.data.months).filter((m) => !m.closed && has(m));
-      if (!confirm(`수급자 ${ids.length}명을 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''} 되돌릴 수 없습니다.`)) return;
+      if (!await LTC.ui.ask(`수급자 ${ids.length}명을 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''} 되돌릴 수 없습니다.`)) return;
       open.forEach((m) => { m.visits = m.visits.filter((v) => !ids.includes(v.clientId)); m.stays = m.stays.filter((s) => !ids.includes(s.clientId)); });
       store.data.clients = store.data.clients.filter((c) => !ids.includes(c.id));
       LTC.ui.clearPicks('clients'); store.save(); render(); toast(`수급자 ${ids.length}명을 삭제했습니다.`);
@@ -75,7 +75,7 @@
     const id = del.dataset.del;
     const c = store.data.clients.find((x) => x.id === id);
     const open = Object.values(store.data.months).filter((m) => !m.closed && (m.visits.some((v) => v.clientId === id) || m.stays.some((s) => s.clientId === id)));
-    if (!confirm(`${c.name || '이 수급자'}를 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''}`)) return;
+    if (!await LTC.ui.ask(`${c.name || '이 수급자'}를 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''}`)) return;
     open.forEach((m) => { m.visits = m.visits.filter((v) => v.clientId !== id); m.stays = m.stays.filter((s) => s.clientId !== id); });
     store.data.clients = store.data.clients.filter((x) => x.id !== id);
     store.save(); render(); toast('수급자를 삭제했습니다.');

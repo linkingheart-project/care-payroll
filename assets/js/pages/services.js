@@ -88,7 +88,7 @@
       <p class="hint" style="margin-top:10px">본인부담이 없는 중증 가산금과 장기근속 장려금은 이 표에서 뺐습니다.</p>` : ''}`;
   });
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const month = store.monthOf(LTC.ui.ym);
     if (month.closed) return;
     const add = e.target.closest('[data-add]');
@@ -103,7 +103,7 @@
     const kind = e.target.dataset.pickDel;
     if (kind === 'visits' || kind === 'stays') {
       const ids = LTC.ui.picked(kind);
-      if (!confirm(`${LTC.ui.monthLabel(LTC.ui.ym)} ${kind === 'visits' ? '방문 실적' : '이용일수'} ${ids.length}줄을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+      if (!await LTC.ui.ask(`${LTC.ui.monthLabel(LTC.ui.ym)} ${kind === 'visits' ? '방문 실적' : '이용일수'} ${ids.length}줄을 삭제할까요? 되돌릴 수 없습니다.`)) return;
       month[kind] = month[kind].filter((x) => !ids.includes(x.id));
       LTC.ui.clearPicks(kind); store.save(); render(); LTC.ui.toast(`${ids.length}줄을 삭제했습니다.`);
       return;

@@ -394,6 +394,7 @@
     const DED = ['np', 'hi', 'ltc', 'ei', 'tax', 'ltax'];
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="fix-title">${esc(p.staff.name)} ${monthLabel(ym)} 급여 고치기</h2>
       <p class="hint">금액을 바꾸면 자동 계산 대신 그 금액으로 지급합니다. 세금과 보험료는 바뀐 급여로 다시 계산합니다. 칸을 비우면 자동 계산으로 돌아갑니다. 이달 급여만 바뀝니다.</p>
+      ${kpis([['지급 총액 (세전)', won(p.gross)], ['공제 합계', won(p.gross - p.net)], ['실수령액', won(p.net), '', 'plum'], ['사업주 부담 보험료', won(p.employer.total)]])}
       <div class="fixcols"><div><h3>지급 항목</h3>
         ${pays.length ? `<table class="bulk"><tbody>${pays.map((l) => row('pay', `${l.key}|${l.label}`, l)).join('')}</tbody></table>` : '<p class="hint">계산된 지급 항목이 없습니다.</p>'}
         <h3>이달 수당</h3><p class="hint">금액을 넣은 줄만 저장합니다. 이름과 비과세 여부는 바꿀 수 있습니다.</p><div class="mini" data-list="allow">${allows.map((a) => extra('allow', a)).join('')}</div><button type="button" class="link" data-add="allow">수당 추가</button></div>
@@ -405,12 +406,12 @@
       <div class="foot">${p.fixes ? '<button type="button" class="btn danger" id="fix-reset">자동 계산으로 되돌리기</button>' : ''}<button type="button" class="btn" id="fix-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = $('form', dlg);
     const done = (text) => { store.save(); dlg.close(); renderRail(); render(); toast(text); };
-    form.addEventListener('click', (ev) => {
+    form.addEventListener('click', async (ev) => {
       if (ev.target.id === 'fix-cancel') dlg.close();
       if (ev.target.dataset.add) { const k = ev.target.dataset.add; $(`[data-list="${k}"]`, form).insertAdjacentHTML('beforeend', extra(k, {})); $(`[data-list="${k}"] .row:last-child [data-n]`, form).focus(); }
       if (ev.target.matches('[data-rowdel]')) ev.target.closest('.row').remove();
       if (ev.target.id === 'fix-reset') {
-        if (!confirm('직접 고친 금액을 지우고 자동 계산으로 되돌릴까요? 이달 수당과 기타 공제는 그대로 둡니다.')) return;
+        if (!await ask('직접 고친 금액을 지우고 자동 계산으로 되돌릴까요? 이달 수당과 기타 공제는 그대로 둡니다.')) return;
         const en = work[staffId] || {}; delete en.fix; done('자동 계산으로 되돌렸습니다.');
       }
     });
@@ -437,7 +438,55 @@
     const { loadError, ...plain } = store.data;
     download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
   }
+  /* 확인 창. 지우는 일은 붉은 단추로 묻는다. 누른 답을 돌려준다 */
+  const nativeConfirm = window.confirm;
+  function ask(text) {
+    if (window.confirm !== nativeConfirm) return Promise.resolve(window.confirm(text)); // 점검 도구가 바꿔 끼운 경우
+    const danger = /삭제|지울|지우고|되돌릴 수 없/.test(text), cut = text.indexOf('?') + 1;
+    const dlg = document.createElement('dialog'); dlg.className = 'ask'; dlg.setAttribute('aria-labelledby', 'ask-title');
+    dlg.innerHTML = `<form method="dialog"><div class="body"><h2 id="ask-title">${esc(cut ? text.slice(0, cut) : text)}</h2>${cut && text.slice(cut).trim() ? `<p>${esc(text.slice(cut).trim())}</p>` : ''}</div>
+      <div class="foot"><button type="submit" class="btn" value="no">취소</button><button type="submit" class="btn ${danger ? 'danger solid' : 'main'}" value="yes">${danger ? (/삭제/.test(text) ? '삭제하기' : '지우기') : '확인'}</button></div></form>`;
+    document.body.appendChild(dlg);
+    return new Promise((done) => {
+      dlg.addEventListener('close', () => { const yes = dlg.returnValue === 'yes'; dlg.parentNode.removeChild(dlg); done(yes); });
+      dlg.showModal(); $('button[value=no]', dlg).focus();
+    });
+  }
+
+  /* 창을 열 때마다 ‘목록으로’ 줄을 달고, 소제목마다 카드로 묶는다. 칸과 단추는 그대로 옮기기만 한다 */
+  function dress(dlg) {
+    if (dlg.id !== 'dlg' && dlg.id !== 'fixdlg') return;
+    const body = $('.body', dlg), title = body && $('h2', body);
+    if (!body || !title || $('.dlg-back', body)) return;
+    const page = ($('.pagehead h1') || {}).textContent || '';
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'link dlg-back';
+    back.textContent = `← ${page.replace(/^\d+년 /, '')} 목록으로`;
+    back.onclick = () => { const no = $$('.foot button', dlg).find((b) => /^(취소|닫기)$/.test(b.textContent.trim())); if (no) no.click(); else dlg.close(); };
+    body.insertBefore(back, body.firstChild);
+    if (dlg.id !== 'dlg' || !Array.from(body.children).some((x) => x.tagName === 'H3')) return;
+    let card = null, seen = false;
+    Array.from(body.children).forEach((x) => {
+      if (x === back || x === title) return;
+      if (!seen && x.tagName === 'P') return; // 제목 바로 아래 안내 글
+      if (x.tagName === 'H3' || !card) { card = document.createElement('section'); card.className = 'dcard'; body.insertBefore(card, x); }
+      seen = true; card.appendChild(x);
+    });
+  }
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    dress(this);
+    if (!this.dressed) { this.dressed = true; new MutationObserver(() => dress(this)).observe(this, { childList: true }); }
+    return showModal.call(this);
+  };
+
   function toast(text) {
+    // 창이 열려 있을 때 뜨는 말은 대개 빠진 칸 안내라, 창 맨 위에도 붉게 보여 준다
+    const open = $$('dialog[open]').pop(), body = open && !open.classList.contains('ask') && $('.body', open);
+    if (body && !/했습니다\.?$|됐습니다\.?$/.test(text)) {
+      let warn = $('.dlg-err', body);
+      if (!warn) { warn = document.createElement('p'); warn.className = 'notice error dlg-err'; warn.setAttribute('role', 'alert'); const h = $('h2', body); body.insertBefore(warn, h ? h.nextSibling : body.firstChild); }
+      warn.textContent = text; body.scrollTop = 0;
+    }
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = text;
@@ -517,7 +566,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

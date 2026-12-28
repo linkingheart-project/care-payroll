@@ -187,31 +187,31 @@
   });
 
   function restore(file) {
-    file.text().then((text) => {
+    file.text().then(async (text) => {
       let next;
       try { next = JSON.parse(text); } catch (err) { next = null; }
       const ok = next && [1, 2].includes(next.version) && Array.isArray(next.staff) && Array.isArray(next.clients) && next.months && typeof next.months === 'object' && !Array.isArray(next.months);
       if (!ok) { alert('이 프로그램에서 받은 백업 파일이 아닙니다. 파일을 다시 골라 주세요. 지금 자료는 그대로입니다.'); return; }
-      if (!confirm(`직원 ${next.staff.length}명, 수급자 ${next.clients.length}명, ${Object.keys(next.months).length}개월 자료를 불러올까요? 지금 있는 자료는 모두 바뀝니다.`)) return;
+      if (!await LTC.ui.ask(`직원 ${next.staff.length}명, 수급자 ${next.clients.length}명, ${Object.keys(next.months).length}개월 자료를 불러올까요? 지금 있는 자료는 모두 바뀝니다.`)) return;
       store.replaceAll(next); renderRail(); render(); toast('백업 파일을 불러왔습니다.');
     }).finally(() => { const f = document.getElementById('file'); if (f) f.value = ''; });
   }
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     if (e.target.dataset.sealDel) {
       const key = e.target.dataset.sealDel === 'ownerSeal' ? 'ownerSeal' : 'stamp', label = key === 'stamp' ? '직인' : '대표자 인장';
-      if (!confirm(`등록한 ${label}을 지울까요?`)) return;
+      if (!await LTC.ui.ask(`등록한 ${label}을 지울까요?`)) return;
       delete store.data.org[key]; store.save(); render(); toast(`${label}을 지웠습니다.`);
     }
     if (e.target.id === 'rate-reset') {
-      if (!confirm(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;
+      if (!await LTC.ui.ask(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');
     }
     if (e.target.id === 'backup') LTC.ui.backup();
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
       const on = cloud && cloud.state.on;
-      if (!confirm(on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요? 서버에 저장된 자료는 지우지 않습니다.' : '직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;
+      if (!await LTC.ui.ask(on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요? 서버에 저장된 자료는 지우지 않습니다.' : '직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;
       // 서버 자료까지 빈 자료로 덮지 않게 먼저 로그아웃한다
       (on ? cloud.signOut() : Promise.resolve()).then(() => { store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
     }
@@ -228,18 +228,18 @@
     }
     if (id === 'cloud-save') cloud.saveNow().then((ok) => done(ok ? '서버에 저장했습니다.' : cloud.state.error || '서버에 저장하지 못했습니다.', !ok));
     if (id === 'cloud-pull') {
-      if (!confirm('서버에 저장된 자료를 불러올까요? 이 기기에 있는 자료는 서버 자료로 바뀝니다.')) return;
+      if (!await LTC.ui.ask('서버에 저장된 자료를 불러올까요? 이 기기에 있는 자료는 서버 자료로 바뀝니다.')) return;
       cloud.useServer().then(() => done(cloud.state.pending ? '서버 자료를 불러오지 못했습니다.' : '서버 자료를 불러왔습니다.', cloud.state.pending));
     }
     if (id === 'cloud-push') {
-      if (!confirm('이 기기의 자료를 서버에 올릴까요? 서버에 있던 자료는 이 기기 자료로 바뀝니다.')) return;
+      if (!await LTC.ui.ask('이 기기의 자료를 서버에 올릴까요? 서버에 있던 자료는 이 기기 자료로 바뀝니다.')) return;
       cloud.useLocal().then(() => done(cloud.state.pending ? '서버에 올리지 못했습니다.' : '이 기기 자료를 서버에 올렸습니다.', cloud.state.pending));
     }
     if (id === 'cloud-restore') {
-      if (!confirm('보관한 자료로 되돌릴까요? 지금 자료는 그 자리에 보관해서 다시 되돌릴 수 있습니다.')) return;
+      if (!await LTC.ui.ask('보관한 자료로 되돌릴까요? 지금 자료는 그 자리에 보관해서 다시 되돌릴 수 있습니다.')) return;
       done(cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
     }
-    if (id === 'cloud-drop') { if (confirm('보관한 자료를 지울까요? 되돌릴 수 없습니다.')) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
+    if (id === 'cloud-drop') { if (await LTC.ui.ask('보관한 자료를 지울까요? 되돌릴 수 없습니다.')) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
     if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
   });
   app.addEventListener('submit', (e) => {

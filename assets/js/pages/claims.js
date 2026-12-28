@@ -187,11 +187,11 @@
     if (t.id === 'manual') { keepManual = t.value === 'keep'; render(); }
   });
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     if (e.target.id === 'clear') { files = []; stmts = []; modes = {}; skip.clear(); render(); }
     if (e.target.dataset.stmtDel) {
       const [ym, kind] = e.target.dataset.stmtDel.split('|');
-      if (!confirm(`${monthLabel(ym)} ${KIND(kind)} 청구명세서 가산금을 지울까요? 수익률에는 다시 계산한 금액을 씁니다.`)) return;
+      if (!await LTC.ui.ask(`${monthLabel(ym)} ${KIND(kind)} 청구명세서 가산금을 지울까요? 수익률에는 다시 계산한 금액을 씁니다.`)) return;
       const month = store.data.months[ym];
       if (month && month.addPaid) { delete month.addPaid[kind]; if (!Object.keys(month.addPaid).length) delete month.addPaid; }
       store.save(); render(); toast('지웠습니다.');
@@ -199,7 +199,7 @@
     }
     if (e.target.id === 'stmt-apply') {
       if (store.data.sample) {
-        if (!confirm('지금은 예시 자료입니다. 예시 자료를 모두 지우고 가산금을 넣을까요?')) return;
+        if (!await LTC.ui.ask('지금은 예시 자료입니다. 예시 자료를 모두 지우고 가산금을 넣을까요?')) return;
         store.reset();
       }
       const d = new Date(), at = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -216,7 +216,7 @@
     }
     if (e.target.id !== 'apply') return;
     if (store.data.sample) {
-      if (!confirm('지금은 예시 자료입니다. 예시 자료를 모두 지우고 청구내역을 넣을까요?')) return;
+      if (!await LTC.ui.ask('지금은 예시 자료입니다. 예시 자료를 모두 지우고 청구내역을 넣을까요?')) return;
       store.reset();
     }
     const use = months().filter((x) => !x.plan.closed && !skip.has(x.m.ym));

@@ -51,11 +51,14 @@
     m.pays.forEach((p) => p.without.filter((c) => !templates().some((t) => covers(t, c))).forEach((c) => { const k = contractKey(c); (lost[k] = lost[k] || { c, n: 0 }).n += 1; }));
     const waiting = templates().filter((t) => need(t));
     const note = (t) => [t.name.includes(contractLabel(t)) ? '' : contractLabel(t), t.name.includes('공제') ? payNote(t).split(', ').filter((x) => x !== '본인부담금 급여공제').join(', ') : payNote(t)].filter(Boolean).join(', ');
-    return `<div class="scroll"><table>
+    return `<div class="tcards">${templates().map((t) => `<article class="tcard${need(t) ? ' need' : ''}"><div class="top"><span class="pill ${using[t.id] ? '' : 'gray'}">적용 ${using[t.id] || 0}명</span>${need(t) ? `<span class="pill err">계약 없는 직원 ${need(t)}명</span>` : ''}</div>
+        <h3>${esc(t.name)}</h3><p class="pay${hasPay(t) ? '' : ' neg'}">${payText(t)}</p><p class="sub">${esc(note(t))}</p>
+        <div class="acts"><button type="button" class="btn small" data-template="${t.id}">수정<span class="sr"> ${esc(t.name)}</span></button><button type="button" class="btn small main" data-apply="${t.id}">직원 적용<span class="sr"> ${esc(t.name)}</span></button></div></article>`).join('')}</div>
+      <div class="scroll print-ledger"><table data-nosort>
       <thead><tr><th scope="col" style="min-width:190px">템플릿</th><th scope="col" class="r">금액</th><th scope="col" class="r">쓰는<br>직원</th><th scope="col" class="r">계약이<br>없는 직원</th><th scope="col"><span class="sr">직원 고르기와 고치기</span></th></tr></thead>
       <tbody>${templates().map((t) => `<tr><th scope="row">${esc(t.name)}<span class="sub">${esc(note(t))}</span></th>
         <td class="r nw${hasPay(t) ? '' : ' neg'}">${payText(t)}</td><td class="r">${using[t.id] || 0}명</td><td class="r strong">${need(t) ? `<span class="neg">${need(t)}명</span>` : '–'}</td>
-        <td class="r nw"><button type="button" class="btn small" data-apply="${t.id}">직원 고르기<span class="sr"> ${esc(t.name)}</span></button> <button type="button" class="link" data-template="${t.id}">고치기<span class="sr"> ${esc(t.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
+        <td class="r nw"><button type="button" class="btn small" data-apply="${t.id}" tabindex="-1">직원 고르기<span class="sr"> ${esc(t.name)}</span></button> <button type="button" class="link" data-template="${t.id}" tabindex="-1">고치기<span class="sr"> ${esc(t.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
       ${waiting.length ? `<p class="hint">‘계약이 없는 직원’은 ${monthNo(m.ym)}에 그 서비스를 했는데 맞는 계약이 없어 급여가 빠진 직원입니다.${waiting.some((t) => twinOf(t)) ? ' 급여공제와 미공제에는 같은 직원이 함께 세어져 있으니 둘 중 하나만 고르세요.' : ''}</p>` : ''}
       ${Object.keys(lost).length ? `<h3>템플릿이 없는 서비스</h3><p class="hint">${monthNo(m.ym)}에 이 서비스를 한 직원은 아직 급여가 빠져 있습니다.</p>
       <ul class="lost">${Object.entries(lost).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => `<li><span><strong>${contractLabel(x.c)}</strong> ${x.n}명</span><button type="button" class="btn small" data-template="" data-for="${k}">템플릿 만들기</button></li>`).join('')}</ul>` : ''}`;
@@ -246,11 +249,11 @@
         mark();
       }
     });
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 'cancel') dlg.close();
       if (e.target.id === 'from-now') { el('from').value = m.ym; el('from').dispatchEvent(new Event('change', { bubbles: true })); }
       if (e.target.id === 'remove') {
-        if (!confirm(`‘${t.name}’ 템플릿을 삭제할까요? 이미 적용한 계약은 그대로 남습니다.`)) return;
+        if (!await LTC.ui.ask(`‘${t.name}’ 템플릿을 삭제할까요? 이미 적용한 계약은 그대로 남습니다.`)) return;
         store.data.templates = templates().filter((x) => x.id !== t.id);
         store.save(); dlg.close(); render(); toast('템플릿을 삭제했습니다.');
       }
@@ -335,7 +338,7 @@
     let dirty = false;
     const render2 = () => { dirty = true; };
     dlg.onclose = () => { dlg.onclick = null; dlg.onchange = null; dlg.onclose = null; if (dirty) render(); };
-    dlg.onclick = (e) => {
+    dlg.onclick = async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'cancel') dlg.close();
@@ -346,7 +349,7 @@
       }
       if (b.dataset.cDel) {
         const c = LTC.contractsOf(staff()).find((x) => x.id === b.dataset.cDel);
-        if (!confirm(`${contractName(c)} ${payText(c)} 계약을 지울까요? 마감하지 않은 달은 이 계약 없이 다시 계산합니다.`)) return;
+        if (!await LTC.ui.ask(`${contractName(c)} ${payText(c)} 계약을 지울까요? 마감하지 않은 달은 이 계약 없이 다시 계산합니다.`)) return;
         const next = LTC.withContract(staff(), c);
         next.contracts = next.contracts.filter((x) => x.id !== c.id);
         put(next); list(); render2();

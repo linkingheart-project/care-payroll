@@ -62,6 +62,22 @@
     return `<th scope="col" class="${cls}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort" data-sort="${by}" data-key="sort-${by}" title="${label} 순서로 정렬">${label}<span aria-hidden="true">${on ? (sort.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
   };
 
+  /* 화면용 급여대장. 옆으로 밀지 않도록 한 직원을 두 줄로 나눈다: 윗줄 지급, 아랫줄 공제와 기관 부담 */
+  const PAYN = 10;
+  const c2 = (v, cls, wide) => `<td class="r${cls ? ' ' + cls : ''}${v ? '' : ' zero'}"${wide ? ' colspan="2"' : ''}>${fmt(v)}</td>`;
+  function ledger2(m, list, title) {
+    const span = (th) => th.replace('<th ', '<th rowspan="2" '), wide = (th) => th.replace('<th ', '<th colspan="2" ');
+    const top = COLS.slice(0, PAYN), low = COLS.slice(PAYN);
+    return `<div class="scroll no-print" tabindex="0" role="region" aria-label="${title}"><table class="ledger2" data-nosort>
+      <thead><tr class="a">${span(head('name', '직원', 'who'))}${span(head('svc', '서비스', ''))}${span(head('hours', '근무<br>시간', ''))}${top.map(([l, , c], i) => (i === PAYN - 1 ? wide(head(i, l, c || '')) : head(i, l, c || ''))).join('')}</tr>
+        <tr class="b">${low.map(([l, , c], i) => head(PAYN + i, l, c || '')).join('')}</tr></thead>
+      ${list.map((p) => `<tbody><tr class="a" data-name="${esc(p.staff.name)}"><th scope="row" rowspan="2" class="who"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}${p.fixes ? ', 직접 고침' : ''}</span>${m.month.closed ? '' : `<button type="button" class="link" data-fix-open="${p.staff.id}" aria-label="${esc(p.staff.name)} 급여 고치기">고치기</button>`}</th><td rowspan="2" class="c svc">${esc(serviceText(p)) || '–'}</td><td rowspan="2" class="r">${fmt(hours(p.workedHours, 10))}</td>${top.map(([, f, c], i) => c2(f(p), c, i === PAYN - 1)).join('')}</tr>
+        <tr class="b" data-name="${esc(p.staff.name)}">${low.map(([, f, c]) => c2(f(p), c)).join('')}</tr></tbody>`).join('')}
+      <tfoot><tr class="a"><th scope="row" rowspan="2" class="who">합계 ${list.length}명</th><td rowspan="2"></td><td rowspan="2" class="r">${fmt(hours(sum(list, (p) => p.workedHours), 10))}</td>${top.map(([, f, c], i) => c2(sum(list, f), c, i === PAYN - 1)).join('')}</tr>
+        <tr class="b">${low.map(([, f, c]) => c2(sum(list, f), c)).join('')}</tr></tfoot></table></div>
+      <p class="hint no-print legend2"><span class="la"></span>윗줄은 지급 항목 <span class="lb"></span>아랫줄은 공제와 기관 부담</p>`;
+  }
+
   start(() => {
     const m = LTC.ui.month();
     const title = monthLabel(m.ym) + ' 급여대장';
@@ -80,18 +96,18 @@
         ${m.month.closed ? '<button type="button" class="btn" id="open">마감 풀기</button>' : '<button type="button" class="btn main" id="close">급여 마감</button>'}` : '')}${notices(m)}
       ${m.pays.length ? LTC.ui.kpis([['지급 대상 직원', `${all.length}명`], ['지급 총액 (세전)', LTC.ui.won(sum(all, (p) => p.gross))], ['공제 총액 (4대보험·세금 등)', LTC.ui.won(sum(all, (p) => p.gross - p.net))], ['직원 실수령액 총액', LTC.ui.won(sum(all, (p) => p.net)), '', 'teal']]) : ''}
       <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p><div class="tools">${kinds.length > 1 ? select([['', '모든 서비스']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', 'data-key': 'svc', 'aria-label': '서비스 종류로 골라 보기' }) : ''}${all.length > 8 ? finder('payroll') : ''}</div></div>
-      ${m.pays.length ? `<div class="scroll wide" tabindex="0" role="region" aria-label="${title}"><table class="ledger">
+      ${m.pays.length ? `${ledger2(m, list, title)}<div class="scroll wide print-ledger"><table class="ledger">
         <thead><tr class="grp"><td class="stick"></td><td></td><td></td><th colspan="10" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
         <tr>${head('name', '직원', 'stick')}${head('svc', '서비스', '')}${head('hours', '근무시간', '')}${COLS.map(([l, , c], i) => head(i, l, c || '')).join('')}</tr></thead>
         <tbody>${list.map((p) => `<tr data-name="${esc(p.staff.name)}"><th scope="row" class="stick"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}${p.fixes ? ', 직접 고침' : ''}</span>${m.month.closed ? '' : `<button type="button" class="link no-print" data-fix-open="${p.staff.id}" aria-label="${esc(p.staff.name)} 급여 고치기">고치기</button>`}</th><td class="c nw">${esc(serviceText(p)) || '–'}</td><td class="r">${fmt(hours(p.workedHours, 10))}</td>${COLS.map(([, f, c]) => cell(f(p), c)).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" class="stick">합계 ${list.length}명</th><td></td><td class="r">${fmt(hours(sum(list, (p) => p.workedHours), 10))}</td>${COLS.map(([, f, c]) => `<td class="r ${c || ''}">${fmt(sum(list, f))}</td>`).join('')}</tr></tfoot>
       </table></div>
       <p class="hint no-print" style="margin-top:12px">이름을 누르면 계산 방법이 적힌 급여명세서가 열립니다. 마감하면 그 시점의 시급과 요율로 고정되어, 나중에 직원 정보를 바꿔도 이 달 급여는 변하지 않습니다.${list.length < m.pays.length ? ` 이달 일하지 않은 직원 ${m.pays.length - list.length}명은 표에서 뺐습니다.` : ''}</p>
-      ${checks.length ? `<div class="no-print"><h2>지급 전에 확인할 일</h2>${warningsHtml(checks)}</div>` : ''}` : empty('이달에 재직 중인 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`)}</div>`;
+      ${checks.length ? `<section class="card no-print" style="margin-top:24px"><div class="card-head"><h2>마감 전 필수 점검 항목</h2><span>${checks.some((x) => x.level === 'error') ? `<span class="pill err">수정 필요 ${checks.filter((x) => x.level === 'error').length}건</span> ` : ''}<span class="pill ok">확인 ${checks.filter((x) => x.level !== 'error').length}건</span></span></div>${warningsHtml(checks)}</section>` : ''}` : empty('이달에 재직 중인 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`)}</div>`;
   });
 
   app.addEventListener('change', (e) => { if (e.target.id === 'svc') { svc = e.target.value; render(); } });
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const m = LTC.ui.month();
     const sorter = e.target.closest('[data-sort]');
     const fixer = e.target.closest('[data-fix-open]');
@@ -128,11 +144,11 @@
     }
     if (e.target.id === 'close') {
       const bad = m.warnings.filter((x) => x.level === 'error').length;
-      if (!confirm(`${monthLabel(m.ym)} 급여를 마감할까요?${bad ? ` 고쳐야 할 항목이 ${bad}건 남아 있습니다.` : ''} 마감하면 실적과 근무시간을 고칠 수 없고, 필요하면 다시 풀 수 있습니다.`)) return;
+      if (!await LTC.ui.ask(`${monthLabel(m.ym)} 급여를 마감할까요?${bad ? ` 고쳐야 할 항목이 ${bad}건 남아 있습니다.` : ''} 마감하면 실적과 근무시간을 고칠 수 없고, 필요하면 다시 풀 수 있습니다.`)) return;
       store.closeMonth(m.ym); renderRail(); render(); toast('급여를 마감했습니다.');
     }
     if (e.target.id === 'open') {
-      if (!confirm('마감을 풀까요? 지금의 직원 정보와 요율로 다시 계산하므로 금액이 달라질 수 있습니다.')) return;
+      if (!await LTC.ui.ask('마감을 풀까요? 지금의 직원 정보와 요율로 다시 계산하므로 금액이 달라질 수 있습니다.')) return;
       store.reopenMonth(m.ym); renderRail(); render(); toast('마감을 풀었습니다.');
     }
   });

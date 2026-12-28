@@ -495,7 +495,8 @@ body[data-page="report"] { page: filing; }
 
 /* ==================== 시안 C: 마음이음 업무 허브 ====================
    화면에서만 입힌다. 인쇄는 위의 규칙 그대로다. 노란색은 '남는 돈'에만 쓴다. */
-@media print { .pagehead, .subtabs, .kpis, .quick, .bar-go { display: none !important; } }
+@media print { .link.name { all: unset; } }
+@media print { .pagehead, .subtabs, .kpis, .quick, .bar-go, .chips, .tcards, dialog.viewer, dialog.ask, #detaildlg { display: none !important; } }
 @media screen {
   :root {
     --ink: #1A181B; --soft: #524C56; --mist: #EDE9F0; --sheet: #FDFCFB; --line: #DDD6E2; --field: #B8AEBF;
@@ -653,6 +654,65 @@ body[data-page="report"] { page: filing; }
   .quick strong { display: block; font-size: 15px; line-height: 22px; } .quick small { display: block; font-size: 13px; color: var(--soft); }
   .quick a > span:nth-child(2) { flex: 1; min-width: 0; } .quick .go { color: var(--soft); }
 
+  /* 상세 화면(창): 넓게 띄우고, 목록으로 줄과 카드 묶음 */
+  dialog#dlg, dialog#fixdlg, dialog.big { width: min(1120px, calc(100vw - 32px)); }
+  dialog .body { background: var(--sheet); }
+  .dlg-back { display: block; margin: 0 0 6px; padding: 0; text-decoration: none; font-size: 13px; font-weight: 600; color: var(--navy); }
+  .dlg-back:hover { text-decoration: underline; }
+  .dcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; margin: 0 0 16px; }
+  .dcard > h3:first-child { border-top: 0; padding-top: 0; margin-top: 0; font-size: 16px; }
+  .dcard > :last-child { margin-bottom: 0; }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .dl2 { margin: 0; display: grid; }
+  .dl2 div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--mist); font-size: 14px; }
+  .dl2 div:last-child { border-bottom: 0; }
+  .dl2 dt { color: var(--soft); font-size: 13px; white-space: nowrap; } .dl2 dd { margin: 0; text-align: right; font-weight: 600; }
+  .dlg-err { margin: 0 0 16px; }
+  .fixcols > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; }
+  .fixcols > div > h3:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  dialog.viewer .body { background: var(--mist); display: grid; justify-content: center; }
+  dialog.ask { width: min(440px, calc(100vw - 32px)); }
+  dialog.ask .body { background: var(--card); padding: 28px 28px 20px; }
+  dialog.ask h2 { font-size: 18px; line-height: 26px; margin: 0 0 8px; } dialog.ask p { margin: 0; color: var(--soft); font-size: 14px; }
+  dialog.ask .foot { border-top: 0; background: var(--card); padding: 8px 28px 24px; }
+  .btn.danger.solid { background: var(--red); border-color: var(--red); color: #fff; margin-right: 0; }
+  .btn.danger.solid:hover { background: #991B1B; border-color: #991B1B; }
+  .link.name { font-size: inherit; font-weight: 600; color: var(--ink); text-decoration: none; padding: 0; } .link.name:hover { color: var(--navy); text-decoration: underline; }
+
+  /* 급여계약 템플릿 카드 */
+  .tcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .tcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tcard.need { border-color: var(--red); }
+  .tcard .top { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; margin-bottom: 4px; }
+  .tcard h3 { margin: 0; font-size: 15px; line-height: 22px; } .tcard .pay { margin: 0; font-size: 14px; font-weight: 600; color: var(--navy); } .tcard .sub { margin: 0 0 8px; }
+  .tcard .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; } .tcard .acts .btn { justify-content: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; } .chips .btn { border-radius: 999px; }
+  .figures { border: 0; background: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+  .figures div, .figures div:nth-child(odd) { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .figures dd { text-align: right; }
+
+  /* 급여대장: 한 직원 두 줄 */
+  .print-ledger { display: none; }
+  .ledger2 { width: 100%; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ledger2 th, .ledger2 td { padding: 9px 4px; overflow: hidden; }
+  .ledger2 td.r:last-child, .ledger2 th:last-child { padding-right: 10px; }
+  .ledger2 thead th { font-size: 12px; padding: 7px 4px; }
+  .ledger2 thead th:nth-child(1) { width: 88px; } .ledger2 thead tr.a th:nth-child(2) { width: 76px; } .ledger2 thead tr.a th:nth-child(3) { width: 44px; }
+  .ledger2 .sort { font-size: 12px; white-space: normal; }
+  .ledger2 tr.b td { background: var(--row); } .ledger2 thead tr.b th { background: var(--mist); }
+  .ledger2 thead tr.a th { border-bottom: 0; }
+  .ledger2 tbody tr.a td, .ledger2 tbody tr.a th { border-bottom: 0; }
+  .ledger2 tbody tr.b td { border-bottom: 1px solid var(--line); }
+  .ledger2 tbody:hover tr.a td, .ledger2 tbody:hover th { background: #FBFAFC; }
+  .ledger2 .who { text-align: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--card); }
+  .ledger2 td[rowspan] { border-bottom: 1px solid var(--line); }
+  .ledger2 .svc { font-size: 12px; }
+  .ledger2 .zero { color: var(--field); }
+  .ledger2 .sumcol { font-weight: 700; } .ledger2 tr.b .sumcol:nth-last-child(4) { color: var(--s); }
+  .ledger2 tfoot td, .ledger2 tfoot th { font-weight: 700; border-top: 2px solid var(--line); }
+  .legend2 { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+  .legend2 span { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); } .legend2 .lb { background: var(--row); margin-left: 12px; }
+
   /* 창, 알림 띠 */
   dialog { border-radius: 16px; box-shadow: 0 24px 70px rgba(26, 24, 27, .28); }
   dialog::backdrop { background: rgba(26, 24, 27, .45); }
@@ -678,6 +738,8 @@ body[data-page="report"] { page: filing; }
     .split, .split.wide-left { grid-template-columns: minmax(0, 1fr); }
     .kpis.big .kpi { min-height: 0; padding: 16px; } .kpis.big .v { font-size: 26px; line-height: 34px; }
     .card, .panel { padding: 16px; }
+    .dgrid { grid-template-columns: minmax(0, 1fr); } .dcard, .fixcols > div { padding: 16px; }
+    .ledger2 { min-width: 860px; }
     .pagehead .actions { width: 100%; }
   }
   @media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .kpis.big { grid-template-columns: 1fr; } .kpi .v { font-size: 19px; } .counts { display: none; } h1 { font-size: 21px; } }
