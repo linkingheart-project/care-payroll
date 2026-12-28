@@ -12,7 +12,7 @@
     <td class="w3">${select(gradeList, c.grade, { class: c.grade ? null : 'need', 'data-f': 'grade', 'data-key': 'g-' + c.id, 'aria-label': c.name + ' 등급' })}</td>
     <td class="w4">${select(copayList, c.copay, { class: c.copay ? null : 'need', 'data-f': 'copay', 'data-key': 'c-' + c.id, 'aria-label': c.name + ' 본인부담 구분' })}</td>
     <td class="r">${m.rates.limit[c.grade] ? won(m.rates.limit[c.grade]) : '–'}</td>
-    <td class="r"><button type="button" class="link del" data-del="${c.id}">삭제<span class="sr"> ${esc(c.name)}</span></button></td></tr>`;
+    <td class="r nw"><button type="button" class="link" data-detail="${c.id}">상세<span class="sr"> ${esc(c.name)}</span></button> <button type="button" class="link del" data-del="${c.id}">삭제<span class="sr"> ${esc(c.name)}</span></button></td></tr>`;
 
   start(() => {
     const m = LTC.ui.month();
@@ -53,8 +53,48 @@
     });
   }
 
+  /* 수급자 상세정보. 고친 내용은 ‘저장’을 눌러야 들어간다 */
+  function openDetail(cid) {
+    const c = store.data.clients.find((x) => x.id === cid), m = LTC.ui.month();
+    if (!c) return;
+    const visits = m.visits.filter((x) => x.v.clientId === cid), stays = m.stays.filter((x) => x.s.clientId === cid);
+    const total = LTC.sum(visits, (x) => x.rev.total) + LTC.sum(stays, (x) => x.rev.total), limit = m.rates.limit[c.grade] || 0;
+    const by = {};
+    visits.forEach((x) => { const k = `${x.v.service}|${x.v.staffId || ''}`; const g = by[k] = by[k] || { service: x.v.service, staffId: x.v.staffId, count: 0, total: 0 }; g.count += x.rev.count; g.total += x.rev.total; });
+    const nameOf = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '담당 없음';
+    const used = Object.values(by);
+    const dlg = document.getElementById('dlg');
+    dlg.classList.add('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '이름 없는 수급자')} 수급자 상세정보</h2>
+      <div class="dgrid"><section class="dcard"><h3>기본정보 · 인정 정보</h3>
+        <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
+          <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade' })}</label>
+          <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay' })}</label></div>
+        <dl class="dl2" style="margin-top:14px"><div><dt>인정번호 끝자리</dt><dd>${esc(c.tail || '') || '<span class="hint">없음</span>'}</dd></div><div><dt>${m.rates.year}년 월 한도액</dt><dd>${limit ? won(limit) : '<span class="hint">등급을 고르면 나옵니다</span>'}</dd></div></dl></section>
+      <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용 서비스 · 담당 직원</h3>
+        ${used.length || stays.length ? `<dl class="dl2">${used.map((g) => `<div><dt>${esc((LTC.SERVICES[g.service] || {}).label || g.service)} · ${esc(nameOf(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(stays, (x) => x.rev.total))}</dd></div>` : ''}
+          <div><dt>이달 급여비용 합계</dt><dd>${won(total)}</dd></div>${limit ? `<div><dt>월 한도액 대비</dt><dd${total > limit ? ' class="neg"' : ''}>${LTC.ui.pct(total / limit)}${total > limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
+        <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section></div></div>
+      <div class="foot"><button type="button" class="btn danger" id="d-del">수급자 삭제</button><button type="button" class="btn" id="d-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = dlg.querySelector('form');
+    form.addEventListener('click', (e) => {
+      if (e.target.id === 'd-cancel') dlg.close();
+      if (e.target.id === 'd-del') { dlg.close(); const b = app.querySelector(`[data-del="${cid}"]`); if (b) b.click(); }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = form.elements.namedItem('name').value.trim();
+      if (!name) { toast('수급자명을 넣어 주세요.'); return; }
+      c.name = name; c.grade = form.elements.namedItem('grade').value; c.copay = form.elements.namedItem('copay').value;
+      store.save(); dlg.close(); render(); toast('저장했습니다.');
+    });
+    dlg.showModal();
+  }
+
   app.addEventListener('click', async (e) => {
     if (e.target.id === 'many') openMany();
+    const det = e.target.closest('[data-detail]');
+    if (det) { openDetail(det.dataset.detail); return; }
     if (e.target.id === 'add') {
       const c = { id: store.id(), name: '', grade: '', copay: '' };
       store.data.clients.unshift(c); store.save(); render();

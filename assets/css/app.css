@@ -668,6 +668,12 @@ body[data-page="report"] { page: filing; }
   .dl2 div:last-child { border-bottom: 0; }
   .dl2 dt { color: var(--soft); font-size: 13px; white-space: nowrap; } .dl2 dd { margin: 0; text-align: right; font-weight: 600; }
   .dlg-err { margin: 0 0 16px; }
+  label.f.bad { color: var(--red); }
+  label.f.bad > input, label.f.bad > select, label.f.bad > textarea { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); background: #FEF7F7; }
+  /* 템플릿 창처럼 소제목이 안쪽에 든 창도 구역마다 카드로 보이게 */
+  dialog#dlg .body > #terms, dialog#dlg .body > [data-list], dialog#dlg .body > details.fold { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; margin: 0 0 16px; }
+  dialog#dlg .body > #terms:empty { display: none; }
+  dialog#dlg .body > [data-list] > h3:first-child, dialog#dlg .body > #terms > h3:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
   .fixcols > div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; }
   .fixcols > div > h3:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
   dialog.viewer .body { background: var(--mist); display: grid; justify-content: center; }

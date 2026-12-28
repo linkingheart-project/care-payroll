@@ -501,6 +501,15 @@
       let warn = $('.dlg-err', body);
       if (!warn) { warn = document.createElement('p'); warn.className = 'notice error dlg-err'; warn.setAttribute('role', 'alert'); const h = $('h2', body); body.insertBefore(warn, h ? h.nextSibling : body.firstChild); }
       warn.textContent = text; body.scrollTop = 0;
+      // 안내 글에 이름이 나온 칸에 붉은 테두리를 친다. 그 칸을 고치면 지운다
+      $$('label.f.bad', body).forEach((l) => l.classList.remove('bad'));
+      $$('label.f', body).forEach((l) => {
+        const name = (l.firstChild && l.firstChild.nodeType === 3 ? l.firstChild.textContent : (l.querySelector('span') || {}).textContent || '').replace(/\(.*?\)/g, ' ').trim();
+        if (!name || !name.split(/\s+/).some((w) => w.length >= 2 && text.includes(w))) return;
+        l.classList.add('bad');
+        const clear = () => { l.classList.remove('bad'); l.removeEventListener('input', clear); l.removeEventListener('change', clear); };
+        l.addEventListener('input', clear); l.addEventListener('change', clear);
+      });
     }
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
