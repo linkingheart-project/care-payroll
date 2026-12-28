@@ -96,6 +96,15 @@
         <label class="f">기관 이름<input type="text" data-org="name" data-key="o-name" value="${esc(org.name)}"></label>
         <label class="f">급여 지급일<input type="text" data-org="payday" data-key="o-payday" value="${esc(org.payday)}"><span class="hint">예: 다음 달 10일</span></label>
       </div>
+      <div class="stampbox">
+        <div class="stamp-view">${org.stamp ? `<img src="${esc(org.stamp)}" alt="등록한 직인">` : '<span>직인 없음</span>'}</div>
+        <div>
+          <strong>직인</strong>
+          <p class="hint">임금명세서 아래에 기관 이름과 함께 찍힙니다. 흰 종이에 찍은 도장 사진(PNG, JPG)을 올리세요. 흰 바탕은 비쳐 보이게 처리합니다.</p>
+          <label class="btn small">직인 사진 고르기<input type="file" id="stamp-file" accept="image/png,image/jpeg" hidden></label>
+          ${org.stamp ? '<button type="button" class="btn small" id="stamp-del">직인 지우기</button>' : ''}
+        </div>
+      </div>
       <div style="margin-top:14px">
         ${check('five', '상시근로자 5인 이상 사업장', '연장·야간·휴일근로에 50% 가산수당을 줍니다. 끄면 가산 없이 계산합니다.')}
         ${check('sundayPremium', '일요일 방문을 휴일근로로 계산', '주휴일이 일요일인 기관에 맞습니다. 다른 요일을 주휴일로 정했다면 끄세요.')}
@@ -134,8 +143,34 @@
     d.addEventListener('toggle', () => { openPrices = d.open; });
   });
 
+  /* 직인 사진을 작게 줄여 저장한다. 명세서와 함께 서버로 보내므로 2만 4천 글자 안에 맞춘다 */
+  async function stampOf(file) {
+    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+    {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      for (const size of [220, 180, 150, 120, 100, 80]) {
+        const k = Math.min(1, size / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL('image/png');
+        if (out.length <= 24000) return out;
+      }
+      return '';
+    }
+  }
+
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.id === 'stamp-file') {
+      const file = t.files && t.files[0];
+      if (!file) return;
+      stampOf(file).then((s) => {
+        if (!s) { toast('사진이 너무 복잡해 줄일 수 없습니다. 도장만 보이게 잘라서 다시 올려 주세요.'); return; }
+        store.data.org.stamp = s; store.save(); render(); toast('직인을 저장했습니다.');
+      }).catch(() => toast('사진을 읽지 못했습니다. PNG나 JPG 파일인지 확인해 주세요.'));
+      return;
+    }
     if (t.dataset.org) {
       store.data.org[t.dataset.org] = t.type === 'checkbox' ? t.checked : t.dataset.org === 'tenurePay' ? Math.max(0, num(t.value.replace(/[,원\s]/g, ''))) : t.value.trim();
       store.save(); renderRail(); render();
@@ -160,6 +195,10 @@
   }
 
   app.addEventListener('click', (e) => {
+    if (e.target.id === 'stamp-del') {
+      if (!confirm('등록한 직인을 지울까요?')) return;
+      delete store.data.org.stamp; store.save(); render(); toast('직인을 지웠습니다.');
+    }
     if (e.target.id === 'rate-reset') {
       if (!confirm(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');

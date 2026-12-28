@@ -433,3 +433,11 @@ body[data-page="report"] { page: filing; }
   .lc-pay { break-inside: avoid; } .lc-papers { margin: 0; }
   .lc-pay th, .lc-pay td { border: 1px solid #000 !important; }
 }
+
+/* 직인 */
+.stampbox { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; max-width: 640px; }
+.stampbox .hint { margin: 4px 0 10px; }
+.stamp-view { flex: none; width: 96px; height: 96px; border: 1px dashed var(--field); display: grid; place-items: center; background: #fff; color: var(--soft); font-size: 13px; }
+.stamp-view img { max-width: 84px; max-height: 84px; mix-blend-mode: multiply; }
+.slip-seal { display: flex; justify-content: flex-end; align-items: center; margin: 26px 0 0; font-size: 20px; font-weight: 700; min-height: 76px; }
+.slip-seal img { width: 76px; height: 76px; object-fit: contain; margin-left: -30px; mix-blend-mode: multiply; }

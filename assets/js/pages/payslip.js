@@ -35,6 +35,7 @@
     <div class="net"><span>실수령액</span><span>${won(p.net)}</span></div>
     <p class="hint" style="margin:12px 0 0">과세 대상 급여 ${won(p.taxable)}${p.nontax ? `, 비과세 ${won(p.nontax)}` : ''}. 통상시급 ${won(p.ordinary)}.</p>
     ${byService(p)}
+    ${m.ctx.org.name ? `<p class="slip-seal"><span>${esc(m.ctx.org.name)}</span>${m.ctx.org.stamp ? `<img src="${esc(m.ctx.org.stamp)}" alt="직인">` : ''}</p>` : ''}
   </article>`;
 
   /* 직원이 휴대전화에서 볼 명세서 자료. 화면의 명세서와 같은 값을 항목별로 담는다. 수급자 이름은 뺀다 */
@@ -42,7 +43,7 @@
     const scrub = (t) => m.ctx.clients.reduce((out, c) => (c.name ? out.replaceAll(' (' + c.name + ')', ' (수급자)') : out), String(t || ''));
     const h = (n) => `${fmt(n)}시간`;
     return {
-      v: 1, title: `${monthLabel(m.ym)} 임금명세서`, org: m.ctx.org.name || '', name: p.staff.name,
+      v: 1, title: `${monthLabel(m.ym)} 임금명세서`, org: m.ctx.org.name || '', stamp: m.ctx.org.stamp || undefined, name: p.staff.name,
       job: (JOBS.find((j) => j.id === p.staff.job) || JOBS[0]).label, payday: payDate(m.ym, m.ctx.org.payday),
       hours: h(Math.round(p.workedHours * 10) / 10), join: p.staff.join || '',
       special: [['연장근로', h(p.specialHours.ot)], ['야간근로', h(p.specialHours.night)], ['휴일근로', h(p.specialHours.holiday)]],

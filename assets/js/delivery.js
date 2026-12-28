@@ -67,7 +67,7 @@
   /* ---------- PDF 저장 ----------
      명세서를 A4 한 장 그림으로 그린 뒤 PDF 파일로 싼다. 인쇄 기능이 없는 카카오톡 화면에서도 되게 하려는 것이다 */
   let shown = null, shownText = '', carry = '';
-  function drawSlip(d, text) {
+  function drawSlip(d, text, seal) {
     const W = 1240, M = 80, IN = W - M * 2, F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     const c = document.createElement('canvas'), g = c.getContext('2d');
     const plan = []; // 그릴 일을 먼저 모아 높이를 잰 뒤 한 번에 그린다
@@ -100,6 +100,14 @@
       rect(M, y, IN, 84, '#133b60'); text_('실수령액', M + 24, y + 42, 24, { color: '#fff' }); text_(num(d.net) + '원', M + IN - 24, y + 42, 40, { bold: true, color: '#fff', align: 'right' }); y += 84 + 26;
       if (d.services && d.services.length) table('서비스별 기본급', d.services, '', 0, '#eef3f8');
       text_(d.note || '', M, y + 12, 18, { color: '#5b6f84' }); y += 30;
+      if (d.org) {
+        // 기관 이름과 직인. 도장은 이름 끝 글자에 반쯤 걸치게 찍는다
+        const S = 132, sw = seal ? Math.round(S * Math.min(1, seal.width / seal.height)) : 0, sh = seal ? Math.round(S * Math.min(1, seal.height / seal.width)) : 0;
+        const top = y + 36, right = M + IN - (seal ? Math.round(sw * 0.55) : 0);
+        text_(d.org, right, top + S / 2, 34, { bold: true, align: 'right', max: IN - sw });
+        if (seal) plan.push(() => { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(seal, M + IN - sw, top + (S - sh) / 2, sw, sh); g.restore(); });
+        y = top + S + 10;
+      }
     }
     const H = Math.max(1754, y + M); // A4 한 장, 항목이 많으면 아래로 길어진다
     c.width = W; c.height = H;
@@ -108,6 +116,12 @@
     return c;
   }
   /* 그림 한 장을 PDF로 싼다 (JPEG를 그대로 넣는 가장 단순한 PDF) */
+  /* 명세서에 든 직인 그림을 푼다. 못 풀면 직인 없이 만든다 */
+  async function sealOf(d) {
+    const m = d && typeof d.stamp === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(d.stamp);
+    if (!m || !window.createImageBitmap) return null;
+    try { return await createImageBitmap(new Blob([Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0))], { type: m[1] })); } catch (e) { return null; }
+  }
   function pdfOf(canvas) {
     const jpg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]), (ch) => ch.charCodeAt(0));
     const pw = 595.28, ph = Math.round(pw * canvas.height / canvas.width * 100) / 100;
@@ -131,7 +145,7 @@
     const msg = $('#pdfmsg');
     msg.textContent = '';
     try {
-      const blob = pdfOf(drawSlip(shown, shownText));
+      const blob = pdfOf(drawSlip(shown, shownText, await sealOf(shown)));
       const name = (shown ? `${shown.title}_${shown.name}` : '임금명세서').replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf';
       const file = new File([blob], name, { type: 'application/pdf' });
       if (!auto && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -151,7 +165,8 @@
       msg.textContent = 'PDF 파일을 저장했습니다. 내려받기(다운로드) 폴더에서 볼 수 있습니다. 저장되지 않았으면 PDF 저장을 한 번 더 눌러 주세요.';
     } catch (e) { msg.textContent = 'PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
   }
-  window.__slipPdf = () => pdfOf(drawSlip(shown, shownText)); // 시험용
+  window.__slipPdf = async () => pdfOf(drawSlip(shown, shownText, await sealOf(shown))); // 시험용
+  window.__slipCanvas = async () => drawSlip(shown, shownText, await sealOf(shown)).toDataURL('image/png'); // 시험용
 
   function showSlip(text) {
     let d = null;
