@@ -32,8 +32,49 @@
   const SLIP_COST = 14.3; // 알림톡 1건 값(원, 부가세 포함). 문자로 대체되면 달라진다
   if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST}; return;}
   const $ = s => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const num = (n) => Number(n || 0).toLocaleString('ko-KR');
+  function showSlip(text) {
+    let d = null;
+    try { d = JSON.parse(text); } catch (e) { /* 예전 글 명세서 */ }
+    if (!d || d.v !== 1 || !Array.isArray(d.pay)) { $('#doc').textContent = text; $('#old').hidden = false; return; }
+    const box = $('#slip');
+    box.textContent = '';
+    const head = el('div', 's-head');
+    head.append(el('p', 's-org', d.org), el('h1', '', d.title));
+    const who = el('div', 's-who');
+    who.append(el('span', 's-name', d.name + ' 님'), el('span', 's-job', d.job));
+    head.append(who);
+    const net = el('div', 's-net');
+    net.append(el('span', '', '실수령액'), el('strong', '', num(d.net) + '원'));
+    const three = el('div', 's-three');
+    [['지급총액', num(d.gross) + '원'], ['공제총액', num(d.deducted) + '원'], ['근무시간', d.hours]].forEach(([k, v]) => { const c = el('div'); c.append(el('span', '', k), el('b', '', v)); three.append(c); });
+    const rows = (title, list, sumLabel, sum) => {
+      const sec = el('section', 's-sec');
+      sec.append(el('h2', '', title));
+      list.forEach(([label, note, amount]) => {
+        const r = el('div', 's-row'), l = el('div', 'l');
+        l.append(el('b', '', label));
+        if (note) l.append(el('small', '', note));
+        r.append(l, el('div', 'a', num(amount)));
+        sec.append(r);
+      });
+      if (sumLabel) { const r = el('div', 's-row sum'); r.append(el('div', 'l', sumLabel), el('div', 'a', num(sum) + '원')); sec.append(r); }
+      return sec;
+    };
+    box.append(head, net, three, rows('지급 내역', d.pay, '지급총액', d.gross),
+      rows('공제 내역', d.ded.length ? d.ded.map(([l, a]) => [l, '', a]) : [['공제 없음', '', 0]], '공제총액', d.deducted));
+    if (d.services && d.services.length) box.append(rows('서비스별 기본급', d.services));
+    const info = el('section', 's-sec'), dl = el('dl', 's-info');
+    info.append(el('h2', '', '근무 정보'));
+    [['지급일', d.payday], ['입사일', d.join || '–']].concat(d.special || []).forEach(([k, v]) => { const c = el('div'); c.append(el('dt', '', k), el('dd', '', v)); dl.append(c); });
+    info.append(dl);
+    box.append(info, el('p', 's-foot', d.note || ''));
+    box.hidden = false;
+    document.title = d.title;
+  }
   if ($('#unlock')) {
-    const id=location.hash.slice(1);
+    const id=location.hash.slice(1) || new URLSearchParams(location.search).get('k') || ''; // 주소 끝의 열람 번호 (#번호 또는 ?k=번호)
     $('#unlock').onsubmit = async e => {
       e.preventDefault();
       try {
@@ -48,7 +89,7 @@
         if (res.status===429) {$('#msg').textContent='입력 횟수를 초과했습니다. 15분 후 다시 시도하세요.';return;}
         const doc=await res.json();
         if(!res.ok || !doc.text) throw Error();
-        $('#doc').textContent=doc.text;
+        showSlip(doc.text);
         $('#unlock').reset();
         $('#unlock').hidden = true;
         $('#print').hidden = false;
@@ -69,7 +110,7 @@
     if (!m.month.closed) return L.ui.toast('발송 전 현황에서 해당 월 급여를 마감하세요.');
     if (!/^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$|^\d{4}-\d\d-\d\d$/.test([...$('.slip').querySelectorAll('dd')][2].textContent)) return L.ui.toast('지급일을 확인하세요.');
     const visible=$('.slip').innerText;
-    const text=m.ctx.clients.reduce((out,c)=>c.name ? out.replaceAll(' ('+c.name+')',' (수급자)') : out,visible);
+    const text=L.slipPayload ? L.slipPayload(person,m) : m.ctx.clients.reduce((out,c)=>c.name ? out.replaceAll(' ('+c.name+')',' (수급자)') : out,visible);
     dlg.innerHTML='<div class="body"><h2>임금명세서 발송</h2><p id="recipient"></p><p id="send-status" role="status">발송 설정 확인 중…</p><section hidden><p>직원은 링크에서 이름과 생년월일 6자리를 입력해 열람합니다.</p><p><label><input type="checkbox"> 수신번호와 생년월일, 명세서를 확인했습니다.</label></p><button class="btn main" disabled>알림톡 발송</button></section></div><div class="foot"><button class="btn">닫기</button></div>';
     const note=dlg.querySelector('[role=status]'), close=dlg.querySelector('.foot button');
     close.onclick=()=>dlg.close();

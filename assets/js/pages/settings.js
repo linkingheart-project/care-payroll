@@ -22,10 +22,13 @@
     }
     const pending = c.pending ? `<p class="notice error">서버에 있는 자료와 이 기기의 자료가 서로 다릅니다. 어느 쪽을 쓸지 고르세요. 고르기 전에는 서버에 저장하지 않습니다. 걱정되면 먼저 아래에서 백업 파일을 받아 두세요.</p>
       <div class="actions"><button type="button" class="btn main" id="cloud-pull">서버 자료 불러오기</button><button type="button" class="btn" id="cloud-push">이 기기 자료를 서버에 올리기</button></div>` : '';
+    const b = cloud.backup;
+    const kept = b ? `<p class="notice">자료가 서로 달라 더 나중에 고친 쪽으로 맞췄습니다. 덮인 자료(${b.from === 'server' ? '서버에 있던 것' : '이 기기에 있던 것'}${b.at ? ', ' + esc(when(b.at)) : ''})는 이 브라우저에 보관해 두었습니다.</p>
+      <div class="actions" style="margin-bottom:14px"><button type="button" class="btn" id="cloud-restore">보관한 자료로 되돌리기</button><button type="button" class="btn" id="cloud-drop">보관한 자료 지우기</button></div>` : '';
     const status = c.pending ? '' : c.error ? `<p class="notice error">${esc(c.error)}</p>`
       : `<p>${c.at ? `서버에 마지막으로 저장한 때: <strong>${esc(when(c.at))}</strong>` : '아직 서버에 저장한 자료가 없습니다.'}${c.dirty ? ' · 올리지 못한 변경이 있습니다.' : ''}${store.data.sample ? ' · 예시 자료는 서버에 올리지 않습니다.' : ''}</p>`;
     return `<h2 id="cloud">서버 저장</h2>
-      <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에도 저장합니다.</p>${note}${pending}${status}
+      <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에 저장하고, 다른 기기에서 고친 것은 1분 안에 알아서 불러옵니다.</p>${note}${pending}${kept}${status}
       <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>`;
   }
   if (cloud) cloud.onChange(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('#cloud-form'))) render(); });
@@ -189,6 +192,11 @@
       if (!confirm('이 기기의 자료를 서버에 올릴까요? 서버에 있던 자료는 이 기기 자료로 바뀝니다.')) return;
       cloud.useLocal().then(() => done(cloud.state.pending ? '서버에 올리지 못했습니다.' : '이 기기 자료를 서버에 올렸습니다.', cloud.state.pending));
     }
+    if (id === 'cloud-restore') {
+      if (!confirm('보관한 자료로 되돌릴까요? 지금 자료는 그 자리에 보관해서 다시 되돌릴 수 있습니다.')) return;
+      done(cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
+    }
+    if (id === 'cloud-drop') { if (confirm('보관한 자료를 지울까요? 되돌릴 수 없습니다.')) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
     if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
   });
   app.addEventListener('submit', (e) => {

@@ -37,6 +37,23 @@
     ${byService(p)}
   </article>`;
 
+  /* 직원이 휴대전화에서 볼 명세서 자료. 화면의 명세서와 같은 값을 항목별로 담는다. 수급자 이름은 뺀다 */
+  function docOf(p, m) {
+    const scrub = (t) => m.ctx.clients.reduce((out, c) => (c.name ? out.replaceAll(' (' + c.name + ')', ' (수급자)') : out), String(t || ''));
+    const h = (n) => `${fmt(n)}시간`;
+    return {
+      v: 1, title: `${monthLabel(m.ym)} 임금명세서`, org: m.ctx.org.name || '', name: p.staff.name,
+      job: (JOBS.find((j) => j.id === p.staff.job) || JOBS[0]).label, payday: payDate(m.ym, m.ctx.org.payday),
+      hours: h(Math.round(p.workedHours * 10) / 10), join: p.staff.join || '',
+      special: [['연장근로', h(p.specialHours.ot)], ['야간근로', h(p.specialHours.night)], ['휴일근로', h(p.specialHours.holiday)]],
+      pay: p.lines.map((l) => [scrub(l.label), scrub(`${l.calc || '정액'}${l.nontax && l.key !== 'meal' && l.key !== 'car' ? ' · 비과세' : ''}`), l.amount]),
+      gross: p.gross, ded: p.deductions.filter((d) => d.amount).map((d) => [scrub(d.label), d.amount]), deducted: p.deducted, net: p.net,
+      services: p.services.length < 2 ? [] : p.services.map((x) => [scrub(x.label), how(x), x.amount]),
+      note: `과세 대상 급여 ${won(p.taxable)}${p.nontax ? `, 비과세 ${won(p.nontax)}` : ''}. 통상시급 ${won(p.ordinary)}. 금액 단위는 원입니다.`,
+    };
+  }
+  LTC.slipPayload = (p, m) => JSON.stringify(docOf(p, m));
+
   /* ---------- 알림톡 일괄 발송 ---------- */
 
   const logOf = (ym) => (LTC.store.data.months[ym] || {}).slips || {};
@@ -85,7 +102,9 @@
       if (!/^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$|^\d{4}-\d\d-\d\d$/.test(dd[2].textContent)) throw Error('지급일을 확인하세요.');
       const text = m.ctx.clients.reduce((out, c) => (c.name ? out.replaceAll(' (' + c.name + ')', ' (수급자)') : out), art.innerText);
       if (!text.includes(p.staff.name) || !text.includes(won(p.net))) throw Error('명세서 내용이 직원과 다릅니다.');
-      return text;
+      const doc = LTC.slipPayload(p, m), back = JSON.parse(doc);
+      if (back.name !== p.staff.name || back.net !== p.net || back.gross !== p.gross) throw Error('명세서 내용이 직원과 다릅니다.');
+      return doc;
     } finally { box.remove(); }
   }
 

@@ -1,11 +1,101 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://kcoqugnxunsfjfcrronp.supabase.co; form-action 'none'; base-uri 'none'">
 <title>임금명세서 열람</title>
-<style>body{font:16px/1.7 sans-serif;color:#17304e;margin:5vw auto;padding:1rem;max-width:44rem}input,button{padding:.7em;font:inherit;border:1px solid #678;border-radius:.4em;max-width:90%}button{background:#133b60;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3}@media print{button,form{display:none}pre{font-size:10pt}}</style></head><body>
-<form id="unlock"><h1>임금명세서 열람</h1><p>이름과 생년월일 6자리를 입력하세요. 열람 기한은 발송 후 90일입니다.</p>
-<p><label>이름<br><input id="person" required autocomplete="off" maxlength="60"></label></p>
-<p><label>생년월일 6자리<br><input id="birth" type="password" required inputmode="numeric" placeholder="YYMMDD" pattern="[0-9]{6}" maxlength="6" autocomplete="off"></label></p> <button>열기</button><p id="msg" role="alert"></p></form>
-<pre id="doc"></pre><button hidden id="print">인쇄 또는 PDF 저장</button>
-<script src="assets/js/delivery.js?v=2612226"></script></body></html>
+<style>
+:root{--navy:#133b60;--ink:#17304e;--soft:#5b6f84;--mist:#eef3f8;--line:#d9e2ec;--blue:#2f7fd1;--bad:#b3261e}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.top{background:var(--navy);color:#fff;padding:14px 20px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border-radius:16px;box-shadow:0 2px 14px rgba(19,59,96,.08);overflow:hidden}
+.hero{display:block;width:100%;height:auto;background:#dcebf9}
+.pad{padding:24px 22px 26px}
+h1{margin:0 0 6px;font-size:24px;line-height:1.3;letter-spacing:-.02em}
+.lead{margin:0 0 22px;color:var(--soft);font-size:15px}
+label{display:block;margin:0 0 16px;font-weight:600;font-size:15px}
+input{display:block;width:100%;margin-top:6px;padding:14px;font:inherit;font-size:17px;color:var(--ink);border:1.5px solid #b9c7d6;border-radius:10px;background:#fff}
+input:focus{outline:3px solid rgba(47,127,209,.3);border-color:var(--blue)}
+.hint{display:block;margin-top:6px;font-weight:400;font-size:13px;color:var(--soft)}
+button{display:block;width:100%;padding:16px;font:inherit;font-size:17px;font-weight:700;color:#fff;background:var(--navy);border:0;border-radius:10px;cursor:pointer}
+button:focus-visible{outline:3px solid rgba(47,127,209,.5);outline-offset:2px}
+#msg{margin:14px 0 0;color:var(--bad);font-size:15px;min-height:1.6em}
+.note{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--soft);font-size:13.5px}
+.note li{margin:2px 0}.note ul{margin:0;padding-left:18px}
+
+/* 명세서 */
+.s-head{padding:22px 22px 18px}
+.s-org{margin:0 0 2px;color:var(--soft);font-size:14px}
+.s-who{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-top:12px}
+.s-name{font-size:19px;font-weight:700}
+.s-job{padding:2px 10px;border-radius:999px;background:var(--mist);color:var(--soft);font-size:13px}
+.s-net{margin:0 16px;padding:18px 20px;border-radius:14px;background:var(--navy);color:#fff}
+.s-net span{display:block;font-size:14px;opacity:.85}
+.s-net strong{display:block;font-size:30px;line-height:1.25;letter-spacing:-.02em}
+.s-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 16px 0}
+.s-three div{padding:10px 12px;border-radius:12px;background:var(--mist)}
+.s-three span{display:block;font-size:12.5px;color:var(--soft)}
+.s-three b{display:block;font-size:15.5px;white-space:nowrap}
+.s-sec{padding:22px 22px 0}
+.s-sec h2{margin:0 0 4px;font-size:15px;color:var(--soft);font-weight:700}
+.s-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.s-row .l{min-width:0}
+.s-row .l b{display:block;font-weight:600}
+.s-row .l small{display:block;color:var(--soft);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.s-row .a{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.s-row.sum{border-bottom:0;border-top:2px solid var(--ink);margin-top:-1px;font-weight:700}
+.s-row.sum .a{font-size:17px}
+.s-info{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0}
+.s-info div{min-width:0}.s-info dt{font-size:12.5px;color:var(--soft)}.s-info dd{margin:0;font-weight:600}
+.s-foot{margin:20px 22px 0;padding:14px 0 24px;border-top:1px solid var(--line);color:var(--soft);font-size:13px}
+#print{margin-top:16px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3;margin:0}
+pre:empty{display:none}
+#old{padding:22px}
+[hidden]{display:none!important}
+@media print{body{background:#fff}.top,#print,form{display:none!important}main{max-width:none;padding:0}.card{box-shadow:none;border-radius:0}
+  .s-net{background:#fff;color:#000;border:2px solid #000}.s-three div{background:#fff;border:1px solid #999}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="top">임금명세서</div>
+<main>
+<form id="unlock" class="card">
+<svg class="hero" viewBox="0 0 520 190" role="img" aria-label="명세서와 하트 그림" xmlns="http://www.w3.org/2000/svg">
+  <rect width="520" height="190" fill="#dcebf9"/>
+  <circle cx="92" cy="150" r="96" fill="#cfe3f6"/><circle cx="452" cy="26" r="70" fill="#e9f3fc"/>
+  <g transform="translate(176 26)">
+    <rect x="10" y="10" width="150" height="150" rx="14" fill="#b9d3ee"/>
+    <rect width="150" height="150" rx="14" fill="#fff"/>
+    <rect x="20" y="22" width="62" height="10" rx="5" fill="#133b60"/>
+    <rect x="20" y="48" width="110" height="7" rx="3.5" fill="#d9e2ec"/>
+    <rect x="20" y="64" width="110" height="7" rx="3.5" fill="#d9e2ec"/>
+    <rect x="20" y="80" width="78" height="7" rx="3.5" fill="#d9e2ec"/>
+    <rect x="20" y="104" width="110" height="26" rx="8" fill="#eef3f8"/>
+    <rect x="30" y="113" width="34" height="8" rx="4" fill="#9db4cb"/>
+    <rect x="80" y="113" width="40" height="8" rx="4" fill="#133b60"/>
+  </g>
+  <g transform="translate(318 96)">
+    <circle cx="34" cy="34" r="34" fill="#f08a7b"/>
+    <path d="M34 50c-9-6.5-14.5-11.6-14.5-17.6 0-4.4 3.3-7.6 7.4-7.6 2.8 0 5.4 1.5 7.1 4 1.7-2.5 4.3-4 7.1-4 4.1 0 7.4 3.2 7.4 7.6 0 6-5.5 11.1-14.5 17.6z" fill="#fff"/>
+  </g>
+  <g transform="translate(132 58)">
+    <circle cx="22" cy="22" r="22" fill="#2f7fd1"/>
+    <path d="M12.5 22.5l6.5 6.5 12.5-13" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
+<div class="pad">
+<h1>임금명세서 열람</h1>
+<p class="lead">본인 확인을 하면 명세서를 볼 수 있습니다.</p>
+<label>이름<input id="person" required autocomplete="off" maxlength="60" enterkeyhint="next"></label>
+<label>생년월일 6자리<input id="birth" type="password" required inputmode="numeric" placeholder="YYMMDD" pattern="[0-9]{6}" maxlength="6" autocomplete="off" enterkeyhint="done"><span class="hint">예: 1975년 3월 9일생이면 750309</span></label>
+<button>명세서 열기</button>
+<p id="msg" role="alert"></p>
+<div class="note"><ul><li>열람 기한은 발송 후 90일입니다.</li><li>내용이 다르면 센터로 연락해 주세요.</li></ul></div>
+</div></form>
+<article id="slip" class="card" hidden></article>
+<div id="old" class="card" hidden><pre id="doc"></pre></div>
+<button hidden id="print">인쇄 또는 PDF 저장</button>
+</main>
+<script src="assets/js/delivery.js?v=2612228"></script></body></html>
