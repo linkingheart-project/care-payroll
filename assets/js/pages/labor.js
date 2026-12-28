@@ -6,23 +6,35 @@
   const picked = new Set();
   let showing = []; // 아래에 펼쳐 보이는(인쇄할) 직원 id
 
-  /* 계약서 공통 값. 기관 설정에 함께 저장한다 */
+  /* 계약서 공통 값. 연도는 화면에서 고르고, 나머지는 기관 설정에 함께 저장한다 */
+  let year = 0;
+  const yearNow = () => Number(LTC.ui.ym.slice(0, 4)) + (LTC.ui.ym.slice(5) >= '11' ? 1 : 0); // 11~12월에는 다음 해 계약을 먼저 보여 준다
   function opts() {
-    const y = Number(LTC.ui.ym.slice(0, 4)) + (LTC.ui.ym.slice(5) >= '11' ? 1 : 0); // 11~12월에는 다음 해 계약을 만든다
+    if (!year) year = yearNow();
     const o = store.data.org.labor = store.data.org.labor || {};
-    return Object.assign({ signed: `${y}-01-01`, from: `${y}-01-01`, to: `${y}-12-31`, workdays: '주 7일(수급자 요청이 있을 경우 주당 근로일은 변경될 수 있다.)', retire: '퇴직연금 DC형' }, o);
+    return { year, signed: (o.signedOf || {})[year] || '', workdays: o.workdays || '주 7일(수급자 요청이 있을 경우 주당 근로일은 변경될 수 있다.)', retire: o.retire || '퇴직연금 DC형' };
   }
+  const years = () => {
+    const first = Math.min(yearNow() - 1, ...store.data.staff.map((s) => Number((s.join || '').slice(0, 4)) || 9999));
+    const list = []; for (let y = yearNow() + 1; y >= Math.max(first, yearNow() - 10); y -= 1) list.push(y);
+    return list;
+  };
+  /* 그 회계연도(1.1.~12.31.)에 일한 직원의 계약서. 그 해에 입사한 직원은 입사일부터 12월 말일까지로 적는다 */
   const docs = (m, o) => {
-    const min = LTC.ratesFor((o.from || LTC.ui.ym).slice(0, 7), store.data.rateOverrides).minWage;
-    return store.data.staff.filter((s) => !s.leave || s.leave >= o.from).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => {
+    const a = `${o.year}-01-01`, b = `${o.year}-12-31`;
+    const min = LTC.ratesFor(a.slice(0, 7), store.data.rateOverrides).minWage;
+    return store.data.staff.filter((s) => (!s.leave || s.leave >= a) && (!s.join || s.join <= b)).sort((x, y) => x.name.localeCompare(y.name, 'ko')).map((s) => {
       const p = m.pays.find((x) => x.staff.id === s.id);
       const took = (k) => p.deductions.some((d) => d.key === k && d.amount > 0);
-      return laborDoc(s, store.data.org, o, min, p && p.gross > 0 ? { np: took('np'), hi: took('hi') } : null);
+      const from = s.join && s.join > a ? s.join : a;
+      const d = laborDoc(s, store.data.org, { signed: o.signed || from, from, to: b, workdays: o.workdays, retire: o.retire }, min, p && p.gross > 0 ? { np: took('np'), hi: took('hi') } : null);
+      d.span = [from, b];
+      return d;
     });
   };
 
   /* ---------- 알림톡 발송 ---------- */
-  const sentOf = (o) => ((store.data.org.laborSent || {})[o.from] || {}); // 급여적용기간 시작일별 발송 기록 {직원 id: {state, at, group}}
+  const sentOf = (o) => ((store.data.org.laborSent || {})[o.year] || {}); // 연도별 발송 기록 {직원 id: {state, at, group}}
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   function targetOf(d, log) {
     const s = store.data.staff.find((x) => x.id === d.id) || {}, to = s.slipPhone || '', birth = LTC.birth6(s.birth, s.birthDay), done = log[d.id];
@@ -31,15 +43,15 @@
     return { to, birth, reason, state: done ? done.state : '', at: done ? done.at || '' : '' };
   }
   const payloadOf = (d) => {
-    const { id, missing, ...body } = d;
+    const { id, missing, span, ...body } = d;
     return JSON.stringify({ v: 1, kind: 'contract', title: '근로계약서', name: d.name, d: body, seal: store.data.org.ownerSeal || undefined });
   };
   async function openSend(ids, again) {
     const m = LTC.ui.month(), o = opts(), log = sentOf(o), dlg = document.querySelector('#delivery');
     const all = docs(m, o).filter((d) => ids.includes(d.id)).map((d) => ({ d, t: targetOf(d, log) }));
-    const jobs = all.filter((j) => !j.t.reason && (again ? j.t.state : !j.t.state)).map((j) => ({ id: j.d.id, name: j.d.name, to: j.t.to, birth: j.t.birth, text: payloadOf(j.d), state: 'wait', note: '' }));
+    const jobs = all.filter((j) => !j.t.reason && (again ? j.t.state : !j.t.state)).map((j) => ({ id: j.d.id, name: j.d.name, ym: j.d.span[0].slice(0, 7), period: `${j.d.span[0].replaceAll('-', '.')}~${j.d.span[1].replaceAll('-', '.')}`, to: j.t.to, birth: j.t.birth, text: payloadOf(j.d), state: 'wait', note: '' }));
     if (!jobs.length) { toast(again ? '다시 보낼 직원이 없습니다.' : '보낼 수 있는 직원이 없습니다. 이미 보냈거나 빠진 정보가 있습니다.'); return; }
-    const period = `${o.from.replaceAll('-', '.')}~${o.to.replaceAll('-', '.')}`, title = `근로계약서 ${again ? '다시 보내기' : '알림톡 발송'}`;
+    const title = `${o.year}년 근로계약서 ${again ? '다시 보내기' : '알림톡 발송'}`;
     let running = false, stop = false;
     const leave = (e) => { if (running) { e.preventDefault(); e.returnValue = ''; } };
     window.addEventListener('beforeunload', leave);
@@ -63,14 +75,14 @@
     frame(`<dl class="sum"><div><dt>고른 직원</dt><dd>${all.length}명</dd></div><div><dt>이번에 보낼 직원</dt><dd><strong>${jobs.length}명</strong></dd></div>
         <div><dt>보내지 않는 직원</dt><dd>${all.length - jobs.length}명</dd></div><div><dt>예상 발송 비용</dt><dd>${cost}원</dd></div></dl>
       <p class="hint names">${esc(jobs.slice(0, 30).map((j) => j.name).join(', '))}${jobs.length > 30 ? ` 외 ${jobs.length - 30}명` : ''}</p>
-      <p>계약기간 ${esc(period)} 근로계약서를 알림톡으로 보냅니다. 직원은 받은 단추를 눌러 이름과 생년월일 6자리를 넣고 봅니다. 열람 기한은 90일입니다.</p>
+      <p>${o.year}년 근로계약서를 알림톡으로 보냅니다. 직원은 받은 단추를 눌러 이름과 생년월일 6자리를 넣고 봅니다. 열람 기한은 90일입니다.</p>
       <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보입니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못해도 문자로 대신 가지 않습니다.</p>
       <label class="k"><input type="checkbox" id="lc-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
       '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="lc-go" disabled>실제로 발송</button>');
     dlg.querySelector('#lc-ok').onchange = (e) => { dlg.querySelector('#lc-go').disabled = !e.target.checked; };
     const record = (id, state, group) => {
       const book = store.data.org.laborSent = store.data.org.laborSent || {};
-      book[o.from] = Object.assign({}, book[o.from], { [id]: { state, at: new Date().toISOString(), group: group || '' } });
+      book[o.year] = Object.assign({}, book[o.year], { [id]: { state, at: new Date().toISOString(), group: group || '' } });
       store.save();
     };
     const LABEL = { wait: '기다리는 중', ok: '접수 성공', check: '접수 확인 필요', fail: '실패', stop: '보내지 않음' };
@@ -93,7 +105,7 @@
         if (!cur || cur.name !== j.name || cur.slipPhone !== j.to || LTC.birth6(cur.birth, cur.birthDay) !== j.birth) { j.state = 'fail'; j.note = '보내는 사이에 자료가 바뀌었습니다'; board(false); continue; }
         try {
           const proof = await LTC.proofOf(j.name, j.birth);
-          const out = await LTC.cloud.delivery(Object.assign({ action: 'send', kind: 'contract', ym: o.from.slice(0, 7), period, to: j.to, ref: j.id, proof, text: j.text, name: j.name }, again ? { again: true } : {}));
+          const out = await LTC.cloud.delivery(Object.assign({ action: 'send', kind: 'contract', ym: j.ym, period: j.period, to: j.to, ref: j.id, proof, text: j.text, name: j.name }, again ? { again: true } : {}));
           j.state = 'ok'; record(j.id, 'ok', out && out.group);
         } catch (err) {
           const st = err && err.status;
@@ -166,21 +178,22 @@
     const ids = new Set(list.map((d) => d.id));
     showing = showing.filter((id) => ids.has(id));
     const field = (k, label, type) => `<label>${label}<input type="${type || 'text'}" data-opt="${k}" data-key="lc-${k}" value="${esc(o[k])}"></label>`;
-    app.innerHTML = `${bar('근로계약서', list.length ? `
+    app.innerHTML = `${bar(`${o.year}년 근로계약서`, list.length ? `
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
         <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>
         <button type="button" class="btn main" id="lc-send">선택한 직원 알림톡 발송</button>` : '')}${notices(m)}
       <div class="no-print">
       <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
       <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
-        <div class="grid">${field('signed', '근로계약일', 'date')}${field('from', '급여적용기간 시작', 'date')}${field('to', '급여적용기간 끝', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
+        <div class="grid"><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 기간 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
+        <p class="hint">계약기간은 회계연도(1월 1일~12월 31일) 기준입니다. ${o.year}년에 입사한 직원은 입사일부터 12월 31일까지로 적습니다.</p>
         <div style="margin-top:14px">${field('workdays', '근무일')}</div>
       </fieldset>
       ${list.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col"></th></tr></thead>
+        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">계약기간</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col"></th></tr></thead>
         <tbody>${list.map((d) => { const t = targetOf(d, log); return `<tr>
           <td class="w0"><input type="checkbox" data-pick="${esc(d.id)}" aria-label="${esc(d.name)} 고르기"${picked.has(d.id) ? ' checked' : ''}></td>
-          <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td>
+          <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${esc(d.span[0].slice(5).replace('-', '.'))}~${esc(d.span[1].slice(5).replace('-', '.'))}${d.span[0].slice(5) !== '01-01' ? '<span class="sub">연중 입사</span>' : ''}</td>
           <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
           <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : t.state === 'ok' ? `보냄<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
@@ -209,6 +222,11 @@
     const t = e.target;
     if (t.dataset.pick) { if (t.checked) picked.add(t.dataset.pick); else picked.delete(t.dataset.pick); render(); }
     if (t.id === 'lc-every') { app.querySelectorAll('[data-pick]').forEach((x) => { if (t.checked) picked.add(x.dataset.pick); else picked.delete(x.dataset.pick); }); render(); }
-    if (t.dataset.opt) { const o = store.data.org.labor = store.data.org.labor || {}; o[t.dataset.opt] = t.value; store.save(); render(); }
+    if (t.dataset.opt === 'year') { year = Number(t.value); showing = []; render(); return; }
+    if (t.dataset.opt) {
+      const o = store.data.org.labor = store.data.org.labor || {};
+      if (t.dataset.opt === 'signed') o.signedOf = Object.assign({}, o.signedOf, { [year]: t.value }); else o[t.dataset.opt] = t.value;
+      store.save(); render();
+    }
   });
 })();
