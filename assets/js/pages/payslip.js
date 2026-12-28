@@ -58,6 +58,23 @@
   /* ---------- 알림톡 일괄 발송 ---------- */
 
   const logOf = (ym) => (LTC.store.data.months[ym] || {}).slips || {};
+  const BOOK = () => { const ym = LTC.ui.ym; return { get: () => logOf(ym), set: (v) => { LTC.store.data.months[ym].slips = v; } }; };
+  const RENDER = () => render();
+  /* 접수한 건의 실제 전달 결과를 가져와 적는다. quiet: 화면을 열 때 자동으로 (아직 결과가 안 나온 건만, 실패가 있을 때만 알림) */
+  const askedRes = new Set();
+  const resOf = (x) => (x && x.res && x.res.g === x.group ? x.res : null); // 다시 보낸 뒤에는 예전 결과를 쓰지 않는다
+  function checkResults(quiet) {
+    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && resOf(x).s !== 'wait'));
+    return LTC.deliveryResults(todo.map((x) => x.group)).then((got) => {
+      const next = Object.assign({}, book.get());
+      let n = 0, bad = 0;
+      Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; } });
+      if (n) { book.set(next); LTC.store.save(); }
+      if (n || !quiet) RENDER();
+      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+    }).catch((err) => { if (quiet) askedRes.clear(); /* 로그인 전이면 다음에 화면을 그릴 때 다시 해 본다 */ else { RENDER(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); } });
+  }
+
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const STATE = { ready: '발송 가능', sent: '접수함', check: '접수 확인 필요', fix: '수정 필요' };
   const editLink = (sid) => { const u = link('staff'); return `${u}${u.includes('?') ? '&' : '?'}edit=${encodeURIComponent(sid)}`; };
@@ -71,7 +88,8 @@
     const picked = LTC.slipPick(rows, LTC.ui.picked('slip')).length;
     const log = logOf(m.ym);
     // 솔라피에서 가져온 실제 전달 결과
-    const res = (r) => { const x = (log[r.id] || {}).res; return x ? ` · <span class="${x.s === 'fail' ? 'neg' : ''}">${esc(LTC.resultLabel(x))}</span>` : ''; };
+    const head = (r) => { const x = resOf(log[r.id]); return !x ? '접수함' : x.s === 'fail' ? `<strong class="neg">${esc(LTC.resultLabel(x))}</strong>` : `접수함 · ${esc(LTC.resultLabel(x))}`; };
+    if (!askedRes.has(m.ym) && Object.values(log).some((x) => x.group && !(resOf(x) && resOf(x).s !== 'wait'))) { askedRes.add(m.ym); setTimeout(() => checkResults(true), 0); }
     return `<section class="no-print slipbulk" data-list>
       <h2>알림톡 일괄 발송</h2>
       <p class="lead">급여가 있는 직원 ${rows.length}명 가운데 <strong>발송 가능 ${ready}명</strong>${fix ? `, <span class="neg">수정 필요 ${fix}명</span>` : ''}${sent ? `, 이미 접수 ${sent}명` : ''}${check ? `, <span class="neg">접수 확인 필요 ${check}명</span>` : ''}.${same ? ` 같은 번호를 쓰는 직원이 ${same}명 있습니다.` : ''}</p>
@@ -87,10 +105,10 @@
           <th scope="row" class="nw">${esc(r.name)}</th><td class="nw">${r.phone || '<span class="neg">미등록</span>'}${r.same > 1 ? `<span class="sub">같은 번호 ${r.same}명</span>` : ''}</td>
           <td class="r">${fmt(r.gross)}</td><td class="r">${fmt(r.net)}</td>
           <td>${r.status === 'fix' ? `<strong class="neg">수정 필요</strong><span class="sub">${esc(r.reason)} · <a href="${editLink(r.id)}">직원 정보 고치기</a></span>`
-            : r.status === 'sent' ? `접수함${res(r)}<span class="sub">${when(r.at)}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>`
+            : r.status === 'sent' ? `${head(r)}<span class="sub">${when(r.at)}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>`
             : r.status === 'check' ? `<strong class="neg">접수 확인 필요</strong><span class="sub">솔라피 발송 내역을 확인하세요${r.at ? ' · ' + when(r.at) : ''}${r.again ? ` · <button type="button" class="link" data-again="${r.id}">다시 보내기<span class="sr"> ${esc(r.name)}</span></button>` : ''}</span>` : STATE.ready}</td>
           <td class="r"><button type="button" class="link" data-one="${r.id}">명세서 보기<span class="sr"> ${esc(r.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
-      <p class="hint">직원은 받은 주소에서 이름과 생년월일 6자리를 넣어 명세서를 봅니다. 이미 접수한 직원은 ‘다시 보내기’로 한 번 더 보낼 수 있고, 그때는 전에 보낸 주소에서도 새 내용이 보입니다. ‘접수함’은 발송 회사가 접수했다는 뜻입니다. ‘전달 결과 확인’을 누르면 실제로 전달됐는지, 알림톡으로 갔는지 문자로 갔는지, 실패했다면 까닭이 무엇인지 가져옵니다.</p>
+      <p class="hint">직원은 받은 주소에서 이름과 생년월일 6자리를 넣어 명세서를 봅니다. 이미 접수한 직원은 ‘다시 보내기’로 한 번 더 보낼 수 있고, 그때는 전에 보낸 주소에서도 새 내용이 보입니다. ‘접수함’은 발송 회사가 접수했다는 뜻입니다. 화면을 열면 실제 전달 결과를 자동으로 가져오고, 전달하지 못한 건은 ‘전달 실패’로 바뀝니다. ‘전달 결과 확인’을 누르면 다시 가져와 실제로 전달됐는지, 알림톡으로 갔는지 문자로 갔는지, 실패했다면 까닭이 무엇인지 가져옵니다.</p>
     </section>`;
   }
 
@@ -248,17 +266,7 @@
     if (e.target.id === 'send-all') openBulk(null);
     if (e.target.id === 'send-picked') openBulk(LTC.ui.picked('slip'));
     if (e.target.dataset.again) openBulk([e.target.dataset.again], true);
-    if (e.target.id === 'slip-result') {
-      const b = e.target, ym = LTC.ui.ym, log = logOf(ym);
-      b.disabled = true; b.textContent = '확인하는 중…';
-      LTC.deliveryResults(Object.values(log).map((x) => x.group)).then((got) => {
-        const month = LTC.store.data.months[ym], next = Object.assign({}, month.slips);
-        let n = 0, bad = 0;
-        Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: v }); n += 1; if (v.s === 'fail') bad += 1; } });
-        month.slips = next; LTC.store.save(); render();
-        LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
-      }).catch((err) => { render(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); });
-    }
+    if (e.target.id === 'slip-result') { e.target.disabled = true; e.target.textContent = '확인하는 중…'; checkResults(false); }
     if (e.target.dataset.one) { id = e.target.dataset.one; render(); window.scrollTo(0, 0); }
     if (e.target.id === 'print') window.print();
     if (e.target.dataset.fixOpen) LTC.ui.openFix(e.target.dataset.fixOpen);
