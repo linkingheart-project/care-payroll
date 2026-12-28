@@ -286,7 +286,7 @@
         dlg.oncancel=e=>e.preventDefault();
         try {
           const proof=await proofOf(current.name,birth);
-          const r=await L.cloud.delivery({action:'send',ym:m.ym,to,ref:id,proof,text});
+          const r=await L.cloud.delivery({action:'send',ym:m.ym,to,ref:id,proof,text,name:current.name});
           note.textContent='접수 번호 '+r.group+' · 최종 전달 결과는 솔라피에서 확인하세요.';
         } catch(err){note.textContent=err.message+' 중복 발송 전 접수 여부를 확인하세요.';}
         finally {close.disabled=false;dlg.oncancel=null;}

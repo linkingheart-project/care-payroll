@@ -182,7 +182,7 @@
         if ((month.slips || {})[j.id] && month.slips[j.id].state === 'ok') { j.state = 'dup'; j.note = '이미 접수한 직원입니다'; board(false); continue; }
         try {
           const proof = await LTC.proofOf(j.name, j.birth);
-          const out = await LTC.cloud.delivery({ action: 'send', ym, to: j.to, ref: j.id, proof, text: j.text });
+          const out = await LTC.cloud.delivery({ action: 'send', ym, to: j.to, ref: j.id, proof, text: j.text, name: j.name });
           j.state = 'ok'; record(j.id, 'ok', out && out.group);
         } catch (err) {
           const st = err && err.status;
