@@ -21,6 +21,93 @@
     });
   };
 
+  /* ---------- 알림톡 발송 ---------- */
+  const sentOf = (o) => ((store.data.org.laborSent || {})[o.from] || {}); // 급여적용기간 시작일별 발송 기록 {직원 id: {state, at, group}}
+  const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function targetOf(d, log) {
+    const s = store.data.staff.find((x) => x.id === d.id) || {}, to = s.slipPhone || '', birth = LTC.birth6(s.birth, s.birthDay), done = log[d.id];
+    const reason = !/^010\d{8}$/.test(to) ? '휴대전화 미등록' : !birth ? '생년월일(일까지) 미등록' : !d.wages.length ? '급여계약 없음'
+      : !d.signed || !d.from || !d.to ? '계약일·급여적용기간 없음' : !d.org || !d.owner ? '기관 이름·대표자 없음' : '';
+    return { to, birth, reason, state: done ? done.state : '', at: done ? done.at || '' : '' };
+  }
+  const payloadOf = (d) => {
+    const { id, missing, ...body } = d;
+    return JSON.stringify({ v: 1, kind: 'contract', title: '근로계약서', name: d.name, d: body, seal: store.data.org.ownerSeal || undefined });
+  };
+  async function openSend(ids, again) {
+    const m = LTC.ui.month(), o = opts(), log = sentOf(o), dlg = document.querySelector('#delivery');
+    const all = docs(m, o).filter((d) => ids.includes(d.id)).map((d) => ({ d, t: targetOf(d, log) }));
+    const jobs = all.filter((j) => !j.t.reason && (again ? j.t.state : !j.t.state)).map((j) => ({ id: j.d.id, name: j.d.name, to: j.t.to, birth: j.t.birth, text: payloadOf(j.d), state: 'wait', note: '' }));
+    if (!jobs.length) { toast(again ? '다시 보낼 직원이 없습니다.' : '보낼 수 있는 직원이 없습니다. 이미 보냈거나 빠진 정보가 있습니다.'); return; }
+    const period = `${o.from.replaceAll('-', '.')}~${o.to.replaceAll('-', '.')}`, title = `근로계약서 ${again ? '다시 보내기' : '알림톡 발송'}`;
+    let running = false, stop = false;
+    const leave = (e) => { if (running) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', leave);
+    dlg.onclose = () => { window.removeEventListener('beforeunload', leave); dlg.innerHTML = ''; render(); };
+    dlg.oncancel = (e) => { if (running) e.preventDefault(); };
+    const frame = (body, foot) => { dlg.innerHTML = `<div class="sheet"><div class="body"><h2>${title}</h2>${body}</div><div class="foot">${foot}</div></div>`; };
+    const closeBtn = '<button type="button" class="btn" data-close>닫기</button>';
+    frame('<p role="status">발송 설정을 확인하는 중입니다…</p>', closeBtn);
+    dlg.onclick = (e) => { if (e.target.dataset.close !== undefined && !running) dlg.close(); };
+    dlg.showModal();
+    try {
+      const server = await LTC.cloud.delivery({ action: 'status' });
+      if (!server.contract || (again && !server.again)) throw Error('서버의 발송 기능이 아직 근로계약서 발송을 지원하지 않습니다.');
+      if (jobs.some((j) => new TextEncoder().encode(j.text).length > 48000)) throw Error('계약서 내용이 너무 큽니다. 대표자 인장 그림을 다시 올려 보세요.');
+    } catch (err) {
+      if (dlg.open) frame(`<p class="neg" role="alert">${esc(err.message)}</p><p class="hint">설정·백업에서 서버 로그인과 동기화 상태를 확인하세요.</p>`, closeBtn);
+      return;
+    }
+    if (!dlg.open) return;
+    const cost = (Math.round(jobs.length * LTC.SLIP_COST * 10) / 10).toLocaleString('ko-KR');
+    frame(`<dl class="sum"><div><dt>고른 직원</dt><dd>${all.length}명</dd></div><div><dt>이번에 보낼 직원</dt><dd><strong>${jobs.length}명</strong></dd></div>
+        <div><dt>보내지 않는 직원</dt><dd>${all.length - jobs.length}명</dd></div><div><dt>예상 발송 비용</dt><dd>${cost}원</dd></div></dl>
+      <p class="hint names">${esc(jobs.slice(0, 30).map((j) => j.name).join(', '))}${jobs.length > 30 ? ` 외 ${jobs.length - 30}명` : ''}</p>
+      <p>계약기간 ${esc(period)} 근로계약서를 알림톡으로 보냅니다. 직원은 받은 단추를 눌러 이름과 생년월일 6자리를 넣고 봅니다. 열람 기한은 90일입니다.</p>
+      <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보입니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못해도 문자로 대신 가지 않습니다.</p>
+      <label class="k"><input type="checkbox" id="lc-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
+      '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="lc-go" disabled>실제로 발송</button>');
+    dlg.querySelector('#lc-ok').onchange = (e) => { dlg.querySelector('#lc-go').disabled = !e.target.checked; };
+    const record = (id, state, group) => {
+      const book = store.data.org.laborSent = store.data.org.laborSent || {};
+      book[o.from] = Object.assign({}, book[o.from], { [id]: { state, at: new Date().toISOString(), group: group || '' } });
+      store.save();
+    };
+    const LABEL = { wait: '기다리는 중', ok: '접수 성공', check: '접수 확인 필요', fail: '실패', stop: '보내지 않음' };
+    const board = (done) => {
+      const c = (k) => jobs.filter((j) => j.state === k).length, fin = jobs.length - c('wait'), bad = jobs.filter((j) => ['fail', 'check', 'stop'].includes(j.state));
+      frame(`<p role="status"><strong>${done ? '발송을 마쳤습니다.' : `보내는 중입니다… ${fin} / ${jobs.length}`}</strong></p>
+        <progress max="${jobs.length}" value="${fin}" aria-label="발송 진행">${fin}/${jobs.length}</progress>
+        <dl class="sum"><div><dt>접수 성공</dt><dd>${c('ok')}명</dd></div><div><dt>실패</dt><dd>${c('fail')}명</dd></div><div><dt>접수 확인 필요</dt><dd>${c('check')}명</dd></div><div><dt>보내지 않음</dt><dd>${c('stop') + c('wait')}명</dd></div></dl>
+        ${bad.length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">직원명</th><th scope="col">결과</th><th scope="col">까닭</th></tr></thead><tbody>${bad.map((j) => `<tr><th scope="row" class="nw">${esc(j.name)}</th><td class="nw">${LABEL[j.state]}</td><td>${esc(j.note)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        <p class="hint">${done ? '‘접수 성공’은 발송 회사가 접수했다는 뜻입니다. 실제 전달 결과는 솔라피 발송 내역에서 확인하세요.' : '끝날 때까지 이 창을 닫거나 다른 화면으로 가지 마세요.'}</p>`,
+        done ? '<button type="button" class="btn main" data-close>닫기</button>' : '<button type="button" class="btn" id="lc-stop">그만 보내기</button>');
+      const s = dlg.querySelector('#lc-stop'); if (s) s.onclick = () => { stop = true; s.disabled = true; s.textContent = '멈추는 중…'; };
+    };
+    dlg.querySelector('#lc-go').onclick = async () => {
+      if (!dlg.querySelector('#lc-ok').checked || !confirm(`${jobs.length}명에게 실제로 발송할까요? 발송 비용이 발생합니다.`)) return;
+      running = true; board(false);
+      for (const j of jobs) {
+        if (stop) { j.state = 'stop'; j.note = '중간에 멈췄습니다'; continue; }
+        const cur = store.data.staff.find((s) => s.id === j.id);
+        if (!cur || cur.name !== j.name || cur.slipPhone !== j.to || LTC.birth6(cur.birth, cur.birthDay) !== j.birth) { j.state = 'fail'; j.note = '보내는 사이에 자료가 바뀌었습니다'; board(false); continue; }
+        try {
+          const proof = await LTC.proofOf(j.name, j.birth);
+          const out = await LTC.cloud.delivery(Object.assign({ action: 'send', kind: 'contract', ym: o.from.slice(0, 7), period, to: j.to, ref: j.id, proof, text: j.text, name: j.name }, again ? { again: true } : {}));
+          j.state = 'ok'; record(j.id, 'ok', out && out.group);
+        } catch (err) {
+          const st = err && err.status;
+          if (st === 409) { j.state = 'check'; j.note = '서버에 이미 보낸 기록이 있습니다. 다시 보내려면 ‘다시 발송’을 누르세요'; record(j.id, 'check'); }
+          else if (st === 502 || st === 500) { j.state = 'check'; j.note = '접수됐는지 알 수 없습니다. 솔라피 발송 내역을 확인하세요'; record(j.id, 'check'); }
+          else { j.state = 'fail'; j.note = (err && err.message) || '서버에 닿지 못했습니다'; }
+          if (st === 401 || st === 403 || st === 503) stop = true;
+        }
+        board(false);
+      }
+      running = false; board(true);
+    };
+  }
+
   const won = (n) => LTC.fmt(n) + '원';
   const box = (on) => `<span class="lc-box">${on ? '☑' : '☐'}</span>`;
   const blank = (v, w) => (v ? esc(v) : `<span class="lc-blank" style="min-width:${w || 9}em"></span>`);
@@ -75,13 +162,14 @@
     </div></article>`;
 
   start(() => {
-    const m = LTC.ui.month(), o = opts(), list = docs(m, o);
+    const m = LTC.ui.month(), o = opts(), list = docs(m, o), log = sentOf(o);
     const ids = new Set(list.map((d) => d.id));
     showing = showing.filter((id) => ids.has(id));
     const field = (k, label, type) => `<label>${label}<input type="${type || 'text'}" data-opt="${k}" data-key="lc-${k}" value="${esc(o[k])}"></label>`;
     app.innerHTML = `${bar('근로계약서', list.length ? `
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
-        <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>` : '')}${notices(m)}
+        <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>
+        <button type="button" class="btn main" id="lc-send">선택한 직원 알림톡 발송</button>` : '')}${notices(m)}
       <div class="no-print">
       <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
       <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
@@ -89,15 +177,16 @@
         <div style="margin-top:14px">${field('workdays', '근무일')}</div>
       </fieldset>
       ${list.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col"></th></tr></thead>
-        <tbody>${list.map((d) => `<tr>
+        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col"></th></tr></thead>
+        <tbody>${list.map((d) => { const t = targetOf(d, log); return `<tr>
           <td class="w0"><input type="checkbox" data-pick="${esc(d.id)}" aria-label="${esc(d.name)} 고르기"${picked.has(d.id) ? ' checked' : ''}></td>
           <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td>
           <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
-          <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button></td></tr>`).join('')}</tbody></table></div>
-        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
-      </div>
+          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : t.state === 'ok' ? `보냄<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
+          <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
+        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 PDF로 저장할 수 있습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+      <dialog id="delivery"></dialog></div>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });
 
@@ -112,6 +201,8 @@
     if (b.dataset.show) { showing = showing.length === 1 && showing[0] === b.dataset.show ? [] : [b.dataset.show]; render(); const p = app.querySelector('.lc'); if (p) p.scrollIntoView({ block: 'start' }); }
     if (b.dataset.print) printOf([b.dataset.print]);
     if (b.id === 'lc-picked') printOf(Array.from(picked));
+    if (b.dataset.send) openSend([b.dataset.send], b.dataset.again !== undefined);
+    if (b.id === 'lc-send') { if (picked.size) openSend(Array.from(picked), false); else toast('보낼 직원을 먼저 고르세요.'); }
     if (b.id === 'lc-all') printOf(Array.from(app.querySelectorAll('[data-pick]')).map((x) => x.dataset.pick));
   });
   app.addEventListener('change', (e) => {

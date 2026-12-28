@@ -20,7 +20,8 @@
       const reason = !cur ? '직원 정보가 지워졌습니다' : cur.name !== p.staff.name ? '마감한 뒤 이름이 바뀌었습니다'
         : !/^010\d{8}$/.test(to) ? '휴대전화 미등록' : !birth ? '생년월일 미등록' : '';
       const status = done && done.state === 'ok' ? 'sent' : done && done.state === 'check' ? 'check' : reason ? 'fix' : 'ready';
-      return { id: p.staff.id, name: p.staff.name, to, phone: maskPhone(to), birth, gross: p.gross, net: p.net, status, reason: status === 'fix' ? reason : '', at: done ? done.at || '' : '', same: 0 };
+      return { id: p.staff.id, name: p.staff.name, to, phone: maskPhone(to), birth, gross: p.gross, net: p.net, status, reason: status === 'fix' ? reason : '', at: done ? done.at || '' : '', same: 0,
+        again: (status === 'sent' || status === 'check') && !reason }; // 이미 접수한 직원 가운데 다시 보낼 수 있는 사람
     }).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ko', { numeric: true }));
     const count = {};
     rows.forEach((r) => { if (r.to) count[r.to] = (count[r.to] || 0) + 1; });
@@ -28,7 +29,7 @@
     return rows;
   }
   // 한 번에 보낼 사람: ids를 주면 그중 보낼 수 있는 사람만, 없으면 보낼 수 있는 모든 사람
-  const slipPick = (rows, ids) => rows.filter((r) => r.status === 'ready' && (!ids || ids.includes(r.id)));
+  const slipPick = (rows, ids, again) => rows.filter((r) => (again ? r.again : r.status === 'ready') && (!ids || ids.includes(r.id)));
   const SLIP_COST = 14.3; // 알림톡 1건 값(원, 부가세 포함). 문자로 대체되면 달라진다
   if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST}; return;}
   const $ = s => document.querySelector(s);
@@ -118,34 +119,40 @@
   /* 그림 한 장을 PDF로 싼다 (JPEG를 그대로 넣는 가장 단순한 PDF) */
   /* 명세서에 든 직인 그림을 푼다. 못 풀면 직인 없이 만든다 */
   async function sealOf(d) {
-    const m = d && typeof d.stamp === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(d.stamp);
+    const src = d && (d.stamp || d.seal);
+    const m = typeof src === 'string' && /^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/=]+)$/.exec(d.stamp);
     if (!m || !window.createImageBitmap) return null;
     try { return await createImageBitmap(new Blob([Uint8Array.from(atob(m[2]), (ch) => ch.charCodeAt(0))], { type: m[1] })); } catch (e) { return null; }
   }
-  function pdfOf(canvas) {
-    const jpg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]), (ch) => ch.charCodeAt(0));
-    const pw = 595.28, ph = Math.round(pw * canvas.height / canvas.width * 100) / 100;
+  function pdfOf(canvases) {
+    const list = Array.isArray(canvases) ? canvases : [canvases], pw = 595.28;
     const enc = new TextEncoder(), parts = [], at = [];
     let size = 0;
     const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
     const obj = (n, body, stream) => { at[n] = size; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
-    const draw = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
     put('%PDF-1.4\n');
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-    obj(4, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
-    obj(5, `<< /Length ${draw.length} >>`, draw);
-    const xref = size;
-    put('xref\n0 6\n0000000000 65535 f \n' + [1, 2, 3, 4, 5].map((n) => String(at[n]).padStart(10, '0') + ' 00000 n \n').join(''));
-    put(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    obj(2, `<< /Type /Pages /Kids [${list.map((c, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${list.length} >>`);
+    list.forEach((canvas, i) => {
+      const jpg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]), (ch) => ch.charCodeAt(0));
+      const ph = Math.round(pw * canvas.height / canvas.width * 100) / 100, n = 3 + i * 3;
+      const draw = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+      obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`);
+      obj(n + 1, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+      obj(n + 2, `<< /Length ${draw.length} >>`, draw);
+    });
+    const xref = size, count = 3 + list.length * 3;
+    put(`xref\n0 ${count}\n0000000000 65535 f \n` + at.slice(1).map((v) => String(v).padStart(10, '0') + ' 00000 n \n').join(''));
+    put(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(parts, { type: 'application/pdf' });
   }
+  // 저장할 그림들: 근로계약서는 여러 장, 명세서는 한 장
+  const drawAll = async () => (shown && shown.kind === 'contract' ? window.LaborView.pages(shown.d, await sealOf(shown)) : [drawSlip(shown, shownText, await sealOf(shown))]);
   async function savePdf(auto) {
     const msg = $('#pdfmsg');
     msg.textContent = '';
     try {
-      const blob = pdfOf(drawSlip(shown, shownText, await sealOf(shown)));
+      const blob = pdfOf(await drawAll());
       const name = (shown ? `${shown.title}_${shown.name}` : '임금명세서').replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf';
       const file = new File([blob], name, { type: 'application/pdf' });
       if (!auto && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -165,13 +172,20 @@
       msg.textContent = 'PDF 파일을 저장했습니다. 내려받기(다운로드) 폴더에서 볼 수 있습니다. 저장되지 않았으면 PDF 저장을 한 번 더 눌러 주세요.';
     } catch (e) { msg.textContent = 'PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
   }
-  window.__slipPdf = async () => pdfOf(drawSlip(shown, shownText, await sealOf(shown))); // 시험용
-  window.__slipCanvas = async () => drawSlip(shown, shownText, await sealOf(shown)).toDataURL('image/png'); // 시험용
+  window.__slipPdf = async () => pdfOf(await drawAll()); // 시험용
+  window.__slipCanvas = async (i) => (await drawAll())[i || 0].toDataURL('image/png'); // 시험용
+  window.__slipShow = (text) => { $('#unlock').hidden = true; return showSlip(text); }; // 시험용
 
   function showSlip(text) {
     let d = null;
     shownText = text; shown = null;
     try { d = JSON.parse(text); } catch (e) { d = fromText(text); }
+    if (d && d.v === 1 && d.kind === 'contract' && d.d && window.LaborView) {
+      shown = d;
+      sealOf(d).then((seal) => window.LaborView.show($('#slip'), d.d, seal));
+      document.title = '근로계약서';
+      return;
+    }
     if (!d || d.v !== 1 || !Array.isArray(d.pay)) { $('#doc').textContent = text; $('#old').hidden = false; return; }
     shown = d;
     const box = $('#slip');
@@ -227,7 +241,11 @@
     // (카카오톡이 # 뒤를 떼고 넘기는 일이 있어 ?k=번호&p=확인값&pdf=1 로도 받는다)
     const q = new URLSearchParams(location.search), [hid, hp, hpdf] = location.hash.slice(1).split('.');
     const id=hid || q.get('k') || '', carried = hp || q.get('p') || '', wantPdf = hpdf || (q.get('pdf') ? 'pdf' : '');
-    if (carried) history.replaceState(null, '', location.pathname + '#' + id); // 확인값은 주소와 방문 기록에 남기지 않는다
+    if (carried) history.replaceState(null, '', location.pathname + '#' + id);
+    if (/c0c0$/.test(id)) { // 근로계약서 열람 번호
+      document.title = '근로계약서 열람'; $('.top').textContent = '근로계약서'; $('#unlock h1').textContent = '근로계약서 열람';
+      $('#unlock .lead').textContent = '본인 확인을 하면 근로계약서를 볼 수 있습니다.'; $('#unlock button').textContent = '근로계약서 열기';
+    } // 확인값은 주소와 방문 기록에 남기지 않는다
     const openWith = async (proof, auto) => {
       try {
         if (!/^[a-f0-9]{64}$/.test(id)) throw Error();
@@ -268,16 +286,17 @@
     const text=L.slipPayload ? L.slipPayload(person,m) : m.ctx.clients.reduce((out,c)=>c.name ? out.replaceAll(' ('+c.name+')',' (수급자)') : out,visible);
     dlg.innerHTML='<div class="body"><h2>임금명세서 발송</h2><p id="recipient"></p><p id="send-status" role="status">발송 설정 확인 중…</p><section hidden><p>직원은 링크에서 이름과 생년월일 6자리를 입력해 열람합니다.</p><p><label><input type="checkbox"> 수신번호와 생년월일, 명세서를 확인했습니다.</label></p><button class="btn main" disabled>알림톡 발송</button></section></div><div class="foot"><button class="btn">닫기</button></div>';
     const note=dlg.querySelector('[role=status]'), close=dlg.querySelector('.foot button');
+    let canAgain=false;
     close.onclick=()=>dlg.close();
     dlg.onclose=()=>{dlg.innerHTML='';};
     dlg.querySelector('#recipient').textContent=m.ym+'  '+person.staff.name+'  '+to+' · 알림톡 실패 시 문자 대체 · 열람 90일';
     dlg.showModal();
     try {
-      await L.cloud.delivery({action:'status'});
+      canAgain=!!(await L.cloud.delivery({action:'status'})).again;
       if(!note.isConnected) return;
       const area=dlg.querySelector('section'), btn=area.querySelector('button'), check=area.querySelector('[type=checkbox]');
       area.hidden=false;
-      note.textContent='발송 비용이 발생합니다. 직원별로 한 달에 한 번 접수할 수 있습니다.';
+      note.textContent='발송 비용이 발생합니다. 이미 보낸 직원은 다시 보낼지 한 번 더 묻습니다.';
       check.onchange=()=>{btn.disabled=!check.checked;};
       btn.onclick=async()=>{
         if (!check.checked || btn.disabled || to!==phone() || L.ui.ym!==m.ym || !L.ui.month().month.closed || $('.slip').innerText!==visible) {note.textContent='자료를 다시 확인하세요.';return;}
@@ -286,7 +305,15 @@
         dlg.oncancel=e=>e.preventDefault();
         try {
           const proof=await proofOf(current.name,birth);
-          const r=await L.cloud.delivery({action:'send',ym:m.ym,to,ref:id,proof,text,name:current.name});
+          const body={action:'send',ym:m.ym,to,ref:id,proof,text,name:current.name};
+          let r;
+          try { r=await L.cloud.delivery(body); }
+          catch(err){
+            if(err.status!==409 || !canAgain || !confirm('이 직원에게는 이미 보낸 기록이 있습니다. 다시 보낼까요? 발송 비용이 한 번 더 듭니다.')) throw err;
+            r=await L.cloud.delivery(Object.assign({again:true},body));
+          }
+          const month=L.store.data.months[m.ym];
+          if(month){month.slips=Object.assign({},month.slips,{[id]:{state:'ok',at:new Date().toISOString(),group:r.group||''}});L.store.save();}
           note.textContent='접수 번호 '+r.group+' · 최종 전달 결과는 솔라피에서 확인하세요.';
         } catch(err){note.textContent=err.message+' 중복 발송 전 접수 여부를 확인하세요.';}
         finally {close.disabled=false;dlg.oncancel=null;}

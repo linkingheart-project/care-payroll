@@ -414,4 +414,6 @@ test('명세서 일괄 발송 대상: 보낼 수 있는 직원만 고르고, 이
   assert.deepEqual(slipPick(rows).map((r) => r.name), ['다', '마'], '전체 발송');
   assert.deepEqual(slipPick(rows, ['1005', '1006', '1003']).map((r) => r.name), ['마'], '고른 직원 가운데 보낼 수 있는 사람만');
   assert.deepEqual(slipPick(rows, []), []);
+  assert.deepEqual(rows.filter((r) => r.again).map((r) => r.name), ['가', '바'], '이미 접수한 직원만 다시 보낼 수 있다');
+  assert.deepEqual(slipPick(rows, ['1001', '1006'], true).map((r) => r.name), ['바'], '다시 보내기는 접수한 직원만');
 });

@@ -56,6 +56,22 @@ button:focus-visible{outline:3px solid rgba(47,127,209,.5);outline-offset:2px}
 .s-foot p{margin:0}
 .s-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .s-chips span{padding:3px 10px;border-radius:999px;background:var(--mist);color:var(--ink);font-size:13px;font-weight:600}
+/* 근로계약서 */
+.c-body{padding:14px 20px 16px}.c-body p{margin:0 0 8px;font-size:15px}
+.c-note{color:var(--soft);font-size:13px!important}
+.c-li{display:grid;grid-template-columns:26px 1fr}.c-li span:first-child{color:var(--soft)}
+.c-kv{margin:4px 0 10px;padding:8px 12px;border-radius:10px;background:var(--mist)}
+.c-kv div{display:grid;grid-template-columns:76px 1fr;gap:8px;padding:3px 0;font-size:14.5px}
+.c-kv dt{color:var(--soft)}.c-kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.c-table{margin:6px 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.c-table .s-row{margin:0 14px;padding:8px 0}.c-table .s-row.sum{padding:10px 14px;border-top-width:1.5px}
+.c-cap{margin:0!important;padding:8px 14px;background:#e6f0fa;font-weight:700}
+.c-date{margin:4px 0 14px!important;text-align:center;font-size:17px!important;font-weight:700;white-space:pre-wrap}
+.c-kv+.c-sign,.c-sign{position:relative;margin:-2px 0 16px!important;text-align:right;color:var(--soft);font-size:13.5px!important}
+.c-sign canvas{position:absolute;right:8px;top:-34px;width:60px;height:60px;mix-blend-mode:multiply}
+.c-body .c-cap{border-radius:8px;margin-top:6px!important}
+.s-chips .off{background:#fff;border:1px solid var(--line);color:var(--soft);font-weight:400}
+.s-head .c-kv{margin-top:12px}.s-head .c-note{margin:10px 0 0}
 #print{margin-top:16px}
 #pdfmsg{margin:10px 4px 0;color:var(--soft);font-size:14px}#pdfmsg:empty{display:none}
 .ver{margin:18px 0 0;text-align:center;color:#9db0c3;font-size:11px}
@@ -105,6 +121,7 @@ pre:empty{display:none}
 <div id="old" class="card" hidden><pre id="doc"></pre></div>
 <button hidden id="print">PDF 저장</button>
 <p id="pdfmsg" role="status"></p>
-<p class="ver">판 2612237</p>
+<p class="ver">판 2612242</p>
 </main>
-<script src="assets/js/delivery.js?v=2612241"></script></body></html>
+<script src="assets/js/labor-view.js?v=2612242"></script>
+<script src="assets/js/delivery.js?v=2612242"></script></body></html>
