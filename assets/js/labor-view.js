@@ -47,8 +47,7 @@
   const SIGN = '(서명 또는 인)';
 
   /* ---------- 화면 ---------- */
-  /* sign: 근로자가 서명했으면 {img, date}. 서명한 날짜를 근로계약일로 적는다 */
-  const dateLine = (sign) => `근로계약일  ${sign ? sign.date : '근로자가 서명한 날짜로 적힙니다'}`;
+  /* sign: 근로자가 서명했으면 {img, date}. 근로계약일은 근로 시작일이고, 서명한 날짜는 서명 아래에 작게 적는다 */
   function show(box, d, seal, sign) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     box.textContent = '';
@@ -83,14 +82,15 @@
       box.append(sec);
     });
     const end = el('section', 'card'), eb = el('div', 'c-body');
+    eb.append(el('p', 'c-date', `근로계약일  ${B(d.signed)}`));
     [['사업주', ownerRows(d), seal], ['근로자', workerRows(d), null]].forEach(([name, rows, mark], n) => {
       eb.append(el('p', 'c-cap', name), kv(rows));
       const s = el('p', 'c-sign', SIGN);
       if (mark) { const c = el('canvas'); c.width = c.height = 120; c.getContext('2d').drawImage(mark, 0, 0, 120, 120); s.append(c); }
       if (n && sign && sign.img) { const c = el('canvas', 'c-sig'); c.width = sign.img.width; c.height = sign.img.height; c.getContext('2d').drawImage(sign.img, 0, 0); s.textContent = ''; s.append(c); }
       eb.append(s);
+      if (n && sign) eb.append(el('p', 'c-when', `서명일  ${sign.date}`));
     });
-    eb.append(el('p', sign ? 'c-date' : 'c-date wait', dateLine(sign)));
     end.append(eb);
     box.append(end);
     box.hidden = false;
@@ -177,9 +177,10 @@
     const colW = (IN - 24) / 2, vw = colW - 150;
     const cols = [ownerRows(d), workerRows(d)].map((rows) => rows.map(([k, v], i) => [k, wrap(v, i === 3 ? vw - 170 : vw, i === 3 ? 23 : 19, i === 3)]));
     const hOf = (rows) => rows.reduce((a, [, ls], i) => a + Math.max(1, ls.length) * 30 + (i === 3 ? 30 : 16), 0);
-    const boxH = 44 + Math.max(hOf(cols[0]), hOf(cols[1])) + 16;
+    const boxH = 44 + Math.max(hOf(cols[0]), hOf(cols[1])) + 16 + (sign ? 30 : 0);
     need(100 + boxH);
-    rule(M, IN); y += 26;
+    rule(M, IN); y += 34;
+    one(`근로계약일   ${B(d.signed)}`, W / 2, y + 14, 25, { bold: true, align: 'center' }); y += 52;
     cols.forEach((rows, n) => {
       const x = M + n * (colW + 24);
       let yy = y;
@@ -191,14 +192,14 @@
         ls.forEach((ln, j) => one(ln, x + 130, yy + (last ? 30 : 23) + j * 30, last ? 23 : 19, { bold: last }));
         if (last) {
           one(SIGN, x + colW - 18, yy + 30, 17, { color: SOFT, align: 'right' });
-          if (sign && sign.img && n) { const k = Math.min(190 / sign.img.width, 72 / sign.img.height), sw = sign.img.width * k, sh = sign.img.height * k; g.drawImage(sign.img, x + colW - 14 - sw, yy + 30 - sh / 2, sw, sh); }
+          if (sign && n) one(`서명일  ${sign.date}`, x + colW - 18, yy + h + 12, 16, { color: SOFT, align: 'right' });
+          if (sign && sign.img && n) { const k = Math.min(190 / sign.img.width, 54 / sign.img.height), sw = sign.img.width * k, sh = sign.img.height * k; g.drawImage(sign.img, x + colW - 14 - sw, yy + 28 - sh / 2, sw, sh); }
           if (seal && !n) { const S = 104, sw = S * Math.min(1, seal.width / seal.height), sh = S * Math.min(1, seal.height / seal.width); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(seal, x + colW - 18 - sw * 0.85, yy + 30 - sh / 2, sw, sh); g.restore(); }
         } else { g.fillStyle = LINE; g.fillRect(x + 18, yy + h - 1, colW - 36, 1); }
         yy += h;
       });
     });
-    y += boxH + 22;
-    one(dateLine(sign).replace('  ', '   '), W / 2, y + 14, sign ? 25 : 19, { bold: !!sign, color: sign ? INK : SOFT, align: 'center' }); y += 40;
+    y += boxH;
     return out;
   }
 

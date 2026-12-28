@@ -457,7 +457,8 @@ body[data-page="report"] { page: filing; }
 .lc-ins li.on { border-color: #17304e; color: #17304e; font-weight: 700; }
 .lc-end { break-inside: avoid; }
 .lc-seal img.lc-sig { width: auto; height: auto; max-width: 110px; max-height: 44px; right: 0; mix-blend-mode: normal; }
-.lc-sign + .lc-date { margin: 16px 0 0 !important; }
+.lc-when { margin: 8px 14px 6px !important; text-align: right; font-size: 11px; color: #5b6f84; }
+@media print { .lc-when { margin: 5pt 10pt 4pt !important; font-size: 7.5pt; } }
 .lc-date { margin: 22px 0 12px !important; text-align: center; font-size: 15px; font-weight: 700; }
 .lc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .lc-sign > div { border: 1px solid #c3ced9; }

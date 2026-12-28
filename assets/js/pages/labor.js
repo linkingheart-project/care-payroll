@@ -198,12 +198,11 @@
     ${row(11, '근로계약서 교부', '<p>근로계약서 1부를 각각 작성하여 보관하도록 한다.</p>')}
     ${row(12, '기타', '<p>이 계약서에 명시되지 않은 사항은 단체협약, 취업규칙, 근로기준법 등 노동관계법령에 따르며, 사업주는 근로자의 권리와 의무를 명확히 설명해야 한다.</p>')}
     <div class="lc-end">
-      ${sg ? '' : `<p class="lc-date">근로계약일&emsp;${blank(d.signed)}</p>`}
+      <p class="lc-date">근로계약일&emsp;${blank(d.signed)}</p>
       <div class="lc-sign">
         <div><h4>사업주</h4>${kv([['기관명', blank(d.org)], ['주소', blank(d.address, 14)], ['연락처', blank(d.tel)], ['대표자', `${blank(d.owner, 6)}<span class="lc-seal">(서명 또는 인)${store.data.org.ownerSeal ? `<img src="${esc(store.data.org.ownerSeal)}" alt="대표자 인장">` : ''}</span>`]])}</div>
-        <div><h4>근로자</h4>${kv([['생년월일', blank(d.birth)], ['주소', blank(d.home, 14)], ['연락처', blank(d.phone)], ['성명', `${esc(d.name)}<span class="lc-seal">(서명 또는 인)${sg ? `<img class="lc-sig" src="${esc(sg.sig)}" alt="근로자 서명">` : ''}</span>`]])}</div>
+        <div><h4>근로자</h4>${kv([['생년월일', blank(d.birth)], ['주소', blank(d.home, 14)], ['연락처', blank(d.phone)], ['성명', `${esc(d.name)}<span class="lc-seal">(서명 또는 인)${sg ? `<img class="lc-sig" src="${esc(sg.sig)}" alt="근로자 서명">` : ''}</span>`]])}${sg ? `<p class="lc-when">서명일&ensp;${dayOf(sg.at)}</p>` : ''}</div>
       </div>
-      ${sg ? `<p class="lc-date">근로계약일&emsp;${dayOf(sg.at)}</p>` : ''}
     </div></article>`; };
 
   start(() => {
@@ -220,7 +219,7 @@
       <div class="no-print">
       <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
       <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
-        <div class="grid"><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 기간 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
+        <div class="grid"><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 근로 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
         <p class="hint">계약기간은 회계연도(1월 1일~12월 31일) 기준입니다. ${o.year}년에 입사한 직원은 입사일부터 12월 31일까지로 적습니다.</p>
         <div style="margin-top:14px">${field('workdays', '근무일')}</div>
       </fieldset>
@@ -233,7 +232,7 @@
           <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
           <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong>서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `보냄 · 서명 전<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<span class="need-fix">접수 확인 필요</span>' : '보내기 전'}</td>
           <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명한 날짜가 근로계약일로 적힌 계약서를 출력할 수 있습니다. 서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명과 서명한 날짜(서명 아래 작은 글씨)가 들어간 계약서를 출력할 수 있습니다. 근로계약일은 근로 시작일(급여적용 시작일)입니다. 서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
       <dialog id="delivery"></dialog></div>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });
