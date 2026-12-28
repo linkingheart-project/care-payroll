@@ -140,7 +140,8 @@
       if (/KAKAOTALK/i.test(navigator.userAgent)) {
         // 카카오톡 안의 화면은 파일 저장을 막는다. 기본 브라우저로 다시 열어 준다
         msg.textContent = '카카오톡 화면에서는 저장이 되지 않아 기본 브라우저로 엽니다. 다시 확인하지 않고 바로 저장합니다.';
-        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + location.pathname + '#' + carry);
+        const [cid, cp] = carry.split('.');
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(`${location.origin}${location.pathname}?k=${cid}&p=${cp}&pdf=1&t=${Date.now()}#${carry}`);
         return;
       }
       const a = document.createElement('a');
@@ -208,8 +209,9 @@
   }
   if ($('#unlock')) {
     // 주소 끝의 열람 번호 (#번호 또는 ?k=번호). 카카오톡에서 기본 브라우저로 넘어올 때는 #번호.확인값.pdf 로 와서 다시 묻지 않는다
-    const [hid, carried, wantPdf] = location.hash.slice(1).split('.');
-    const id=hid || new URLSearchParams(location.search).get('k') || '';
+    // (카카오톡이 # 뒤를 떼고 넘기는 일이 있어 ?k=번호&p=확인값&pdf=1 로도 받는다)
+    const q = new URLSearchParams(location.search), [hid, hp, hpdf] = location.hash.slice(1).split('.');
+    const id=hid || q.get('k') || '', carried = hp || q.get('p') || '', wantPdf = hpdf || (q.get('pdf') ? 'pdf' : '');
     if (carried) history.replaceState(null, '', location.pathname + '#' + id); // 확인값은 주소와 방문 기록에 남기지 않는다
     const openWith = async (proof, auto) => {
       try {
