@@ -66,7 +66,7 @@
   }
   /* ---------- PDF 저장 ----------
      명세서를 A4 한 장 그림으로 그린 뒤 PDF 파일로 싼다. 인쇄 기능이 없는 카카오톡 화면에서도 되게 하려는 것이다 */
-  let shown = null, shownText = '';
+  let shown = null, shownText = '', carry = '';
   function drawSlip(d, text) {
     const W = 1240, M = 80, IN = W - M * 2, F = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
     const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -127,27 +127,27 @@
     put(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
     return new Blob(parts, { type: 'application/pdf' });
   }
-  async function savePdf() {
+  async function savePdf(auto) {
     const msg = $('#pdfmsg');
     msg.textContent = '';
     try {
       const blob = pdfOf(drawSlip(shown, shownText));
       const name = (shown ? `${shown.title}_${shown.name}` : '임금명세서').replace(/[\\/:*?"<>|\s]+/g, '_') + '.pdf';
       const file = new File([blob], name, { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (!auto && navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
       }
       if (/KAKAOTALK/i.test(navigator.userAgent)) {
         // 카카오톡 안의 화면은 파일 저장을 막는다. 기본 브라우저로 다시 열어 준다
-        msg.textContent = '카카오톡 화면에서는 저장이 되지 않아 기본 브라우저로 엽니다. 거기서 한 번 더 본인 확인을 하고 PDF 저장을 눌러 주세요.';
-        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+        msg.textContent = '카카오톡 화면에서는 저장이 되지 않아 기본 브라우저로 엽니다. 다시 확인하지 않고 바로 저장합니다.';
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + location.pathname + '#' + carry);
         return;
       }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      msg.textContent = 'PDF 파일을 저장했습니다. 내려받기(다운로드) 폴더에서 볼 수 있습니다.';
+      msg.textContent = 'PDF 파일을 저장했습니다. 내려받기(다운로드) 폴더에서 볼 수 있습니다. 저장되지 않았으면 PDF 저장을 한 번 더 눌러 주세요.';
     } catch (e) { msg.textContent = 'PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
   }
   window.__slipPdf = () => pdfOf(drawSlip(shown, shownText)); // 시험용
@@ -207,12 +207,13 @@
     document.title = d.title;
   }
   if ($('#unlock')) {
-    const id=location.hash.slice(1) || new URLSearchParams(location.search).get('k') || ''; // 주소 끝의 열람 번호 (#번호 또는 ?k=번호)
-    $('#unlock').onsubmit = async e => {
-      e.preventDefault();
+    // 주소 끝의 열람 번호 (#번호 또는 ?k=번호). 카카오톡에서 기본 브라우저로 넘어올 때는 #번호.확인값.pdf 로 와서 다시 묻지 않는다
+    const [hid, carried, wantPdf] = location.hash.slice(1).split('.');
+    const id=hid || new URLSearchParams(location.search).get('k') || '';
+    if (carried) history.replaceState(null, '', location.pathname + '#' + id); // 확인값은 주소와 방문 기록에 남기지 않는다
+    const openWith = async (proof, auto) => {
       try {
         if (!/^[a-f0-9]{64}$/.test(id)) throw Error();
-        const proof=await proofOf($('#person').value,$('#birth').value);
         const anon='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtjb3F1Z254dW5zZmpmY3Jyb25wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MzAzMjAsImV4cCI6MjEwNzUwNjMyMH0.zduShdy0TRtj1hdz010wys7tnueKwbLeDgzkvgJwub4';
         const res=await fetch('https://kcoqugnxunsfjfcrronp.supabase.co/functions/v1/payroll-slip',{
           method:'POST',cache:'no-store',referrerPolicy:'no-referrer',
@@ -226,9 +227,13 @@
         $('#unlock').reset();
         $('#unlock').hidden = true;
         $('#print').hidden = false;
-        $('#print').onclick = savePdf;
-      } catch { $('#msg').textContent='열람 주소와 이름, 생년월일를 확인하세요. 90일이 지났다면 센터에 문의하세요.'; }
+        $('#print').onclick = () => savePdf(false);
+        carry = id + '.' + encodeURIComponent(proof) + '.pdf';
+        if (auto) savePdf(true);
+      } catch { $('#msg').textContent=auto ? '이름과 생년월일을 넣어 다시 열어 주세요.' : '열람 주소와 이름, 생년월일를 확인하세요. 90일이 지났다면 센터에 문의하세요.'; }
     };
+    $('#unlock').onsubmit = async e => { e.preventDefault(); openWith(await proofOf($('#person').value,$('#birth').value), false); };
+    if (carried) openWith(decodeURIComponent(carried), wantPdf === 'pdf');
     return;
   }
   Object.assign(window.LTC, { slipTargets, slipPick, birth6, proofOf, SLIP_COST });
