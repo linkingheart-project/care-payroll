@@ -395,3 +395,23 @@ test('명세서 열람은 이름과 생년월일 6자리가 모두 맞아야 한
   assert.notEqual(proof,await proofOf('나다','000229'));
   await assert.rejects(proofOf('가나','00229'));
 });
+
+test('명세서 일괄 발송 대상: 보낼 수 있는 직원만 고르고, 이미 접수한 직원과 정보가 빠진 직원은 뺀다', () => {
+  const { slipTargets, slipPick, maskPhone } = require('../assets/js/delivery');
+  const person = (id, name, o) => Object.assign({ id, name, birth: '1980-05', birthDay: '11', slipPhone: '0100000' + id }, o);
+  const staff = [person('1001', '다'), person('1002', '가'), person('1003', '나', { slipPhone: '' }), person('1004', '라', { birthDay: '' }),
+    person('1005', '마', { slipPhone: '01000001001' }), person('1006', '바'), person('1007', '새이름'), person('1008', '아')];
+  const pays = staff.map((s) => ({ staff: { id: s.id, name: s.id === '1007' ? '사' : s.name }, gross: s.id === '1008' ? 0 : 500000, net: 480000 }))
+    .concat({ staff: { id: '1009', name: '자' }, gross: 300000, net: 300000 });
+  const rows = slipTargets(pays, staff, { 1006: { state: 'ok', at: '2026-12-28T01:00:00Z' }, 1002: { state: 'check' } });
+  assert.deepEqual(rows.map((r) => r.name), ['가', '나', '다', '라', '마', '바', '사', '자'], '가나다순, 급여가 없는 직원은 뺀다');
+  const of = (name) => rows.find((r) => r.name === name);
+  assert.deepEqual(['가', '나', '다', '라', '마', '바', '사', '자'].map((n) => of(n).status), ['check', 'fix', 'ready', 'fix', 'ready', 'sent', 'fix', 'fix']);
+  assert.deepEqual([of('나').reason, of('라').reason, of('사').reason, of('자').reason], ['휴대전화 미등록', '생년월일 미등록', '마감한 뒤 이름이 바뀌었습니다', '직원 정보가 지워졌습니다']);
+  assert.deepEqual([of('다').same, of('마').same, of('바').same], [2, 2, 1], '같은 번호를 쓰는 직원 수');
+  assert.equal(of('다').phone, '010-****-1001');
+  assert.equal(maskPhone('123'), '');
+  assert.deepEqual(slipPick(rows).map((r) => r.name), ['다', '마'], '전체 발송');
+  assert.deepEqual(slipPick(rows, ['1005', '1006', '1003']).map((r) => r.name), ['마'], '고른 직원 가운데 보낼 수 있는 사람만');
+  assert.deepEqual(slipPick(rows, []), []);
+});

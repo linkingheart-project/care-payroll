@@ -6,6 +6,7 @@
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
   let todo = {}; // 직원마다 직원 정보에서 고치거나 확인할 일
+  let wantEdit = new URLSearchParams(location.search).get('edit') || ''; // 다른 화면에서 넘어와 바로 고칠 직원
   let view = 'now'; // now 재직, left 퇴사, all 전체
 
   start(() => {
@@ -32,6 +33,7 @@
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('staff', list.map((s) => s.id))}</th><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
         <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : everyone.length ? '' : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
+    if (wantEdit) { const e = wantEdit; wantEdit = ''; if (store.data.staff.some((x) => x.id === e)) setTimeout(() => open(e), 0); }
   });
 
   // 태어난 달이나 입사일이 없으면 나이와 입사일로 정하는 보험을 맞출 수 없다

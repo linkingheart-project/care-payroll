@@ -37,21 +37,180 @@
     ${byService(p)}
   </article>`;
 
+  /* ---------- 알림톡 일괄 발송 ---------- */
+
+  const logOf = (ym) => (LTC.store.data.months[ym] || {}).slips || {};
+  const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const STATE = { ready: '발송 가능', sent: '접수함', check: '접수 확인 필요', fix: '수정 필요' };
+  const editLink = (sid) => { const u = link('staff'); return `${u}${u.includes('?') ? '&' : '?'}edit=${encodeURIComponent(sid)}`; };
+
+  function bulkBox(m, rows) {
+    if (!rows.length) return '';
+    const n = (k) => rows.filter((r) => r.status === k).length;
+    const ready = n('ready'), fix = n('fix'), sent = n('sent'), check = n('check');
+    const same = rows.filter((r) => r.status === 'ready' && r.same > 1).length;
+    const can = !!m.month.closed && ready > 0;
+    const picked = LTC.slipPick(rows, LTC.ui.picked('slip')).length;
+    return `<section class="no-print slipbulk" data-list>
+      <h2>알림톡 일괄 발송</h2>
+      <p class="lead">급여가 있는 직원 ${rows.length}명 가운데 <strong>발송 가능 ${ready}명</strong>${fix ? `, <span class="neg">수정 필요 ${fix}명</span>` : ''}${sent ? `, 이미 접수 ${sent}명` : ''}${check ? `, <span class="neg">접수 확인 필요 ${check}명</span>` : ''}.${same ? ` 같은 번호를 쓰는 직원이 ${same}명 있습니다.` : ''}</p>
+      ${m.month.closed ? '' : `<p class="notice">급여를 마감한 뒤에 보낼 수 있습니다. <a href="${link('index')}">현황</a>에서 ${monthLabel(m.ym)}을 마감하세요.</p>`}
+      <div class="head"><div class="actions">
+        <button type="button" class="btn main" id="send-all"${can ? '' : ' disabled'}>전체 직원 일괄 발송 (${ready}명)</button>
+        <button type="button" class="btn" id="send-picked"${can && picked ? '' : ' disabled'}>선택 직원 일괄 발송 (${picked}명)</button>
+        ${rows.length > 8 ? LTC.ui.finder('slip') : ''}</div></div>
+      <div class="scroll tall" tabindex="0"><table>
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('slip', rows.filter((r) => r.status === 'ready').map((r) => r.id))}</th><th scope="col">직원명</th><th scope="col">휴대전화</th><th scope="col" class="r">지급총액</th><th scope="col" class="r">실수령액</th><th scope="col">발송 상태</th><th scope="col"><span class="sr">따로 보기</span></th></tr></thead>
+        <tbody>${rows.map((r) => `<tr data-name="${esc(r.name)}"><td class="w0">${r.status === 'ready' ? LTC.ui.pickBox('slip', r.id, r.name) : ''}</td>
+          <th scope="row" class="nw">${esc(r.name)}</th><td class="nw">${r.phone || '<span class="neg">미등록</span>'}${r.same > 1 ? `<span class="sub">같은 번호 ${r.same}명</span>` : ''}</td>
+          <td class="r">${fmt(r.gross)}</td><td class="r">${fmt(r.net)}</td>
+          <td>${r.status === 'fix' ? `<strong class="neg">수정 필요</strong><span class="sub">${esc(r.reason)} · <a href="${editLink(r.id)}">직원 정보 고치기</a></span>`
+            : r.status === 'sent' ? `접수함<span class="sub">${when(r.at)}</span>`
+            : r.status === 'check' ? `<strong class="neg">접수 확인 필요</strong><span class="sub">솔라피 발송 내역을 확인하세요${r.at ? ' · ' + when(r.at) : ''}</span>` : STATE.ready}</td>
+          <td class="r"><button type="button" class="link" data-one="${r.id}">명세서 보기<span class="sr"> ${esc(r.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
+      <p class="hint">직원은 받은 주소에서 이름과 생년월일 6자리를 넣어 명세서를 봅니다. 알림톡을 받지 못하면 문자로 대신 갑니다. 한 직원에게 한 달에 한 번만 접수됩니다. ‘접수함’은 발송 회사가 접수했다는 뜻이고, 실제로 전달됐는지는 솔라피에서 확인합니다.</p>
+    </section>`;
+  }
+
+  /* 직원 한 명의 명세서 글. 화면에 보이는 명세서와 따로, 그 직원의 급여 줄만으로 새로 만든다.
+     만든 글의 성명이 그 직원과 다르면 보내지 않는다 */
+  function textOf(p, m) {
+    const box = document.createElement('div');
+    box.className = 'slipmake';
+    box.innerHTML = slip(p, m);
+    document.body.appendChild(box);
+    try {
+      const art = box.querySelector('.slip'), dd = art.querySelectorAll('.who dd');
+      if (!dd.length || dd[0].textContent !== p.staff.name) throw Error('명세서의 성명이 직원과 다릅니다.');
+      if (!/^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$|^\d{4}-\d\d-\d\d$/.test(dd[2].textContent)) throw Error('지급일을 확인하세요.');
+      const text = m.ctx.clients.reduce((out, c) => (c.name ? out.replaceAll(' (' + c.name + ')', ' (수급자)') : out), art.innerText);
+      if (!text.includes(p.staff.name) || !text.includes(won(p.net))) throw Error('명세서 내용이 직원과 다릅니다.');
+      return text;
+    } finally { box.remove(); }
+  }
+
+  async function openBulk(ids) {
+    const m = LTC.ui.month(), dlg = document.querySelector('#delivery'), ym = m.ym;
+    const all = LTC.slipTargets(m.pays, LTC.store.data.staff, logOf(ym));
+    const targets = LTC.slipPick(all, ids);
+    if (!m.month.closed) return LTC.ui.toast('발송 전 현황에서 해당 월 급여를 마감하세요.');
+    if (!targets.length) return LTC.ui.toast('보낼 수 있는 직원이 없습니다.');
+    const title = `${monthLabel(ym)} 급여명세서 일괄 발송`;
+    let running = false, stop = false;
+    const leave = (e) => { if (running) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', leave);
+    dlg.onclose = () => { window.removeEventListener('beforeunload', leave); dlg.innerHTML = ''; render(); };
+    dlg.oncancel = (e) => { if (running) e.preventDefault(); };
+    const frame = (body, foot) => { dlg.innerHTML = `<div class="sheet"><div class="body"><h2>${esc(title)}</h2>${body}</div><div class="foot">${foot}</div></div>`; };
+    frame('<p role="status">발송 설정을 확인하는 중입니다…</p>', '<button type="button" class="btn" data-close>닫기</button>');
+    dlg.onclick = (e) => { if (e.target.dataset.close !== undefined && !running) dlg.close(); };
+    dlg.showModal();
+
+    // 1) 서버 로그인·발송 설정 확인, 2) 직원마다 명세서를 따로 만든다
+    let jobs;
+    try {
+      await LTC.cloud.delivery({ action: 'status' });
+      jobs = targets.map((r) => {
+        const p = m.pays.find((x) => x.staff.id === r.id);
+        return { id: r.id, name: r.name, to: r.to, birth: r.birth, same: r.same, text: textOf(p, m), state: 'wait', note: '' };
+      });
+    } catch (err) {
+      if (dlg.open) frame(`<p class="neg" role="alert">${esc(err.message)}</p><p class="hint">설정·백업에서 서버 로그인과 동기화 상태를 확인하세요.</p>`, '<button type="button" class="btn" data-close>닫기</button>');
+      return;
+    }
+    if (!dlg.open) return;
+    const skipped = all.length - jobs.length, same = jobs.filter((j) => j.same > 1).length;
+    const cost = (n) => (Math.round(n * LTC.SLIP_COST * 10) / 10).toLocaleString('ko-KR');
+    frame(`<dl class="sum"><div><dt>급여가 있는 직원</dt><dd>${all.length}명</dd></div><div><dt>이번에 보낼 직원</dt><dd><strong>${jobs.length}명</strong></dd></div>
+        <div><dt>보내지 않는 직원</dt><dd>${skipped}명</dd></div><div><dt>예상 발송 비용</dt><dd>${cost(jobs.length)}원</dd></div></dl>
+      <p class="hint">비용은 알림톡 1건 ${LTC.SLIP_COST}원으로 계산했습니다. 문자로 대신 가면 달라집니다.</p>
+      ${same ? `<p class="notice">같은 휴대전화 번호를 쓰는 직원이 ${same}명 있습니다. 한 번호로 여러 명세서 주소가 갑니다.</p>` : ''}
+      <p class="hint names">${esc(jobs.slice(0, 30).map((j) => j.name).join(', '))}${jobs.length > 30 ? ` 외 ${jobs.length - 30}명` : ''}</p>
+      <p>알림톡 수신 실패 시 문자로 대체 발송됩니다. 한 직원에게 한 달에 한 번만 접수됩니다.</p>
+      <label class="k"><input type="checkbox" id="bulk-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
+      '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="bulk-go" disabled>실제로 발송</button>');
+    dlg.querySelector('#bulk-ok').onchange = (e) => { dlg.querySelector('#bulk-go').disabled = !e.target.checked; };
+
+    const record = (id, state, group) => {
+      const month = LTC.store.data.months[ym];
+      month.slips = Object.assign({}, month.slips, { [id]: { state, at: new Date().toISOString(), group: group || '' } });
+      LTC.store.save();
+    };
+    const LABEL = { wait: '기다리는 중', ok: '접수 성공', dup: '이미 접수됨', check: '접수 확인 필요', fail: '실패', stop: '보내지 않음' };
+    const board = (done) => {
+      const c = (k) => jobs.filter((j) => j.state === k).length, fin = jobs.length - c('wait');
+      const bad = jobs.filter((j) => ['fail', 'check', 'stop', 'dup'].includes(j.state));
+      frame(`<p role="status"><strong>${done ? '발송을 마쳤습니다.' : `보내는 중입니다… ${fin} / ${jobs.length}`}</strong></p>
+        <progress max="${jobs.length}" value="${fin}" aria-label="발송 진행">${fin}/${jobs.length}</progress>
+        <dl class="sum"><div><dt>접수 성공</dt><dd>${c('ok')}명</dd></div><div><dt>실패</dt><dd>${c('fail')}명</dd></div><div><dt>접수 확인 필요</dt><dd>${c('check') + c('dup')}명</dd></div><div><dt>보내지 않음</dt><dd>${c('stop') + c('wait')}명</dd></div></dl>
+        ${bad.length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">직원명</th><th scope="col">결과</th><th scope="col">까닭</th></tr></thead><tbody>${bad.map((j) => `<tr><th scope="row" class="nw">${esc(j.name)}</th><td class="nw">${LABEL[j.state]}</td><td>${esc(j.note)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${done ? '<p class="hint">‘접수 성공’은 발송 회사가 접수했다는 뜻입니다. 실제 전달 결과는 솔라피 발송 내역에서 확인하세요. ‘접수 확인 필요’는 두 번 보내지 않도록 다시 보내지 않습니다.</p>' : '<p class="hint">끝날 때까지 이 창을 닫거나 다른 화면으로 가지 마세요.</p>'}`,
+        done ? `${c('fail') + c('stop') ? `<button type="button" class="btn" id="bulk-retry">실패한 ${c('fail') + c('stop')}명 다시 보내기</button>` : ''}<button type="button" class="btn main" data-close>닫기</button>`
+          : '<button type="button" class="btn" id="bulk-stop">그만 보내기</button>');
+      const s = dlg.querySelector('#bulk-stop'); if (s) s.onclick = () => { stop = true; s.disabled = true; s.textContent = '멈추는 중…'; };
+      const r = dlg.querySelector('#bulk-retry'); if (r) r.onclick = () => run(jobs.filter((j) => j.state === 'fail' || j.state === 'stop'));
+    };
+    async function run(list) {
+      running = true; stop = false;
+      list.forEach((j) => { j.state = 'wait'; j.note = ''; });
+      board(false);
+      for (const j of list) {
+        if (stop) { j.state = 'stop'; j.note = '중간에 멈췄습니다'; continue; }
+        const cur = LTC.store.data.staff.find((s) => s.id === j.id), month = LTC.store.data.months[ym] || {};
+        // 보내기 바로 전에 다시 확인: 같은 달, 마감 그대로, 직원 이름·번호·생년월일 그대로, 아직 접수 기록 없음
+        if (LTC.ui.ym !== ym || !month.closed || !cur || cur.name !== j.name || cur.slipPhone !== j.to || LTC.birth6(cur.birth, cur.birthDay) !== j.birth || !j.text.includes(j.name)) { j.state = 'fail'; j.note = '보내는 사이에 자료가 바뀌었습니다'; board(false); continue; }
+        if ((month.slips || {})[j.id] && month.slips[j.id].state === 'ok') { j.state = 'dup'; j.note = '이미 접수한 직원입니다'; board(false); continue; }
+        try {
+          const proof = await LTC.proofOf(j.name, j.birth);
+          const out = await LTC.cloud.delivery({ action: 'send', ym, to: j.to, ref: j.id, proof, text: j.text });
+          j.state = 'ok'; record(j.id, 'ok', out && out.group);
+        } catch (err) {
+          const st = err && err.status;
+          if (st === 409) { j.state = 'dup'; j.note = '서버에 이미 접수 기록이 있습니다. 솔라피 발송 내역을 확인하세요'; record(j.id, 'check'); }
+          else if (st === 502 || st === 500) { j.state = 'check'; j.note = '접수됐는지 알 수 없습니다. 솔라피 발송 내역을 확인하세요'; record(j.id, 'check'); }
+          else { j.state = 'fail'; j.note = (err && err.message) || '서버에 닿지 못했습니다'; }
+          // 로그인이나 발송 설정 문제면 나머지도 같으므로 멈춘다
+          if (st === 401 || st === 403 || st === 503) stop = true;
+        }
+        board(false);
+      }
+      running = false;
+      LTC.ui.clearPicks('slip');
+      board(true);
+    }
+    dlg.querySelector('#bulk-go').onclick = () => {
+      if (!dlg.querySelector('#bulk-ok').checked) return;
+      if (!confirm(`${jobs.length}명에게 실제로 발송할까요? 발송 비용이 발생합니다.`)) return;
+      run(jobs);
+    };
+  }
+
   start(() => {
     const m = LTC.ui.month();
     const ordered = m.pays.slice().sort((a, b) => a.staff.name.trim().localeCompare(b.staff.name.trim(), 'ko', { numeric: true }));
     const one = ordered.find((p) => p.staff.id === id);
     if (id && !one) id = '';
     const list = one ? [one] : ordered.filter((p) => p.gross > 0);
+    const rows = one ? [] : LTC.slipTargets(m.pays, LTC.store.data.staff, logOf(m.ym));
     app.innerHTML = `${bar('급여명세서', `<div style="width:160px">${select([['', '모든 직원']].concat(ordered.map((p) => [p.staff.id, p.staff.name])), id, { id: 'who', 'data-key': 'who', 'aria-label': '직원 선택' })}</div>
       <button type="button" class="btn main" id="print"${list.length ? '' : ' disabled'}>인쇄</button><a class="btn" href="${link('payroll')}">급여대장으로</a>`)}
       <div class="no-print">${notices(m)}
-      ${one && one.gross > 0 ? '<button class="btn" id="deliver">알림톡 발송 준비</button> <span class="hint">수신 불가 시 문자 대체</span>' : '<p class="hint">발송하려면 상단에서 직원 한 명을 선택하세요.</p>'}
+      ${one && one.gross > 0 ? '<button class="btn" id="deliver">알림톡 발송 준비</button> <span class="hint">수신 불가 시 문자 대체</span>' : bulkBox(m, rows) || '<p class="hint">발송하려면 상단에서 직원 한 명을 선택하세요.</p>'}
       <dialog id="delivery"></dialog><p class="lead">${one ? esc(one.staff.name) + ' 1명' : `급여가 있는 직원 ${list.length}명`}. 인쇄하면 한 명이 한 장에 나옵니다.</p></div>
       ${list.length ? list.map((p) => slip(p, m)).join('') : empty('이달에 지급할 급여가 없습니다.')}`;
   });
 
   app.addEventListener('change', (e) => {
+    // 고른 사람 수를 단추에 바로 적는다
+    if (e.target.dataset.pick === 'slip' || e.target.dataset.pickAll === 'slip') {
+      // 고른 목록은 이 처리 뒤에 바뀌므로 잠깐 미뤘다가 센다
+      setTimeout(() => {
+        const m = LTC.ui.month(), b = document.querySelector('#send-picked');
+        const n = LTC.slipPick(LTC.slipTargets(m.pays, LTC.store.data.staff, logOf(m.ym)), LTC.ui.picked('slip')).length;
+        if (b) { b.textContent = `선택 직원 일괄 발송 (${n}명)`; b.disabled = !n || !m.month.closed; }
+      }, 0);
+      return;
+    }
     if (e.target.id !== 'who') return;
     id = e.target.value;
     const u = new URL(location.href);
@@ -61,6 +220,9 @@
   });
   app.addEventListener('click', (e) => {
     if (e.target.id === 'deliver') LTC.prepareSlip(id);
+    if (e.target.id === 'send-all') openBulk(null);
+    if (e.target.id === 'send-picked') openBulk(LTC.ui.picked('slip'));
+    if (e.target.dataset.one) { id = e.target.dataset.one; render(); window.scrollTo(0, 0); }
     if (e.target.id === 'print') window.print();
     if (e.target.dataset.fixOpen) LTC.ui.openFix(e.target.dataset.fixOpen);
   });

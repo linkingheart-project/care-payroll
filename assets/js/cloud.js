@@ -152,7 +152,7 @@
       const t = await token();
       if (!t || s.pending || store.data.sample) throw Error('설정에서 로그인과 동기화 상태를 확인하세요. 예시 자료는 발송할 수 없습니다.');
       const r = await call('/functions/v1/payroll-slip', {method:'POST',body:JSON.stringify(payload)}, t);
-      if (!r.ok) throw Error(r.body?.error || '로그인 또는 발송 설정을 확인하세요.');
+      if (!r.ok) throw Object.assign(Error(r.body?.error || '로그인 또는 발송 설정을 확인하세요.'), { status: r.status });
       return r.body;
     },
     signIn: (e, p) => run(() => null).then(() => signIn(e, p)),

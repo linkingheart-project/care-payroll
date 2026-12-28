@@ -390,3 +390,16 @@ body[data-page="report"] { page: filing; }
   .slip:last-child { break-after: auto; }
   section, .papers { display: block; padding: 0; } .paper { break-after: page; break-inside: avoid; } section:last-child .paper:last-child { break-after: auto; }
 }
+
+/* 급여명세서 일괄 발송 */
+.slipbulk { margin: 0 0 32px; max-width: none; }
+.slipbulk h2 { margin: 0 0 6px; font-size: 20px; }
+.slipbulk .scroll + .hint { margin-top: 14px; }
+.slipmake { position: absolute; left: -9999px; top: 0; width: 800px; }
+#delivery .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+#delivery .sum div { background: var(--mist); border-radius: 4px; padding: 10px 12px; }
+#delivery .sum dt { font-size: 13px; color: var(--soft); }
+#delivery .sum dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
+#delivery progress { width: 100%; height: 14px; }
+#delivery .names { overflow-wrap: anywhere; }
+@media (max-width: 640px) { #delivery .sum { grid-template-columns: repeat(2, 1fr); } }

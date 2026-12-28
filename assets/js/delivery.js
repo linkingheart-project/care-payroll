@@ -10,7 +10,27 @@
     const raw=enc.encode(name.normalize('NFC').replace(/\s/g,'')+'|'+birth);
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),b=>b.toString(16).padStart(2,'0')).join('');
   }
-  if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf}; return;}
+  const maskPhone = (to) => (/^010\d{8}$/.test(to || '') ? '010-****-' + to.slice(-4) : '');
+  /* 일괄 발송 대상. pays: 그달 급여 줄, staff: 지금 직원 정보, log: 그달 발송 기록 {직원 id: {state, at, group}}
+     status: ready 보낼 수 있음, sent 이미 접수함, check 접수 여부를 확인해야 함, fix 직원 정보를 고쳐야 함 */
+  function slipTargets(pays, staff, log) {
+    const rows = pays.filter((p) => p.gross > 0).map((p) => {
+      const cur = staff.find((s) => s.id === p.staff.id), to = cur ? cur.slipPhone || '' : '';
+      const birth = cur ? birth6(cur.birth, cur.birthDay) : '', done = (log || {})[p.staff.id];
+      const reason = !cur ? '직원 정보가 지워졌습니다' : cur.name !== p.staff.name ? '마감한 뒤 이름이 바뀌었습니다'
+        : !/^010\d{8}$/.test(to) ? '휴대전화 미등록' : !birth ? '생년월일 미등록' : '';
+      const status = done && done.state === 'ok' ? 'sent' : done && done.state === 'check' ? 'check' : reason ? 'fix' : 'ready';
+      return { id: p.staff.id, name: p.staff.name, to, phone: maskPhone(to), birth, gross: p.gross, net: p.net, status, reason: status === 'fix' ? reason : '', at: done ? done.at || '' : '', same: 0 };
+    }).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ko', { numeric: true }));
+    const count = {};
+    rows.forEach((r) => { if (r.to) count[r.to] = (count[r.to] || 0) + 1; });
+    rows.forEach((r) => { r.same = r.to ? count[r.to] : 0; });
+    return rows;
+  }
+  // 한 번에 보낼 사람: ids를 주면 그중 보낼 수 있는 사람만, 없으면 보낼 수 있는 모든 사람
+  const slipPick = (rows, ids) => rows.filter((r) => r.status === 'ready' && (!ids || ids.includes(r.id)));
+  const SLIP_COST = 14.3; // 알림톡 1건 값(원, 부가세 포함). 문자로 대체되면 달라진다
+  if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST}; return;}
   const $ = s => document.querySelector(s);
   if ($('#unlock')) {
     const id=location.hash.slice(1);
@@ -37,6 +57,7 @@
     };
     return;
   }
+  Object.assign(window.LTC, { slipTargets, slipPick, birth6, proofOf, SLIP_COST });
   window.LTC.prepareSlip = async id => {
     const L=window.LTC, m=L.ui.month(), dlg=$('#delivery');
     const phone=()=>L.store.data.staff.find(s=>s.id===id)?.slipPhone;
