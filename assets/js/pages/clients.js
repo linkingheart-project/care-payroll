@@ -20,7 +20,7 @@
     const list = store.data.clients.slice().sort((a, b) => todo(b) - todo(a)); // 채울 것이 있는 사람을 위로
     const left = list.filter(todo).length;
     app.innerHTML = `
-      ${bar('수급자', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" id="add">수급자 추가</button>')}${notices(m)}
+      ${bar('수급자 관리', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" id="add">수급자 추가</button>')}${notices(m)}
       <div data-list><div class="head"><p class="lead">등급은 월 한도액에, 본인부담 구분은 청구액과 급여공제에 쓰입니다.${left ? ` <strong class="neg">${left}명의 등급이나 본인부담 구분이 비어 있습니다.</strong> ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채울 수 있습니다.` : ''}</p><div class="actions">${list.length ? LTC.ui.pickDel('clients', '명') : ''}${list.length > 8 ? finder('clients') : ''}</div></div>
       ${list.length ? `<div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('clients', list.map((c) => c.id))}</th><th scope="col">이름</th><th scope="col">등급</th><th scope="col">본인부담 구분</th><th scope="col" class="r">${m.rates.year}년 월 한도액</th><th scope="col"><span class="sr">삭제</span></th></tr></thead>

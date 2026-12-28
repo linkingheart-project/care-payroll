@@ -64,6 +64,7 @@
 
     app.innerHTML = `
       ${bar('서비스 실적', `${canCopy ? '<button type="button" class="btn" id="copy">지난달 실적 복사</button>' : ''}<a class="btn" href="${link('claims')}">청구내역 올리기</a>`)}${notices(m)}
+      ${m.hasData ? LTC.ui.kpis([['이달 매출', LTC.ui.won(m.revenue.total)], ['공단 수가', LTC.ui.won(m.revenue.benefit)], ['지원·가산금', LTC.ui.won(m.revenue.grants)], ['방문 서비스', `${m.visits.length + m.stays.length}건`, '', 'plum']]) : ''}
       <p class="lead">한 줄에 수급자 한 명, 서비스 하나, 담당 직원 한 명을 넣습니다. 방문시간은 직원 급여에 바로 반영됩니다.${m.visits.some((x) => x.rev.claimed) ? ' 청구내역에서 가져온 줄은 공단 금액을 쓰고, 횟수나 시간을 고치면 수가표로 다시 계산합니다.' : ''}</p>
       ${clients.length ? '' : empty('먼저 수급자를 등록해야 실적을 넣을 수 있습니다.', `<a class="btn main" href="${link('clients')}">수급자 등록하기</a>`)}
       ${clients.length ? `<fieldset data-list${month.closed ? ' disabled' : ''}>

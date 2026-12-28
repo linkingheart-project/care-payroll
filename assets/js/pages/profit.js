@@ -93,6 +93,7 @@
       ? `수익률 ${pct(m.margin)}. ${won(m.revenue.total)}을 벌어 ${won(Math.abs(m.profit))}이 ${m.profit >= 0 ? '남았습니다' : '모자랐습니다'}.`
       : '매출이 아직 없습니다.';
     app.innerHTML = `${bar('수익률')}${notices(m)}
+      ${LTC.ui.kpis([['이달 총매출', won(m.revenue.total)], ['총 지출 (인건비 + 운영비)', won(m.cost.labor + m.cost.expenses), m.revenue.total && !LTC.ui.unready(m) ? `인건비 비율 ${pct(m.cost.labor / m.revenue.total)}` : '', 'plum'], LTC.ui.unready(m) ? ['이번 달 남는 돈', '–', '급여계약을 정하면 나옵니다'] : m.profit >= 0 ? [`이번 달 남는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(m.profit), '', 'surplus'] : [`이번 달 모자라는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(-m.profit), '', 'bad']], true)}
       <p class="headline">${headline}</p>
       ${band(bandOf(m), { tall: true })}${legend()}
       ${m.revenue.total ? goal(m) : ''}

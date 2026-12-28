@@ -156,6 +156,7 @@
     const n = joins.length + leaves.length;
     app.innerHTML = `${bar('4대보험 신고서', `<button type="button" class="btn main" id="print"${n ? '' : ' disabled'}>신고서 인쇄</button>`)}
       <div class="no-print">${notices(m)}${oldInsNotice()}
+        ${LTC.ui.kpis([['이달 신고·확인할 일', `${list.length}건`], ['아직 처리하지 않은 일', `${left}건`, '', left ? 'bad' : ''], ['취득 신고서 대상', `${joins.length}명`, '', 'plum'], ['상실 신고서 대상', `${leaves.length}명`, '', 'teal']])}
         ${m.ctx.rules === 1 ? '<p class="notice">이 달은 자동 판단 기능이 생기기 전에 마감해 알림이 없습니다. 아래에서 직원을 직접 골라 신고서를 만들 수 있습니다.</p>' : ''}
         ${m.ctx.partial ? `<p class="notice error">${m.ctx.partial === 'now' ? '이달 실적이 있는 직원이 지난달의 절반도 안 됩니다. 이달' : '지난달 실적이 있는 직원이 이달의 절반도 안 됩니다. 지난달'} 실적을 모두 넣어야 60시간 기준이 바뀐 직원을 알 수 있습니다.</p>` : ''}
         <h2 style="margin-top:0">${monthLabel(m.ym)} 신고할 일${left ? ` ${left}건` : ''}</h2>

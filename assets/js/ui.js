@@ -6,14 +6,40 @@
 
   store.load();
 
+  /* 메뉴: 쓰는 빈도대로 네 묶음. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다) */
   const PAGES = [
-    { group: '이달 업무', items: [
-      ['index', '현황'], ['claims', '청구내역 올리기'], ['services', '서비스 실적'], ['work', '근무·수당'], ['payroll', '급여대장'], ['report', '4대보험 신고서'], ['tax', '국세청 신고 자료'], ['expenses', '운영비'], ['profit', '수익률'],
-    ] },
-    { group: '기본 정보', items: [['staff', '직원'], ['contracts', '급여계약'], ['labor', '근로계약서'], ['clients', '수급자']] },
-    { group: '도구', items: [['simulator', '시급 시뮬레이션']] },
-    { group: '관리', items: [['settings', '설정·백업'], ['guide', '계산 기준']] },
+    { group: '매일 · 수시 업무', items: [['index', '현황', 'home'], ['services', '서비스 실적', 'note'], ['staff', '직원 관리', 'people'], ['clients', '수급자 관리', 'person']] },
+    { group: '월간 급여정산', items: [['claims', '청구내역 올리기', 'upload'], ['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail']] },
+    { group: '신고 · 경영분석', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator']] },
+    { group: '계약 · 기준 · 설정', items: [['contracts', '급여계약 · 근로계약서', 'edit', 'labor'], ['guide', '계산 기준', 'rule'], ['settings', '설정 · 백업', 'tune']] },
   ];
+  // 한 메뉴에 묶인 두 페이지를 오가는 탭
+  const PAIRS = { profit: [['profit', '수익률'], ['simulator', '시급 시뮬레이션']], contracts: [['contracts', '급여계약'], ['labor', '근로계약서']] };
+  PAIRS.simulator = PAIRS.profit; PAIRS.labor = PAIRS.contracts;
+  /* 메뉴와 단추에 쓰는 선 그림 (24칸 기준) */
+  const ICONS = {
+    home: '<path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/>',
+    note: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M8 11h8M8 15h5"/>',
+    people: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.3"/><path d="M16 13.6c2.400 0 4 1.3 4.6 3.9"/>',
+    person: '<circle cx="11" cy="5.5" r="2.3"/><path d="M11 9v6l-3 5M11 15l3 5M11 11l4 2.5M17 12v8"/>',
+    upload: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 17v-6M9.5 13.5 12 11l2.5 2.5"/>',
+    pay: '<rect x="3" y="6" width="18" height="11" rx="2"/><circle cx="12" cy="11.5" r="2.5"/><path d="M6 20h12"/>',
+    table: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M10 9.5V20"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6M14.5 16l2 2 3.5-3.5"/>',
+    shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2.2 2.2L15 10.5"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+    wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M15 12.5h6M17 12.5h.01"/>',
+    pie: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/>',
+    edit: '<path d="M14 3H6v18h7"/><path d="M14 3l4 4v3M14 3v4h4"/><path d="m13.5 19.5 1-3 5-5 2 2-5 5z"/>',
+    rule: '<path d="M3 7h8M3 12h8M3 17h8"/><path d="m14 7 2 2 4-4M15 14l5 5M20 14l-5 5"/>',
+    tune: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+    lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.3"/>',
+    trend: '<path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/>',
+    send: '<path d="m4 4 17 8-17 8 3-8z"/><path d="M7 12h8"/>',
+    calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+    next: '<path d="m9 6 6 6-6 6"/>',
+  };
+  const icon = (name, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ''}</svg>`;
 
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -58,32 +84,36 @@
 
   /* ---------- 왼쪽 메뉴, 위쪽 줄, 아래 요약 줄 ---------- */
   function renderRail() {
-    const active = here === 'payslip' ? 'payroll' : here;
     const todo = todoByPage();
-    const flag = (id) => (todo[id] ? ` <span class="fix">${todo[id].error ? '수정 필요' : '확인 필요'} ${todo[id].n}</span>` : '');
+    const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
-      <a class="brand" href="${link('index')}">${esc(store.data.org.name || '요양기관 급여·수익')}</a>
+      <a class="brand" href="${link('index')}"><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
       <nav aria-label="페이지">
-        ${PAGES.map((g) => `<div class="tabs"><p>${g.group}</p>${g.items.map(([id, label]) =>
-          `<a href="${link(id)}"${id === active ? ' aria-current="page"' : ''}>${label}${flag(id)}</a>`).join('')}</div>`).join('')}
+        ${PAGES.map((g) => `<div class="tabs"><p>${g.group}</p>${g.items.map(([id, label, ic, also]) =>
+          `<a href="${link(id)}"${id === here || also === here ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}</div>`).join('')}
       </nav>`;
     // 좁은 화면에서는 탭이 가로로 넘치므로 지금 페이지가 보이게 민다
     const nav = $('#rail nav'), now = $('#rail [aria-current]');
-    if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 40;
+    if (now && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 40;
   }
 
   // 페이지마다 맨 위에 놓는 줄
   function bar(title, actions) {
     const closed = store.data.months[ym] && store.data.months[ym].closed;
+    const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
+    const pair = PAIRS[here];
     return `<header class="bar">
       <div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
         <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>
-      <h1>${title}</h1>${closed ? '<span class="closed-tag">급여 마감됨</span>' : ''}
-      ${actions ? `<div class="actions">${actions}</div>` : ''}
-    </header>`;
+      ${closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
+      ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
+      <div class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">${icon('upload')}청구내역 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${icon(closed ? 'table' : 'lock')}${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</div>
+    </header>
+    ${pair ? `<nav class="subtabs" aria-label="함께 쓰는 화면">${pair.map(([id, label]) => `<a href="${link(id)}"${id === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : ''}
+    <div class="pagehead"><h1>${title}</h1>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
@@ -432,6 +462,9 @@
     download(name, '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   }
 
+  /* 화면 위 숫자 카드. list: [이름, 값, 설명, 모양(teal·plum·bad·surplus)] */
+  const kpis = (list, big) => `<div class="kpis${big ? ' big' : ''}">${list.filter(Boolean).map(([k, v, s, c]) => `<div class="kpi${c ? ' ' + c : ''}"><span class="k">${k}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`).join('')}</div>`;
+
   /* ---------- 공통 알림 ---------- */
   const empty = (text, action) => `<div class="empty-state"><p>${text}</p>${action || ''}</div>`;
   // 같은 일이 여러 명에게 있으면 한 줄로 묶고, 수정할 일을 먼저 보여 준다
@@ -484,7 +517,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
   LTC.ui = {
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

@@ -24,7 +24,8 @@
     const list = everyone.filter((s) => view === 'all' || (view === 'left') === !!s.leave);
     const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
     app.innerHTML = `
-      ${bar('직원', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${bar('직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${everyone.length ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}
       ${missing(list, ym)}
       ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}</div>` : ''}
       ${everyone.length && !list.length ? empty('재직 중인 직원이 없습니다. 퇴사한 직원은 ‘퇴사’에서 볼 수 있습니다.') : ''}

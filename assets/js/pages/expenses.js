@@ -24,6 +24,7 @@
     const prev = store.data.months[store.shiftMonth(m.ym, -1)];
     const canCopy = prev && prev.expenses.length && !m.month.expenses.length && !m.month.closed;
     app.innerHTML = `${bar('운영비', canCopy ? '<button type="button" class="btn" id="copy">지난달 운영비 복사</button>' : '')}${notices(m)}
+      ${LTC.ui.kpis([['이달 운영비 합계', LTC.ui.won(m.cost.expenses), m.revenue.total ? `매출 대비 ${LTC.ui.pct(m.cost.expenses / m.revenue.total)}` : ''], ['기타 수입', LTC.ui.won(m.revenue.other || 0), '', 'teal'], ['이달 매출', LTC.ui.won(m.revenue.total)]])}
       <p class="lead">인건비는 급여대장에서 자동으로 잡히니 여기에 넣지 마세요.</p>
       <fieldset${m.month.closed ? ' disabled' : ''}>
         ${section(m, 'expenses', '나간 돈', '매달 나가는 돈과 이달에만 쓴 돈을 함께 넣습니다.')}

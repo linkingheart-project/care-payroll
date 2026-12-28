@@ -43,6 +43,7 @@
     const five = m.ctx.org.five !== false;
     app.innerHTML = `
       ${bar('근무·수당')}${notices(m)}
+      ${m.pays.length ? LTC.ui.kpis([['총 근무시간', `${LTC.fmt(Math.round(m.pays.reduce((a, p) => a + p.workedHours, 0) * 10) / 10)}시간`, `일한 직원 ${m.pays.filter((p) => p.workedHours > 0).length}명`], ['지급 총액 (세전)', LTC.ui.won(m.cost.wage)], m.noPay ? ['급여계약이 없는 직원', `${m.noPay}명`, '급여계약에서 금액을 정하세요', 'bad'] : ['급여계약이 없는 직원', '0명']]) : ''}
       <p class="lead">방문시간은 <a href="${link('services')}">서비스 실적</a>에서 가져옵니다. 여기에는 그 밖의 근무시간과 가산 대상 시간을 넣으세요.</p>
       ${m.pays.length ? `<fieldset data-list${m.month.closed ? ' disabled' : ''}>${m.pays.length > 8 ? `<div class="head">${finder('work')}</div>` : ''}<div class="scroll"><table>
         <thead><tr><th scope="col">직원</th><th scope="col" class="r">방문<br>시간</th><th scope="col" class="r">방문 외<br>근무시간</th>${COLS.map(([, l]) => `<th scope="col" class="r">${l}</th>`).join('')}<th scope="col" class="r">주휴<br>주 수</th><th scope="col" class="r">지급총액</th><th scope="col"><span class="sr">수당과 공제</span></th></tr></thead>

@@ -50,7 +50,7 @@
         <tr><th scope="row">매출<span class="sub">수가 ${won(m.revenue.benefit)}, 지원·가산금 ${won(m.revenue.grants)}${m.revenue.other ? `, 기타 ${won(m.revenue.other)}` : ''}</span></th><td class="r strong">${won(m.revenue.total)}</td><td class="r">${m.revenue.total ? '100%' : '–'}</td></tr>
         ${PARTS.slice(0, 4).map(([k, l]) => `<tr><td><i class="key p-${k}"></i>${l}</td><td class="r">${won(b[k])}</td><td class="r">${m.revenue.total ? pct(b[k] / m.revenue.total) : '–'}</td></tr>`).join('')}
       </tbody>
-      <tfoot><tr>${LTC.ui.unready(m) ? '<td>남는 돈</td><td class="r" colspan="2">급여계약을 정하면 나옵니다</td>' : `<td>${m.profit >= 0 ? '<i class="key p-profit"></i>남는 돈' : '모자라는 돈'}</td><td class="r ${cls}">${won(Math.abs(m.profit))}</td><td class="r ${cls}">${pct(m.margin)}</td>`}</tr></tfoot>
+      <tfoot><tr${!LTC.ui.unready(m) && m.profit >= 0 ? ' class="left-row"' : ''}>${LTC.ui.unready(m) ? '<td>남는 돈</td><td class="r" colspan="2">급여계약을 정하면 나옵니다</td>' : `<td>${m.profit >= 0 ? '<i class="key p-profit"></i>남는 돈' : '모자라는 돈'}</td><td class="r ${cls}">${won(Math.abs(m.profit))}</td><td class="r ${cls}">${pct(m.margin)}</td>`}</tr></tfoot>
     </table></div>`;
   }
 
@@ -69,21 +69,34 @@
     return `<section class="panel"><h2>확인할 일 ${list.length}건</h2>${warningsHtml(m.warnings)}</section>`;
   }
 
+  const QUICK = [
+    ['claims', 'upload', '청구내역 올리기', '공단 엑셀을 올려 실적 넣기'], ['payroll', 'table', '급여대장 확인', '지급·공제·엑셀 저장'], ['payslip', 'send', '임금명세서 발급·발송', '직원용 열람 화면 연동'],
+    ['report', 'shield', '4대보험 · 국세청 신고', '취득·상실 및 원천징수 자료'], ['contracts', 'edit', '급여계약 · 근로계약서', '시급·월급 조건 및 계약서 출력'], ['simulator', 'calc', '시급 시뮬레이션', '시급·수당별 예상 수익률 계산'],
+  ];
+
   function overview() {
     const m = LTC.ui.month();
-    const b = bandOf(m);
+    const b = bandOf(m), un = LTC.ui.unready(m), icon = LTC.ui.icon;
     const per = (v) => fmt(Math.round(v / m.revenue.total * 1000)) + '원';
+    const list = LTC.ui.groupWarnings(m.warnings), bad = list.filter((w) => w.level === 'error').length;
+    const paid = m.pays.filter((p) => p.gross).length;
+    const left = un ? `<div class="kpi"><span class="k">이번 달 남는 돈</span><span class="v">–</span><span class="s">급여계약을 정하면 나옵니다</span></div>`
+      : m.profit >= 0 ? `<div class="kpi surplus"><span class="k">이번 달 남는 돈${m.margin === null ? '' : `<span class="chip">수익률 ${pct(m.margin)}</span>`}</span><span class="v">${won(m.profit)}</span><span class="s">보험료·적립금·운영비를 뺀 금액</span></div>`
+        : `<div class="kpi bad"><span class="k">이번 달 모자라는 돈${m.margin === null ? '' : `<span class="chip">수익률 ${pct(m.margin)}</span>`}</span><span class="v">${won(-m.profit)}</span><span class="s">매출보다 지출이 많습니다</span></div>`;
     app.innerHTML = `
       ${bar('현황', `<a class="btn" href="${link('payroll')}">급여대장 보기</a><a class="btn main" href="${link('profit')}">수익률 보기</a>`)}${notices(m)}
+      ${m.hasData ? `<div class="kpis big">
+        <div class="kpi"><span class="k">이달 총매출</span><span class="v">${won(m.revenue.total)}</span><span class="s">수가 ${won(m.revenue.benefit)}, 지원·가산금 ${won(m.revenue.grants)}</span></div>
+        <div class="kpi"><span class="k">직원 급여 지급 총액</span><span class="v">${won(m.cost.wage)}</span><span class="s teal">${paid}명 실수령액 ${won(m.net)}${m.revenue.total && !un ? ` · 인건비 비율 ${pct(m.cost.labor / m.revenue.total)}` : ''}</span></div>
+        ${left}</div>` : ''}
       <p class="headline">${sentence(m)}</p>
       ${m.hasData
-        ? (LTC.ui.unready(m) ? '' : band(b, { tall: true, unit: m.revenue.total ? per : won })) + `<div class="split"><div>${summaryTable(m, b)}</div>${checks(m)}</div>`
-        : `<div class="actions"><a class="btn" href="${link('claims')}">청구내역 올리기</a><a class="btn main" href="${link('services')}">서비스 실적 입력하기</a><a class="btn" href="${link('work')}">근무시간 입력하기</a></div>`}
-      ${m.hasData ? '' : checks(m)}
-      ${m.pays.length && m.cost.wage ? `<h2>급여</h2>
-        <p>직원 ${m.pays.filter((p) => p.gross).length}명에게 지급할 금액은 ${won(m.cost.wage)}, 공제 후 실수령액은 ${won(m.net)}입니다. ${m.month.closed ? '급여를 마감했습니다.' : '아직 마감하지 않았습니다.'}</p>
-` : ''}
-      ${m.ratios.length && !LTC.ui.unready(m) ? ratioTable(m) : ''}`;
+        ? `<div class="bento"><section class="card"><div class="card-head"><h2>매출 대비 지출 상세</h2>${m.revenue.total && !un ? `<span class="pill ok">인건비 지출 비율 ${pct(m.cost.labor / m.revenue.total)}</span>` : ''}</div>${un ? '' : band(b, { tall: true, unit: m.revenue.total ? per : won })}<div style="margin-top:16px">${summaryTable(m, b)}</div></section>
+          <section class="card"><div class="card-head"><h2>오늘 확인·수정할 업무</h2><span>${bad ? `<span class="pill err">수정 필요 ${bad}건</span> ` : ''}${list.length - bad ? `<span class="pill ok">확인 필요 ${list.length - bad}건</span>` : ''}</span></div>${list.length ? warningsHtml(m.warnings) : '<p class="hint">고치거나 확인할 일이 없습니다.</p>'}</section></div>`
+        : `<div class="actions" style="margin-bottom:24px"><a class="btn" href="${link('claims')}">청구내역 올리기</a><a class="btn main" href="${link('services')}">서비스 실적 입력하기</a><a class="btn" href="${link('work')}">근무시간 입력하기</a></div>${checks(m)}`}
+      <section class="card no-print" style="margin-bottom:24px"><div class="card-head"><h2>자주 가는 업무 바로가기</h2></div><div class="quick">${QUICK.map(([id, ic, t, d]) => `<a href="${link(id)}"><span class="qi">${icon(ic)}</span><span><strong>${t}</strong><small>${d}</small></span>${icon('next', 'go')}</a>`).join('')}</div></section>
+      ${m.pays.length && m.cost.wage ? `<p class="hint">직원 ${paid}명에게 지급할 금액은 ${won(m.cost.wage)}, 공제 후 실수령액은 ${won(m.net)}입니다. ${m.month.closed ? '급여를 마감했습니다.' : '아직 마감하지 않았습니다.'}</p>` : ''}
+      ${m.ratios.length && !un ? `<section class="card">${ratioTable(m).replace('<h2>', '<h2 style="margin-top:0">')}</section>` : ''}`;
   }
 
   start(() => (store.data.staff.length || store.data.clients.length ? overview() : welcome()));
