@@ -101,7 +101,7 @@
         <div><dt>보내지 않는 직원</dt><dd>${all.length - jobs.length}명</dd></div><div><dt>예상 발송 비용</dt><dd>${cost}원</dd></div></dl>
       <p class="hint names">${esc(jobs.slice(0, 30).map((j) => j.name).join(', '))}${jobs.length > 30 ? ` 외 ${jobs.length - 30}명` : ''}</p>
       <p>${o.year}년 근로계약서를 알림톡으로 보냅니다. 직원은 받은 단추를 눌러 이름과 생년월일 6자리를 넣고 봅니다. 열람 기한은 90일입니다.</p>
-      <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보이고, 전에 받은 서명은 지워져 다시 서명해야 합니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못해도 문자로 대신 가지 않습니다.</p>
+      <p class="hint">${again ? '이미 보낸 직원에게 한 번 더 보냅니다. 전에 보낸 주소에서도 새 내용이 보이고, 전에 받은 서명은 지워져 다시 서명해야 합니다.' : '이미 보낸 직원과 정보가 빠진 직원은 빼고 보냅니다.'} 알림톡을 받지 못하면 열람 주소가 든 문자로 대신 가고, 그때는 비용이 더 듭니다.</p>
       <label class="k"><input type="checkbox" id="lc-ok"><span>${jobs.length}명에게 실제로 발송하는 것을 확인했습니다.</span></label>`,
       '<button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="lc-go" disabled>실제로 발송</button>');
     dlg.querySelector('#lc-ok').onchange = (e) => { dlg.querySelector('#lc-go').disabled = !e.target.checked; };
