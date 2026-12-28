@@ -350,7 +350,7 @@
     LTC.openImport($('#dlg'), {
       title: '직원 여러 명 추가', who: '직원', rules,
       example: '이름\t직종\t시급\t입사일\t생년월일(YYYYMMDD)\t명세서 수신 휴대전화\n김하나\t요양보호사\t12,900\t2024-03-02\t19700511\t010-0000-0000',
-      blankName: '직원 명단 양식.csv',
+      blankName: '직원 명단 양식.csv', filledName: '직원 명단 (채운 양식).xlsx', filled: () => rules.filled(store.data.staff),
       defaults: (d) => {
         const v = Object.assign({ template: '' }, LTC.fiscalYear(ym), rules.DEFAULTS, d);
         return `<div class="grid">

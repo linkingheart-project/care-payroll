@@ -35,7 +35,7 @@
     LTC.openImport(document.getElementById('dlg'), {
       title: '수급자 여러 명 추가', who: '수급자', rules,
       example: '이름\t등급\t본인부담 구분\n강보리\t3등급\t일반',
-      blankName: '수급자 명단 양식.csv',
+      blankName: '수급자 명단 양식.csv', filledName: '수급자 명단 (채운 양식).xlsx', filled: () => rules.filled(LTC.store.data.clients),
       defaults: (d) => `<div class="grid"><label class="f">본인부담 구분${select([['', '비워 두기']].concat(copays), d ? d.copay : '', { name: 'd-copay' })}</label></div>`,
       read: (form) => ({ copay: form ? form.elements.namedItem('d-copay').value : '' }),
       build: (info) => rules.build(Object.assign({ existing: store.data.clients }, info)),

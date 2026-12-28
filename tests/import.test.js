@@ -298,3 +298,24 @@ test('직원 양식 생일, 휴대전화와 빈칸 보존',()=>{
   assert.ok(c.problems.length);
   assert.ok(!c.staff.birthDay);
 });
+
+/* ---------- 채운 양식 ---------- */
+
+test('채운 양식: 등록된 직원·수급자를 내려받아 그대로 다시 올리면 같은 사람으로 읽히고 값이 그대로다', async () => {
+  const s = { id: 's1', name: '김하나', job: 'caregiver', unit: 'care', join: '2022-03-02', leave: '', birth: '1970-05', birthDay: 11, slipPhone: '01000000000', bank: '004', account: '00123456789012', address: '예시시 예시로 1, 101호', family: 2, children: 1, contracts: [] };
+  const rows = L.staffImport.filled([s]);
+  assert.equal(rows[0].length, rows[1].length);
+  const back = (await L.sheet.readSheets(buffer(Buffer.from(L.sheet.writeXlsx(rows, '직원')))))[0].rows;
+  assert.deepEqual(back[1].filter(Boolean), rows[1].filter(Boolean));
+  const d = L.staffImport.detect(back);
+  const [it] = L.staffImport.build({ rows: back, header: d.header, mapping: d.mapping, defaults: {}, existing: [s], ym: '2026-12', rates: L.ratesFor('2026-12', {}), templates: [] });
+  assert.equal(it.old, 's1'); assert.deepEqual(it.problems, []);
+  const m = L.staffImport.merge(s, it);
+  ['name', 'job', 'unit', 'join', 'birth', 'birthDay', 'slipPhone', 'bank', 'account', 'address', 'family', 'children'].forEach((k) => assert.equal(String(m[k]), String(s[k]), k));
+  assert.deepEqual(m.contracts, []);
+
+  const c = [{ id: 'c1', name: '강보리', grade: '3', copay: 'cut40', tail: '1234' }, { id: 'c2', name: '나두리', grade: '6', copay: 'none' }];
+  const crow = L.clientImport.filled(c);
+  const items = L.clientImport.build(Object.assign({ rows: crow, defaults: { copay: '' }, existing: c }, L.clientImport.detect(crow)));
+  assert.deepEqual(items.map((x) => [x.old, x.client.grade, x.client.copay, x.problems.length]), [['c1', '3', 'cut40', 0], ['c2', '6', 'none', 0]]);
+});

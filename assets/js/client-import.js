@@ -114,6 +114,11 @@
     return next;
   }
 
-  LTC.clientImport = { FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, sameClient };
+  /* 지금 등록된 수급자로 채운 양식 */
+  const COPAY_TEXT = { general: '일반', cut40: '40% 감경', cut60: '60% 감경', none: '기초수급(면제)' };
+  const filled = (clients) => [TEMPLATE].concat(clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+    .map((c) => [c.name, c.grade === '6' ? '인지지원등급' : c.grade ? c.grade + '등급' : '', COPAY_TEXT[c.copay] || '']));
+
+  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, sameClient };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

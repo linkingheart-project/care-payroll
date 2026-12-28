@@ -15,7 +15,7 @@
       <div class="drop" id="drop">
         <label class="f">엑셀에서 표를 복사해 여기에 붙여 넣으세요<textarea id="paste" rows="4" spellcheck="false" placeholder="${esc(o.example)}"></textarea></label>
         <div class="actions"><label class="btn">엑셀·CSV 파일 고르기<input type="file" class="sr" accept=".xlsx,.csv,.tsv,.txt,.xls,.htm,.html"></label>
-        <button type="button" class="link" id="blank">빈 양식 받기</button><span class="hint">파일을 끌어다 놓아도 됩니다. 파일은 이 컴퓨터에서만 읽습니다.</span></div>
+        <button type="button" class="link" id="blank">빈 양식 받기</button>${o.filled ? '<button type="button" class="link" id="filled">채운 양식 받기</button>' : ''}<span class="hint">파일을 끌어다 놓아도 됩니다. 파일은 이 컴퓨터에서만 읽습니다.</span></div>
       </div>
       <p class="notice error" id="problem" role="alert" hidden></p>
       <div id="result"></div></div>
@@ -86,6 +86,12 @@
     dlg.onclick = (e) => {
       if (e.target.id === 'cancel') dlg.close();
       if (e.target.id === 'blank') csv(o.blankName, [TEMPLATE]);
+      if (e.target.id === 'filled') {
+        const rows = o.filled();
+        if (rows.length < 2) { toast(`등록된 ${o.who}이 없습니다.`); return; }
+        LTC.ui.download(o.filledName, LTC.sheet.writeXlsx(rows, o.who), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        toast(`등록된 ${o.who} ${rows.length - 1}명을 채운 양식을 받았습니다.`);
+      }
     };
     dlg.onclose = () => { dlg.onclick = null; dlg.onclose = null; dlg.innerHTML = ''; };
     result.addEventListener('change', (e) => {

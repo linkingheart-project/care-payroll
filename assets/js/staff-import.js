@@ -322,6 +322,23 @@
     return addTemplates(next, item.templates, newId, from, to);
   }
 
-  LTC.staffImport = { FIELDS, TEMPLATE, DEFAULTS, detect, build, create, merge, parseTemplates, parseDate, parseMoney, parseYes, parseJob, parseUnit, parsePayType, isResidentNumber, maskSample };
+  /* 지금 등록된 직원으로 채운 양식. 인적 사항만 채우고 급여·보험 칸은 비워 둔다 (비운 칸은 다시 올려도 바뀌지 않는다) */
+  function filled(staff) {
+    const ids = FIELDS.filter((f) => !['pay', 'longevityFrom', 'status', 'ins'].includes(f.id)).map((f) => f.id);
+    const value = {
+      name: (s) => s.name,
+      job: (s) => ((LTC.JOBS || []).find((j) => j.id === s.job) || {}).label || '',
+      unit: (s) => ((LTC.SERVICES || {})[s.unit] || {}).label || '',
+      join: (s) => s.join || '', leave: (s) => s.leave || '',
+      birth: (s) => (s.birth ? s.birth.replace('-', '') + (s.birthDay ? String(s.birthDay).padStart(2, '0') : '') : ''),
+      slipPhone: (s) => s.slipPhone || '',
+      bank: (s) => (s.bank ? LTC.bankName(s.bank) || s.bank : ''),
+      account: (s) => s.account || '', address: (s) => s.address || '',
+      family: (s) => (s.family ? String(s.family) : ''), children: (s) => (s.children ? String(s.children) : ''),
+    };
+    return [TEMPLATE].concat(staff.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => ids.map((id) => (value[id] ? value[id](s) : ''))));
+  }
+
+  LTC.staffImport = { filled, FIELDS, TEMPLATE, DEFAULTS, detect, build, create, merge, parseTemplates, parseDate, parseMoney, parseYes, parseJob, parseUnit, parsePayType, isResidentNumber, maskSample };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

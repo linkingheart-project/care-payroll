@@ -246,6 +246,38 @@
   // [항목, 화면 이름, 똑같아야 하는 이름들, 들어 있기만 해도 되는 이름들]
   const toFields = (list) => list.map(([id, label, exact, part]) => ({ id, label, exact, part }));
 
-  LTC.sheet = { parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
+  /* 표 → 엑셀(.xlsx) 파일. 모든 칸을 글자로 넣어 계좌번호나 0으로 시작하는 번호가 바뀌지 않게 한다 */
+  const CRC = (() => { const t = []; for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
+  const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i += 1) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function writeXlsx(rows, sheetName) {
+    const x = (s) => String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const col = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const width = Math.max(1, ...rows.map((r) => r.length));
+    const files = {
+      '[Content_Types].xml': head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      '_rels/.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': head + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sheetName || 'Sheet1')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml': head + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="${width}" width="16" customWidth="1"/></cols><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, i) => (v === '' || v === null || v === undefined ? '' : `<c r="${col(i)}${y + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`)).join('')}</row>`).join('')}</sheetData></worksheet>`,
+    };
+    const enc = new TextEncoder(), parts = [], dir = [];
+    let at = 0;
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    Object.entries(files).forEach(([name, text]) => {
+      const body = enc.encode(text), label = enc.encode(name);
+      const mid = u16(20).concat(u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc32(body)), u32(body.length), u32(body.length), u16(label.length), u16(0));
+      parts.push(Uint8Array.from(u32(0x04034b50).concat(mid)), label, body);
+      dir.push(Uint8Array.from(u32(0x02014b50).concat(u16(20), mid, u16(0), u16(0), u16(0), u32(0), u32(at))), label);
+      at += 30 + label.length + body.length;
+    });
+    const dirSize = dir.reduce((a, b) => a + b.length, 0), count = Object.keys(files).length;
+    const all = parts.concat(dir, [Uint8Array.from(u32(0x06054b50).concat(u16(0), u16(0), u16(count), u16(count), u32(dirSize), u32(at), u16(0)))]);
+    const out = new Uint8Array(all.reduce((a, b) => a + b.length, 0));
+    let o = 0; all.forEach((b) => { out.set(b, o); o += b.length; });
+    return out;
+  }
+
+  LTC.sheet = { writeXlsx, parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
