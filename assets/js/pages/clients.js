@@ -12,7 +12,7 @@
     <td class="w3">${select(gradeList, c.grade, { class: c.grade ? null : 'need', 'data-f': 'grade', 'data-key': 'g-' + c.id, 'aria-label': c.name + ' 등급' })}</td>
     <td class="w4">${select(copayList, c.copay, { class: c.copay ? null : 'need', 'data-f': 'copay', 'data-key': 'c-' + c.id, 'aria-label': c.name + ' 본인부담 구분' })}</td>
     <td class="r">${m.rates.limit[c.grade] ? won(m.rates.limit[c.grade]) : '–'}</td>
-    <td class="r nw"><button type="button" class="link" data-detail="${c.id}">상세<span class="sr"> ${esc(c.name)}</span></button> <button type="button" class="link del" data-del="${c.id}">삭제<span class="sr"> ${esc(c.name)}</span></button></td></tr>`;
+    <td class="r"><button type="button" class="link no-print" data-detail="${c.id}">상세<span class="sr"> ${esc(c.name)}</span></button> <button type="button" class="link del" data-del="${c.id}">삭제<span class="sr"> ${esc(c.name)}</span></button></td></tr>`;
 
   start(() => {
     const m = LTC.ui.month();
