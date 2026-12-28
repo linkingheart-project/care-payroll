@@ -42,7 +42,7 @@
     const bad = ms.find((m) => m.type === 'ATA') || ms[0];
     return { s: 'fail', via: via(bad), why: String(bad.reason || '사유 없음').slice(0, 60) + (bad.code ? ` (${bad.code})` : '') };
   }
-  const resultLabel = (r) => (!r ? '' : r.s === 'ok' ? `전달됨 (${r.via})` : r.s === 'wait' ? '전달 중' : `전달 실패: ${r.why}`);
+  const resultLabel = (r) => (!r ? '' : r.s === 'none' ? `전달 결과 확인 못함 (${r.why})` : r.s === 'ok' ? `전달됨 (${r.via})` : r.s === 'wait' ? '전달 중' : `전달 실패: ${r.why}`);
   const SLIP_COST = 14.3; // 알림톡 1건 값(원, 부가세 포함). 문자로 대체되면 달라진다
   if(typeof module !== 'undefined' && module.exports) {module.exports={birth6,proofOf,slipTargets,slipPick,maskPhone,SLIP_COST,resultOf,resultLabel}; return;}
   const $ = s => document.querySelector(s);
@@ -351,7 +351,8 @@
     if (!(await L.cloud.delivery({ action: 'status' })).result) throw Error('서버의 발송 기능이 아직 전달 결과 확인을 지원하지 않습니다.');
     for (let i = 0; i < list.length; i += 40) {
       const r = await L.cloud.delivery({ action: 'result', groups: list.slice(i, i + 40) });
-      (r.results || []).forEach((x) => { const v = x && !x.error ? resultOf(x.messages) : null; if (v) out[x.group] = Object.assign(v, { at: new Date().toISOString() }); });
+      // 솔라피가 답하지 않았거나 내역이 비어 있으면 그 까닭을 적어 둔다 (다음에 화면을 열 때 다시 해 본다)
+      (r.results || []).forEach((x) => { if (!x) return; const v = x.error ? { s: 'none', via: '', why: '솔라피 응답 오류' + (typeof x.error === 'string' ? ' ' + x.error : '') } : resultOf(x.messages) || { s: 'none', via: '', why: '솔라피에 내역 없음' }; out[x.group] = Object.assign(v, { at: new Date().toISOString() }); });
     }
     return out;
   };

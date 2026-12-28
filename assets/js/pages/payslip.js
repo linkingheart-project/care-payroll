@@ -64,14 +64,14 @@
   const askedRes = new Set();
   const resOf = (x) => (x && x.res && x.res.g === x.group ? x.res : null); // 다시 보낸 뒤에는 예전 결과를 쓰지 않는다
   function checkResults(quiet) {
-    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && resOf(x).s !== 'wait'));
+    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && !/^(wait|none)$/.test(resOf(x).s)));
     return LTC.deliveryResults(todo.map((x) => x.group)).then((got) => {
       const next = Object.assign({}, book.get());
-      let n = 0, bad = 0;
-      Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; } });
+      let n = 0, bad = 0, none = 0;
+      Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; if (v.s === 'none') none += 1; } });
       if (n) { book.set(next); LTC.store.save(); }
       if (n || !quiet) RENDER();
-      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}${none ? ` ${none}건은 결과를 확인하지 못했습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
     }).catch((err) => { if (quiet) askedRes.clear(); /* 로그인 전이면 다음에 화면을 그릴 때 다시 해 본다 */ else { RENDER(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); } });
   }
 
@@ -89,7 +89,7 @@
     const log = logOf(m.ym);
     // 솔라피에서 가져온 실제 전달 결과
     const head = (r) => { const x = resOf(log[r.id]); return !x ? '접수함' : x.s === 'fail' ? `<strong class="neg">${esc(LTC.resultLabel(x))}</strong>` : `접수함 · ${esc(LTC.resultLabel(x))}`; };
-    if (!askedRes.has(m.ym) && Object.values(log).some((x) => x.group && !(resOf(x) && resOf(x).s !== 'wait'))) { askedRes.add(m.ym); setTimeout(() => checkResults(true), 0); }
+    if (!askedRes.has(m.ym) && Object.values(log).some((x) => x.group && !(resOf(x) && !/^(wait|none)$/.test(resOf(x).s)))) { askedRes.add(m.ym); setTimeout(() => checkResults(true), 0); }
     return `<section class="no-print slipbulk" data-list>
       <h2>알림톡 일괄 발송</h2>
       <p class="lead">급여가 있는 직원 ${rows.length}명 가운데 <strong>발송 가능 ${ready}명</strong>${fix ? `, <span class="neg">수정 필요 ${fix}명</span>` : ''}${sent ? `, 이미 접수 ${sent}명` : ''}${check ? `, <span class="neg">접수 확인 필요 ${check}명</span>` : ''}.${same ? ` 같은 번호를 쓰는 직원이 ${same}명 있습니다.` : ''}</p>

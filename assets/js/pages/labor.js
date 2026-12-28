@@ -44,14 +44,14 @@
   const askedRes = new Set();
   const resOf = (x) => (x && x.res && x.res.g === x.group ? x.res : null); // 다시 보낸 뒤에는 예전 결과를 쓰지 않는다
   function checkResults(quiet) {
-    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && resOf(x).s !== 'wait'));
+    const book = BOOK(), todo = Object.values(book.get()).filter((x) => x.group && !(quiet && resOf(x) && !/^(wait|none)$/.test(resOf(x).s)));
     return LTC.deliveryResults(todo.map((x) => x.group)).then((got) => {
       const next = Object.assign({}, book.get());
-      let n = 0, bad = 0;
-      Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; } });
+      let n = 0, bad = 0, none = 0;
+      Object.keys(next).forEach((k) => { const v = got[next[k].group]; if (v) { next[k] = Object.assign({}, next[k], { res: Object.assign(v, { g: next[k].group }) }); n += 1; if (v.s === 'fail') bad += 1; if (v.s === 'none') none += 1; } });
       if (n) { book.set(next); LTC.store.save(); }
       if (n || !quiet) RENDER();
-      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
+      if (!quiet || bad) LTC.ui.toast(n ? `전달 결과 ${n}건을 가져왔습니다.${bad ? ` 전달 실패 ${bad}건이 있습니다.` : ''}${none ? ` ${none}건은 결과를 확인하지 못했습니다.` : ''}` : '가져올 전달 결과가 없습니다.');
     }).catch((err) => { if (quiet) askedRes.clear(); /* 로그인 전이면 다음에 화면을 그릴 때 다시 해 본다 */ else { RENDER(); LTC.ui.toast(err.message || '전달 결과를 가져오지 못했습니다.'); } });
   }
 
@@ -224,7 +224,7 @@
 
   start(() => {
     const m = LTC.ui.month(), o = opts(), list = docs(m, o), log = sentOf(o), sgs = signedBook(o);
-    if (!askedRes.has(o.year) && Object.values(log).some((x) => x.group && !(resOf(x) && resOf(x).s !== 'wait'))) { askedRes.add(o.year); setTimeout(() => checkResults(true), 0); }
+    if (!askedRes.has(o.year) && Object.values(log).some((x) => x.group && !(resOf(x) && !/^(wait|none)$/.test(resOf(x).s)))) { askedRes.add(o.year); setTimeout(() => checkResults(true), 0); }
     if (!asked.has(o.year) && list.some((d) => log[d.id] && !sgs[d.id])) { asked.add(o.year); setTimeout(() => checkSigned(true), 0); }
     const ids = new Set(list.map((d) => d.id));
     showing = showing.filter((id) => ids.has(id));
