@@ -321,7 +321,7 @@
           if (!res.ok || !out.at) throw Error();
           signed = { sig, at: out.at };
           shut(); await paintContract();
-          $('#pdfmsg').textContent = '서명을 제출했습니다. 서명한 날짜가 서명 아래에 적혔습니다. PDF 저장을 누르면 서명이 들어간 계약서를 보관할 수 있습니다.';
+          $('#pdfmsg').textContent = '서명을 제출했습니다. PDF 저장을 누르면 서명이 들어간 계약서를 보관할 수 있습니다.';
         } catch (e) { note.textContent = '제출하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; }
         finally { ok.disabled = false; }
       };

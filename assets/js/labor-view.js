@@ -47,7 +47,7 @@
   const SIGN = '(서명 또는 인)';
 
   /* ---------- 화면 ---------- */
-  /* sign: 근로자가 서명했으면 {img, date}. 근로계약일은 근로 시작일이고, 서명한 날짜는 서명 아래에 작게 적는다 */
+  /* sign: 근로자가 서명했으면 {img, date}. 근로계약일은 근로 시작일이고, 서명 아래의 서명일도 근로계약일로 적는다 (실제 서명한 때는 기록으로만 둔다) */
   function show(box, d, seal, sign) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     box.textContent = '';
@@ -89,7 +89,7 @@
       if (mark) { const c = el('canvas'); c.width = c.height = 120; c.getContext('2d').drawImage(mark, 0, 0, 120, 120); s.append(c); }
       if (n && sign && sign.img) { const c = el('canvas', 'c-sig'); c.width = sign.img.width; c.height = sign.img.height; c.getContext('2d').drawImage(sign.img, 0, 0); s.textContent = ''; s.append(c); }
       eb.append(s);
-      if (n && sign) eb.append(el('p', 'c-when', `서명일  ${sign.date}`));
+      if (n && sign) eb.append(el('p', 'c-when', `서명일  ${B(d.signed)}`));
     });
     end.append(eb);
     box.append(end);
@@ -192,7 +192,7 @@
         ls.forEach((ln, j) => one(ln, x + 130, yy + (last ? 30 : 23) + j * 30, last ? 23 : 19, { bold: last }));
         if (last) {
           one(SIGN, x + colW - 18, yy + 30, 17, { color: SOFT, align: 'right' });
-          if (sign && n) one(`서명일  ${sign.date}`, x + colW - 18, yy + h + 12, 16, { color: SOFT, align: 'right' });
+          if (sign && n) one(`서명일  ${B(d.signed)}`, x + colW - 18, yy + h + 12, 16, { color: SOFT, align: 'right' });
           if (sign && sign.img && n) { const k = Math.min(190 / sign.img.width, 54 / sign.img.height), sw = sign.img.width * k, sh = sign.img.height * k; g.drawImage(sign.img, x + colW - 14 - sw, yy + 28 - sh / 2, sw, sh); }
           if (seal && !n) { const S = 104, sw = S * Math.min(1, seal.width / seal.height), sh = S * Math.min(1, seal.height / seal.width); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(seal, x + colW - 18 - sw * 0.85, yy + 30 - sh / 2, sw, sh); g.restore(); }
         } else { g.fillStyle = LINE; g.fillRect(x + 18, yy + h - 1, colW - 36, 1); }
