@@ -34,24 +34,63 @@
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const num = (n) => Number(n || 0).toLocaleString('ko-KR');
+  /* 예전에 글로 보낸 명세서를 항목별 자료로 바꾼다. 모양이 다르면 null (그때는 글 그대로 보여 준다) */
+  function fromText(text) {
+    const L = String(text).split('\n').map((x) => x.replace(/\s+$/, ''));
+    const n = (t) => Number(String(t || '').replace(/[^0-9-]/g, ''));
+    const after = (label) => { const i = L.indexOf(label); return i < 0 ? '' : (L[i + 1] || ''); };
+    const table = (head, end) => {
+      const i = L.findIndex((x) => x.startsWith(head + '\t'));
+      if (i < 0) return null;
+      const rows = [];
+      let total = null;
+      for (let k = i + 1; k < L.length && L[k]; k++) {
+        const c = L[k].split('\t');
+        if (end && c[0] === end) { total = n(c[c.length - 1]); break; }
+        rows.push(c);
+      }
+      return { rows, total };
+    };
+    const pay = table('지급 항목', '지급총액'), ded = table('공제 항목', '공제총액'), svc = table('서비스별 기본급');
+    const name = after('성명'), net = after('실수령액');
+    if (!pay || !ded || pay.total === null || ded.total === null || !name || !net || !pay.rows.every((r) => r.length === 3)) return null;
+    const sp = (L.find((x) => x.startsWith('연장근로')) || '').match(/(연장근로|야간근로|휴일근로)\s*([0-9.]+시간)/g) || [];
+    return {
+      v: 1, title: L[0], org: (L[1] || '').replace(/\s*금액 고치기$/, ''), name, job: after('직종'), payday: after('지급일'),
+      hours: after('근무시간'), join: after('입사일'), special: sp.map((x) => x.split(/\s+/)),
+      pay: pay.rows.map((r) => [r[0], r[1], n(r[2])]), gross: pay.total,
+      ded: ded.rows.map((r) => [r[0], n(r[r.length - 1])]), deducted: ded.total, net: n(net),
+      services: svc ? svc.rows.filter((r) => r.length === 3).map((r) => [r[0], r[1], n(r[2])]) : [],
+      note: (L.find((x) => x.startsWith('과세 대상')) || '') + ' 금액 단위는 원입니다.',
+    };
+  }
   function showSlip(text) {
     let d = null;
-    try { d = JSON.parse(text); } catch (e) { /* 예전 글 명세서 */ }
+    try { d = JSON.parse(text); } catch (e) { d = fromText(text); }
     if (!d || d.v !== 1 || !Array.isArray(d.pay)) { $('#doc').textContent = text; $('#old').hidden = false; return; }
     const box = $('#slip');
     box.textContent = '';
+    const card = (cls) => el('section', 'card ' + cls);
+    const top = card('s-top');
     const head = el('div', 's-head');
     head.append(el('p', 's-org', d.org), el('h1', '', d.title));
     const who = el('div', 's-who');
-    who.append(el('span', 's-name', d.name + ' 님'), el('span', 's-job', d.job));
+    who.append(el('span', 's-name', d.name + ' 님'));
+    if (d.job) who.append(el('span', 's-job', d.job));
     head.append(who);
     const net = el('div', 's-net');
     net.append(el('span', '', '실수령액'), el('strong', '', num(d.net) + '원'));
-    const three = el('div', 's-three');
-    [['지급총액', num(d.gross) + '원'], ['공제총액', num(d.deducted) + '원'], ['근무시간', d.hours]].forEach(([k, v]) => { const c = el('div'); c.append(el('span', '', k), el('b', '', v)); three.append(c); });
-    const rows = (title, list, sumLabel, sum) => {
-      const sec = el('section', 's-sec');
-      sec.append(el('h2', '', title));
+    const calc = el('div', 's-calc');
+    [['지급', num(d.gross)], ['−', ''], ['공제', num(d.deducted)]].forEach(([k, v]) => { const c = el('span', v ? '' : 'op', k); if (v) c.append(el('b', '', v)); calc.append(c); });
+    net.append(calc);
+    const meta = el('dl', 's-meta');
+    [['지급일', d.payday], ['근무시간', d.hours], ['입사일', d.join || '–']].forEach(([k, v]) => { const c = el('div'); c.append(el('dt', '', k), el('dd', '', v)); meta.append(c); });
+    top.append(head, net, meta);
+    const rows = (cls, title, list, sumLabel, sum) => {
+      const sec = card('s-sec ' + cls), h = el('div', 's-bar');
+      h.append(el('h2', '', title));
+      if (sumLabel) h.append(el('b', '', num(sum) + '원'));
+      sec.append(h);
       list.forEach(([label, note, amount]) => {
         const r = el('div', 's-row'), l = el('div', 'l');
         l.append(el('b', '', label));
@@ -62,14 +101,18 @@
       if (sumLabel) { const r = el('div', 's-row sum'); r.append(el('div', 'l', sumLabel), el('div', 'a', num(sum) + '원')); sec.append(r); }
       return sec;
     };
-    box.append(head, net, three, rows('지급 내역', d.pay, '지급총액', d.gross),
-      rows('공제 내역', d.ded.length ? d.ded.map(([l, a]) => [l, '', a]) : [['공제 없음', '', 0]], '공제총액', d.deducted));
-    if (d.services && d.services.length) box.append(rows('서비스별 기본급', d.services));
-    const info = el('section', 's-sec'), dl = el('dl', 's-info');
-    info.append(el('h2', '', '근무 정보'));
-    [['지급일', d.payday], ['입사일', d.join || '–']].concat(d.special || []).forEach(([k, v]) => { const c = el('div'); c.append(el('dt', '', k), el('dd', '', v)); dl.append(c); });
-    info.append(dl);
-    box.append(info, el('p', 's-foot', d.note || ''));
+    box.append(top, rows('plus', '지급 내역', d.pay, '지급총액', d.gross),
+      rows('minus', '공제 내역', d.ded.length ? d.ded.map(([l, a]) => [l, '', a]) : [['공제 없음', '', 0]], '공제총액', d.deducted));
+    if (d.services && d.services.length) {
+      const sv = rows('etc', '서비스별 기본급', d.services);
+      sv.append(el('p', 's-tip', '서비스마다 맺은 계약 금액입니다. 지급 내역에는 시급, 주휴·연차수당, 기타수당으로 나눠 적었습니다.'));
+      box.append(sv);
+    }
+    const sp = (d.special || []).filter(([, v]) => v && !/^0시간$/.test(v));
+    const foot = card('s-foot');
+    if (sp.length) { const chips = el('div', 's-chips'); sp.forEach(([k, v]) => chips.append(el('span', '', k + ' ' + v))); foot.append(chips); }
+    foot.append(el('p', '', d.note || ''));
+    box.append(foot);
     box.hidden = false;
     document.title = d.title;
   }

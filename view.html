@@ -27,37 +27,42 @@ button:focus-visible{outline:3px solid rgba(47,127,209,.5);outline-offset:2px}
 .note li{margin:2px 0}.note ul{margin:0;padding-left:18px}
 
 /* 명세서 */
-.s-head{padding:22px 22px 18px}
+#slip{display:grid;gap:12px}
+.s-head{padding:22px 22px 16px}
 .s-org{margin:0 0 2px;color:var(--soft);font-size:14px}
-.s-who{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-top:12px}
+.s-who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .s-name{font-size:19px;font-weight:700}
 .s-job{padding:2px 10px;border-radius:999px;background:var(--mist);color:var(--soft);font-size:13px}
-.s-net{margin:0 16px;padding:18px 20px;border-radius:14px;background:var(--navy);color:#fff}
-.s-net span{display:block;font-size:14px;opacity:.85}
-.s-net strong{display:block;font-size:30px;line-height:1.25;letter-spacing:-.02em}
-.s-three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 16px 0}
-.s-three div{padding:10px 12px;border-radius:12px;background:var(--mist)}
-.s-three span{display:block;font-size:12.5px;color:var(--soft)}
-.s-three b{display:block;font-size:15.5px;white-space:nowrap}
-.s-sec{padding:22px 22px 0}
-.s-sec h2{margin:0 0 4px;font-size:15px;color:var(--soft);font-weight:700}
-.s-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}
+.s-net{margin:0 16px;padding:18px 20px 16px;border-radius:14px;background:var(--navy);color:#fff}
+.s-net>span{display:block;font-size:14px;opacity:.85}
+.s-net strong{display:block;font-size:32px;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.s-calc{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.22);font-size:13.5px}
+.s-calc span{opacity:.9}.s-calc b{margin-left:6px;font-size:15px;font-variant-numeric:tabular-nums}.s-calc .op{opacity:.6}
+.s-meta{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:10px;margin:0;padding:16px 22px 20px}
+.s-meta dt{font-size:12.5px;color:var(--soft)}.s-meta dd{margin:0;font-weight:600;font-size:14.5px;white-space:nowrap}
+.s-bar{display:flex;justify-content:space-between;align-items:center;padding:13px 20px;background:#e6f0fa}
+.s-bar h2{margin:0;font-size:16px}.s-bar b{font-size:15px;font-variant-numeric:tabular-nums}
+.minus .s-bar{background:#fdecea}.etc .s-bar{background:var(--mist)}
+.s-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:0 20px;padding:10px 0;border-bottom:1px solid var(--line)}
 .s-row .l{min-width:0}
-.s-row .l b{display:block;font-weight:600}
+.s-row .l b{display:block;font-weight:600;font-size:15.5px}
 .s-row .l small{display:block;color:var(--soft);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
 .s-row .a{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
-.s-row.sum{border-bottom:0;border-top:2px solid var(--ink);margin-top:-1px;font-weight:700}
+.s-sec .s-row:last-child{border-bottom:0}
+.s-row.sum{margin:0;padding:13px 20px;border:0;border-top:2px solid var(--ink);font-weight:700}
 .s-row.sum .a{font-size:17px}
-.s-info{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0}
-.s-info div{min-width:0}.s-info dt{font-size:12.5px;color:var(--soft)}.s-info dd{margin:0;font-weight:600}
-.s-foot{margin:20px 22px 0;padding:14px 0 24px;border-top:1px solid var(--line);color:var(--soft);font-size:13px}
+.s-tip{margin:0;padding:10px 20px 16px;color:var(--soft);font-size:12.5px}
+.s-foot{padding:16px 20px;color:var(--soft);font-size:13px}
+.s-foot p{margin:0}
+.s-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.s-chips span{padding:3px 10px;border-radius:999px;background:var(--mist);color:var(--ink);font-size:13px;font-weight:600}
 #print{margin-top:16px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;tab-size:3;margin:0}
 pre:empty{display:none}
 #old{padding:22px}
 [hidden]{display:none!important}
 @media print{body{background:#fff}.top,#print,form{display:none!important}main{max-width:none;padding:0}.card{box-shadow:none;border-radius:0}
-  .s-net{background:#fff;color:#000;border:2px solid #000}.s-three div{background:#fff;border:1px solid #999}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  .s-net{background:#fff;color:#000;border:2px solid #000}.s-calc{border-top-color:#999}.card{border:1px solid #bbb;break-inside:avoid}#slip{gap:8px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div class="top">임금명세서</div>
 <main>
@@ -94,8 +99,8 @@ pre:empty{display:none}
 <p id="msg" role="alert"></p>
 <div class="note"><ul><li>열람 기한은 발송 후 90일입니다.</li><li>내용이 다르면 센터로 연락해 주세요.</li></ul></div>
 </div></form>
-<article id="slip" class="card" hidden></article>
+<article id="slip" hidden></article>
 <div id="old" class="card" hidden><pre id="doc"></pre></div>
 <button hidden id="print">인쇄 또는 PDF 저장</button>
 </main>
-<script src="assets/js/delivery.js?v=2612228"></script></body></html>
+<script src="assets/js/delivery.js?v=2612229"></script></body></html>
