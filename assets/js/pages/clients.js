@@ -254,6 +254,18 @@
     render();
   });
 
+  /* 이미 서비스를 시작했거나 종결한 수급자인데 상담·접수 날짜가 비어 있으면 계약 시작일(없으면 서비스 시작일)로 채운다 */
+  (function fillConsult() {
+    let n = 0;
+    store.data.clients.forEach((c) => {
+      const f = c.flow || {};
+      if ((f.consult || {}).date || !(f.service || f.end)) return;
+      const d = (f.contract || {}).date || (f.service || {}).date;
+      if (!d) return;
+      c.flow = Object.assign({}, f, { consult: { date: d, memo: '계약 시작일로 넣음' } }); n += 1;
+    });
+    if (n) store.save();
+  })();
   start(() => {
     const m = LTC.ui.month();
     const todo = (c) => !c.grade || !c.copay;
