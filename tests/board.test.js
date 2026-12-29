@@ -176,3 +176,10 @@ test('예산·결산 연간 일정', () => {
   assert.deepEqual(S.map((r) => r.due), ['2026-12-27', '2027-01-16', '2027-03-31', '2027-03-30', '2027-12-27']);
   assert.deepEqual(S.map((r) => r.state), ['err', 'warn', 'ok', 'gray', 'gray']);
 });
+
+test('서류 대장: 다른 기록으로 확인되는 서류는 갖춘 것으로', () => {
+  const D = globalThis.LTC.docs, c = { id: 'c1', name: '가', certFrom: '2026-01-01', certTo: '2027-12-31' }, data = { notes: [{ clientId: 'c1', type: 'need', date: '2026-03-02' }], formDocs: [] };
+  const r = D.rows(c, 'client', '2026-12-29', D.link(c, 'client', data));
+  assert.deepEqual(r.list.filter((x) => x.state === 'ok').map((x) => x.name).sort(), ['욕구사정 평가서', '장기요양인정서']);
+  assert.equal(r.list.filter((x) => x.state === 'miss').length, 4); assert.equal(D.rows(c, 'client', '2026-12-29').list.filter((x) => x.state === 'miss').length, 6);
+});

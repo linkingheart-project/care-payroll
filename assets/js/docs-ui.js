@@ -9,7 +9,7 @@
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
   function card(person, type) {
-    const t = today(), r = D.rows(person, type, t), s = D.summary(person, type, t), f = filt[type];
+    const t = today(), auto = D.link(person, type, store.data), r = D.rows(person, type, t, auto), s = D.summary(person, type, t, auto), f = filt[type];
     const shown = r.list.filter((x) => f === 'all' || (f === 'todo' ? x.state !== 'ok' : x.kind === f));
     const chip = (k, label) => `<button type="button" class="btn small" data-dfilt="${k}" data-dtype="${type}" aria-pressed="${f === k}">${label}</button>`;
     const count = (k) => r.list.filter((x) => x.kind === k).length;
@@ -19,10 +19,10 @@
       ${s.miss || s.over || s.soon || s.sign ? `<p class="docs-sum">${[s.miss && `<span class="neg">빠진 서류 ${s.miss}건</span>`, s.over && `<span class="neg">기한 지남 ${s.over}건</span>`, s.soon && `기한 임박 ${s.soon}건`, s.sign && `서명 대기 ${s.sign}건`].filter(Boolean).join(' · ')}</p>` : ''}
       ${shown.length ? `<div class="scroll"><table data-sort-keep class="docs-t"><thead><tr><th scope="col">서류명</th><th scope="col">종류</th><th scope="col">작성일</th><th scope="col">유효기간</th><th scope="col">서명</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
         <tbody>${shown.map((x) => { const d = x.doc; return `<tr${x.state === 'miss' || x.state === 'over' ? ' class="bad"' : ''}><th scope="row">${esc(x.name)}</th><td>${kindLabel(type, x.kind)}</td><td class="nw">${d && d.date ? d.date : '–'}</td><td class="nw">${d && d.until ? d.until : '–'}</td><td>${d ? signLabel(d.sign) : '–'}</td><td>${d ? esc(d.where) || '–' : '–'}</td><td><span class="pill ${ST[x.state][0]}">${ST[x.state][1]}</span></td>
-          <td class="r nw no-print">${d ? `<button type="button" class="link" data-dedit="${d.id}">고치기<span class="sr"> ${esc(x.name)}</span></button>` : `<button type="button" class="link" data-dnew="${esc(x.name)}">넣기<span class="sr"> ${esc(x.name)}</span></button> <button type="button" class="link" data-dskip="${esc(x.name)}">해당 없음</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
+          <td class="r nw no-print">${d && d.auto ? '<span class="pill gray">기록에서 확인</span>' : d ? `<button type="button" class="link" data-dedit="${d.id}">고치기<span class="sr"> ${esc(x.name)}</span></button>` : `<button type="button" class="link" data-dnew="${esc(x.name)}">넣기<span class="sr"> ${esc(x.name)}</span></button> <button type="button" class="link" data-dskip="${esc(x.name)}">해당 없음</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="hint">해당하는 서류가 없습니다.</p>'}
       ${r.skipped.length ? `<p class="hint no-print">해당 없음으로 뺀 서류: ${r.skipped.map((n) => `${esc(n)} <button type="button" class="link" data-dback="${esc(n)}">다시 넣기</button>`).join(', ')}</p>` : ''}
-      <p class="hint">서류를 만든 날, 유효기간, 어디에 두었는지를 적어 두는 대장입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다. 파일 자체는 아직 올릴 수 없습니다.</p></section>`;
+      <p class="hint">서류를 만든 날, 유효기간, 어디에 두었는지를 적어 두는 대장입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다. 인정 유효기간, 욕구사정·자격증·건강검진 기록, 서명한 근로계약서, 저장한 동의서 서식이 있으면 대장에 적지 않아도 ‘기록에서 확인’으로 갖춘 것으로 봅니다. 파일은 각 기록에 붙여 보관합니다.</p></section>`;
   }
 
   function open(person, type, doc, name) {

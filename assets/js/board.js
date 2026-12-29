@@ -16,8 +16,8 @@
     return states.map((s) => (s.date ? cell(md(s.date), s.state === 'due' ? 'warn' : 'ok', s.state === 'due' ? '다시 할 때' : '')
       : s.id === endId ? NA() : s.state === 'due' ? cell('할 때 됨', 'warn') : cell(s.state === 'now' ? '할 차례' : '미기록', 'miss')));
   }
-  function docCells(person, type, today) {
-    const D = LTC.docs, r = D.rows(person, type, today), base = D.BASE[type].map(([name]) => name);
+  function docCells(person, type, today, data) {
+    const D = LTC.docs, r = D.rows(person, type, today, D.link(person, type, data)), base = D.BASE[type].map(([name]) => name);
     const cells = base.map((name) => {
       if (r.skipped.includes(name)) return NA('해당 없음');
       const x = r.list.find((d) => d.name === name);
@@ -55,7 +55,7 @@
       };
     } else if (id === 'c-flow') { cols = F.STAGES.map((s) => s.label); cellsOf = (c) => flowCells(F.states(c, today), 'end'); }
     else if (id === 's-flow') { cols = SF.STAGES.map((s) => s.label); cellsOf = (s) => flowCells(SF.states(s, today), 'leave'); }
-    else if (id === 'c-docs' || id === 's-docs') { const type = id === 'c-docs' ? 'client' : 'staff'; cols = LTC.docs.BASE[type].map(([name]) => name).concat('그 밖'); cellsOf = (p) => docCells(p, type, today); }
+    else if (id === 'c-docs' || id === 's-docs') { const type = id === 'c-docs' ? 'client' : 'staff'; cols = LTC.docs.BASE[type].map(([name]) => name).concat('그 밖'); cellsOf = (p) => docCells(p, type, today, data); }
     else if (id === 'c-weekly') {
       const W = LTC.weekly, first = `${ym}-01`, last = `${ym}-31`, weeks = [];
       for (let w = W.weekOf(first); w <= last; w = W.shift(w, 1)) weeks.push(w);

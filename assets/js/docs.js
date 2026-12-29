@@ -18,16 +18,18 @@
     return d.sign === 'wait' ? 'sign' : 'ok';
   }
   /* 한 사람의 서류 줄: 적어 둔 서류 + 아직 없는 기본 서류(miss). 해당 없음으로 뺀 것은 skip에 */
-  function rows(person, type, today) {
+  function rows(person, type, today, auto) {
     const docs = Array.isArray(person.docs) ? person.docs : [], skip = Array.isArray(person.docsSkip) ? person.docsSkip : [];
-    const have = docs.map((d) => ({ doc: d, name: d.name, kind: d.kind, state: statusOf(d, today) }));
-    const miss = BASE[type].filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
+    // 대장에 적지 않았어도 프로그램의 다른 기록으로 확인되는 서류는 갖춘 것으로 본다(auto)
+    const linked = (auto || []).filter((a) => !skip.includes(a.name) && !docs.some((d) => d.name === a.name));
+    const have = docs.concat(linked).map((d) => ({ doc: d, name: d.name, kind: d.kind, state: statusOf(d, today) }));
+    const miss = BASE[type].filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name) && !linked.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
     const order = { miss: 0, over: 1, soon: 2, sign: 3, ok: 4 };
     return { list: miss.concat(have).sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'ko')), skipped: BASE[type].filter(([name]) => skip.includes(name)).map(([name]) => name) };
   }
   /* 요약: 전체·빠짐·기한(임박+지남)·서명 대기 건수와 가장 급한 수준 */
-  function summary(person, type, today) {
-    const list = rows(person, type, today).list, n = (s) => list.filter((x) => x.state === s).length;
+  function summary(person, type, today, auto) {
+    const list = rows(person, type, today, auto).list, n = (s) => list.filter((x) => x.state === s).length;
     const miss = n('miss'), over = n('over'), soon = n('soon'), sign = n('sign');
     return { total: list.length, miss, over, soon, sign, level: miss || over ? 'err' : soon || sign ? 'warn' : 'ok' };
   }
@@ -44,6 +46,25 @@
   const remove = (person, id) => { person.docs = (person.docs || []).filter((d) => d.id !== id); };
   const skip = (person, name, on) => { const s = (person.docsSkip || []).filter((x) => x !== name); person.docsSkip = on ? s.concat(name) : s; };
 
-  LTC.docs = { KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip };
+  /* 다른 기록에서 찾은 서류: 인정서(인정 유효기간), 욕구사정 기록, 저장한 동의서 서식, 서명한 근로계약서, 자격증·건강검진 기록 */
+  function link(person, type, data) {
+    const out = [], kindOf = (name) => (BASE[type].find(([n]) => n === name) || ['', ''])[1], add = (name, date, where, more) => out.push(Object.assign({ auto: true, name, kind: kindOf(name), date: isDate(date) ? date : '', until: '', sign: '', where, memo: '' }, more));
+    const last = (list) => list.map((r) => r.date).filter(isDate).sort().pop();
+    const form = (fid) => last(((data && data.formDocs) || []).filter((d) => d.fid === fid && d.pid === person.id).map((d) => ({ date: String(d.at).slice(0, 10) })));
+    if (type === 'client') {
+      if (isDate(person.certTo)) add('장기요양인정서', person.certFrom, '수급자 정보의 인정 유효기간', { until: person.certTo });
+      const need = last(((data && data.notes) || []).filter((r) => r.clientId === person.id && r.type === 'need')); if (need) add('욕구사정 평가서', need, '수급자 기록 (욕구사정)');
+      const f = form('c-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
+    } else {
+      const signed = ((data && data.org && data.org.laborSigned) || {}), ys = Object.keys(signed).filter((y) => signed[y] && signed[y][person.id]).sort(), y = ys.pop();
+      if (y) add('근로계약서', String(signed[y][person.id].at || '').slice(0, 10), `${y}년 근로계약서 (서명 완료)`, { sign: 'done' });
+      const mine = ((data && data.snotes) || []).filter((r) => r.clientId === person.id);
+      const cert = mine.filter((r) => r.type === 'cert'); if (cert.length) add('자격증 사본', last(cert) || '', '직원 기록 (자격증)');
+      const health = last(mine.filter((r) => r.type === 'health')); if (health) add('건강검진 결과서', health, '직원 기록 (건강검진)');
+      const f = form('s-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
+    }
+    return out;
+  }
+  LTC.docs = { KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip, link };
   if (typeof module !== 'undefined' && module.exports) module.exports = LTC;
 })(typeof window !== 'undefined' ? window : globalThis);
