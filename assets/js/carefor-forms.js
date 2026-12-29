@@ -110,19 +110,22 @@
       const boss = val(rows, '총괄확인자'); if (boss) form[K.keyOf(SP, /^총괄 확인자$/)] = boss; }
     return { kind, to: [re ? '결과평가 반영 재작성' : '', span].filter(Boolean).join(' · '), text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '', form: Object.keys(form).length ? form : undefined };
   }
+  /* 결과평가: 총평은 서식의 '사. 기타 및 종합의견' 칸에도 넣는다 */
+  function readReview(rows) { const K = LTC.formKit, SP = K && K.SPECS.review, all = val(rows, '총평'), form = {}; if (SP && all) form[K.keyOf(SP, /기타 및 종합의견/)] = all;
+    return { kind: val(rows, '급여구분'), text: all, form: Object.keys(form).length ? form : undefined }; }
   function readTalk(rows, kind) {
-    const when = val(rows, '상담일시'), time = (/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/.exec(when) || [''])[0].replace(/\s/g, ''), how = val(rows, '상담방법'), sort = val(rows, '상담구분'), body = val(rows, '상담내용');
+    const when = val(rows, '상담일시'), time = (/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/.exec(when) || [''])[0].replace(/\s/g, ''), how = val(rows, '상담방법'), sort = val(rows, '상담구분'), body = val(rows, '상담내용'), who = val(rows, '상담대상자명');
     if (kind === 'talk') { const need = val(rows, '조치대상'), act = val(rows, '조치내용'); return { date: dateOf(when), method: /전화/.test(how) ? '전화' : '대면', text: body, action: [need, act].filter(Boolean).join(' · ') }; }
-    return { date: dateOf(when), kind: /직원/.test(sort) ? '직원변경 상담' : /목욕/.test(val(rows, '상담종류')) ? '상담(목욕)' : '방문상담(요양)', method: /전화/.test(how) ? '전화' : '방문', to: val(rows, '상담대상자명'),
-      text: [[sort && `상담구분: ${sort}`, time].filter(Boolean).join(' · '), body].filter(Boolean).join('\n'), action: val(rows, '조치내용') };
+    return { date: dateOf(when), kind: /직원/.test(sort) ? '직원변경 상담' : /목욕/.test(val(rows, '상담종류')) ? '상담(목욕)' : '방문상담(요양)', method: /전화/.test(how) ? '전화' : '방문', to: who,
+      text: [[sort && `상담구분: ${sort}`, time].filter(Boolean).join(' · '), body].filter(Boolean).join('\n'), action: val(rows, '조치내용'), form: (() => { const K = LTC.formKit, SP = K && K.SPECS.consult; if (!SP) return undefined; const o = {}, rel = (/\(([^)]*)\)/.exec(who) || ['', ''])[1]; if (rel) o[K.keyOf(SP, /^관계$/)] = rel; if (time) o[K.keyOf(SP, /^상담시간$/)] = time; return Object.keys(o).length ? o : undefined; })() };
   }
   /* 시트 한 장 → {kind, name, no, writer, rec} 날짜가 없으면 null */
   function readSheet(rows) {
     const kind = kindOf(rows); if (!kind) return null;
     const head = rows.slice(0, 20), name = kind === 'plan' ? val(head, '성명') : kind === 'talk' ? val(head, '상담대상자명').replace(/\s*\(.*$/, '') : val(head, '수급자'), no = (/L\d{10}/.exec(head.map((r) => (r || []).join(' ')).join(' ')) || [''])[0];
-    const body = kind === 'need' ? readNeed(rows) : kind === 'cog' ? readCog(rows) : kind === 'plan' ? readPlan(rows) : kind === 'review' ? { kind: val(rows, '급여구분'), text: val(rows, '총평') } : kind === 'talk' || kind === 'consult' ? readTalk(rows, kind) : readScore(rows);
+    const body = kind === 'need' ? readNeed(rows) : kind === 'cog' ? readCog(rows) : kind === 'plan' ? readPlan(rows) : kind === 'review' ? readReview(rows) : kind === 'talk' || kind === 'consult' ? readTalk(rows, kind) : readScore(rows);
     const date = body.date || dateOf(val(head, kind === 'cog' ? '검사일자' : '작성일')); if (!date || !name) return null;
-    const writer = kind === 'plan' ? val(rows, '총괄확인자') : kind === 'talk' || kind === 'consult' ? val(rows, '상담직원') || val(rows, '상담자') : val(rows, '작성자');
+    const writer = kind === 'plan' ? val(rows, '총괄확인자') : kind === 'talk' || kind === 'consult' ? val(rows, '상담직원') || val(rows, '상담자') || val(rows, '작성자') : val(rows, '작성자');
     return { kind, name, no, writer, rec: Object.assign({ type: kind, date }, body, { date }) };
   }
   /* 수급자 맞추기: 인정번호가 같으면 그 사람, 없으면 이름이 같은 사람이 한 명일 때만 */

@@ -64,7 +64,7 @@ test('인지선별검사, 결과평가, 급여제공계획을 읽는다', () => 
 
 test('수급자 상담과 요양보호사 상담일지를 읽는다', () => {
   const cs = F.readSheet(HEAD('급여제공 변경시 14일 이내 수급자(보호자)와 상담실시').concat([['상담종류', '', '방문요양'], ['상담일시', '', '2026.04.02(목)  10:00 ~ 10:20', '상담구분', '기타 (직원 인계인수)'], ['상담대상자명 (관계)', '', '김보호(자녀)', '상담방법', '전화통화'], ['상담직원명', '', '한도담'], ['상담내용', '', '직원 변경 안내'], ['조치내용', '', '일정 조정']]));
-  assert.equal(cs.kind, 'consult'); assert.deepEqual([cs.rec.date, cs.rec.kind, cs.rec.method, cs.rec.to, cs.rec.action], ['2026-04-02', '직원변경 상담', '전화', '김보호(자녀)', '일정 조정']);
+  assert.equal(cs.kind, 'consult'); assert.deepEqual([cs.rec.date, cs.rec.kind, cs.rec.method, cs.rec.to, cs.rec.action], ['2026-04-02', '직원변경 상담', '전화', '김보호(자녀)', '일정 조정']); assert.equal(Object.values(cs.rec.form).join('|'), '자녀|10:00~10:20');
   assert.match(cs.rec.text, /^상담구분: 기타 \(직원 인계인수\) · 10:00~10:20\n직원 변경 안내$/);
   const tk = F.readSheet([['요양보호사 상담일지'], [], ['가상센터'], [], ['상담일시', '2026.01.14(수) 14:00 ~ 14:30'], ['상담대상자명', '윤새봄', '상담방법', '대면상담'], ['상담내용', '업무 어려움 없음'], ['조치대상 여부', '조치대상 아님']]);
   assert.equal(tk.kind, 'talk');
