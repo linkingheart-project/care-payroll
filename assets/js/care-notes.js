@@ -90,7 +90,20 @@
     return res;
   }
 
-  LTC.notes = { STAFF_TABS, REQUIRED_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { certOf, STAFF_TABS, REQUIRED_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* ---------- 수료증 ---------- */
+  const EDU_WORDS = [[/노인\s*인권|학대/, 0], [/성희롱/, 1], [/개인\s*정보/, 2], [/장애인/, 3], [/괴롭힘/, 4], [/감염/, 5], [/재난|소방|안전/, 6], [/인지|치매/, 7], [/운영\s*규정/, 8], [/보수\s*교육/, 10], [/직무/, 9]];
+  /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
+  function certOf(text, fileName, staff, today) {
+    const flat = (v) => String(v || '').replace(/\s/g, ''), body = flat(text), name = flat(fileName);
+    const who = (src) => { const hit = staff.filter((s) => s.name && flat(s.name).length >= 2 && src.includes(flat(s.name))).sort((a, b) => (a.leave ? 1 : 0) - (b.leave ? 1 : 0) || flat(b.name).length - flat(a.name).length); return hit.length ? hit[0] : null; };
+    const kindIn = (src) => { const w = EDU_WORDS.find(([re]) => re.test(src)); return w ? TYPES.edu.kinds[w[1]] : ''; };
+    const dates = []; (body + ' ' + name).replace(/(20\d{2})[년.\-\/](\d{1,2})[월.\-\/](\d{1,2})/g, (_, y, m, d) => { const v = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (isDate(v) && Number(m) <= 12 && Number(d) <= 31 && (!today || v <= today)) dates.push(v); return _; });
+    const a = who(body), b = a || who(name);
+    const near = /(?:수료일자?|이수일자?|발급일자?|교부일자?|수료연월일|발행일자?)[:：]?(20\d{2})[년.\-\/](\d{1,2})[월.\-\/](\d{1,2})/.exec(body), nearDate = near ? `${near[1]}-${String(near[2]).padStart(2, '0')}-${String(near[3]).padStart(2, '0')}` : '';
+    return { staffId: b ? b.id : '', kind: kindIn(body) || kindIn(name) || '', date: (isDate(nearDate) && nearDate) || dates.sort().pop() || '', by: a ? 'text' : b ? 'name' : '' };
+  }
+
   /* ---------- 회의록 ---------- */
   const KINDS = [['case', '사례관리 회의'], ['staff', '직원 회의'], ['board', '운영위원회']];
   const meet = {

@@ -92,3 +92,30 @@ test('회의록: 반기별 건수를 세고, 업무수행일지는 달마다 잡
   const cells = B.build('c-duty', Object.assign({}, data, { notes: got.list }), opts()).rows[0].cells;
   assert.deepEqual([cells.length, cells[3].t, cells[2].t], [12, '26.04.07', '미작성']);
 });
+
+test('수료증: PDF 글자를 읽어 직원·과목·날짜를 찾는다', async () => {
+  require('../assets/js/pdftext.js');
+  const L = globalThis.LTC, hex = (s) => Array.from(s, (c) => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+  const words = '나들꽃노인권및학대예방교육수료증', codes = {}; Array.from(new Set(words)).forEach((ch, i) => { codes[ch] = (i + 1).toString(16).padStart(4, '0'); });
+  const enc = (s) => '<' + Array.from(s, (c) => codes[c]).join('') + '>';
+  const cmap = `beginbfchar\n${Object.keys(codes).map((ch) => `<${codes[ch]}> <${hex(ch)}>`).join('\n')}\nendbfchar`;
+  const content = `BT /F1 12 Tf ${enc('수료증')} Tj ET BT [${enc('나')} -200 ${enc('들')} -200 ${enc('꽃')}] TJ ET BT ${enc('노인인권및학대예방교육')} Tj ET BT (2026. 3. 10.) Tj ET`;
+  const pdf = `%PDF-1.4\n1 0 obj\n<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n2 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n%%EOF`;
+  const text = await L.pdfText.read(Uint8Array.from(pdf, (c) => c.charCodeAt(0)).buffer);
+  const staff = [{ id: 's1', name: '나들꽃' }, { id: 's2', name: '윤새봄' }];
+  assert.deepEqual(L.notes.certOf(text, 'scan001', staff, TODAY), { staffId: 's1', kind: '노인인권·학대예방', date: '2026-03-10', by: 'text' });
+  assert.deepEqual(L.notes.certOf('', '윤새봄_성희롱예방_2026-05-02', staff, TODAY), { staffId: 's2', kind: '직장 내 성희롱 예방', date: '2026-05-02', by: 'name' });
+  assert.equal(L.notes.certOf('', 'IMG_0001', staff, TODAY).staffId, '');
+});
+
+test('압축파일 안의 파일을 하나씩 꺼내고, 수료일 옆 날짜를 먼저 고른다', async () => {
+  const L = globalThis.LTC, zlib = require('zlib'), enc = new TextEncoder();
+  const entry = (name, data) => { const n = enc.encode(name), z = zlib.deflateRawSync(Buffer.from(data)); const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(0x800, 6); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(z.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(n.length, 26); return { n, z, lh, data }; };
+  const es = [entry('수료증/나들꽃_감염예방.pdf', '%PDF-1.4 x'), entry('수료증/', '')]; let off = 0; const parts = [], cds = [];
+  es.forEach((e) => { const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(0x800, 8); cd.writeUInt16LE(8, 10); cd.writeUInt32LE(e.z.length, 20); cd.writeUInt32LE(e.data.length, 24); cd.writeUInt16LE(e.n.length, 28); cd.writeUInt32LE(off, 42); cds.push(cd, Buffer.from(e.n)); parts.push(e.lh, Buffer.from(e.n), e.z); off += 30 + e.n.length + e.z.length; });
+  const cdBuf = Buffer.concat(cds), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(es.length, 8); end.writeUInt16LE(es.length, 10); end.writeUInt32LE(cdBuf.length, 12); end.writeUInt32LE(off, 16);
+  const list = await L.pdfText.zipList(new Blob([Buffer.concat(parts.concat(cdBuf, end))]));
+  assert.deepEqual([list.length, list[0].name, Buffer.from(await list[0].bytes()).toString()], [1, '나들꽃_감염예방.pdf', '%PDF-1.4 x']);
+  const got = L.notes.certOf('교육기간 2026.03.01 ~ 2026.03.31 수료일 : 2026년 3월 20일 나 들 꽃 감염 예방', '', [{ id: 's1', name: '나들꽃' }], TODAY);
+  assert.deepEqual([got.date, got.kind, got.staffId], ['2026-03-20', '감염예방', 's1']);
+});

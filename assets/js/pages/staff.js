@@ -37,8 +37,8 @@
           <section class="dcard"><h3>${LTC.ui.monthLabel(ym)} 근무·급여</h3>
           ${p && (p.gross || p.workedHours) ? `<dl class="dl2"><div><dt>근무시간</dt><dd>${LTC.fmt(Math.round(p.workedHours * 10) / 10)}시간</dd></div><div><dt>지급총액</dt><dd>${LTC.ui.won(p.gross)}</dd></div><div><dt>공제총액</dt><dd>${LTC.ui.won(p.gross - p.net)}</dd></div><div><dt>실수령액</dt><dd><strong>${LTC.ui.won(p.net)}</strong></dd></div></dl>
             <p class="hint"><a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">임금명세서 보기</a></p>` : '<p class="hint">이달에 계산된 급여가 없습니다.</p>'}</section></div>`
-      : stab === 'docs' ? LTC.docsUI.card(s, 'staff')
-      : stab === 'care' ? `<div class="dgrid"><section class="dcard"><h3>상담·교육·검진 기록</h3>
+      : stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert'])
+      : stab === 'care' ? LTC.notesUI.card(s, 'staff', ['edu', 'health', 'talk']) + `<div class="dgrid"><section class="dcard"><h3>상담·교육·검진 기록</h3>
           <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
           <tbody>${st.map((x, i) => (['recruit', 'train', 'consult', 'health', 'change'].includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-sstage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>
           <section class="dcard"><h3>챙길 일</h3>${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
@@ -92,7 +92,7 @@
     dlg.showModal();
   }
   app.addEventListener('click', (e) => {
-    if (LTC.docsUI.click(e)) return;
+    if (LTC.docsUI.click(e) || LTC.notesUI.click(e)) return;
     const b = e.target.closest('[data-ssel], [data-smode], [data-sstage], [data-stab]');
     if (!b) return;
     if (b.dataset.sstage) { openStage(sel, b.dataset.sstage); return; }

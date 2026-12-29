@@ -133,11 +133,11 @@
       ${tab === 'deal' ? `<div class="dgrid">${stageCard('상담·계약 기록', st, ['consult', 'contract', 'renew', 'end'])}<section class="dcard"><h3>보호자</h3>
           <dl class="dl2"><div><dt>이름</dt><dd>${esc(c.guardian) || '–'}</dd></div><div><dt>관계</dt><dd>${esc(c.guardianRel) || '–'}</dd></div><div><dt>연락처</dt><dd>${esc(c.guardianTel) || '–'}</dd></div>
           <div><dt>인정 유효기간</dt><dd>${c.certFrom || c.certTo ? `${c.certFrom || '?'} ~ ${c.certTo || '?'}` : '–'}</dd></div></dl>
-          <p class="hint">보호자와 인정 유효기간은 ‘기본·인정·보호자’에서 고칩니다.</p></section></div>`
+          <p class="hint">보호자와 인정 유효기간은 ‘기본·인정·보호자’에서 고칩니다.</p></section></div>${LTC.notesUI.card(c, 'client', ['consult', 'guide'])}`
       : tab === 'plan' ? `<div class="dgrid">${stageCard('평가·계획 기록', st, ['assess', 'plan', 'visit', 'review'])}<section class="dcard"><h3>챙길 일</h3>
           ${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
-          <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 서식 작성과 보관은 다음에 더합니다.</p></section></div>`
-      : tab === 'sched' ? schedCard(c, m, t)
+          <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 아래에서 기초평가를 바로 씁니다.</p></section></div>${LTC.notesUI.card(c, 'client', ['assess'])}`
+      : tab === 'sched' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
       : tab === 'pay' ? payCard(c, m)
       : tab === 'docs' ? LTC.docsUI.card(c, 'client')
       : tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
@@ -240,7 +240,7 @@
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
-    if (LTC.docsUI.click(e)) return;
+    if (LTC.docsUI.click(e) || LTC.notesUI.click(e)) return;
     const b = e.target.closest('[data-sel], [data-cfilt], [data-ctab], [data-cview], [data-stage]');
     if (!b) return;
     if (b.dataset.sel) sel = b.dataset.sel;
