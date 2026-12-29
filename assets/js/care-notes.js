@@ -45,6 +45,7 @@
     if (T.to) out.to = t(r.to);
     if (T.action) out.action = t(r.action);
     if (r.file && r.file.path) out.file = { path: String(r.file.path), name: t(r.file.name), size: Number(r.file.size) || 0 };
+    { const more = (Array.isArray(r.more) ? r.more : []).filter((x) => x && x.path).map((x) => ({ path: String(x.path), name: t(x.name), size: Number(x.size) || 0 })); if (more.length) { if (!out.file) out.file = more.shift(); if (more.length) out.more = more; } } // 더 붙인 파일
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;

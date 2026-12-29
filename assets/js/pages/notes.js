@@ -156,7 +156,7 @@
       e.preventDefault(); const out = []; let kept = 0;
       pairs.forEach((p, i) => { const pick = form.elements.namedItem(`c${i}`).value;
         if (pick === 'old') { kept += 1; return; }
-        const got = N.put(recs(), Object.assign({}, p.rec, pick === 'new' ? { id: p.old.id, file: p.old.file, staffId: p.rec.staffId || p.old.staffId } : {}), store.id);
+        const got = N.put(recs(), Object.assign({}, p.rec, pick === 'new' ? { id: p.old.id, file: p.old.file, more: p.old.more, staffId: p.rec.staffId || p.old.staffId } : {}), store.id);
         if (got) { store.data[KEY] = got.list; N.touchFlow(pool().find((x) => x.id === got.rec.clientId), got.rec); out.push([got.rec, p.src]); } });
       store.save(); dlg.close(); render(); done(out, kept);
     });

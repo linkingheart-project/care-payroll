@@ -17,7 +17,7 @@
       const yNow = String(new Date().getFullYear()), years = Array.from(new Set(list.map((r) => r.date.slice(0, 4)).concat(yNow))).sort().reverse(), yOn = years.includes(yearOn) || yearOn === 'all' ? yearOn : yNow;
       const inner = `<div class="actions nt-new no-print"><label class="nt-year">조회 연도 <select data-nyear aria-label="조회 연도">${years.map((y) => `<option value="${y}"${y === yOn ? ' selected' : ''}>${y}년 (${list.filter((r) => r.date.slice(0, 4) === y).length}건)</option>`).join('')}<option value="all"${yOn === 'all' ? ' selected' : ''}>전체 (${list.length}건)</option></select></label>${types.map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)} 새로 쓰기</button>`).join('')}</div>
         ${list.length ? `<div class="scroll"><table class="nt-t"><thead><tr><th scope="col">날짜</th><th scope="col">종류</th><th scope="col">결과·구분</th><th scope="col">작성자</th><th scope="col" class="l">내용</th><th scope="col"></th></tr></thead>
-          <tbody>${list.map((r) => `<tr class="nt-row" data-y="${r.date.slice(0, 4)}"${yOn !== 'all' && r.date.slice(0, 4) !== yOn ? ' hidden' : ''} data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}" title="누르면 열어서 보고 고칩니다"><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw">${r.file ? `<button type="button" class="link no-print" data-nfile="${r.id}" data-nwho="${who}" title="${esc(r.file.name)}">파일</button> · ` : ''}<button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>`
+          <tbody>${list.map((r) => `<tr class="nt-row" data-y="${r.date.slice(0, 4)}"${yOn !== 'all' && r.date.slice(0, 4) !== yOn ? ' hidden' : ''} data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}" title="누르면 열어서 보고 고칩니다"><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw">${r.file ? `<button type="button" class="link no-print" data-nfile="${r.id}" data-nwho="${who}" title="${esc([r.file].concat(r.more || []).map((x) => x.name).join(', '))}">파일${r.more ? ' ' + (r.more.length + 1) : ''}</button> · ` : ''}<button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>`
         : `<p class="hint">아직 적은 ${esc(label)} 기록이 없습니다.</p>`}`;
       return bare ? inner : `<section class="dcard"><h3>${esc(label)}</h3>${inner}</section>`;
     }).join('');
@@ -27,12 +27,13 @@
   /* 기록 한 건에 파일을 붙여 서버에 올린다 → 붙였는지. data: Blob 또는 ArrayBuffer */
   async function attach(who, rec, name, data) {
     if (!FS().on) return false;
-    const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(name) || ['', 'bin'])[1].toLowerCase(), path = `${who}/${rec.clientId}/${rec.id}.${ext}`;
+    const extra = !!(rec.file && rec.file.path) && attach.add; // 이미 파일이 있으면 더 붙인다(창에서 붙일 때만)
+    const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(name) || ['', 'bin'])[1].toLowerCase(), path = `${who}/${rec.clientId}/${rec.id}${extra ? '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : ''}.${ext}`;
     const blob = data instanceof Blob ? data : new Blob([data]);
     if (blob.size > 20 * 1024 * 1024) return false;
     const r = await FS().put(path, blob, TYPE[ext]);
     if (!r.ok) return false;
-    rec.file = { path, name, size: blob.size };
+    if (extra) rec.more = (rec.more || []).concat({ path, name, size: blob.size }); else rec.file = { path, name, size: blob.size };
     return true;
   }
   async function download(file) {
@@ -42,7 +43,7 @@
   }
   function click(e) {
     const fb = e.target.closest('[data-nfile]');
-    if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) download(r.file); return true; }
+    if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) { if (r.more) [r.file].concat(r.more).forEach((x, i) => setTimeout(() => download(x), i * 400)); else download(r.file); } return true; }
     const b = e.target.closest('[data-nnew],[data-nedit]');
     if (!b) return false;
     open(b.dataset.nwho, b.dataset.npid, b.dataset.nnew || '', b.dataset.nedit || '');
@@ -60,7 +61,7 @@
       let area = '', aim = ''; const lines = []; (fm[g] || []).forEach((row) => { if (row[1] && row[1] !== area) { area = row[1]; lines.push(`[${area}]`); } if (row[2] && row[2] !== aim) { aim = row[2]; lines.push(`· 세부목표: ${aim}`); } if (row[3] || row[4]) lines.push(`  - ${[row[3], row[4]].filter(Boolean).join(': ')}${row[5] || row[6] ? ` (${[row[5], row[6] ? row[6] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); });
       return goals.concat(lines).join('\n'); };
     dlg.classList.toggle('big', !!T.areas || !!SP);
-    const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*">${r.file ? `<span class="hint">지금: ${esc(r.file.name)}</span>` : ''}</label>`;
+    const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*,.zip" multiple>${r.file ? `<span class="nt-files">${[r.file].concat(r.more || []).map((x, i) => `<span class="nt-f1"><button type="button" class="link" data-ndl="${i}" title="내려받기">${esc(x.name)}</button><button type="button" class="link nt-rm" data-nrm="${i}" title="저장하면 이 파일을 뺍니다">빼기</button></span>`).join('')}</span>` : ''}</label>`;
     const headN = 2 + (T.kinds ? 1 : 0) + (T.methods ? 1 : 0) + (T.to ? 1 : 0) + (T.results && !T.score ? 1 : 0) + (T.score ? 2 : 0) + (SP && SP.inline ? K.rowsOf(SP).length : 0);
     dlg.innerHTML = `<form method="dialog" class="nt-form nt-${ty}" novalidate><div class="body"><h2 id="dlg-title">${esc(T.label)} ${old ? '고치기' : '새로 쓰기'}</h2>
       <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${ty === 'guide' ? '제공한 직원' : '작성자'}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
@@ -84,8 +85,10 @@
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {
       if (SP && K.click(e)) return;
+      if (e.target.dataset.ndl) { const x = [old.file].concat(old.more || [])[Number(e.target.dataset.ndl)]; if (x) download(x); return; }
+      if (e.target.dataset.nrm) { const on = e.target.parentNode.classList.toggle('rm'); e.target.textContent = on ? '되돌리기' : '빼기'; return; }
       if (e.target.id === 'nt-cancel') dlg.close();
-      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); if (old.file && !recs().some((x) => x.file && x.file.path === old.file.path)) FS().remove(old.file.path); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -94,11 +97,13 @@
       if (T.score && !T.results && f('score').value === '') { toast('점수를 넣어 주세요.'); return; }
       const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
       if (SP && ty === 'plan') f('text').value = planText(fm);
-      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: old ? old.file : null, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm }, store.id);
+      const had = old ? [old.file].concat(old.more || []).filter(Boolean) : [], rmIdx = Array.from(form.querySelectorAll('.nt-f1.rm [data-nrm]')).map((b) => Number(b.dataset.nrm)), keep = had.filter((x, k) => !rmIdx.includes(k)), gone = had.filter((x, k) => rmIdx.includes(k));
+      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: keep[0] || null, more: keep.slice(1), staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm }, store.id);
       if (!got) { toast('저장하지 못했습니다. 날짜를 확인해 주세요.'); return; }
       store.data[KEY] = got.list; N.touchFlow(pool().find((c) => c.id === sel), got.rec);
-      const pickFile = f('nfile') && f('nfile').files[0]; let note = '';
-      if (pickFile) { toast('파일을 올리는 중입니다.'); note = (await attach(who, got.rec, pickFile.name, pickFile)) ? ' 파일도 올렸습니다.' : ' 파일은 올리지 못했습니다(20MB까지, 로그인 필요).'; }
+      const picks = f('nfile') ? Array.from(f('nfile').files) : []; let note = '';
+      if (picks.length) { toast('파일을 올리는 중입니다.'); let okN = 0; attach.add = true; try { for (const pf of picks) if (await attach(who, got.rec, pf.name, pf)) okN += 1; } finally { attach.add = false; } note = okN === picks.length ? ` 파일 ${okN}개도 올렸습니다.` : ` 파일 ${picks.length}개 중 ${okN}개만 올렸습니다(20MB까지, 로그인 필요).`; }
+      gone.forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); });
       store.save(); dlg.close(); render(); toast('저장했습니다.' + note);
     });
     N.star(form, N.REQ[ty]);
