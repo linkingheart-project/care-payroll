@@ -192,7 +192,8 @@
       const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) }));
       const show = (c, list, from, to) => tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? Object.assign(cell('미작성', 'miss'), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(), list);
       // 점수 서식은 점수를 크게, 쓴 사람과 날짜를 작게
-      const big = (x, list) => { const r = list[0]; return r && x.k !== 'na' ? Object.assign(x, { m: r.score !== undefined ? `${r.score}점` : r.type === 'cog' && r.result ? r.result : '작성 완료', b: r.result === '고위험' || r.result === '치매진단' ? r.result : '', s2: `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}${list.length > 1 ? ` · ${list.length}회` : ''}`.trim(), risk: r.result || '' }) : x; };
+      const seen = {}, turn = (r) => { const c = data.clients.find((x) => x.id === r.clientId), l = seen[r.clientId] || (seen[r.clientId] = N.roundsOf(c, notes, year)), g = l.find((x) => x.recs.includes(r)); return g && g.no > 1 ? ` · ${g.no}회차` : ''; };
+      const big = (x, list) => { const r = list[0]; return r && x.k !== 'na' ? Object.assign(x, { m: r.score !== undefined ? `${r.score}점` : r.type === 'cog' && r.result ? r.result : '작성 완료', b: r.result === '고위험' || r.result === '치매진단' ? r.result : '', s2: `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}${turn(r)}`.trim(), risk: r.result || '' }) : x; };
       if (id === 'c-assess') {
         const H = [[`${year}-01-01`, `${year}-06-30`, '상반기'], [`${year}-07-01`, `${year}-12-31`, '하반기']];
         cols = ['fall', 'sore', 'cog'].flatMap((t) => H.map((h) => `${N.TYPES[t].label} ${h[2]}`)).concat('욕구사정 (연 1회)');

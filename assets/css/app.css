@@ -1735,3 +1735,13 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 #pp-out { display: none; }
 @media print { body.pp-printing > :not(#pp-out) { display: none !important; } body.pp-printing #pp-out { display: block; } #pp-out .pp { page: pp; break-after: page; padding: 0; } #pp-out .pp:last-child { break-after: auto; } #pp-out .pp.land { page: ppland; } #pp-out .pp.law { page: pplaw; } #pp-out .pp.law.land { page: pplawland; } }
 @media (max-width: 760px) { .ppw-top { padding: 12px 14px; } #pp-dlg { width: 100vw; } }
+/* 기초평가 회차 */
+@media screen {
+  #app table.nt-g.nt-r thead th:first-child, #app table.nt-g.nt-r tbody th { width: auto; }
+  table.nt-g.nt-r tbody th { padding: 3px; } table.nt-r tbody + tbody tr:first-child > * { border-top: 2px solid #b4bfce; }
+  table.nt-r .nt-rn .nt-cell { align-items: flex-start; padding: 3px 8px; } table.nt-r .nt-rn b { white-space: nowrap; } table.nt-r .nt-rn button.nt-cell:hover { background: #e3ebf6; }
+  .nt-cell.add { color: #7b8798; } .nt-cell.add:hover { background: #eef4fc; color: #1c62c4; } table.nt-r td .nt-cell + .nt-cell { margin-top: 3px; }
+  .nt-now { margin-left: 10px; color: #556173; align-self: center; }
+  .nt-rbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .nt-rbar .fsel select { max-width: 260px; } .nt-rnew { display: inline-flex; flex-wrap: wrap; gap: 8px; } .nt-rnew[hidden] { display: none; }
+}
+@media screen and (max-width: 760px) { #app table.nt-g.nt-r { min-width: 860px; } }

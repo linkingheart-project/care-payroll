@@ -27,6 +27,42 @@
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
   const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['due', '미납 관리']];
+  /* ---------- 기초평가 회차 ----------
+     날짜가 달라도 같은 회차면 한 줄이다. 회차를 정하지 않은 기록은 날짜로 묶어 보여 주기만 하고, 회차를 고르거나 만들 때 비로소 적어 둔다.
+     수급자.rounds = [{id, y: 연도, h: 1|2, why: 이유, at: 만든 날}], 기록.round = 회차 id */
+  const ROUND = ['need', 'fall', 'sore', 'cog', 'plan', 'review'], WHY = ['정기', '신규', '낙상·사고', '퇴원', '상태 변화', '상담 반영', '사례관리', '결과평가 반영', '등급 변경', '기타'];
+  const slotOf = (r) => (r.type === 'plan' || r.type === 'review' ? `${r.type}|${r.kind || ''}` : r.type), dnum = (s) => Math.round(Date.parse(`${s}T00:00:00Z`) / 86400000);
+  const NEAR = 45; // 정해 둔 회차에는 이 날수 안의 기록만 저절로 붙는다
+  /* 그 해의 회차 → [{key, id, y, h, no, why, at, recs, from, to}] 반기·날짜 순 */
+  function roundsOf(client, notes, year) {
+    const y = String(year), all = (client.rounds || []).filter((r) => r && r.id && (r.h === 1 || r.h === 2)).map((r) => ({ key: r.id, id: r.id, y: String(r.y), h: r.h, why: r.why || '', at: r.at || '', recs: [] })), loose = [];
+    (notes || []).forEach((r) => { if (r.clientId !== client.id || !ROUND.includes(r.type)) return; const g = r.round && all.find((x) => x.id === r.round); if (g) g.recs.push(r); else if (r.date.slice(0, 4) === y) loose.push(r); });
+    const list = all.filter((g) => g.y === y), fixed = new Map(list.map((g) => [g, g.recs.slice()]));
+    let n = 0;
+    loose.sort((a, b) => a.date.localeCompare(b.date) || ROUND.indexOf(a.type) - ROUND.indexOf(b.type)).forEach((r) => {
+      const h = r.date.slice(5, 7) <= '06' ? 1 : 2; let best = null, gap = Infinity;
+      list.forEach((g) => { if (g.h !== h || !g.recs.length || g.recs.some((x) => slotOf(x) === slotOf(r))) return; const d = Math.min(...g.recs.map((x) => Math.abs(dnum(x.date) - dnum(r.date)))); if (d < gap && (!fixed.has(g) || d <= NEAR)) { best = g; gap = d; } });
+      if (!best) { n += 1; best = { key: `auto-${n}`, id: '', y, h, why: '', at: '', recs: [] }; list.push(best); }
+      best.recs.push(r);
+    });
+    list.forEach((g) => { g.recs.sort((a, b) => a.date.localeCompare(b.date)); g.from = g.recs.length ? g.recs[0].date : g.at; g.to = g.recs.length ? g.recs[g.recs.length - 1].date : ''; });
+    list.sort((a, b) => a.h - b.h || String(a.from).localeCompare(String(b.from)));
+    [1, 2].forEach((h) => list.filter((g) => g.h === h).forEach((g, i) => { g.no = i + 1; if (!g.why) g.why = i ? '추가' : '정기'; }));
+    return list;
+  }
+  /* 날짜로 묶어 보여 주던 회차를 적어 둔다(기록 내용은 그대로) → {옛 key: 회차 id} */
+  function fixRounds(client, notes, year, newId) {
+    const map = {};
+    roundsOf(client, notes, year).forEach((g) => { if (!g.id) { g.id = newId(); client.rounds = (client.rounds || []).concat({ id: g.id, y: g.y, h: g.h, why: g.why === '추가' ? '' : g.why, at: g.from }); } g.recs.forEach((r) => { r.round = g.id; }); map[g.key] = g.id; });
+    return map;
+  }
+  /* 새 회차. 이미 있던 줄이 섞이지 않게 먼저 적어 둔다 → 회차 id */
+  function addRound(client, notes, o, newId) {
+    fixRounds(client, notes, o.y, newId);
+    const y = String(o.y), h = Number(o.h) === 2 ? 2 : 1, a = `${y}-${h === 1 ? '01-01' : '07-01'}`, z = `${y}-${h === 1 ? '06-30' : '12-31'}`, id = newId();
+    client.rounds = (client.rounds || []).concat({ id, y, h, why: WHY.includes(o.why) ? o.why : '', at: o.at >= a && o.at <= z ? o.at : z });
+    return id;
+  }
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const t = (v) => String(v == null ? '' : v).trim();
   const key = (s) => t(s).replace(/\s/g, '');
@@ -48,6 +84,7 @@
     { const more = (Array.isArray(r.more) ? r.more : []).filter((x) => x && x.path).map((x) => ({ path: String(x.path), name: t(x.name), size: Number(x.size) || 0 })); if (more.length) { if (!out.file) out.file = more.shift(); if (more.length) out.more = more; } } // 더 붙인 파일
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
+    if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;
   }
@@ -138,7 +175,7 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

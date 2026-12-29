@@ -10,6 +10,41 @@
   /* 한 사람의 기록 카드. keys: 보여 줄 묶음(assess, consult, duty, guide / cert, edu, health, talk). bare: 카드 테두리 없이 */
   let yearOn = ''; // 기록 표에서 고른 조회 연도 ('' 이면 올해)
   document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-nyear]'); if (!s) return; yearOn = s.value; document.querySelectorAll('[data-nyear]').forEach((x) => { x.value = yearOn; }); document.querySelectorAll('tr.nt-row').forEach((tr) => { tr.hidden = yearOn !== 'all' && tr.dataset.y !== yearOn; }); document.querySelectorAll('.nt-grid').forEach((g) => { g.hidden = g.dataset.y !== (yearOn === 'all' ? String(new Date().getFullYear()) : yearOn); }); });
+  /* 기초평가·계획: 회차 하나가 한 줄. 반기마다 1회차는 꼭 할 것, 그 밖의 칸은 필요한 것만 쓴다 */
+  function roundGrid(p, list, y, at, now, done) {
+    const F = p.flow || {}, start = (F.service || {}).date || (F.contract || {}).date || '', end = (F.end || {}).date || '', md = (d) => `${Number(d.slice(5, 7))}.${d.slice(8)}`;
+    const due = (a, z) => a <= now && !(start && start > z) && !(end && end < a), H = [[1, '상반기', `${y}-01-01`, `${y}-06-30`], [2, '하반기', `${y}-07-01`, `${y}-12-31`]], groups = N.roundsOf(p, list, y);
+    const hasIn = (t, a, z) => list.some((r) => r.type === t && r.date >= a && r.date <= z), firstDue = (H.find(([, , a, z]) => due(a, z)) || [0])[0];
+    const line = ([h, , a, z], g) => {
+      const of = (t) => g.recs.filter((r) => r.type === t), open = due(a, z), attrs = (t) => `data-nnew="${t}" data-nkey="${g.key}" data-ny="${y}" ${at}`;
+      const cell = (t) => { const l = of(t), year = t === 'need' || t === 'plan', must = g.no === 1 && (year ? h === firstDue && !hasIn(t, `${y}-01-01`, `${y}-12-31`) && !groups.some((x) => x.recs.some((r) => r.type === t)) : open && !hasIn(t, a, z)), by = year ? `${y}-12-31` : z;
+        return `<td>${l.length ? l.map(done).join('') : must ? `<button type="button" class="nt-cell no ${LTC.board ? LTC.board.urgent(by, now) : ''}" ${attrs(t)}>쓰기</button>` : open ? `<button type="button" class="nt-cell add" ${attrs(t)} aria-label="${esc(N.TYPES[t].label)} 쓰기" title="이 회차에 쓰기">–</button>` : '<span class="nt-cell na">–</span>'}</td>`; };
+      const sign = `<td>${of('plan').map((r) => (r.told && r.sent ? `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>서명 ${md(r.told)}</b><small>통보 ${md(r.sent)}</small></button>` : `<button type="button" class="nt-cell no" data-nedit="${r.id}" ${at}>${r.told ? '통보일 넣기' : '서명 받기'}</button>`)).join('') || '<span class="nt-cell na">–</span>'}</td>`;
+      const span = g.recs.length ? (g.from === g.to ? md(g.from) : `${md(g.from)} ~ ${md(g.to)}`) : '';
+      return `<th scope="row" class="nt-rn">${g.ph ? `<span class="nt-cell">1회차<small>정기</small></span>` : `<button type="button" class="nt-cell" data-nround="${g.key}" data-ny="${y}" ${at} title="회차의 반기와 이유 고치기"><b>${g.no}회차 ${esc(g.why)}</b><small>${span || '아직 쓴 것 없음'}</small></button>`}</th>${['need', 'fall', 'sore', 'cog', 'plan'].map(cell).join('')}${sign}${cell('review')}`;
+    };
+    return `<table class="nt-g nt-r"><colgroup><col style="width:62px"><col style="width:150px"><col><col><col><col><col><col><col></colgroup><thead><tr><th scope="col" rowspan="2">반기</th><th scope="col" rowspan="2">회차</th><th scope="colgroup" colspan="4">기초평가</th><th scope="colgroup" colspan="2">급여제공계획</th><th scope="col" rowspan="2">결과평가<small>반기 1회</small></th></tr>
+      <tr><th scope="col">욕구사정<small>연 1회</small></th><th scope="col">낙상위험도<small>반기 1회</small></th><th scope="col">욕창위험도<small>반기 1회</small></th><th scope="col">인지기능<small>반기 1회</small></th><th scope="col">계획서<small>연 1회, 바뀔 때</small></th><th scope="col">설명·서명<small>공단 통보</small></th></tr></thead>
+      ${H.map((x) => { const l = groups.filter((g) => g.h === x[0]), rows = l.length ? l : [{ key: `ph-${x[0]}`, ph: true, no: 1, recs: [] }]; return `<tbody>${rows.map((g, i) => `<tr>${i ? '' : `<th scope="rowgroup" rowspan="${rows.length}">${x[1]}</th>`}${line(x, g)}</tr>`).join('')}</tbody>`; }).join('')}</table><p class="hint">날짜가 달라도 같은 회차면 한 줄에 나옵니다. 회차를 누르면 이유를 고칩니다.</p>`;
+  }
+  const HALF = [['1', '상반기'], ['2', '하반기']];
+  /* 새 회차 시작, 회차 고치기 */
+  function openRound(pid, y, key) {
+    const c = store.data.clients.find((x) => x.id === pid), dlg = document.getElementById('dlg'), all = () => recsOf('client'), g = key ? N.roundsOf(c, all(), y).find((x) => x.key === key) : null, now = today(), yNow = Number(now.slice(0, 4));
+    if (key && !g) return;
+    const why = g ? (N.WHY.includes(g.why) ? g.why : '기타') : '상태 변화';
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" class="nt-form nt-round" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name)} ${g ? `${g.h === 1 ? '상반기' : '하반기'} ${g.no}회차 고치기` : '새 회차 시작'}</h2>
+      <div class="nt-head">${g ? '' : `<label class="f">연도${select([yNow, yNow - 1, yNow - 2].map((v) => [String(v), `${v}년`]), String(y || yNow), { name: 'y' })}</label>`}<label class="f">반기${select(HALF, String(g ? g.h : now.slice(5, 7) <= '06' ? 1 : 2), { name: 'h' })}</label><label class="f">하게 된 이유${select(N.WHY.map((v) => [v, v]), why, { name: 'why' })}</label></div>
+      <p class="hint">${g ? (g.recs.length ? `이 회차에 쓴 것: ${esc(g.recs.map((r) => `${N.TYPES[r.type].label} ${r.date.slice(5).replace('-', '.')}`).join(', '))}` : '아직 쓴 것이 없는 회차입니다.') : '회차를 만들면 표에 한 줄이 생깁니다. 필요한 평가만 골라 쓰면 됩니다.'}</p></div>
+      <div class="foot nt-side"><button type="submit" class="btn main">저장</button><button type="button" class="btn" data-rx="close">닫기</button>${g && g.id && !g.recs.length ? '<button type="button" class="btn danger" data-rx="del">빈 회차 지우기</button>' : ''}</div></form>`;
+    const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value;
+    form.addEventListener('click', (e) => { const x = e.target.dataset.rx; if (!x) return; dlg.close(); if (x === 'del') { c.rounds = c.rounds.filter((r) => r.id !== g.id); store.save(); render(); toast('빈 회차를 지웠습니다.'); } });
+    form.addEventListener('submit', (e) => { e.preventDefault();
+      if (g) { const id = N.fixRounds(c, all(), y, store.id)[g.key], r = c.rounds.find((x) => x.id === id); r.h = Number(v('h')); r.why = v('why'); } else { yearOn = v('y'); N.addRound(c, all(), { y: v('y'), h: v('h'), why: v('why'), at: now }, store.id); }
+      store.save(); dlg.close(); render(); toast(g ? '저장했습니다.' : '새 회차를 만들었습니다. 표에서 쓸 평가를 누르세요.'); });
+    dlg.showModal();
+  }
   function card(p, who, keys, bare) {
     return keys.map((key) => {
       const types = Object.keys(N.TYPES).filter((k) => N.whoOf(k) === who && N.TYPES[k].tab === key), label = (tabsOf(who).find(([k]) => k === key) || ['', key])[1];
@@ -19,8 +54,9 @@
       const EV = { half: ['반기 1회', 2], year: ['연 1회', 1], month: ['월 1회', 12] }, at = `data-nwho="${who}" data-npid="${p.id}"`, now = today();
       const gridOf = (y) => {
         const inY = list.filter((r) => r.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date)), past = y < now.slice(0, 4), cur = y === now.slice(0, 4);
-        const done = (r) => `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>${esc(N.summaryOf(r) || '작성')}</b><small>${esc(sn(r.staffId))} ${r.date.slice(5).replace('-', '.')}</small></button>`;
+        const done = (r) => `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>${esc((key === 'assess' ? (r.type === 'need' ? '작성 완료' : r.type === 'cog' ? r.result : '') : '') || N.summaryOf(r) || '작성')}</b><small>${esc(sn(r.staffId))} ${r.date.slice(5).replace('-', '.')}</small></button>`;
         const todo = (k, by) => `<button type="button" class="nt-cell no ${LTC.board ? LTC.board.urgent(by, now) : ''}" data-nnew="${k}" ${at}>쓰기</button>`; // by: 이날까지 써야 한다
+        if (key === 'assess') return roundGrid(p, list, y, at, now, done);
         const cols = types.filter((k) => EV[N.TYPES[k].every] && N.TYPES[k].every !== 'month'), mons = types.filter((k) => N.TYPES[k].every === 'month');
         let h = '';
         if (cols.length) { const of = (k) => inY.filter((r) => r.type === k), rows = Math.max(...cols.map((k) => Math.max(EV[N.TYPES[k].every][1], of(k).length)));
@@ -29,7 +65,7 @@
         return h;
       };
       const yShow = yOn === 'all' ? yNow : yOn, grids = who !== 'staff' ? years.map((y) => { const g = gridOf(y); return g ? `<div class="nt-grid scroll" data-y="${y}"${y === yShow ? '' : ' hidden'}>${g}</div>` : ''; }).join('') : '';
-      const inner = `<div class="actions nt-new no-print"><label class="nt-year">조회 연도 <select data-nyear aria-label="조회 연도">${years.map((y) => `<option value="${y}"${y === yOn ? ' selected' : ''}>${y}년 (${list.filter((r) => r.date.slice(0, 4) === y).length}건)</option>`).join('')}<option value="all"${yOn === 'all' ? ' selected' : ''}>전체 (${list.length}건)</option></select></label>${types.map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)} 새로 쓰기</button>`).join('')}</div>
+      const inner = `<div class="actions nt-new no-print"><label class="nt-year">조회 연도 <select data-nyear aria-label="조회 연도">${years.map((y) => `<option value="${y}"${y === yOn ? ' selected' : ''}>${y}년 (${list.filter((r) => r.date.slice(0, 4) === y).length}건)</option>`).join('')}<option value="all"${yOn === 'all' ? ' selected' : ''}>전체 (${list.length}건)</option></select></label>${key === 'assess' ? `<button type="button" class="btn small main" data-nround="" ${at}>새 회차 시작</button><span class="nt-now">바로 쓰기</span>` : ''}${types.map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)}${key === 'assess' ? '' : ' 새로 쓰기'}</button>`).join('')}</div>
         ${grids}${list.length ? `${grids ? `<details class="nt-all"><summary>전체 목록 (${list.length}건)</summary>` : ''}<div class="scroll"><table class="nt-t"><thead><tr><th scope="col">날짜</th><th scope="col">종류</th><th scope="col">결과·구분</th><th scope="col">작성자</th><th scope="col" class="l">내용</th><th scope="col"></th></tr></thead>
           <tbody>${list.map((r) => `<tr class="nt-row" data-y="${r.date.slice(0, 4)}"${yOn !== 'all' && r.date.slice(0, 4) !== yOn ? ' hidden' : ''} data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}" title="누르면 열어서 보고 고칩니다"><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw">${r.file ? `<button type="button" class="link no-print" data-nfile="${r.id}" data-nwho="${who}" title="${esc([r.file].concat(r.more || []).map((x) => x.name).join(', '))}">파일${r.more ? ' ' + (r.more.length + 1) : ''}</button> · ` : ''}<button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>${grids ? '</details>' : ''}`
         : grids ? '' : `<p class="hint">아직 적은 ${esc(label)} 기록이 없습니다.</p>`}`;
@@ -58,9 +94,10 @@
   function click(e) {
     const fb = e.target.closest('[data-nfile]');
     if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) { if (r.more) [r.file].concat(r.more).forEach((x, i) => setTimeout(() => download(x), i * 400)); else download(r.file); } return true; }
+    const rb = e.target.closest('[data-nround]'); if (rb) { openRound(rb.dataset.npid, rb.dataset.ny || (yearOn === 'all' ? '' : yearOn), rb.dataset.nround); return true; }
     const b = e.target.closest('[data-nnew],[data-nedit]');
     if (!b) return false;
-    open(b.dataset.nwho, b.dataset.npid, b.dataset.nnew || '', b.dataset.nedit || '');
+    open(b.dataset.nwho, b.dataset.npid, b.dataset.nnew || '', b.dataset.nedit || '', b.dataset.nkey ? Object.assign({ round: b.dataset.nkey, ry: b.dataset.ny }, b.dataset.ny === today().slice(0, 4) ? {} : { date: '' }) : undefined);
     return true;
   }
   /* 서류가 이어지는 순서: [앞에서 온 자료, 이어지는 곳]. 누르면 그 기록이 열린다 */
@@ -83,7 +120,7 @@
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const prev = !old ? recs().filter((x) => x.clientId === sel && x.type === (type) && x.id).sort((a, b) => b.date.localeCompare(a.date))[0] : null; // 이전 자료 불러오기용
-    const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null }) : null) || { date: (preset && preset.date) || today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
+    const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null, round: '' }) : null) || { date: preset && preset.date !== undefined ? preset.date : today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     const K = LTC.formKit, SP = K && K.SPECS[ty];
     // 서식 값이 없는 옛 기록은 영역별로 적어 둔 글을 그 구역의 '의견 및 판단근거'에 옮겨 보여 준다
@@ -98,6 +135,7 @@
       <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${ty === 'guide' ? '제공한 직원' : '작성자'}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
       ${T.kinds || T.methods || T.to ? `<div class="grid2" style="margin-top:14px">${T.kinds ? `<label class="f">구분${select(T.kinds.map((k) => [k, k]), r.kind, { name: 'kind' })}</label>` : ''}${T.methods ? `<label class="f">방법${select(T.methods.map((k) => [k, k]), r.method, { name: 'method' })}</label>` : ''}${T.to ? `<label class="f">${esc(T.to)}<input type="text" name="to" value="${esc(r.to || '')}"></label>` : ''}${T.results && !T.score ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : ''}</div>` : ''}
       ${ty === 'plan' ? `<div class="grid2" style="margin-top:14px"><label class="f">설명·서명한 날<input type="date" name="told" value="${esc(old ? r.told || '' : '')}"></label><label class="f">공단에 통보한 날<input type="date" name="sent" value="${esc(old ? r.sent || '' : '')}"></label></div>` : ''}${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}${SP && SP.inline ? K.rowsOf(SP).map((x) => `<label class="f">${esc(x.label)}<input type="text" name="${esc(x.key)}" value="${esc(form0[x.key] || '')}"></label>`).join('') : ''}${fileIn && headN % 4 ? fileBox : ''}${SP && !SP.inline ? `<p class="fk-title">${esc(SP.title)}${SP.note ? ` <span class="hint">${esc(SP.note)}</span>` : ''}</p>` : ''}</div>
+      ${who === 'client' && N.ROUND.includes(ty) ? `<div class="nt-rbar"><label class="fsel"><span>회차</span><select name="round"></select></label><span class="nt-rnew" hidden><label class="fsel"><span>반기</span>${select(HALF, '1', { name: 'rh' })}</label><label class="fsel"><span>이유</span>${select(N.WHY.map((v) => [v, v]), '상태 변화', { name: 'rwhy' })}</label></span></div>` : ''}
       ${SP && !SP.inline ? K.render(SP, form0) : ''}
       ${T.areas && !SP ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
       <div class="nt-texts"><label class="f"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
@@ -112,6 +150,20 @@
         secs[0].before(nav);
         const show = (i) => { form.classList.toggle('fk-part', i !== 'all' && Number(i) !== secs.length - 1); secs.forEach((s, j) => { s.hidden = i !== 'all' && j !== Number(i); }); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fksec === String(i)))); };
         show(0); nav.addEventListener('click', (e) => { const x = e.target.closest('[data-fksec]'); if (x) show(x.dataset.fksec); }); } }
+    /* 회차: 쓰던 회차가 먼저 골라져 있고, 날짜의 해가 바뀌면 그 해의 회차로 바뀐다 */
+    const who1 = pool().find((x) => x.id === sel), rb = f('round'); let rFirst = '', rTouched = !!(preset && preset.round), rYear = '';
+    const fillRound = () => { const d = f('date').value, y = d ? d.slice(0, 4) : (preset && preset.ry) || today().slice(0, 4), h = (d || today()).slice(5, 7) <= '06' ? 1 : 2, gs = N.roundsOf(who1, recs(), y), mine = old && (gs.find((g) => g.recs.includes(old)) || null);
+      if (rYear && rYear !== y) rTouched = false; rYear = y;
+      const opts = [1, 2].flatMap((n) => { const l = gs.filter((g) => g.h === n); return (l.length ? l : [{ key: `ph-${n}`, no: 1, why: '정기', recs: [] }]).map((g) => [g.key, `${y}년 ${n === 1 ? '상반기' : '하반기'} ${g.no}회차 ${g.why}`]); }).concat([['new', '새 회차']]);
+      const slot = N.slotOf({ type: ty, kind: f('kind') ? f('kind').value : '' }), free = gs.filter((g) => g.h === h && !g.recs.some((x) => N.slotOf(x) === slot)).pop();
+      const want = rTouched ? rb.value || (preset && preset.round) : mine ? mine.key : free ? free.key : gs.some((g) => g.h === h) ? 'new' : `ph-${h}`;
+      rb.innerHTML = opts.map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join(''); rb.value = opts.some(([k]) => k === want) ? want : 'new'; f('rh').value = String(h);
+      rFirst = mine ? mine.key : ''; form.querySelector('.nt-rnew').hidden = rb.value !== 'new'; };
+    if (rb) { fillRound(); rb.addEventListener('change', () => { rTouched = true; form.querySelector('.nt-rnew').hidden = rb.value !== 'new'; }); f('date').addEventListener('change', fillRound); if (f('kind')) f('kind').addEventListener('change', fillRound); }
+    const roundId = () => { if (!rb) return ''; const v = rb.value; if (old && v === rFirst) return old.round || '';
+      if (v === 'new') return N.addRound(who1, recs(), { y: rYear, h: f('rh').value, why: f('rwhy').value, at: f('date').value }, store.id);
+      if (v.startsWith('ph-')) return N.addRound(who1, recs(), { y: rYear, h: v.slice(3), why: '정기', at: f('date').value }, store.id);
+      return N.fixRounds(who1, recs(), rYear, store.id)[v] || ''; };
     if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
     form.addEventListener('click', (e) => { if (e.target.id !== 'nt-paper') return; if (dirty) { toast('바꾼 것을 먼저 저장해 주세요.'); return; } paper(old); });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
@@ -134,7 +186,8 @@
       const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
       if (SP && ty === 'plan') f('text').value = planText(fm);
       const had = old ? [old.file].concat(old.more || []).filter(Boolean) : [], rmIdx = Array.from(form.querySelectorAll('.nt-f1.rm [data-nrm]')).map((b) => Number(b.dataset.nrm)), keep = had.filter((x, k) => !rmIdx.includes(k)), gone = had.filter((x, k) => rmIdx.includes(k));
-      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: keep[0] || null, more: keep.slice(1), staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm, told: f('told') ? f('told').value : '', sent: f('sent') ? f('sent').value : '' }, store.id);
+      const round = roundId();
+      const got = N.put(recs(), { round, id: old ? old.id : '', clientId: sel, type: ty, date, file: keep[0] || null, more: keep.slice(1), staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm, told: f('told') ? f('told').value : '', sent: f('sent') ? f('sent').value : '' }, store.id);
       if (!got) { toast('저장하지 못했습니다. 날짜를 확인해 주세요.'); return; }
       store.data[KEY] = got.list; N.touchFlow(pool().find((c) => c.id === sel), got.rec);
       const picks = f('nfile') ? Array.from(f('nfile').files) : []; let note = '';
