@@ -76,7 +76,7 @@
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const prev = !old ? recs().filter((x) => x.clientId === sel && x.type === (type) && x.id).sort((a, b) => b.date.localeCompare(a.date))[0] : null; // 이전 자료 불러오기용
-    const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null }) : null) || { date: today(), staffId: '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (T.methods || [])[0] };
+    const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null }) : null) || { date: (preset && preset.date) || today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     const K = LTC.formKit, SP = K && K.SPECS[ty];
     // 서식 값이 없는 옛 기록은 영역별로 적어 둔 글을 그 구역의 '의견 및 판단근거'에 옮겨 보여 준다

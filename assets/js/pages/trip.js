@@ -1,0 +1,275 @@
+/* 방문 출장: 복지사 가정방문 · 출장 짜기 · 출장 달력 · 방문 불가 · 확정 일정표. 화면은 확인만 하고, 누르면 창에서 고친다 */
+(() => {
+  const LTC = window.LTC, { store } = LTC, T = LTC.trip, S = LTC.schedule, B = LTC.board;
+  const { app, bar, esc, start, render, select, toast, empty, link } = LTC.ui;
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'], REASONS = ['병원 입원', '월중 급여 종료'], CONSENT = [['', '약속 전'], ['ok', '약속함'], ['change', '바꿔 달라고 함']], JOB = { duty: '급여관리', consult: '방문상담', need: '욕구사정', review: '결과평가' };
+  const p2 = (n) => String(n).padStart(2, '0'), today = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  const Q = new URLSearchParams(location.search), VIEW = ['home', 'month', 'block', 'log'].includes(Q.get('v')) ? Q.get('v') : 'plan';
+  const f = { q: '', who: '', region: '', show: '', reason: '', past: '', rec: '', todo: '', grade: '' };
+  let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '', me = Q.get('w') || sessionStorage.getItem('trip-who') || '';
+
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ko'), squash = (s) => String(s || '').replace(/\s/g, '');
+  const endOf = (c) => (((c.flow || {}).end || {}).date) || '';
+  const nextDay = (d) => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+  const dayText = (d) => `${Number(d.slice(5, 7))}.${d.slice(8)} (${DAYS[T.dow(d)]})`, short = (d) => d.slice(2).replace(/-/g, '.');
+  const gradeOf = (c) => String((LTC.GRADES.find((g) => g.id === (c || {}).grade) || {}).label || '–').replace('등급', '');
+  const own = () => { if (!store.data.trips) store.data.trips = T.blank(); const t = store.data.trips; t.plans = t.plans || []; t.blocks = t.blocks || []; t.prefs = t.prefs || {}; return t; };
+  /* 계산에 쓰는 자료. 종결한 수급자는 종결 다음 날부터 저절로 방문 불가가 된다 */
+  const all = () => { const t = own(); return { plans: t.plans, prefs: t.prefs, blocks: t.blocks.concat(store.data.clients.filter(endOf).map((c) => ({ id: '', auto: true, clientId: c.id, reason: '급여 종료', from: nextDay(endOf(c)), to: '' }))) }; };
+  const clientMap = () => { const o = {}; store.data.clients.forEach((c) => { o[c.id] = { name: c.name, addr: c.addr || '' }; }); return o; };
+  const staffName = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
+  const poolOf = (ym) => store.data.clients.filter((c) => B.stageOf(c, store.data) !== '초기상담' && (!endOf(c) || endOf(c).slice(0, 7) >= ym)).sort(byName);
+  /* 출장자: 요양보호사가 아닌 직원과 이미 계획이 있는 직원 */
+  function travelers(ym) {
+    const has = new Set(own().plans.filter((p) => p.month === ym && p.visits.length).map((p) => p.staffId)), on = (s) => !s.leave || s.leave.slice(0, 7) >= ym;
+    const list = store.data.staff.filter((s) => has.has(s.id) || ((s.job || 'caregiver') !== 'caregiver' && on(s)));
+    return (list.length ? list : store.data.staff.filter(on)).sort((a, b) => (b.job === 'social') - (a.job === 'social') || byName(a, b));
+  }
+  const planOf = (sid, ym) => own().plans.find((p) => p.staffId === sid && p.month === ym) || Object.assign(T.newPlan(sid, ym), { origin: (store.data.org || {}).address || '' });
+  function savePlan(plan, text) {
+    const t = own(); t.plans = t.plans.filter((p) => !(p.staffId === plan.staffId && p.month === plan.month)).concat(plan); store.save(); render(); if (text) toast(text);
+  }
+  const jobsFor = (cid, ym) => { const l = T.jobsDue(cid, ym, store.data.notes); return l.length ? l : ['consult']; };
+  const jobText = (l) => (l && l.length ? l : ['duty', 'consult']).map((k) => JOB[k]).join(', ');
+  const service = (cid, d) => ((store.data.months[d.slice(0, 7)] || {}).plans || []).filter((p) => p.clientId === cid && p.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const serviceText = (cid, d) => service(cid, d).map((p) => `${(LTC.SERVICES[p.service] || {}).label || ''} ${p.time ? `${p.time} ~ ${S.endText(p)}` : '시간 미정'}`).join(', ');
+  const visitsOf = (ym) => own().plans.filter((p) => !ym || p.month === ym).flatMap((p) => p.visits.map((v) => Object.assign({ staffId: p.staffId }, v)));
+  const box = (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`;
+  const find = (ph) => `<input type="search" class="find" id="tr-q" data-key="tr-q" placeholder="${ph}" aria-label="찾기" value="${esc(f.q)}">`;
+  const hit = (...words) => !f.q || squash(words.join(' ')).includes(squash(f.q));
+  const whoBox = (ym, l) => box('who', l || '출장자', [['', '전체']].concat(travelers(ym).map((s) => [s.id, s.name])));
+  const cell = (st, text, sub) => `<span class="cb ${st}"><span>${esc(text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
+  const nameLink = (id, name) => `<a href="${link('clients')}?sel=${encodeURIComponent(id)}">${esc(name || '지워진 수급자')}</a>`;
+  const none = (n, text) => `<tr class="bd-none"><td colspan="${n}">${text}</td></tr>`;
+
+  /* ---- 출장 짜기 ---- */
+  function planView(ym) {
+    const list = travelers(ym); if (!list.length) return empty(`출장 갈 직원이 없습니다. 먼저 <a href="${link('staff')}">직원</a>을 등록하세요.`);
+    if (!list.some((s) => s.id === me)) me = list[0].id;
+    const plan = planOf(me, ym), C = clientMap(), trips = all(), t = today(), dates = T.monthDates(ym);
+    if (!day || day.slice(0, 7) !== ym) day = (dates.find((d) => d >= t && T.dayVisits(plan, d).length) || (t.slice(0, 7) === ym ? t : dates.find((d) => T.dayVisits(plan, d).length) || dates.find((d) => ![0, 6].includes(T.dow(d)))));
+    const line = T.dayLine(plan, day, C, trips), set = T.daySetting(plan, day) || {}, lock = line.stops.some((s) => s.visit.confirmedAt);
+    const pool = poolOf(ym), placed = {}; visitsOf(ym).forEach((v) => { placed[v.clientId] = v; });
+    const regions = Array.from(new Set(pool.map((c) => T.regionOf(c.addr)))).sort((a, b) => a.localeCompare(b, 'ko')), rest = pool.filter((c) => (f.show || !placed[c.id]) && (!f.region || T.regionOf(c.addr) === f.region) && hit(c.name, c.addr));
+    const days = dates.map((d) => { const v = T.dayVisits(plan, d), ok = v.filter((x) => x.confirmedAt).length, w = T.dow(d); return `<button type="button" data-day="${d}"${d === day ? ' aria-current="date"' : ''} class="${v.length ? 'has' : ''}${w === 0 ? ' sun' : ''}"><span>${dayText(d)}</span>${v.length ? `<b>${v.length}곳</b><i class="tagu ${ok === v.length ? 'fin' : 'todo'}">확정 ${ok}</i>` : ''}</button>`; }).join('');
+    const tm = (n) => (n === null ? '–' : T.fromMin(n)), num = (n) => (n == null ? '' : n);
+    const state = (s) => (s.visit.confirmedAt ? cell(s.notes.length ? 'over' : 'done', '확정', s.notes[0]) : s.state === 'ok' ? cell('todo', '확정 전') : s.state === 'unknown' ? cell('todo', '시간 넣기') : cell('over', '갈 수 없음', s.notes[0]));
+    return `<div class="bd-bar"><label class="fsel"><span>출장자</span>${select(list.map((s) => [s.id, s.name]), me, { name: 'tr-me' })}</label>${find('수급자, 주소')}${box('region', '지역', [['', '전체']].concat(regions.map((r) => [r, r])))}${box('show', '보기', [['', '아직 안 넣은 분'], ['all', '전체']])}<b class="bd-n">${line.stops.length}곳</b></div>
+      <div class="tr-plan"><nav class="tr-days" aria-label="날짜">${days}</nav>
+        <section class="tr-main" aria-label="${dayText(day)} 방문 순서"><div class="tr-line"><b>${dayText(day)}</b>
+          <label class="wide">출발지<input type="text" name="d-origin" value="${esc(line.origin)}"${lock ? ' disabled' : ''}></label><label>출발<input type="time" name="d-depart" value="${T.fromMin(line.depart)}"${lock ? ' disabled' : ''}></label><label>기본 이동<input type="number" name="d-drive" min="0" max="600" inputmode="numeric" value="${num(plan.drive)}"><span>분</span></label>
+          <label class="wide">도착지<input type="text" name="d-destination" value="${esc(line.destination)}"${lock ? ' disabled' : ''}></label><label>끝낼 시각<input type="time" name="d-end" value="${T.fromMin(line.endGoal)}"${lock ? ' disabled' : ''}></label><label>돌아오는 길<input type="number" name="d-returnMin" min="0" max="600" inputmode="numeric" placeholder="${num(plan.drive)}" value="${num(set.returnMin)}"><span>분</span></label>
+          <span class="tr-back${line.over ? ' over' : ''}">돌아오는 시각 <b>${line.stops.length ? tm(line.back) : '–'}</b></span></div>
+          <div class="scroll"><table class="bd v2 tr-t" data-sort-keep data-sort-head><thead><tr><th scope="col">순서</th><th scope="col">수급자</th><th scope="col">주소</th><th scope="col">이동</th><th scope="col">도착</th><th scope="col">상담</th><th scope="col">다음 출발</th><th scope="col">할 일</th><th scope="col">상태</th></tr></thead>
+          <tbody>${line.stops.map((s, i) => { const v = s.visit, sv = serviceText(v.clientId, day), up = i > 0 && !v.confirmedAt && !line.stops[i - 1].visit.confirmedAt, dn = i < line.stops.length - 1 && !v.confirmedAt && !line.stops[i + 1].visit.confirmedAt, nm = (s.client || {}).name || '지워진 수급자';
+            return `<tr><td class="tr-ord"><b>${i + 1}</b><button type="button" data-mv="${v.id}|${i - 1}" aria-label="${esc(nm)} 앞으로"${up ? '' : ' disabled'}>▲</button><button type="button" data-mv="${v.id}|${i + 1}" aria-label="${esc(nm)} 뒤로"${dn ? '' : ' disabled'}>▼</button></td><th scope="row"><button type="button" class="link" data-cond="${v.clientId}" title="방문 조건">${esc(nm)}</button></th><td class="l">${esc((s.client || {}).addr || '주소 없음')}</td><td>${s.drive === null ? '–' : `${s.drive}분`}</td><td>${tm(s.arrive)}</td><td class="nw">${s.start === null ? '–' : `${tm(s.start)} ~ ${tm(s.end)}`}${sv ? `<small>${esc(sv)}</small>` : ''}</td><td>${tm(s.depart)}</td><td>${esc(jobText(v.jobs))}</td><td class="bd-click" tabindex="0" role="button" data-stop="${v.id}">${state(s)}</td></tr>`; }).join('') || none(9, '이날 갈 분이 없습니다. ‘이달 아직 안 넣은 분’에서 이름을 누르면 들어갑니다.')}</tbody></table></div></section>
+        <aside class="tr-rest" aria-label="넣을 분"><h2>${f.show ? '이달 수급자' : '이달 아직 안 넣은 분'} <b>${rest.length}명</b></h2><div>${rest.map((c) => { const v = placed[c.id], why = v ? '' : T.placement(trips, plan, c.id, day, C), sv = serviceText(c.id, day); return `<button type="button" data-put="${c.id}"${v ? ' disabled' : ''} class="${why ? 'no' : ''}"><b>${esc(c.name)}</b><span>${esc(T.regionOf(c.addr))}</span><small>${v ? `${dayText(v.day)} ${esc(staffName(v.staffId))}` : why ? esc(why) : esc(jobText(jobsFor(c.id, ym)))}</small>${!v && sv ? `<small class="sv">${esc(sv)}</small>` : ''}</button>`; }).join('') || '<p class="hint">모두 넣었습니다.</p>'}</div></aside></div>`;
+  }
+
+  /* ---- 출장 달력 ---- */
+  function monthView(ym) {
+    const trips = all(), pick = Object.assign({}, trips, { plans: trips.plans.filter((p) => !f.who || p.staffId === f.who) }), st = T.stats(pick, ym, poolOf(ym).map((c) => c.id)), t = today(), C = clientMap(), W = [1, 2, 3, 4, 5, 6, 0];
+    const found = f.q ? new Set(pick.plans.filter((p) => p.month === ym).flatMap((p) => p.visits.filter((v) => hit((C[v.clientId] || {}).name)).map((v) => v.day))) : null, shown = Object.keys(st.byDay).filter((d) => !found || found.has(d));
+    const one = (d) => { if (!d) return '<div class="cal-d off" role="gridcell"></div>'; const l = (!found || found.has(d) ? st.byDay[d] : null) || [], w0 = l.length ? l[0].staffId : '';
+      return `<div class="cal-d${d === t ? ' today' : ''}" role="gridcell"><button type="button" class="sc-day" data-goplan="${d}|${w0}"><b${T.dow(d) === 0 ? ' class="sun"' : ''}>${Number(d.slice(8))}${d === t ? '<i>오늘</i>' : ''}<span class="sr">일 출장 짜기</span></b><span class="sc-in">${l.map((x) => `<span class="sc-one ${x.confirmed === x.count ? 'done' : 'todo'}">${esc(staffName(x.staffId))} 확정 ${x.confirmed}/${x.count}</span>`).join('')}</span></button></div>`; };
+    return `<div class="bd-stat tr-stat">${[['갈 분', st.eligible, 'consult'], ['넣은 분', st.assigned, 'plan'], ['확정', st.confirmed, 'record'], ['출장 날수', st.days, 'case']].map(([l, n, h]) => `<div><b>${n}</b><span>${l}</span><i class="mdot d-${h}"></i></div>`).join('')}</div>
+      <div class="bd-bar">${find('수급자')}${whoBox(ym)}<b class="bd-n">${shown.length}일</b></div>
+      <div class="cal sc" role="grid" aria-label="${LTC.ui.monthLabel(ym)} 출장 달력"><div class="cal-h" role="row">${W.map((i) => `<span role="columnheader"${i === 0 ? ' class="sun"' : ''}>${DAYS[i]}</span>`).join('')}</div>${S.weeks(ym, true).map((w) => `<div class="cal-w" role="row">${w.map(one).join('')}</div>`).join('')}</div>`;
+  }
+
+  /* ---- 방문 불가 ---- */
+  function blockView() {
+    const t = today(), C = clientMap(), vis = visitsOf(), rows = all().blocks.filter((b) => (f.past ? b.to && b.to < t : !b.to || b.to >= t) && (!b.auto || b.from.slice(0, 7) >= LTC.ui.ym || vis.some((v) => v.clientId === b.clientId && v.day >= b.from)) && (!f.reason || b.reason.includes(f.reason)) && hit((C[b.clientId] || {}).name)).sort((a, b) => b.from.localeCompare(a.from));
+    return `<div class="bd-bar">${find('수급자')}${box('reason', '까닭', [['', '전체'], ['입원', '병원 입원'], ['급여 종료', '급여 종료']])}${box('past', '상태', [['', '지금'], ['1', '지난 것']])}<b class="bd-n">${rows.length}명</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 tr-l" data-sort-keep><thead><tr><th scope="col">수급자</th><th scope="col">까닭</th><th scope="col">시작</th><th scope="col">끝</th><th scope="col">겹치는 방문</th><th scope="col">고치기</th></tr></thead><tbody>${rows.map((b) => { const hits = vis.filter((v) => v.clientId === b.clientId && b.from <= v.day && (!b.to || v.day <= b.to)).sort((x, y) => x.day.localeCompare(y.day)), h = hits[0];
+        return `<tr><th scope="row">${nameLink(b.clientId, (C[b.clientId] || {}).name)}</th><td>${esc(b.reason)}</td><td>${short(b.from)}</td><td>${b.to ? short(b.to) : b.reason === '병원 입원' ? '입원 중' : '–'}</td>${h ? `<td class="bd-click" tabindex="0" role="button" data-goplan="${h.day}|${h.staffId}">${cell('over', `겹침 ${hits.length}건`, dayText(h.day))}</td>` : '<td>없음</td>'}<td>${b.auto ? `<a class="link" href="${link('clients')}?sel=${encodeURIComponent(b.clientId)}">종결 보기</a>` : `<button type="button" class="link" data-block="${b.id}">고치기</button>`}</td></tr>`; }).join('') || none(6, f.past ? '지난 방문 불가가 없습니다.' : '지금 방문할 수 없는 분이 없습니다.')}</tbody></table></div>
+      <p class="hint bd-legend">방문 불가를 넣어도 이미 넣은 방문은 지워지지 않고 겹침으로 알려 드립니다. 종결한 분은 저절로 나옵니다.</p>`;
+  }
+
+  /* ---- 확정 일정표 ---- */
+  /* 방문에서 할 일마다 그날 쓴 기록. 하나라도 비면 처음 빈 것 */
+  const wrote = (v) => { const need = v.jobs && v.jobs.length ? v.jobs : ['duty', 'consult'], got = need.map((k) => (store.data.notes || []).find((r) => r.clientId === v.clientId && r.type === k && r.date === v.day)); return { left: need.filter((_, i) => !got[i]), got: got.filter(Boolean) }; };
+  function logRows(ym) {
+    const C = clientMap(), t = today(), last = `${ym}-${p2(S.lastDay(ym))}`;
+    return visitsOf(ym).filter((v) => v.confirmedAt && (!f.who || v.staffId === f.who)).map((v) => { const w = wrote(v); return Object.assign({ c: C[v.clientId] || { name: '', addr: '' }, w, u: !w.left.length ? 'done' : v.day > t ? 'none' : B.urgent(last, t) }, v); })
+      .filter((v) => hit(v.c.name) && (!f.rec || (f.rec === 'yes') === !v.w.left.length)).sort((a, b) => a.day.localeCompare(b.day) || staffName(a.staffId).localeCompare(staffName(b.staffId), 'ko') || a.seq - b.seq);
+  }
+  function logView(ym) {
+    const rows = logRows(ym);
+    return `<div class="bd-bar">${find('수급자')}${whoBox(ym)}${box('rec', '다녀온 기록', [['', '전체'], ['yes', '쓴 것'], ['no', '안 쓴 것']])}<b class="bd-n">${rows.length}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 tr-l" data-sort-keep><thead><tr><th scope="col">방문일</th><th scope="col">출장자</th><th scope="col">순서</th><th scope="col">수급자</th><th scope="col">지역</th><th scope="col">도착</th><th scope="col">상담 시간</th><th scope="col">할 일</th><th scope="col">방문 약속</th><th scope="col">다녀온 기록</th></tr></thead><tbody>${rows.map((v) => `<tr><td class="nw"><a href="${link('trip')}?d=${v.day}&w=${encodeURIComponent(v.staffId)}">${dayText(v.day)}</a></td><td class="nw">${esc(staffName(v.staffId))}</td><td>${v.seq}</td><th scope="row">${nameLink(v.clientId, v.c.name)}</th><td>${esc(T.regionOf(v.c.addr))}</td><td>${esc(v.arrive)}</td><td class="nw">${esc(v.start)} ~ ${esc(v.end)}</td><td>${esc(jobText(v.jobs))}</td><td class="bd-click" tabindex="0" role="button" data-ok="${v.id}">${v.consent === 'ok' ? cell('done', '약속함', v.consentHow) : v.consent === 'change' ? cell('soon', '바꿔 달라고 함') : cell('todo', '약속 전')}</td><td class="bd-click" tabindex="0" role="button" data-rec="${v.id}">${v.u === 'done' ? cell('done', dayText(v.day), '모두 씀') : v.u === 'none' ? cell('none', '가기 전') : cell(v.u, `${LTC.notes.TYPES[v.w.left[0]].label} 쓰기`, v.w.left.length > 1 ? `외 ${v.w.left.length - 1}` : '')}</td></tr>`).join('') || none(10, `확정한 방문이 없습니다. <a href="${link('trip')}">출장 짜기</a>에서 확정하면 나옵니다.`)}</tbody></table></div>
+      <p class="hint bd-legend">확정은 다녀온 것이 아닙니다. 업무수행일지와 방문상담을 써야 다녀온 것으로 셉니다.</p>`;
+  }
+  function openRec(id) {
+    const v = visitsOf().find((x) => x.id === id), w = v && wrote(v); if (!v) return;
+    if (v.day > today()) { toast('아직 가기 전입니다. 다녀온 날부터 쓸 수 있습니다.'); return; }
+    if (!w.left.length) { LTC.notesUI.open('client', v.clientId, '', w.got[0].id); return; }
+    const type = w.left[0], sv = service(v.clientId, v.day), names = Array.from(new Set(sv.flatMap((p) => [staffName(p.staffId), staffName(p.staffId2)]).filter(Boolean))), bath = sv.length && sv.every((p) => p.service === 'bath');
+    LTC.notesUI.open('client', v.clientId, type, '', { date: v.day, staffId: v.staffId, method: '방문', kind: bath ? { duty: '방문목욕', consult: '상담(목욕)', review: '방문목욕' }[type] : '', to: type === 'duty' ? [`${v.start} ~ ${v.end}`].concat(names.join(', ') || []).join(' · ') : '' });
+  }
+
+  /* ---- 복지사 가정방문 ---- */
+  function homeView(ym) {
+    const t = today(), last = `${ym}-${p2(S.lastDay(ym))}`, notes = store.data.notes || [], vis = visitsOf().filter((v) => v.day >= t).sort((a, b) => a.day.localeCompare(b.day)), mon = visitsOf(ym);
+    const rows = poolOf(ym).map((c) => { const mine = notes.filter((r) => r.clientId === c.id && (r.type === 'duty' || r.type === 'consult')).sort((a, b) => b.date.localeCompare(a.date)), of = (k) => mine.find((r) => r.type === k && r.date.slice(0, 7) === ym);
+      const time = (c.routine || []).filter((r) => (r.days || []).length).map((r) => `${r.days.map((d) => DAYS[d]).join('')} ${r.time ? `${r.time} ~ ${S.endText(r)}` : ''}`), w = (mon.find((v) => v.clientId === c.id) || {}).staffId || (mine.find((r) => r.staffId) || {}).staffId || '';
+      return { c, w, time, duty: of('duty'), consult: of('consult'), next: vis.find((v) => v.clientId === c.id) }; })
+      .filter((r) => hit(r.c.name, r.c.addr) && (!f.who || r.w === f.who) && (!f.grade || r.c.grade === f.grade) && (!f.todo || (f.todo === 'yes') === !(r.duty && r.consult)));
+    const u = B.urgent(last, t), note = (r, k) => `<td class="bd-click" tabindex="0" role="button" data-note="${r.c.id}|${k}|${(r[k] || {}).id || ''}">${r[k] ? cell('done', dayText(r[k].date), staffName(r[k].staffId)) : cell(u, '쓰기')}</td>`;
+    return `<div class="bd-bar">${find('수급자, 주소')}${box('todo', '할 일', [['', '전체'], ['yes', '있음'], ['no', '없음']])}${box('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label])))}${whoBox(ym, '담당')}<b class="bd-n">${rows.length}명</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 tr-l" data-sort-keep><thead><tr><th scope="col">수급자</th><th scope="col">등급</th><th scope="col">담당</th><th scope="col">급여시간</th><th scope="col">이달 업무수행일지</th><th scope="col">이달 방문상담</th><th scope="col">다음 방문</th></tr></thead><tbody>${rows.map((r) => `<tr><th scope="row">${nameLink(r.c.id, r.c.name)}</th><td>${esc(gradeOf(r.c))}</td><td class="nw">${esc(staffName(r.w) || '–')}</td><td>${esc(r.time.join(', ')) || '–'}</td>${note(r, 'duty')}${note(r, 'consult')}<td class="bd-click" tabindex="0" role="button" data-goplan="${r.next ? `${r.next.day}|${r.next.staffId}` : '|'}">${r.next ? cell(r.next.confirmedAt ? 'done' : 'todo', dayText(r.next.day), r.next.confirmedAt ? '확정' : '확정 전') : cell('none', '넣기')}</td></tr>`).join('') || none(7, '조건에 맞는 수급자가 없습니다.')}</tbody></table></div>`;
+  }
+
+  const TOP = { plan: ['출장 짜기', '<button type="button" class="btn" id="tr-copy">지난달 불러오기</button><button type="button" class="btn" id="tr-tidy">순서 정리</button><button type="button" class="btn main" id="tr-fix">이날 확정</button>'], month: ['출장 달력', '<button type="button" class="btn" id="tr-print">인쇄</button>'], block: ['방문 불가', '<button type="button" class="btn main" data-block="">넣기</button>'],
+    log: ['확정 일정표', '<button type="button" class="btn" id="tr-old">옛 출장 자료 넣기</button><button type="button" class="btn" id="tr-xlsx">엑셀</button><button type="button" class="btn" id="tr-paper-go">인쇄</button>'], home: ['복지사 가정방문', '<button type="button" class="btn" id="tr-print">인쇄</button>'] };
+  start(() => {
+    const ym = LTC.ui.ym;
+    app.innerHTML = `${bar(TOP[VIEW][0], TOP[VIEW][1])}${!store.data.clients.length ? empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`) : { plan: planView, month: monthView, block: blockView, log: logView, home: homeView }[VIEW](ym)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
+    const nav = app.querySelector('.tr-days'), cur = nav && nav.querySelector('[aria-current]'); if (cur) { nav.scrollTop = cur.offsetTop - nav.offsetTop - nav.clientHeight / 2; nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + 60; } // 고른 날짜가 보이게
+  });
+
+  /* ---- 창 ---- */
+  function win(title, body, foot, after) {
+    const dlg = document.getElementById('dlg'); if (dlg.open) dlg.close(); dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" class="win tr-win" novalidate><div class="body"><h2 id="dlg-title">${esc(title)}</h2>${body}</div><div class="foot">${foot}<button type="button" class="btn" data-close>닫기</button></div></form>`;
+    const form = dlg.querySelector('form'); form.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); }); form.addEventListener('submit', (e) => e.preventDefault());
+    after(form, (n) => form.elements.namedItem(n), dlg); dlg.showModal();
+  }
+  const SAVE = '<button type="submit" class="btn main">저장</button>';
+
+  /* 방문 시간 고치기. 시각은 이동 시간에서 저절로 나오고, 직접 고친 칸만 그 시각을 쓴다 */
+  function openStop(id) {
+    const ym = LTC.ui.ym, plan = planOf(me, ym), v = plan.visits.find((x) => x.id === id), C = clientMap(), trips = all(); if (!v) return;
+    const s0 = T.dayLine(plan, v.day, C, trips).stops.find((s) => s.visit.id === id), name = (C[v.clientId] || {}).name || '', fix = !!v.confirmedAt, TIMES = ['arrive', 'start', 'end', 'depart'], man = {}, hm = (n) => (n === null ? '' : T.fromMin(n)), dis = fix ? ' disabled' : ''; TIMES.forEach((k) => { man[k] = v[k] || ''; });
+    const sv = serviceText(v.clientId, v.day), num = (n) => (n == null ? '' : n), time = (k, l) => `<label class="f">${l}<input type="time" name="${k}" value="${hm(s0[k])}"${dis}></label>`;
+    win(`${name} 방문 시간 ${fix ? '보기' : '고치기'}`, `<div class="grid"><label class="f">방문하는 날<input type="date" name="day" value="${v.day}" min="${ym}-01" max="${ym}-${S.lastDay(ym)}"${dis}></label><div class="tr-say" id="tr-say" role="status"></div></div>
+      <div class="grid"><label class="f">이동(분)<input type="number" name="driveMin" min="0" max="600" inputmode="numeric" value="${s0.same ? 0 : num(v.driveMin)}" placeholder="${num(plan.drive)}"${fix || s0.same ? ' disabled' : ''}></label><label class="f">기다림(분)<input type="number" name="waitMin" min="0" max="600" inputmode="numeric" value="${num(v.waitMin)}" placeholder="0"${dis}></label>${time('arrive', '도착')}${time('start', '상담 시작')}${time('end', '상담 끝')}${time('depart', '다음 출발')}</div>
+      ${fix ? '' : '<p class="hint">시각은 이동 시간에서 저절로 나옵니다. 직접 고친 칸은 그 시각을 쓰고, 비우면 다시 저절로 나옵니다.</p>'}
+      <h3>할 일 <span class="req">*</span></h3><div class="chips">${T.JOBS.map(([k, l]) => `<label class="check"><input type="checkbox" name="job" value="${k}"${(v.jobs || []).includes(k) ? ' checked' : ''}${dis}> ${l}</label>`).join('')}</div>
+      <div class="nt-flow"><div><b>앞에서 온 자료</b><span>이날 급여: ${esc(sv) || '없음'}</span><button type="button" class="link" id="tr-cond">방문 조건</button></div><div><b>이어지는 곳</b><a href="${link('trip?v=log')}">확정 일정표</a><a href="${link('board?g=c-duty')}">업무수행일지</a><a href="${link('board?g=c-consult')}">방문상담</a></div></div>`,
+    fix ? '<button type="button" class="btn danger" id="tr-undo">확정 풀기</button>' : `<button type="button" class="btn danger" id="tr-del">이날에서 빼기</button>${SAVE}`, (form, g, dlg) => {
+      const n0 = (k) => (g(k).value === '' ? null : Math.max(0, Math.min(600, Math.round(Number(g(k).value) || 0)))), patch = () => Object.assign({ waitMin: n0('waitMin'), driveMin: s0.same ? v.driveMin : n0('driveMin') }, man);
+      const say = (s) => { const el = form.querySelector('#tr-say'); el.textContent = fix ? '확정한 방문입니다' : s.state === 'ok' ? '확정할 수 있습니다' : s.notes[0] || ''; el.className = `tr-say ${fix || s.state === 'ok' ? 'ok' : s.state === 'unknown' ? 'todo' : 'over'}`; };
+      const draw = (skip) => { const s = T.dayLine(T.editVisit(plan, id, patch()), v.day, C, trips).stops.find((x) => x.visit.id === id); TIMES.forEach((k) => { if (k !== skip) g(k).value = hm(s[k]); }); say(s); };
+      say(s0);
+      form.addEventListener('input', (e) => { const k = e.target.name; if (TIMES.includes(k)) { man[k] = e.target.value; draw(k); } else if (k === 'driveMin' || k === 'waitMin') draw(); });
+      form.addEventListener('click', async (e) => {
+        if (e.target.id === 'tr-cond') openCond(v.clientId);
+        if (e.target.id === 'tr-del') { dlg.close(); savePlan(T.removeVisit(plan, id), `${name} 방문을 뺐습니다. 뒤 순서의 시각을 다시 확인하세요.`); }
+        if (e.target.id === 'tr-undo') { dlg.close(); if (await LTC.ui.ask(`${name} ${dayText(v.day)} 확정을 풀까요? 순서와 시각은 그대로 남습니다.`)) savePlan(T.unconfirm(plan, id), '확정을 풀었습니다.'); }
+      });
+      form.addEventListener('submit', () => {
+        const jobs = Array.from(form.querySelectorAll('[name=job]:checked')).map((x) => x.value), to = g('day').value; if (!jobs.length) { toast('할 일을 하나 이상 고르세요.'); return; }
+        let next = T.editVisit(plan, id, Object.assign(patch(), { jobs }));
+        if (to !== v.day) { const why = !to ? '날짜를 넣어 주세요.' : T.placement(trips, Object.assign({}, plan, { visits: plan.visits.filter((x) => x.id !== id) }), v.clientId, to, C); if (why) { toast(why); return; } next = T.moveVisit(next, id, to, 99); }
+        dlg.close(); if (to !== v.day) day = to; savePlan(next, to !== v.day ? `${dayText(to)}로 옮겼습니다.` : '저장했습니다.');
+      });
+    });
+  }
+
+  function openBlock(id, cid) {
+    const old = own().blocks.find((b) => b.id === id), b = old || { clientId: cid || '', reason: REASONS[0], from: today(), to: '' }, C = clientMap();
+    win(old ? `${(C[b.clientId] || {}).name || ''} 방문 불가 고치기` : '방문 불가 넣기', `<div class="grid"><label class="f">수급자 <span class="req">*</span>${select([['', '수급자 고르기']].concat(store.data.clients.slice().sort(byName).map((c) => [c.id, c.name])), b.clientId, { name: 'clientId' })}</label><label class="f">까닭 <span class="req">*</span>${select(REASONS.map((r) => [r, r]), b.reason, { name: 'reason' })}</label><label class="f">시작일 <span class="req">*</span><input type="date" name="from" value="${b.from}"></label><label class="f">끝일<input type="date" name="to" value="${b.to || ''}"></label></div><p class="hint">아직 입원 중이면 끝일을 비웁니다. 끝일은 방문할 수 없는 마지막 날입니다.</p>
+      <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('board?g=c-end')}">종결 관리</a></div><div><b>이어지는 곳</b><a href="${link('trip')}">출장 짜기</a></div></div>`, `${old ? '<button type="button" class="btn danger" id="tr-del">지우기</button>' : ''}${SAVE}`, (form, g, dlg) => {
+      form.addEventListener('click', async (e) => { if (e.target.id !== 'tr-del') return; dlg.close(); if (!(await LTC.ui.ask('이 방문 불가를 지울까요? 이 기간에 다시 방문을 넣을 수 있게 됩니다.'))) return; const t = own(); t.blocks = t.blocks.filter((x) => x.id !== id); store.save(); render(); toast('지웠습니다.'); });
+      form.addEventListener('submit', () => {
+        const x = { id: old ? old.id : store.id(), clientId: g('clientId').value, reason: g('reason').value, from: g('from').value, to: g('to').value }; if (!x.clientId || !x.from) { toast(x.clientId ? '시작일을 넣어 주세요.' : '수급자를 고르세요.'); return; } if (x.to && x.to < x.from) { toast('끝일이 시작일보다 앞섭니다.'); return; }
+        const t = own(), n = visitsOf().filter((v) => v.clientId === x.clientId && x.from <= v.day && (!x.to || v.day <= x.to)).length; t.blocks = t.blocks.filter((y) => y.id !== x.id).concat(x); store.save(); dlg.close(); render(); toast(n ? `저장했습니다. 이미 넣은 방문 ${n}건과 겹칩니다.` : '저장했습니다.');
+      });
+    });
+  }
+
+  function openCond(cid) {
+    const p = own().prefs[cid] || {}, W = [1, 2, 3, 4, 5, 6, 0]; let dates = (p.excluded || []).slice().sort();
+    const row = (w) => `<tr><td>${select([['', '–']].concat(W.map((i) => [String(i), DAYS[i]])), w ? String(w.dow) : '', { name: 'w-dow', 'aria-label': '요일' })}</td><td>${select([['가능', '가능'], ['불가', '불가']], w ? w.kind : '가능', { name: 'w-kind', 'aria-label': '가능 또는 불가' })}</td><td><input type="time" name="w-from" aria-label="시작" value="${w ? w.from : ''}"></td><td><input type="time" name="w-to" aria-label="끝" value="${w ? w.to : ''}"></td></tr>`;
+    win(`${(clientMap()[cid] || {}).name || ''} 방문 조건`, `<h3>방문하지 않는 요일</h3><div class="chips">${W.map((i) => `<label class="check"><input type="checkbox" name="off" value="${i}"${(p.blockedDays || []).includes(i) ? ' checked' : ''}> ${DAYS[i]}</label>`).join('')}</div>
+      <h3>요일마다 방문할 수 있는 시간</h3><table class="flowlog tr-w" data-sort-keep><thead><tr><th scope="col">요일</th><th scope="col">가능·불가</th><th scope="col">시작</th><th scope="col">끝</th></tr></thead><tbody>${(p.windows || []).concat([null, null]).map(row).join('')}</tbody></table><button type="button" class="btn small" id="tr-more">줄 더하기</button>
+      <h3>방문하지 않는 날짜</h3><div class="tr-x"><input type="date" name="xday" aria-label="방문하지 않는 날짜"><button type="button" class="btn small" id="tr-xadd">더하기</button><span id="tr-xs"></span></div>
+      <div class="nt-flow"><div><b>이어지는 곳</b><a href="${link('trip')}">출장 짜기</a></div></div>`, SAVE, (form, g, dlg) => {
+      const draw = () => { form.querySelector('#tr-xs').innerHTML = dates.map((d) => `<button type="button" class="tagu todo" data-xd="${d}" aria-label="${short(d)} 빼기">${short(d)} ×</button>`).join(''); }; draw();
+      form.addEventListener('click', (e) => { const x = e.target.closest('[data-xd]'); if (x) { dates = dates.filter((d) => d !== x.dataset.xd); draw(); } if (e.target.id === 'tr-more') form.querySelector('.tr-w tbody').insertAdjacentHTML('beforeend', row(null)); if (e.target.id === 'tr-xadd') { const d = g('xday').value; if (d && !dates.includes(d)) dates = dates.concat(d).sort(); g('xday').value = ''; draw(); } });
+      form.addEventListener('submit', () => {
+        const rows = Array.from(form.querySelectorAll('.tr-w tbody tr')).map((tr) => { const q = (n) => tr.querySelector(`[name=${n}]`).value; return { dow: q('w-dow'), kind: q('w-kind'), from: q('w-from'), to: q('w-to') }; }).filter((w) => w.dow !== '' || w.from || w.to);
+        if (rows.some((w) => w.dow === '' || !w.from || !w.to || w.from >= w.to)) { toast('요일과 시작, 끝을 모두 넣고, 끝이 시작보다 늦게 해 주세요.'); return; }
+        const x = { blockedDays: Array.from(form.querySelectorAll('[name=off]:checked')).map((y) => Number(y.value)), windows: rows.map((w) => Object.assign(w, { dow: Number(w.dow) })), excluded: g('xday').value && !dates.includes(g('xday').value) ? dates.concat(g('xday').value).sort() : dates }, t = own();
+        if (x.blockedDays.length || x.windows.length || x.excluded.length) t.prefs[cid] = x; else delete t.prefs[cid]; store.save(); dlg.close(); render(); toast('저장했습니다.');
+      });
+    });
+  }
+
+  function openOk(id) {
+    const plan = own().plans.find((p) => p.visits.some((v) => v.id === id)), v = plan && plan.visits.find((x) => x.id === id); if (!v) return;
+    win(`${(clientMap()[v.clientId] || {}).name || ''} ${dayText(v.day)} 방문 약속`, `<h3>약속 <span class="req">*</span></h3><div class="chips" role="radiogroup" aria-label="약속">${CONSENT.map(([k, l]) => `<label class="check"><input type="radio" name="consent" value="${k}"${(v.consent || '') === k ? ' checked' : ''}> ${l}</label>`).join('')}</div>
+      <h3>방법</h3><div class="chips" role="radiogroup" aria-label="방법">${['전화', '대면', '기타'].map((l) => `<label class="check"><input type="radio" name="how" value="${l}"${v.consentHow === l ? ' checked' : ''}> ${l}</label>`).join('')}</div><label class="f tr-memo">메모<textarea name="memo" rows="4">${esc(v.consentMemo || '')}</textarea></label>`, SAVE, (form, g, dlg) => {
+      form.addEventListener('submit', () => { v.consent = g('consent').value; v.consentHow = g('how').value; v.consentMemo = g('memo').value.trim(); store.save(); dlg.close(); render(); toast('저장했습니다.'); });
+    });
+  }
+
+  /* 옛 출장 프로그램에서 받은 파일. 이 브라우저에서만 읽고, 미리 본 뒤 누른 때에만 넣는다 */
+  function openOld() {
+    let people = [], months = [], staffOf = {}, seen = null; const bad = [];
+    win('옛 출장 자료 넣기', `<ol class="tr-how"><li>옛 출장 프로그램에서 받은 수급자 백업 파일과 달 계획 파일을 함께 고릅니다.</li><li>옛 아이디마다 누구인지 직원을 고릅니다.</li><li>아래 숫자를 확인하고 넣습니다.</li></ol><label class="f">파일<input type="file" name="files" accept=".json,.txt" multiple></label><div id="tr-pre" role="status"></div>`, '<button type="submit" class="btn main" disabled>넣기</button>', (form, g, dlg) => {
+      const clients = store.data.clients.map((c) => ({ id: c.id, name: c.name, addr: c.addr || '' })), staff = [['', '넣지 않음']].concat(store.data.staff.slice().sort(byName).map((s) => [s.id, s.name]));
+      const draw = () => {
+        const ids = Array.from(new Set(months.flatMap((m) => m.authors.filter((a) => a.visits.length).map((a) => a.username)))).sort(); seen = T.previewOld(people, months, clients, staffOf, own(), store.id, new Date().toISOString());
+        const m = seen.match, whys = {}; seen.skipped.forEach((x) => { whys[x.why] = (whys[x.why] || 0) + 1; });
+        form.querySelector('#tr-pre').innerHTML = `${bad.length ? `<p class="tr-say over">읽지 못한 파일: ${esc(bad.join(', '))}</p>` : ''}${ids.length ? `<h3>옛 아이디</h3><div class="grid">${ids.map((u) => `<label class="f">${esc(u)}${select(staff, staffOf[u] || '', { name: 'u', 'data-u': u })}</label>`).join('')}</div>` : ''}
+          ${people.length ? `<h3>수급자</h3><p>이름과 주소가 모두 같은 분 <b>${Object.keys(m.same).length}명</b>, 이름만 같은 분 ${m.unsure.length}명, 없는 분 ${m.none.length}명</p>${m.unsure.length ? `<p class="hint">이름만 같아 넣지 않는 분: ${esc(m.unsure.join(', '))}</p>` : ''}` : months.length ? '<p class="hint">수급자 백업 파일도 함께 골라 주세요.</p>' : ''}
+          ${seen.plans.length ? `<h3>넣을 계획</h3><table class="flowlog" data-sort-keep><thead><tr><th scope="col">달</th><th scope="col">출장자</th><th scope="col">방문</th><th scope="col">확정</th></tr></thead><tbody>${seen.plans.map((p) => `<tr><td>${p.plan.month}</td><td>${esc(staffName(p.plan.staffId))}</td><td>${p.plan.visits.length}건</td><td>${p.confirmed}건</td></tr>`).join('')}</tbody></table>` : ''}
+          ${Object.keys(whys).length ? `<h3>넣지 않거나 바뀌는 것</h3><ul class="tr-how">${Object.entries(whys).map(([w, n]) => `<li>${esc(w)} ${n}건</li>`).join('')}</ul>` : ''}`;
+        form.querySelector('[type=submit]').disabled = !seen.plans.length;
+      };
+      form.addEventListener('change', async (e) => {
+        if (e.target.name === 'u') { staffOf[e.target.dataset.u] = e.target.value; draw(); return; } if (e.target.name !== 'files') return;
+        bad.length = 0; for (const file of Array.from(e.target.files)) { let x = null; try { x = T.readOld(JSON.parse(await file.text())); } catch (err) { x = null; } if (!x) bad.push(file.name); else if (x.people) people = x.people; else months = months.filter((m) => m.month !== x.month).concat(x); } draw();
+      });
+      form.addEventListener('submit', () => { if (!seen || !seen.plans.length) return; const t = own(), keys = new Set(seen.plans.map((p) => `${p.plan.month}|${p.plan.staffId}`)); t.plans = t.plans.filter((p) => !keys.has(`${p.month}|${p.staffId}`)).concat(seen.plans.map((p) => p.plan)); store.save(); dlg.close(); render(); toast(`출장 계획 ${seen.plans.length}개, 방문 ${seen.plans.reduce((a, p) => a + p.plan.visits.length, 0)}건을 넣었습니다.`); });
+    });
+  }
+
+  /* ---- 단추 ---- */
+  async function copyPrev() {
+    const ym = LTC.ui.ym, prev = own().plans.find((p) => p.staffId === me && p.month === S.prevMonth(ym)); if (!prev || !prev.visits.length) { toast(`${staffName(me)}의 ${LTC.ui.monthLabel(S.prevMonth(ym))} 출장 계획이 없습니다.`); return; }
+    const plan = planOf(me, ym), r = T.copyFromPrev(prev, plan, all(), clientMap(), store.id, (cid) => jobsFor(cid, ym)); if (!r.copied) { toast('새로 넣을 방문이 없습니다.'); return; }
+    if (!(await LTC.ui.ask(`지난달 방문 ${r.copied}곳을 같은 날짜와 순서로 넣을까요? 시각은 비어 있습니다.${r.skipped.length ? ` ${r.skipped.length}곳은 ${r.skipped[0].why} 등으로 뺍니다.` : ''}`))) return;
+    savePlan(r.plan, `${r.copied}곳을 넣었습니다.`);
+  }
+  function confirmDay() {
+    const plan = planOf(me, LTC.ui.ym), n = T.dayVisits(plan, day); if (!n.length) { toast('이날 갈 분이 없습니다.'); return; } if (n.every((v) => v.confirmedAt)) { toast('이미 모두 확정했습니다.'); return; }
+    const r = T.confirmDay(all(), plan, day, clientMap(), new Date().toISOString()), left = r.left.length ? ` 남은 ${r.left.length}곳: ${r.left[0]}` : ''; if (r.done) savePlan(r.plan, `${r.done}곳을 확정했습니다.${left}`); else toast(`확정하지 못했습니다.${left}`);
+  }
+  function tidy() { const ym = LTC.ui.ym, plan = planOf(me, ym); if (T.dayVisits(plan, day).some((v) => v.confirmedAt)) { toast('확정한 방문이 있는 날은 순서를 바꿀 수 없습니다.'); return; } const next = T.tidyDay(plan, day, clientMap(), own().prefs); if (next === plan) toast('이미 정리되어 있습니다.'); else savePlan(next, '같은 주소와 지역끼리 모았습니다. 시각을 확인하세요.'); }
+  function put(cid) { const ym = LTC.ui.ym, plan = planOf(me, ym), C = clientMap(), why = T.placement(all(), plan, cid, day, C); if (why) { toast(`${C[cid].name}: ${why}`); return; } savePlan(T.addVisit(plan, day, cid, store.id(), jobsFor(cid, ym))); }
+  /* 상태 칸: 까닭에 맞는 창을 연다 */
+  function openState(id) {
+    const plan = planOf(me, LTC.ui.ym), v = plan.visits.find((x) => x.id === id), s = v && T.dayLine(plan, v.day, clientMap(), all()).stops.find((x) => x.visit.id === id), b = v && T.blockOn(own().blocks, v.clientId, v.day); if (!s) return;
+    if (!v.confirmedAt && b && s.notes[0] === b.reason) openBlock(b.id); else if (!v.confirmedAt && /요일|날짜/.test(s.notes[0] || '')) openCond(v.clientId); else openStop(id);
+  }
+  function xlsx() {
+    const rows = logRows(LTC.ui.ym); LTC.ui.download(`출장_확정일정표_${LTC.ui.ym}.xlsx`, LTC.sheet.writeXlsx([['방문일', '출장자', '순서', '수급자', '지역', '방문 주소', '이동(분)', '도착', '상담 시작', '상담 끝', '다음 출발', '할 일', '방문 약속', '다녀온 기록']].concat(rows.map((v) => [v.day, staffName(v.staffId), v.seq, v.c.name, T.regionOf(v.c.addr), v.c.addr, v.driveMin == null ? '' : v.driveMin, v.arrive, v.start, v.end, v.depart, jobText(v.jobs), CONSENT.find(([k]) => k === (v.consent || ''))[1], v.w.left.length ? '' : '씀'])), '확정 일정표'));
+  }
+  /* 출장 확정 일정표 (A4). 결재란과 합계 줄은 없다 */
+  function paper() {
+    const ym = LTC.ui.ym, rows = logRows(ym); if (!rows.length) { toast('인쇄할 확정 방문이 없습니다.'); return; }
+    const by = {}; rows.forEach((v) => { const k = `${v.day}|${v.staffId}`; (by[k] = by[k] || []).push(v); }); const days = Array.from(new Set(rows.map((v) => v.day))), names = Array.from(new Set(rows.map((v) => staffName(v.staffId)))), old = document.getElementById('tr-paper'); if (old) old.remove();
+    app.insertAdjacentHTML('beforeend', `<section id="tr-paper" class="print-only"><h1>출장 확정 일정표</h1><p><span>날짜: ${short(days[0])}${days.length > 1 ? ` ~ ${short(days[days.length - 1])}` : ''} · 출장자: ${esc(names.join(', '))} · 방문 ${rows.length}곳</span><span>기관명: ${esc((store.data.org || {}).name || '')}</span></p>
+      ${Object.keys(by).map((k) => { const l = by[k], who = staffName(l[0].staffId), dep = T.fromMin(T.dayLine(planOf(l[0].staffId, ym), l[0].day, {}, own()).depart); return `<div class="tr-pd"><h2>${dayText(l[0].day)}${names.length > 1 ? ` ${esc(who)}` : ''} · 확정 ${l.length}명 · 출발 ${dep}</h2><table data-sort-keep><thead><tr><th>순서</th><th>수급자(담당)</th><th>방문 주소</th><th>이동</th><th>도착</th><th>상담시간</th><th>출발</th></tr></thead><tbody>${l.map((v) => `<tr><td>${v.seq}</td><td>${esc(v.c.name)}(${esc(who)})</td><td class="l">${esc(v.c.addr)}</td><td>${v.driveMin == null ? '' : `${v.driveMin}분`}</td><td>${esc(v.arrive)}</td><td>${esc(v.start)} ~ ${esc(v.end)}</td><td>${esc(v.depart)}</td></tr>`).join('')}</tbody></table></div>`; }).join('')}</section>`);
+    document.body.classList.add('tr-printing'); window.addEventListener('afterprint', () => document.body.classList.remove('tr-printing'), { once: true }); window.print();
+  }
+  const goPlan = (d, w) => { location.href = `${link('trip')}${d ? `?d=${d}${w ? `&w=${encodeURIComponent(w)}` : ''}` : ''}`; };
+
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-rec],[data-note],#tr-copy,#tr-tidy,#tr-fix,#tr-print,#tr-paper-go,#tr-xlsx,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;
+    if (d.day) { day = d.day; render(); } else if (d.put) put(d.put); else if (d.mv) { const [id, i] = d.mv.split('|'); savePlan(T.moveVisit(planOf(me, LTC.ui.ym), id, day, Number(i))); } else if (d.cond) openCond(d.cond); else if (d.stop) openState(d.stop); else if (d.goplan) goPlan(...d.goplan.split('|')); else if (d.block !== undefined) openBlock(d.block); else if (d.ok) openOk(d.ok); else if (d.rec) openRec(d.rec);
+    else if (d.note) { const [cid, type, id] = d.note.split('|'); LTC.notesUI.open('client', cid, type, id); } else ({ 'tr-copy': copyPrev, 'tr-tidy': tidy, 'tr-fix': confirmDay, 'tr-print': () => window.print(), 'tr-paper-go': paper, 'tr-xlsx': xlsx, 'tr-old': openOld })[b.id]();
+  });
+  app.addEventListener('keydown', (e) => { const td = e.target.matches && e.target.matches('td.bd-click') ? e.target : null; if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
+  app.addEventListener('input', (e) => { if (e.target.id === 'tr-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
+  app.addEventListener('compositionend', (e) => { if (e.target.id === 'tr-q') { f.q = e.target.value; render(); } });
+  app.addEventListener('change', (e) => {
+    const n = e.target.name || '', v = e.target.value; if (e.target.closest('dialog')) return;
+    if (n === 'tr-me') { me = v; sessionStorage.setItem('trip-who', me); day = ''; render(); } else if (n.startsWith('f-')) { f[n.slice(2)] = v; render(); }
+    else if (n.startsWith('d-')) { const k = n.slice(2), plan = planOf(me, LTC.ui.ym), min = v === '' ? null : Math.max(0, Math.min(600, Math.round(Number(v) || 0)));
+      if (k === 'drive') savePlan(Object.assign({}, plan, { drive: min })); else if (k === 'origin' && !plan.origin) savePlan(Object.assign({}, plan, { origin: v.trim() })); else savePlan(T.setDay(plan, day, { [k]: k === 'returnMin' ? min : v.trim() })); }
+  });
+})();

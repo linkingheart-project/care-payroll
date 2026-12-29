@@ -19,6 +19,7 @@
       '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
+      '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''],
       '기관 일정', ['calendar', '기관 연간 일정', '']] },
     { group: '급여청구', items: ['청구 전 확인', ['board?g=c-duty', '업무수행일지', ''], ['services', '서비스 실적', ''],
       '청구 뒤 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''],
@@ -67,7 +68,8 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + ((here === 'schedule' && (/[?&](v=(?:day|client|staff))\b/.exec(location.search) || [])[1]) ? '?' + /[?&](v=(?:day|client|staff))\b/.exec(location.search)[1] : '');
+  const VQ = /[?&](v=(?:day|client|staff|home|month|block|log))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 일정과 출장
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + ((here === 'schedule' || here === 'trip') && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
