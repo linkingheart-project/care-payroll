@@ -1347,3 +1347,7 @@ dialog#dlg form, dialog#dlg .sheet { max-height: calc(100vh - 50px); }
   .nt-need .fk-sec, .nt-review .fk-sec { column-count: 2; column-gap: 28px; column-rule: 1px solid #EEE9F1; } .nt-need .fk-sec > h3, .nt-review .fk-sec > h3 { column-span: all; } .nt-need .fk-row, .nt-review .fk-row, .nt-need .fk-sec h4 { break-inside: avoid; } .nt-need .fk-sec h4 { break-after: avoid; } .nt-review .fk-g, .nt-need .fk-g { column-span: all; } }
 .nt-form.fk-part .nt-texts, .nt-form.fk-part .nt-file, .nt-form.fk-part .body > .hint, .nt-form.fk-part .body > p.hint { display: none; }
 @media (min-width: 1200px) { #dlg.big:has(.nt-duty) { width: min(1400px, 96vw) !important; max-width: 1400px !important; } .nt-duty .fk-sec { column-count: 2; column-gap: 28px; column-rule: 1px solid #EEE9F1; } .nt-duty .fk-sec > h3, .nt-duty .fk-g, .nt-duty .fk-T { column-span: all; } .nt-duty .fk-row { break-inside: avoid; } }
+/* 달력 일정 줄: 시안의 종류별 색 띠 */
+.cl .ev { border: 0; border-radius: 3px; padding: 2px 6px; font-size: 13px; line-height: 18px; background: #F1ECF5; color: #4A2C5D; }
+.cl .ev.cl-plan { background: #F3F4F6; color: #374151; } .cl .ev.cl-meet { background: #E0F2FE; color: #0C4A6E; } .cl .ev.cl-edu { background: #DCFCE7; color: #166534; } .cl .ev.cl-talk { background: #F1ECF5; color: #4A2C5D; }
+.cl .ev.cl-due, .cl .ev.cl-warn { background: #FFEDD5; color: #9A3412; } .cl .ev.cl-err { background: #FEF2F2; color: #B91C1C; font-weight: 600; } .cl .ev.cl-staff { background: #F3F4F6; color: #374151; } .cl .ev.cl-memo { background: #FEF9C3; color: #713F12; }
