@@ -325,7 +325,7 @@
         <h3>급여 받는 계좌</h3>
         <div class="grid">
           <label class="f">생일(일)<input type="number" min="1" max="31" name="birthDay" value="${esc(s.birthDay || '')}"><span class="hint">태어난 달과 함께 명세서 열람에 사용합니다.</span></label>
-          <label class="f">명세서 수신 휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(s.slipPhone || '')}"></label>
+          <label class="f">명세서 수신 휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(LTC.phone(s.slipPhone))}"></label>
           <label class="f">은행${select([['', '고르기']].concat(LTC.BANKS.map((b) => [b[0], `${b[1]} (${b[0]})`])), s.bank || '', { name: 'bank' })}</label>
           <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
         </div>
@@ -473,7 +473,7 @@
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'detaildlg'; dlg.className = 'big'; dlg.setAttribute('aria-labelledby', 'detail-title'); document.body.appendChild(dlg); }
     dlg.innerHTML = `<div class="sheet"><div class="body"><button type="button" class="link dlg-back" data-close>← 직원 관리 목록으로</button>
       <h2 id="detail-title">${esc(s.name)} 직원 상세정보 <span class="pill">${jobLabel(s.job)}</span> <span class="pill ${s.leave ? 'gray' : 'ok'}">${s.leave ? '퇴사' : '재직 중'}</span></h2>
-      <div class="dgrid"><section class="dcard"><h3>인적사항 · 재직 정보</h3>${dl([['성명', esc(s.name)], ['태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` (만 ${age}세)`}` : ''], ['명세서 수신 휴대전화', esc(s.slipPhone || '')], ['주소', esc(s.address || '')], ['담당 급여 유형', SERVICES[s.unit || 'care'].label], ['입사일', esc(s.join || '')], ['퇴사일', esc(s.leave || '')], ['근속', s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '']])}</section>
+      <div class="dgrid"><section class="dcard"><h3>인적사항 · 재직 정보</h3>${dl([['성명', esc(s.name)], ['태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` (만 ${age}세)`}` : ''], ['명세서 수신 휴대전화', esc(LTC.phone(s.slipPhone))], ['주소', esc(s.address || '')], ['담당 급여 유형', SERVICES[s.unit || 'care'].label], ['입사일', esc(s.join || '')], ['퇴사일', esc(s.leave || '')], ['근속', s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) + '개월' : '']])}</section>
       <section class="dcard"><h3>급여 지급 계좌 · 4대보험</h3>${dl([['은행', esc(bank)], ['계좌번호', esc(s.account || '')], ['4대보험', insText(s)]])}</section></div>
       <section class="dcard"><h3>급여계약</h3>${now.length ? `<div class="kpis">${now.map((c) => `<div class="kpi"><span class="k">${LTC.contractKey(c) === 'base' ? '기본 계약' : esc(contractName(c))}</span><span class="v">${payText(c)}</span><span class="s">${payNote(c)}</span></div>`).join('')}</div>` : '<p class="neg">급여계약이 없습니다.</p>'}<p class="hint"><a href="${link('contracts')}">급여계약</a>에서 템플릿을 적용하거나 금액을 바꿀 수 있습니다.</p></section></div>
       <div class="foot"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" data-go>정보 수정</button></div></div>`;

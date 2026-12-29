@@ -44,12 +44,13 @@
     wages.forEach((w) => { w.rows = w.rows.filter((r) => !free(r[0])).concat(w.rows.filter((r) => free(r[0]))); });
     const birth = staff.birth ? `${staff.birth.replace('-', '.')}.${staff.birthDay ? String(staff.birthDay).padStart(2, '0') + '.' : ''}` : '';
     const missing = [!wages.length && '급여계약', !staff.birth && '생년월일', !(staff.bank && staff.account) && '계좌', !org.owner && '대표자 이름', !org.address && '기관 주소'].filter(Boolean);
+    const tel = (v) => (LTC.phone ? LTC.phone(v) : v || '');
     return {
-      id: staff.id, name: staff.name, job, org: org.name || '', owner: org.owner || '', address: org.address || '', tel: org.tel || '',
+      id: staff.id, name: staff.name, job, org: org.name || '', owner: org.owner || '', address: org.address || '', tel: tel(org.tel),
       start: ymd(staff.join) || ymd(o.from), from: ymd(o.from), to: ymd(o.to), signed: ymd(o.signed),
       form: wages.length ? Array.from(new Set(wages.map((w) => w.form))).join('·') : '시급제', wages, fixed,
       payday: String(org.payday || '').replace('다음 달', '익월') || '익월 10일',
-      bank: ((LTC.BANKS || []).find((b) => b[0] === staff.bank) || [])[1] || staff.bank || '', account: staff.account || '', birth, phone: staff.slipPhone || staff.phone || '', home: staff.address || '',
+      bank: ((LTC.BANKS || []).find((b) => b[0] === staff.bank) || [])[1] || staff.bank || '', account: staff.account || '', birth, phone: tel(staff.slipPhone || staff.phone), home: staff.address || '',
       ins: { ei: i.ei !== 'none', wc: !!i.wc, np: insured ? !!insured.np : i.np, hi: insured ? !!insured.hi : i.hi },
       workdays: o.workdays || '', retire: o.retire || '', caregiver: staff.job === 'caregiver' || !staff.job, missing,
     };

@@ -628,6 +628,19 @@
   // 다른 창에서 고친 내용을 덮어쓰지 않도록 다시 읽는다
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 
+  /* 연락처 양식 통일: 010-0000-0000, 02-000-0000, 031-000-0000, 1588-0000. 자릿수가 맞지 않으면 적은 그대로 둔다 */
+  LTC.phone = (v) => {
+    const s = String(v == null ? '' : v).trim(), d = s.replace(/^\+82[\s-]?/, '0').replace(/\D/g, '');
+    if (!d || /[^\d\s().+-]/.test(s)) return s;
+    if (/^02\d{7,8}$/.test(d)) return `02-${d.slice(2, -4)}-${d.slice(-4)}`;
+    if (/^0\d{9,10}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3, -4)}-${d.slice(-4)}`;
+    if (/^1\d{7}$/.test(d)) return `${d.slice(0, 4)}-${d.slice(4)}`;
+    return s;
+  };
+  // 연락처 칸은 적고 나가면 바로 양식을 맞춘다. 저장하는 쪽보다 먼저 돈다
+  const isTel = (el) => el && el.tagName === 'INPUT' && (el.type === 'tel' || /^(tel|fax|phone|slipPhone|guardianTel)$/.test(el.name || el.dataset.org || el.dataset.f || ''));
+  document.addEventListener('change', (e) => { if (isTel(e.target)) e.target.value = LTC.phone(e.target.value); }, true);
+
   LTC.ui = {
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },

@@ -111,7 +111,7 @@
     if (!c) return;
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
-    ['name', 'grade', 'copay', 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo'].forEach((k) => { c[k] = v(k); });
+    ['name', 'grade', 'copay', 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo'].forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
