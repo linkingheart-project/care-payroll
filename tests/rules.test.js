@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -433,4 +433,27 @@ test('평가 준비: 쌓인 기록으로 자동 확인하고, 손으로 정한 �
   const s = E.summary('care', { 'care:1:1': { state: 'ok' } }, data, T);
   assert.equal(s.ok + s.no + s.none, 26);
   assert.equal(s.total, 100);
+});
+
+/* ---------- 본인부담금 수납 ---------- */
+
+test('본인부담금: 은행 입금내역에서 입금만 읽는다', () => {
+  const C = L.copay;
+  const rows = [['계좌 거래내역'], ['조회기간', '2026-12-01 ~ 2026-12-31'], ['거래일시', '적요', '출금액(원)', '입금액(원)', '잔액'],
+    ['2026.12.24 10:11:12', '강보리', '', '192,600', '1,000,000'], ['2026-12-25', '관리비', '50,000', '0', '950,000'], [46383, '김보호(강보리)', 0, 30000, 980000], ['합계', '', '', '', '']];
+  assert.deepEqual(C.parseDeposits(rows), [{ date: '2026-12-24', amount: 192600, name: '강보리' }, { date: '2026-12-27', amount: 30000, name: '김보호(강보리)' }]);
+  assert.equal(C.parseDeposits([['이름', '금액']]), null);
+  assert.equal(C.dateOf('20261227'), '2026-12-27');
+  assert.equal(C.dateOf('열두시'), '');
+});
+
+test('본인부담금: 입금자명, 보호자 이름, 금액 순으로 수급자에게 맞춘다', () => {
+  const C = L.copay;
+  const targets = [{ id: 'a', names: ['강보리', '김보호'], due: 192600 }, { id: 'b', names: ['나들꽃', ''], due: 142800 }, { id: 'c', names: ['도라지', undefined], due: 142800 }, { id: 'd', names: ['마루한', ''], due: 78400 }];
+  const dep = (name, amount) => ({ date: '2026-12-24', amount, name });
+  const out = C.match(targets, [dep('강 보리', 100000), dep('김보호', 92600), dep('한빛복지', 78400), dep('신현우', 142800), dep('모르는분', 5000)]);
+  assert.deepEqual(out.matched.map((x) => [x.clientId, x.why]), [['a', 'name'], ['a', 'name'], ['d', 'amount']]);
+  assert.deepEqual(out.unmatched.map((x) => x.name), ['신현우', '모르는분']); // 같은 금액이 두 명이면 맞추지 않는다
+  assert.deepEqual([C.statusOf(100, 100), C.statusOf(100, 40), C.statusOf(100, 0), C.statusOf(0, 0), C.statusOf(100, 120)], ['done', 'part', 'none', 'zero', 'over']);
+  assert.deepEqual([C.receiptOk('261204819'), C.receiptOk('2612048'), C.receiptOk('')], [true, false, false]);
 });

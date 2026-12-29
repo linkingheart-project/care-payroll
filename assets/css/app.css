@@ -884,3 +884,8 @@ label.f input[type=time] { display: block; width: 100%; margin-top: 6px; padding
 .ev-c .f { margin-top: 10px; }
 .print-only { display: none; }
 @media print { .print-only { display: block; } body[data-page="eval"] .cl2, body[data-page="eval"] .kpis, body[data-page="eval"] .lead, body[data-page="eval"] .hint { display: none; } .ev-print table { width: 100%; border-collapse: collapse; font-size: 10pt; } .ev-print th, .ev-print td { border: 1px solid #999; padding: 3px 5px; vertical-align: top; text-align: left; } }
+
+/* 본인부담금 */
+input.cp-rc { width: 108px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+input.cp-rc.bad { border-color: #B91C1C; background: #FDF0F0; }
+.cp-pend { border-left: 4px solid #B91C1C; margin-top: 12px; }
