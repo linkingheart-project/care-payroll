@@ -1305,3 +1305,4 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 .fk-ck label, .fk-sub label, .fk-n { flex-direction: row; font-weight: 400; margin: 0; } .fk .fk-ck { flex-wrap: nowrap; } .fk input.fk-in { width: 170px; margin: 0; display: inline-block; flex: 0 1 170px; } .fk input.fk-in.wide { flex: 1 1 260px; width: 100%; }
 dialog.big:has(.fk) { width: min(1080px, 96vw); max-width: 1080px; }
 #dlg.big:has(.fk) { width: min(1080px, 96vw) !important; max-width: 1080px !important; }
+.pinfo dt, .pwrap .pinfo dt { flex: 0 0 auto; min-width: 96px; white-space: nowrap; } /* 이름 칸이 두 줄로 꺾이지 않게 */
