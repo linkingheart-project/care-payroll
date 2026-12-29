@@ -59,7 +59,9 @@
   /* 내보낸 기록을 넣는다. 이름이 꼭 한 명과 맞을 때만 넣고, 이미 확인한 기록은 건드리지 않는다 */
   function merge(records, items, clients, staff, newId, today) {
     const key = (s) => String(s || '').replace(/\s/g, ''), out = records.slice(), res = { add: 0, fix: 0, same: 0, kept: 0, unknown: [] };
-    items.forEach((it) => {
+    const joined = [];
+    items.forEach((x) => { const s = joined.find((o) => key(o.name) === key(x.name) && o.week === x.week); if (!s) joined.push(Object.assign({}, x)); else if (s.text !== x.text) { s.text = `${s.staff ? `[${s.staff}] ` : ''}${s.text}\n${x.staff ? `[${x.staff}] ` : ''}${x.text}`; s.raw = [s.raw, x.raw].filter(Boolean).join('\n'); s.staff = ''; s.both = true; } });
+    joined.forEach((it) => {
       const cs = clients.filter((c) => key(c.name) === key(it.name));
       if (cs.length !== 1) { if (!res.unknown.includes(it.name)) res.unknown.push(it.name); return; }
       const ss = staff.filter((s) => key(s.name) === key(it.staff)), staffId = ss.length === 1 ? ss[0].id : '';
