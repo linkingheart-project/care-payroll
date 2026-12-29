@@ -15,7 +15,7 @@
     const chip = (name, k, label, on) => `<button type="button" class="btn small" data-${name}="${k}" aria-pressed="${on}">${label}</button>`;
     let area = '';
     const list = shown.map((r) => {
-      const head = r.item.area !== area ? `<li class="ev-area">${(area = r.item.area)}</li>` : '';
+      const head = r.item.area !== area ? (() => { area = r.item.area; const g = sum.rows.filter((x) => x.item.area === area); return `<li class="ev-area"><span>${esc(area)}</span><span class="gr">${g.reduce((n, x) => n + (Number(x.item.pts) || 0), 0)}점 · ${g.length}개</span></li>`; })() : '';
       return `${head}<li${r.item.no === sel ? ' class="on"' : ''}><button type="button" class="cl-row" data-eno="${r.item.no}"${r.item.no === sel ? ' aria-current="true"' : ''}><span class="gr">${r.item.no}</span><span class="nm">${esc(r.item.name)}</span>${r.item.isNew ? '<span class="tagc">신설</span>' : ''}<span class="gr">${r.item.pts}점</span><span class="pill ${PILL[r.state][0]}">${PILL[r.state][1]}</span></button></li>`;
     }).join('');
     const crit = it.criteria.map((c, i) => {

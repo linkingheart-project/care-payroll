@@ -27,6 +27,8 @@
     const opts = [['', '수급자 고르기']].concat(rows.map((r) => [r.c.id, `${r.c.name} (남은 금액 ${LTC.fmt(r.left)}원)`]));
     app.innerHTML = `${bar('본인부담금', '<button type="button" class="btn" id="cp-blank">빈 양식 받기</button><button type="button" class="btn" id="cp-filled">채운 양식 받기</button><button type="button" class="btn" id="cp-rc">승인번호 한꺼번에 올리기</button><button type="button" class="btn main" id="cp-bank">은행 입금내역 올리기</button>')}
       <input type="file" id="cp-file" accept=".xlsx,.csv,.txt,.xls,.htm,.html" multiple hidden>
+      ${rows.length ? (() => { const done = [due > 0, paid > 0 || b.pending.length > 0, due > 0 && left <= 0 && !b.pending.length, paid > 0 && !noRc], now = done.indexOf(false);
+        return `<ol class="cp-steps" aria-label="진행 단계">${['청구 확정', '입금 내역 올리기', '수납 처리', '현금영수증 정리'].map((t, i) => `<li class="${done[i] ? 'done' : i === now ? 'now' : 'wait'}"><b>${i + 1} ${t}</b><span>${done[i] ? '완료' : i === now ? '진행 중' : '대기'}</span></li>`).join('')}</ol>`; })() : ''}
       ${rows.length ? LTC.ui.kpis([['청구액', won(due), `${rows.length}명`], ['입금액', won(paid), due ? `수납률 ${Math.round(paid / due * 1000) / 10}%` : '', 'teal'], ['미납액', won(left), `${count.left}명`, left ? 'neg' : ''], ['현금영수증 번호 없음', `${noRc}건`, '입금된 것 가운데', noRc ? 'neg' : '']]) : ''}
       ${b.pending.length ? `<section class="dcard cp-pend"><h3>맞추지 못한 입금 ${b.pending.length}건</h3><p class="hint">입금자명이나 금액으로 수급자를 찾지 못한 입금입니다. 수급자를 골라 반영하거나, 본인부담금이 아니면 지우세요.</p>
         <div class="scroll"><table data-nosort><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th><th scope="col">수급자</th><th scope="col"><span class="sr">처리</span></th></tr></thead><tbody>

@@ -940,9 +940,9 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
   /* 상태 표시는 옅은 바탕에 진한 글씨 */
   .pill.err { background: #FEE2E2; color: #B91C1C; }
   /* 보는 방식 바꾸기: 한 덩어리 단추 */
-  .chips[aria-label="보는 방식"], .chips[aria-label="보기"] { display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; background: #EFEBF2; border: 1px solid var(--line); border-radius: 4px; }
-  .chips[aria-label="보는 방식"] .btn, .chips[aria-label="보기"] .btn { border: 0; background: none; color: var(--soft); min-height: 30px; padding: 4px 12px; }
-  .chips[aria-label="보는 방식"] .btn[aria-pressed=true], .chips[aria-label="보기"] .btn[aria-pressed=true] { background: #fff; color: var(--ink, #1F1A24); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+  .chips[aria-label="보는 방식"], .chips[aria-label="급여 종류"] { display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; background: #EFEBF2; border: 1px solid var(--line); border-radius: 4px; }
+  .chips[aria-label="보는 방식"] .btn, .chips[aria-label="급여 종류"] .btn { border: 0; background: none; color: var(--soft); min-height: 30px; padding: 4px 12px; }
+  .chips[aria-label="보는 방식"] .btn[aria-pressed=true], .chips[aria-label="급여 종류"] .btn[aria-pressed=true] { background: #fff; color: var(--ink, #1F1A24); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
   .chips[aria-label="보는 방식"] + .chips[aria-label="보는 방식"] { margin-left: 8px; }
   /* 상세 내용 탭: 밑줄 탭 */
   .chips[aria-label="상세 내용"] { gap: 0; margin: 12px 0 0; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 4px 4px 0 0; }
@@ -966,3 +966,32 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
   .dcard .flowlog td:nth-child(3), .dcard .flowlog th:nth-child(3) { text-align: left; }
   .dcard .flowlog th[scope=row] { text-align: left; white-space: nowrap; }
 }
+
+/* 세부 시안 2차 화면별 */
+@media screen {
+  /* 예산·결산: 밑줄 탭 */
+  body[data-page="budget"] .chips[aria-label="보기"] { display: flex; gap: 0; width: 100%; border-bottom: 1px solid var(--line); }
+  body[data-page="budget"] .chips[aria-label="보기"] .btn { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); min-height: 42px; padding: 8px 14px; font-size: 15px; margin-bottom: -1px; }
+  body[data-page="budget"] .chips[aria-label="보기"] .btn[aria-pressed=true] { background: none; color: var(--navy); border-bottom-color: var(--navy); font-weight: 600; }
+  body[data-page="budget"] .actions:has(> .chips[aria-label="보기"]) { display: block; }
+  /* 평가 준비: 지표 한 줄, 영역 머리줄, 기준 상태 단추 */
+  .cl-row[data-eno] { display: flex; align-items: center; gap: 8px; padding: 9px 12px 9px 0; }
+  .cl-row[data-eno] .gr { margin: 0; } .cl-row[data-eno] .gr::after { content: none; }
+  .cl-row[data-eno] .gr:first-child { min-width: 24px; } .cl-row[data-eno] .nm { font-size: 15px; }
+  .cl-row[data-eno] .tagc { margin: 0; } .cl-row[data-eno] .nm ~ .gr { margin-left: auto; }
+  .cl-row[data-eno] .pill { position: static; transform: none; min-width: 52px; text-align: center; }
+  .ev-area { display: flex; justify-content: space-between; align-items: center; padding: 9px 14px; font-size: 14px; }
+  .ev-area .gr { font-weight: 400; font-size: 13px; color: var(--soft); }
+  .chips[aria-label^="기준"] { display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: #fff; margin: 0; }
+  .chips[aria-label^="기준"] .btn { border: 0; background: none; color: var(--soft); min-height: 32px; padding: 4px 12px; }
+  .chips[aria-label^="기준"] .btn[aria-pressed=true] { background: var(--navy); color: #fff; font-weight: 600; }
+  .ev-auto { border: 1px solid var(--line); }
+  /* 본인부담금: 진행 단계 띠 */
+  .cp-steps { list-style: none; margin: 0 0 12px; padding: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; }
+  .cp-steps li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; border: 1px solid var(--line); border-radius: 4px; background: #F7F5F8; color: var(--soft); font-size: 14px; }
+  .cp-steps li b { font-weight: 600; } .cp-steps li span { font-size: 13px; white-space: nowrap; }
+  .cp-steps li.done { background: #E6F4F1; border-color: #9FD3CB; color: #0F5F58; }
+  .cp-steps li.now { background: #F1ECF5; border-color: var(--navy); color: var(--navy); }
+  @media (max-width: 800px) { .cp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+}
+@media print { .cp-steps { display: none; } }
