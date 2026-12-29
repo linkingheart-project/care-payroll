@@ -656,3 +656,10 @@ test('서류 대장: 빠진 기본 서류, 기한, 서명 대기, 해당 없음'
   assert.equal(D.put(p, { name: '  ' }, id), null);
   assert.equal(D.summary({ id: 's', docs: D.BASE.staff.map(([name], i) => ({ id: 'x' + i, name })) }, 'staff', T).level, 'ok');
 });
+test('일정: 월요일부터 시작하는 달력', () => {
+  const S = globalThis.LTC.schedule, w = S.weeks('2026-12', true);
+  assert.deepEqual(w[0], ['', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.equal(w.flat().filter(Boolean).length, 31);
+  assert.equal(S.weeks('2026-11', true)[0][6], '2026-11-01');                                  // 1일이 일요일인 달
+  assert.equal(S.weeks('2026-12')[0][2], '2026-12-01');                                       // 기관 연간 일정은 일요일부터 그대로
+});

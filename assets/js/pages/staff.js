@@ -61,7 +61,7 @@
     const list = ((store.data.months[m.ym] || {}).plans || []).filter((p) => p.staffId === s.id || p.staffId2 === s.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))), DAY = ['일', '월', '화', '수', '목', '금', '토'];
     const st = (p) => (p.done ? ['done', '기록함'] : p.date < t ? ['over', '기록 없음'] : ['todo', '예정']);
     return `<section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 방문 일정${list.length ? ` ${list.length}회` : ''}</h3>${list.length ? `<div class="scroll"><table class="flowlog" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">급여기록</th></tr></thead><tbody>${list.map((p) => `<tr><th scope="row" class="nw">${Number(p.date.slice(5, 7))}.${p.date.slice(8)} (${DAY[new Date(p.date + 'T00:00:00Z').getUTCDay()]})</th><td class="nw">${esc(p.time || '시간 미정')}</td><td><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc(nameOfClient(p.clientId))}</a></td><td>${esc((SERVICES[p.service] || {}).label || p.service)}</td><td><span class="tagu ${st(p)[0]}">${st(p)[1]}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">이달에 넣은 일정이 없습니다.</p>'}
-      <p class="hint">일정은 <a href="${link('schedule')}">월 달력</a>에서 넣고 기록합니다.</p></section>`;
+      <p class="hint">일정은 <a href="${link('schedule?v=staff')}">요양보호사별 일정</a>에서 넣고 기록합니다.</p></section>`;
   }
   const oldPays = {}; // 지난달들의 계산 결과
   function payCard(s, m, terms) {

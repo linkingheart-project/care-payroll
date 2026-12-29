@@ -6,9 +6,9 @@
   const weekday = (date) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))).getUTCDay();
   const prevMonth = (ym) => { const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)); return m === 1 ? `${y - 1}-12` : `${y}-${p2(m - 1)}`; };
 
-  /* 달력 한 달: 일요일부터 시작하는 주 단위. 그달이 아닌 칸은 '' */
-  function weeks(ym) {
-    const first = weekday(ym + '-01'), n = lastDay(ym), cells = [];
+  /* 달력 한 달: 일요일부터 시작하는 주 단위(mon이면 월요일부터). 그달이 아닌 칸은 '' */
+  function weeks(ym, mon) {
+    const first = (weekday(ym + '-01') + (mon ? 6 : 0)) % 7, n = lastDay(ym), cells = [];
     for (let i = 0; i < first; i++) cells.push('');
     for (let d = 1; d <= n; d++) cells.push(`${ym}-${p2(d)}`);
     while (cells.length % 7) cells.push('');
