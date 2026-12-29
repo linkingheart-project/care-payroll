@@ -417,7 +417,7 @@
         ${used.length || stays.length ? `<dl class="dl2">${used.map((g) => `<div><dt>${esc((LTC.SERVICES[g.service] || {}).label || g.service)} · ${esc(nameOf(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(stays, (x) => x.rev.total))}</dd></div>` : ''}
           <div><dt>이달 급여비용 합계</dt><dd>${won(total)}</dd></div>${limit ? `<div><dt>월 한도액 대비</dt><dd${total > limit ? ' class="neg"' : ''}>${LTC.ui.pct(total / limit)}${total > limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
         <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section></div></div>
-      <div class="foot"><button type="button" class="btn danger" id="d-del">수급자 삭제</button><button type="button" class="btn" id="d-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot"><button type="button" class="btn danger" id="d-del">수급자 삭제</button><button type="button" class="btn" id="d-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form');
     form.addEventListener('click', (e) => {
       if (e.target.id === 'd-cancel') dlg.close();

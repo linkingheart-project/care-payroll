@@ -69,7 +69,7 @@
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.</li></ul>` : ''}
       ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
         <label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>
-        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">취소</button></div></section>` : ''}
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">닫기</button></div></section>` : ''}
       ${section('clients')}${section('staff')}${more.map(moreSection).join('')}${formSection()}`;
   });
 

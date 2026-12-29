@@ -1689,3 +1689,20 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   @media (max-width: 760px) { .bd-stat.three { grid-template-columns: 1fr; } }
 }
 @media print { body[data-page="payroll"] .bd-wrap { display: none !important; } }
+/* 새 디자인 9: 기관 운영·평가 준비 */
+@media screen {
+  .of-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 10px; background: #fff; border: 1px solid #dfe4ec; border-radius: 8px; overflow: hidden; } .of-top > div { display: flex; min-width: 0; } .of-top b { flex: none; padding: 9px 12px; background: #e8eef7; font-weight: 600; } .of-top span { padding: 9px 12px; min-width: 0; overflow-wrap: anywhere; }
+  table.lk thead th small { display: block; font-weight: 500; color: #56657b; } table.lk td.nw .mdot { display: inline-block; vertical-align: middle; } table.lk.rd .cb { min-width: 58px; }
+  body #app > .scroll > table.bd.v2.lk.od > tbody td.l, body #app > .scroll > table.bd.v2.lk.ev > tbody td.l { text-align: left; } table.lk th .link { font: inherit; font-weight: 700; color: #1f2937; text-decoration: none; } table.lk th .link:hover { color: #1c62c4; text-decoration: underline; }
+  body #app > .scroll > table.bd.v2.lk.od > thead th, body #app > .scroll > table.bd.v2.lk.od > tbody td:not(.l) { white-space: nowrap; }
+  .ev-n { display: inline-block; padding: 1px 7px; border-radius: 5px; background: #ffc043; color: #3d2700; font-size: 13px; font-weight: 700; } .ev-y { color: #1c6638; } .ev-l { margin-right: 12px; } .ev-l a { color: inherit; }
+  .ev-c2 { padding: 12px 0; border-top: 1px solid #dfe4ec; } .ev-c2 > p { margin: 0 0 8px; } .ev-a { margin: 0 0 8px; padding: 8px 10px; background: #f4f7fb; border-radius: 6px; } .ev-c2 textarea { min-height: 0; }
+  @media (max-width: 760px) { .of-top { grid-template-columns: 1fr; } .of-top b { width: 128px; } }
+}
+@media print { body[data-page="eval"] #app > .scroll, body[data-page="eval"] .bd-stat, body[data-page="eval"] .bd-bar { display: none !important; } }
+@media screen { dialog .flowlog td .cb { text-align: center; justify-content: center; } dialog .flowlog td .cb small { text-align: center; } }
+@media screen {
+  body label.f.bg-ver { display: flex; align-items: center; gap: 8px; white-space: nowrap; max-width: none; margin: 0; } .bg-ver select { width: 190px; flex: none; } .bg-bar { align-items: center; } .bg-bar { margin: 0 0 6px; } body[data-page="budget"] .bg-h { margin: 8px 0 6px; font-size: 16px; }
+  table.bg-t td, table.bg-t tbody th { height: 34px; padding: 2px 8px; } table.bg-t input.bg-in { width: 124px; min-height: 28px; height: 28px; padding: 2px 8px; } table.bg-t td .sub { display: inline; margin-left: 6px; } table.bg-t thead th { position: sticky; top: 0; z-index: 1; } table.bg-t tfoot th, table.bg-t tfoot td { position: sticky; bottom: 0; background: #edf4fd; }
+  @media (min-width: 1200px) { .bg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .bg-two .scroll { max-height: calc(100vh - 250px); overflow: auto; } .bg-one .scroll { max-height: calc((100vh - 262px) / 2); min-height: 200px; overflow: auto; } }
+}

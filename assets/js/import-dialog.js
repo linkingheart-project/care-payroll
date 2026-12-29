@@ -19,7 +19,7 @@
       </div>
       <p class="notice error" id="problem" role="alert" hidden></p>
       <div id="result"></div></div>
-      <div class="foot"><button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn main" id="go" disabled>추가</button></div></form>`;
+      <div class="foot"><button type="button" class="btn" id="cancel">닫기</button><button type="submit" class="btn main" id="go" disabled>추가</button></div></form>`;
     const form = $('form', dlg), result = $('#result', dlg), go = $('#go', dlg), problem = $('#problem', dlg);
 
     const fail = (text) => { problem.textContent = text; problem.hidden = !text; };

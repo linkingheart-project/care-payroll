@@ -63,7 +63,7 @@
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a> · <a href="${link('schedule')}">일정·기록</a>에서 확인하세요.</li></ul>` : ''}
       ${files.length ? `<section class="dcard"><label class="check"><input type="checkbox" id="nh-over"${over ? ' checked' : ''}> 이미 적어 둔 내용도 공단 자료로 바꾸기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
         <label class="check"><input type="checkbox" id="nh-new"${addNew ? ' checked' : ''}> 등록되지 않은 수급자와 직원도 새로 추가</label><p class="hint">이용이 끝난 수급자는 종결로, 근무가 끝난 직원은 퇴사로 들어갑니다. 다시 오면 ‘다시 이용 시작’과 ‘재입사’로 이어 갑니다.</p>
-        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="nh-go"${n || vn ? '' : ' disabled'}>${[n && `${n}명`, vn && `방문·금액 ${LTC.fmt(vn)}건`].filter(Boolean).join(' · ') || '0명'} 넣기</button><button type="button" class="btn" id="nh-clear">취소</button></div></section>` : ''}
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="nh-go"${n || vn ? '' : ' disabled'}>${[n && `${n}명`, vn && `방문·금액 ${LTC.fmt(vn)}건`].filter(Boolean).join(' · ') || '0명'} 넣기</button><button type="button" class="btn" id="nh-clear">닫기</button></div></section>` : ''}
       ${visitCard(pv)}${table('수급자', v.clients, 'clients')}${table('직원', v.staff, 'staff')}`;
   });
 

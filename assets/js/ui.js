@@ -32,10 +32,13 @@
       '지급과 신고', ['payroll', '급여대장', ''], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
-    { group: '기관 운영', items: ['기관 자료', ['settings', '기관정보·백업', ''],
+    { group: '기관 운영', items: [['office', '기관 할 일', ''],
+      '기관 자료', ['office?v=info', '기관정보·보험', ''], ['forms', '서식 모음', ''],
       '회의·예산', ['meetings', '회의록', ''], ['budget', '예산·결산', ''],
-      '자료와 서식', ['entry', '자료 입력', ''], ['carefor', '케어포 자료 옮겨 오기', ''], ['forms', '서식 모음', '']] },
-    { group: '평가 준비', items: [['eval', '지표별 현황', ''], ['monitor', '모니터링 자가진단', '']] },
+      '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '케어포 자료 옮겨 오기', ''], ['settings', '설정·백업', '']] },
+    { group: '평가 준비', items: [['eval', '지표별 현황', ''],
+      '서류 확인', ['office?v=client', '수급자 서류', ''], ['office?v=staff', '직원 서류', ''], ['office?v=docs', '기관 서류', ''],
+      '자료', ['office?v=pre', '사전 준비자료', ''], ['monitor', '모니터링 자가진단', '']] },
   ];
   /* 메뉴와 단추에 쓰는 선 그림 (24칸 기준) */
   const ICONS = {
@@ -70,8 +73,8 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:day|client|staff|home|month|block|log|record|diff|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
-  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays'].includes(here) && VQ ? '?' + VQ[1] : '');
+  const VQ = /[?&](v=(?:day|client|staff|home|month|block|log|record|diff|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
@@ -154,7 +157,7 @@
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services', 'claims'], NOMONTH = ['entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger'];
+    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services', 'claims'], NOMONTH = ['entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget'];
     const pay = PAY.includes(here), monthOnly = !pay && !NOMONTH.includes(here) && !['copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio'].includes(hereG);
     document.body.classList.toggle('no-pay', !pay);
     const picker = `<div class="month" role="group" aria-label="작업 월">

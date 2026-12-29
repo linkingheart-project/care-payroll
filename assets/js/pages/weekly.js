@@ -84,7 +84,7 @@
       <label class="f" style="margin-top:14px">최종 기록 <span class="hint" id="wk-n"></span><textarea name="text" rows="6" placeholder="복사한 글을 여기에 붙여 넣으세요">${esc(old ? old.text : '')}</textarea></label>
       <label class="f" style="margin-top:14px">요양보호사 입력 원문 (있으면)<textarea name="raw" rows="3">${esc(old ? old.raw || '' : '')}</textarea></label>
       <p class="hint">‘입력 원문’과 ‘최종 기록’ 제목이 함께 든 글을 붙여 넣으면 두 칸으로 나눠 넣습니다.</p></div>
-      <div class="foot">${old ? '<button type="button" class="btn danger" id="wk-del">지우기</button>' : ''}<button type="button" class="btn" id="wk-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="wk-del">지우기</button>' : ''}<button type="button" class="btn" id="wk-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     const cnt = () => { const n = W.count(f('text').value); form.querySelector('#wk-n').textContent = `${n}자${n && (n < W.MIN || n > W.MAX) ? ` (${W.MIN}~${W.MAX}자가 알맞습니다)` : ''}`; };
     f('text').addEventListener('input', cnt);

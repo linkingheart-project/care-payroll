@@ -135,7 +135,7 @@
       const els = n === 'areas' ? Array.from(form.querySelectorAll('textarea[name^="area"]')) : [form.querySelector(`[name="${n}"]`)];
       els.forEach((el) => { const box = el && (el.closest('label.f') || el.closest('fieldset')); if (!box || box.querySelector('.req')) return;
         const b = form.ownerDocument.createElement('b'); b.className = 'req' + (color === 'blue' ? ' blue' : ''); b.textContent = '*'; b.title = color === 'blue' ? '모니터링 점검항목' : '평가 매뉴얼 필수사항';
-        const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
+        const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
   LTC.notes = { REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };

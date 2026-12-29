@@ -53,7 +53,7 @@
       <div class="grid2" style="margin-top:14px"><label class="f"><span id="date-l">계약일</span><input type="date" name="date" value="${esc(r.date)}" max="2099-12-31"></label><label class="f" id="to-box">대여 끝나는 날<input type="date" name="to" value="${esc(r.to || '')}" max="2099-12-31"></label></div>
       <div class="grid2" style="margin-top:14px"><label class="f"><span id="amt-l">금액</span><input type="text" inputmode="numeric" name="amount" value="${esc(String(r.amount || ''))}"></label><label class="f" id="qty-box">개수<input type="text" inputmode="numeric" name="qty" value="${esc(String(r.qty || 1))}"></label></div>
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="2">${esc(r.memo || '')}</textarea></label></div>
-      <div class="foot">${old ? '<button type="button" class="btn danger" id="q-del">지우기</button>' : ''}<button type="button" class="btn" id="q-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="q-del">지우기</button>' : ''}<button type="button" class="btn" id="q-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     const sync = () => {
       const it = Q.itemOf(f('itemId').value), rent = f('kind').value === 'rent';

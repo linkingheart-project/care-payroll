@@ -39,7 +39,7 @@
       <div class="grid2"><label class="f">교육한 날<input type="date" name="date" value="${today()}" max="${today()}"></label><label class="f">구분${select(T.kinds.map((k) => [k, k]), T.kinds[0], { name: 'kind' })}</label><label class="f">교육 시간·기관<input type="text" name="to" placeholder="예: 2시간, 자체 교육"></label><label class="f">작성자${select([['', '고르기']].concat(list.map((s) => [s.id, s.name])), '', { name: 'staffId' })}</label></div>
       <label class="f" style="margin-top:14px">교육 내용<textarea name="text" rows="3"></textarea></label>
       <fieldset class="rt-row"><legend>받은 직원</legend><label class="check"><input type="checkbox" id="nt-every"> 모두 고르기</label><div class="nt-people">${list.map((s) => `<label class="check"><input type="checkbox" name="who" value="${s.id}"> ${esc(s.name)}</label>`).join('')}</div></fieldset></div>
-      <div class="foot"><button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot"><button type="button" class="btn" id="nt-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     form.addEventListener('click', (e) => { if (e.target.id === 'nt-cancel') dlg.close(); });
     form.addEventListener('change', (e) => { if (e.target.id === 'nt-every') form.querySelectorAll('[name=who]').forEach((x) => { x.checked = e.target.checked; }); });
@@ -102,7 +102,7 @@
       <div class="scroll"><table data-nosort><thead><tr><th scope="col">넣기</th><th scope="col" class="l">파일</th><th scope="col">직원</th><th scope="col">과목</th><th scope="col">교육한 날</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td><input type="checkbox" name="on${i}" aria-label="넣기"${r.staffId && r.date ? ' checked' : ''}></td><td class="l">${esc(r.file)}<br><span class="pill ${r.by === 'text' ? 'ok' : r.by === 'name' ? 'warn' : 'err'}">${r.by === 'text' ? '파일 내용에서 찾음' : r.by === 'name' ? '파일 이름에서 찾음' : r.read ? '직원을 찾지 못함' : '글자를 읽지 못함'}</span></td>
         <td>${select([['', '고르기']].concat(staff.map((s) => [s.id, s.name + (s.leave ? ' (퇴사)' : '')])), r.staffId, { name: `s${i}`, class: r.staffId ? null : 'need' })}</td><td>${select(T.kinds.map((k) => [k, k]), r.kind || T.kinds[T.kinds.length - 1], { name: `k${i}` })}</td><td><input type="date" name="d${i}" value="${esc(r.date)}" max="${today()}"${r.date ? '' : ' class="need"'}>${r.dateBy === 'file' ? '<br><span class="pill warn">날짜 확인 (파일 만든 날)</span>' : r.seen ? '<br><span class="pill gray">사진에서 읽음</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>
-      <div class="foot"><button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">교육 기록에 넣기</button></div></form>`;
+      <div class="foot"><button type="button" class="btn" id="nt-cancel">닫기</button><button type="submit" class="btn main">교육 기록에 넣기</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     const count = () => { let on = 0, noDate = 0; rows.forEach((r, i) => { if (f(`on${i}`).checked) on += 1; if (!f(`d${i}`).value) noDate += 1; }); form.querySelector('#nt-count').textContent = `넣을 것 ${on}개 · 날짜 없는 것 ${noDate}개`; };
     count(); form.addEventListener('change', count);

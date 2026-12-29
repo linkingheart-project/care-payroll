@@ -37,7 +37,7 @@
         <label class="f">보관 위치<input type="text" name="where" value="${esc(d.where || '')}" maxlength="60" placeholder="예: 사무실 캐비닛 2번, 수급자 파일"></label></div>
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="2">${esc(d.memo || '')}</textarea></label>
       <p class="hint">주민등록번호는 적지 마세요.</p></div>
-      <div class="foot">${doc ? '<button type="button" class="btn danger" id="d-del">이 서류 지우기</button>' : ''}<button type="button" class="btn" id="d-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot">${doc ? '<button type="button" class="btn danger" id="d-del">이 서류 지우기</button>' : ''}<button type="button" class="btn" id="d-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), v = (k) => form.elements.namedItem(k).value;
     form.addEventListener('click', (e) => {
       if (e.target.id === 'd-cancel') dlg.close();

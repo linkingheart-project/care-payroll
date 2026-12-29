@@ -1,72 +1,54 @@
-/* 평가 준비: 지표마다 평가기준을 충족했는지 살피고, 이 프로그램에 쌓인 기록으로 볼 수 있는 기준은 자동으로 확인한다 */
+/* 평가 준비: 지표마다 갖춘 것과 모자란 것을 기록에서 모아 한 줄로 본다. 지표를 누르면 평가기준을 하나씩 살피고 메모를 적는 창이 열린다 */
 (() => {
-  const LTC = window.LTC, { store } = LTC, E = LTC.evals;
-  const { app, bar, esc, start, render, toast, link } = LTC.ui;
-  const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-  const PILL = { ok: ['ok', '충족'], no: ['err', '미충족'], none: ['gray', '확인 전'] };
-  let kind = 'care', sel = 1, filt = 'all';
+  const LTC = window.LTC, { store } = LTC, E = LTC.evals, K = LTC.kit, R = LTC.ready;
+  const { app, bar, esc, start, render, toast, link } = LTC.ui, WS = LTC.cloud && LTC.cloud.weeklyStore;
+  const f = { q: '', kind: 'care', year: '', state: '', where: '' }, { box, find, hit, line } = K.filters(f), NUM = '①②③④⑤';
   const checks = () => { if (!store.data.evalCheck || typeof store.data.evalCheck !== 'object') store.data.evalCheck = {}; return store.data.evalCheck; };
+  const year = () => f.year || K.today().slice(0, 4), years = () => Array.from(new Set([K.today().slice(0, 4)].concat(Object.keys(store.data.months).map((m) => m.slice(0, 4))))).sort().reverse().map((y) => [y, y]);
+  let weekly = null, asked = false, failed = false, rows = [];
+  function loadWeekly() { if (asked) return; asked = true; if (!(WS && WS.on)) { weekly = Array.isArray(store.data.weekly) ? store.data.weekly : []; return; } WS.load().then((r) => { weekly = r.list || []; render(); }, () => { failed = true; render(); }); }
+  const STATE = { lack: ['모자란 것 있음', 'consult'], ok: ['다 갖춤', 'record'], see: ['면담·현장에서 확인', 'close'], nhis: ['공단 전산으로 확인', 'schedule'] };
+  const person = (x, who) => (who === 'c' ? K.nameLink(x.id, x.name) : who === 's' ? K.staffLink(x.id, x.name) : esc(x.name));
+  function lackText(r) {
+    const l = r.cr.filter((x) => x.st === 'no'), n = r.cr.filter((x) => x.st === 'none').length;
+    if (l.length) return l.map((x) => (x.a && !x.hand && x.a.miss.length ? `<span class="ev-l"><b class="ev-n">${esc(x.a.who === 'o' ? '확인 전' : `${x.a.label} ${x.a.miss.length}${x.a.who === 'x' ? '건' : '명'}`)}</b> ${x.a.miss.slice(0, 4).map((p) => person(p, x.a.who)).join(', ')}${x.a.miss.length > 4 ? ` 외 ${x.a.miss.length - 4}` : ''}</span>` : `<span class="ev-l"><b class="ev-n">기준 ${NUM[r.cr.indexOf(x)]}</b> 직접 미충족으로 적음</span>`)).join('');
+    return `<span class="mut">${r.state === 'ok' ? '없음' : r.state === 'nhis' ? '공단 전산이 기준' : `직접 확인할 기준 ${n}가지`}</span>`;
+  }
 
-  let pick = [];
-  const NEED = [['contract', '계약'], ['assess', '욕구사정·위험도'], ['plan', '급여제공계획'], ['visit', '방문상담']];
   start(() => {
-    const t = today(), ch = checks(), sum = E.summary(kind, ch, store.data, t);
-    const shown = sum.rows.filter((r) => filt === 'all' || r.state === filt || (filt === 'staff' && r.item.criteria.some((c) => c.who === '직원')));
-    if (!shown.some((r) => r.item.no === sel)) sel = (shown[0] || sum.rows[0]).item.no;
-    const cur = sum.rows.find((r) => r.item.no === sel), it = cur.item;
-    const chip = (name, k, label, on) => `<button type="button" class="btn small" data-${name}="${k}" aria-pressed="${on}">${label}</button>`;
-    let area = '';
-    const list = shown.map((r) => {
-      const head = r.item.area !== area ? (() => { area = r.item.area; const g = sum.rows.filter((x) => x.item.area === area); return `<li class="ev-area"><span>${esc(area)}</span><span class="gr">${g.reduce((n, x) => n + (Number(x.item.pts) || 0), 0)}점 · ${g.length}개</span></li>`; })() : '';
-      return `${head}<li${r.item.no === sel ? ' class="on"' : ''}><button type="button" class="cl-row" data-eno="${r.item.no}"${r.item.no === sel ? ' aria-current="true"' : ''}><span class="gr">${r.item.no}</span><span class="nm">${esc(r.item.name)}</span>${r.item.isNew ? '<span class="tagc">신설</span>' : ''}<span class="gr">${r.item.pts}점</span><span class="pill ${PILL[r.state][0]}">${PILL[r.state][1]}</span></button></li>`;
-    }).join('');
-    const asks = sum.rows.flatMap((r) => r.item.criteria.filter((c) => c.who === '직원').map((c) => ({ no: r.item.no, text: c.text })));
-    const actives = store.data.clients.filter((x) => !((x.flow || {}).end || {}).date), picked = pick.map((id) => actives.find((x) => x.id === id)).filter(Boolean);
-    const crit = it.criteria.map((c, i) => {
-      const st = cur.states[i], a = E.autoOf(c.key, store.data, t), m = ch[c.key] || {};
-      const hand = m.state === 'ok' || m.state === 'no';
-      const page = a ? (/수급자/.test(a.label) ? 'clients' : 'staff') : '';
-      return `<div class="ev-c ${st}"><p class="ev-t"><span class="tagc">${c.who}</span> <strong>${'①②③④⑤'[i]}</strong> ${esc(c.text)}</p>
-        ${a ? `<div class="ev-auto"><p><strong>자동 확인</strong> ${esc(a.label)}: ${a.total ? `${a.done} / ${a.total}명` : '대상 없음'}${hand ? ' <span class="hint">(아래에서 직접 정한 값을 씁니다)</span>' : ''}</p>${a.miss.length ? `<p class="neg">빠진 사람 ${a.miss.length}명: ${esc(a.miss.slice(0, 12).join(', '))}${a.miss.length > 12 ? ` 외 ${a.miss.length - 12}명` : ''}</p>` : ''}<p class="hint">${page === 'clients' ? `<a href="${link('clients')}">수급자 관리</a>` : `<a href="${link('staff')}">직원 관리</a>`}의 전 과정 기록에서 날짜를 넣으면 여기에 반영됩니다. 가장 최근 기록 하나로 보므로 지난 기간은 직접 확인하세요.</p></div>` : ''}
-        <div class="actions"><span class="chips" role="group" aria-label="기준 ${i + 1} 상태">${[['ok', '충족'], ['no', '미충족'], ['', a ? '자동 확인대로' : '확인 전']].map(([k, label]) => `<button type="button" class="btn small" data-set="${c.key}" data-val="${k}" aria-pressed="${(m.state || '') === k}">${label}</button>`).join('')}</span></div>
-        <label class="f">메모·근거 자료<textarea rows="2" data-memo="${c.key}" placeholder="예: 직원 상담일지 2026년 4분기, 사무실 캐비닛 2번">${esc(m.memo || '')}</textarea></label></div>`;
-    }).join('');
-    app.innerHTML = `${bar('평가 준비', '<button type="button" class="btn" id="ev-print">지표별 점검표 인쇄</button>')}
-      <p class="lead">2027년 장기요양기관 재가급여 평가 매뉴얼(2026. 12.)의 지표와 평가기준입니다. 기준마다 충족 여부를 살피고 근거 자료가 어디 있는지 적어 두세요.</p>
-      <div class="actions no-print" style="margin:12px 0"><span class="chips" role="group" aria-label="급여 종류">${Object.entries(E.KINDS).map(([k, label]) => chip('ekind', k, `${label} ${E.ITEMS[k].length}개 지표`, kind === k)).join('')}</span></div>
-      ${LTC.ui.kpis([['어림 점수', `${sum.score} / ${sum.total}점`], ['충족', `${sum.ok}개`, '', 'teal'], ['미충족', `${sum.no}개`, '', sum.no ? 'neg' : ''], ['확인 전', `${sum.none}개`]])}
-      <p class="hint">어림 점수는 지표 점수를 평가기준 수로 고르게 나눠 충족한 만큼 더한 값입니다. 실제 평가는 기준별 배점과 현장 확인으로 정해지므로 준비 정도를 보는 참고로만 쓰세요.</p>
-      <div class="cl2"><section class="cl-list" aria-label="평가지표"><div class="cl-tools"><span class="chips" role="group" aria-label="골라 보기">${[['all', '전체'], ['no', '미충족'], ['none', '확인 전'], ['staff', '직원 면담']].map(([k, label]) => chip('efilt', k, label, filt === k)).join('')}</span></div><ul>${list || '<li class="ev-area">해당하는 지표가 없습니다</li>'}</ul></section>
-        <section class="cl-detail"><header class="cl-head"><div><h2>${it.no}. ${esc(it.name)}</h2><p class="sub">${E.KINDS[kind]} · ${it.area} · ${it.pts}점${it.isNew ? ' · 신설 지표' : ''} · 어림 ${cur.score}점</p></div><span class="pill ${PILL[cur.state][0]}">${PILL[cur.state][1]}</span></header>
-        <div class="ev-list">${crit}</div>
-        <section class="ev-meet"><header><div><h3>직원 면담 대비</h3><p class="hint">평가 때 직원에게 직접 확인하는 평가기준 ${asks.length}개입니다. 직원들이 이 내용을 알고 답할 수 있는지 미리 살펴 두세요.</p></div>
-          <button type="button" class="btn small no-print" id="ev-pick">표본 수급자 뽑아 보기</button></header>
-          <ol class="ev-q">${asks.map((q) => `<li><button type="button" class="link" data-eno="${q.no}">지표 ${q.no}</button> ${esc(q.text)}</li>`).join('')}</ol>
-          ${picked.length ? `<h4>무작위로 뽑은 수급자 ${picked.length}명의 기록 상태 <small class="hint">이용 중 ${actives.length}명 가운데</small></h4><div class="ev-pick">${picked.map((x) => { const miss = NEED.filter(([k]) => !((x.flow || {})[k] || {}).date).map(([, label]) => label); return `<div class="ev-p"><p><strong>${esc(x.name)}</strong> <span class="pill ${miss.length ? 'err' : 'ok'}">${miss.length ? '기록 빠짐' : '기록 갖춤'}</span></p><p class="hint">${miss.length ? `빠진 기록: ${miss.join(', ')}` : '계약, 욕구사정, 급여제공계획, 방문상담 기록이 모두 있습니다.'}</p></div>`; }).join('')}</div>
-            <p class="hint">기록한 날이 있는지만 봅니다. 서식 내용과 기한은 <a href="${link('clients')}">수급자 관리</a>에서 직접 확인하세요.</p>` : ''}</section></section></div>
-      <div class="print-only ev-print"><h2>${E.KINDS[kind]} 평가 준비 점검표 (${t})</h2><table><thead><tr><th>번호</th><th>지표</th><th>점수</th><th>평가기준</th><th>상태</th><th>메모·근거 자료</th></tr></thead><tbody>${sum.rows.map((r) => r.item.criteria.map((c, i) => `<tr>${i ? '' : `<td rowspan="${r.item.criteria.length}">${r.item.no}</td><td rowspan="${r.item.criteria.length}">${esc(r.item.name)}</td><td rowspan="${r.item.criteria.length}">${r.item.pts}</td>`}<td>${'①②③④⑤'[i]} (${c.who}) ${esc(c.text)}</td><td>${PILL[r.states[i]][1]}</td><td>${esc((ch[c.key] || {}).memo || '')}</td></tr>`).join('')).join('')}</tbody></table></div>`;
+    if (!f.year) f.year = K.today().slice(0, 4); loadWeekly();
+    rows = R.items(f.kind, store.data, { today: K.today(), year: year(), weekly });
+    const n = (s) => rows.filter((r) => r.state === s).length, list = rows.filter((r) => hit(r.it.name, r.it.no) && (!f.state || r.state === f.state) && (!f.where || r.where.includes(f.where))), score = Math.round(rows.reduce((a, r) => a + r.score, 0) * 10) / 10, total = rows.reduce((a, r) => a + r.it.pts, 0);
+    app.innerHTML = `${bar('지표별 현황', '<button type="button" class="btn" id="ev-ask">직원 면담 질문</button><button type="button" class="btn" id="ev-pick">표본 수급자 뽑기</button><button type="button" class="btn" id="ev-print">점검표 인쇄</button>')}
+      ${K.stats(Object.keys(STATE).map((s) => [s, n(s), STATE[s][0], STATE[s][1]]), f.state)}
+      ${line(`${find('지표 이름')}${box('kind', '급여', Object.entries(E.KINDS))}${box('year', '연도', years())}${box('state', '상태', [['', '전체']].concat(Object.keys(STATE).map((s) => [s, STATE[s][0]])))}${box('where', '확인하는 곳', [['', '전체'], ['기관', '기관 서류'], ['직원', '직원 면담'], ['수급자', '수급자 면담']])}`, `${list.length}가지, 어림 ${score} / ${total}점`)}
+      ${K.table(['지표', '이름', '평가자가 보는 것', '점수', '갖춤', '모자란 것', '자료'], list.map((r) => `<tr><td>${r.it.no}</td><th scope="row"><button type="button" class="link" data-item="${r.it.no}">${esc(r.it.name)}</button>${r.it.isNew ? ' <small class="mut">신설</small>' : ''}</th><td class="l">${esc(r.look)}</td><td>${r.it.pts}</td>${K.click(`item=${r.it.no}`, K.cell(r.state === 'ok' ? 'done' : r.state === 'lack' ? 'todo' : 'none', r.done))}<td class="l">${lackText(r)}</td><td>${/^eval/.test(r.page) ? '<button type="button" class="link" data-ask="1">면담 질문</button>' : `<a href="${link(r.page)}">열기</a>`}</td></tr>`),
+      { cls: 'ev', none: '고른 조건에 맞는 지표가 없습니다.', hint: `2027년 재가급여 평가 매뉴얼(2026. 12.)의 지표입니다. 지표를 누르면 평가기준을 하나씩 살피고 근거 자료를 적습니다. 어림 점수는 기준 수로 고르게 나눈 참고 값입니다.${failed ? ' 서버에 닿지 않아 상태변화기록은 뺐습니다.' : ''}` })}
+      <div class="print-only ev-print"><h2>${E.KINDS[f.kind]} 평가 준비 점검표 (${K.today()})</h2><table><thead><tr><th>번호</th><th>지표</th><th>점수</th><th>평가기준</th><th>상태</th><th>메모·근거 자료</th></tr></thead><tbody>${rows.map((r) => r.cr.map((x, i) => `<tr>${i ? '' : `<td rowspan="${r.cr.length}">${r.it.no}</td><td rowspan="${r.cr.length}">${esc(r.it.name)}</td><td rowspan="${r.cr.length}">${r.it.pts}</td>`}<td>${NUM[i]} ${esc(x.c.text)}</td><td>${{ ok: '충족', no: '미충족', none: '확인 전' }[x.st]}</td><td>${esc(x.m.memo || '')}</td></tr>`).join('')).join('')}</tbody></table></div>${K.DIALOG}`;
+    if (/[?&]ask=1\b/.test(location.search) && !start.asked) { start.asked = true; setTimeout(openAsk, 0); }
   });
 
-  app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ekind], [data-efilt], [data-eno], [data-set], #ev-print, #ev-pick');
-    if (!b) return;
-    if (b.id === 'ev-pick') { const pool = store.data.clients.filter((x) => !((x.flow || {}).end || {}).date).map((x) => x.id); pick = []; while (pool.length && pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); if (!pick.length) toast('이용 중인 수급자가 없습니다.'); render(); return; }
-    const d = b.dataset;
-    if (b.id === 'ev-print') { window.print(); return; }
-    if (d.set) {
-      const ch = checks(), cur = Object.assign({}, ch[d.set]);
-      if (d.val) cur.state = d.val; else delete cur.state;
-      if (cur.state || cur.memo) ch[d.set] = cur; else delete ch[d.set];
-      store.save();
-    } else if (d.ekind) { kind = d.ekind; sel = 1; } else if (d.efilt) filt = d.efilt; else sel = Number(d.eno);
-    render();
-  });
-  app.addEventListener('change', (e) => {
-    const k = e.target.dataset.memo;
-    if (!k) return;
-    const ch = checks(), cur = Object.assign({}, ch[k]), v = e.target.value.trim();
-    if (v) cur.memo = v; else delete cur.memo;
-    if (cur.state || cur.memo) ch[k] = cur; else delete ch[k];
-    store.save(); toast('메모를 저장했습니다.');
-  });
+  function openItem(no) {
+    const r = rows.find((x) => x.it.no === Number(no)); if (!r) return;
+    K.win(`${r.it.no}. ${r.it.name}`, `<p class="hint">${E.KINDS[f.kind]}, ${r.it.area}, ${r.it.pts}점, 지금 어림 ${r.score}점</p>${r.cr.map((x, i) => `<section class="ev-c2"><p><b>${NUM[i]}</b> ${esc(x.c.text)} <small class="mut">${{ '기관': '기관 서류로 확인', '직원': '직원에게 물어봄', '수급자': '수급자에게 물어봄' }[x.c.who]}</small></p>
+        ${x.a ? `<div class="ev-a">${x.a.who === 'n' ? esc(x.a.label) : x.a.need ? (x.a.miss.length ? `<b class="ev-n">${esc(x.a.label)} ${x.a.miss.length}${x.a.who === 's' || x.a.who === 'c' ? '명' : '건'} 모자람</b> ${x.a.miss.map((p) => person(p, x.a.who)).join(', ')}` : `<b class="ev-y">${esc(x.a.label)} 갖춤</b> ${x.a.done} / ${x.a.need}`) : `${esc(x.a.label)}: 챙길 대상이 없습니다`}</div>` : ''}
+        ${K.radios(`st${i}`, [['ok', '충족'], ['no', '미충족'], ['', x.a ? '기록대로' : '확인 전']], x.m.state || '', `기준 ${i + 1} 상태`)}
+        <label class="f"><span>메모·근거 자료</span><textarea rows="2" name="memo${i}" placeholder="예: 직원 상담일지 4분기, 사무실 캐비닛 2번">${esc(x.m.memo || '')}</textarea></label></section>`).join('')}
+      ${K.flow(/^eval/.test(r.page) ? '<span class="hint">면담으로 확인합니다</span>' : K.go(r.page, '자료 열기'), `${K.go('office?v=client', '수급자 서류')}${K.go('office?v=staff', '직원 서류')}${K.go('office?v=docs', '기관 서류')}`)}`, K.SAVE, (form, el, dlg) => {
+      form.addEventListener('submit', () => { const ch = checks(); r.cr.forEach((x, i) => { const state = el(`st${i}`).value, memo = el(`memo${i}`).value.trim(); if (state || memo) { ch[x.c.key] = {}; if (state) ch[x.c.key].state = state; if (memo) ch[x.c.key].memo = memo; } else delete ch[x.c.key]; }); store.save(); dlg.close(); render(); toast('저장했습니다.'); });
+    });
+  }
+  /* 평가 때 직원에게 직접 묻는 기준 */
+  function openAsk() {
+    const l = rows.flatMap((r) => r.cr.filter((x) => x.c.who === '직원').map((x) => [r.it, x.c.text]));
+    K.win('직원 면담 질문', `<p class="hint">평가 때 직원에게 직접 확인하는 평가기준 ${l.length}가지입니다. 직원들이 알고 답할 수 있는지 미리 살펴 두세요.</p><table class="flowlog" data-sort-keep><thead><tr><th scope="col">지표</th><th scope="col">확인하는 것</th></tr></thead><tbody>${l.map(([it, t]) => `<tr><td class="nw">${it.no}. ${esc(it.name)}</td><td class="l">${esc(t)}</td></tr>`).join('')}</tbody></table>`);
+  }
+  /* 이용 중인 분 가운데 셋을 뽑아 서류가 있는지 미리 본다 */
+  function openPick() {
+    const pool = R.clientRows(store.data, { today: K.today(), year: year(), weekly }).filter((r) => r.stage === '이용 중'), size = pool.length, pick = []; while (pool.length && pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (!pick.length) { toast('이용 중인 수급자가 없습니다.'); return; }
+    K.win('표본 수급자 뽑기', `<p class="hint">이용 중인 ${size}명 가운데 ${pick.length}명을 무작위로 뽑았습니다. ${year()}년 서류 기준입니다.</p><table class="flowlog" data-sort-keep><thead><tr><th scope="col">서류</th>${pick.map((r) => `<th scope="col">${K.nameLink(r.p.id, r.p.name)}</th>`).join('')}</tr></thead><tbody>${R.CDOCS.map(([k, name, no]) => `<tr><td class="nw">${name} <small class="mut">지표 ${no}</small></td>${pick.map((r) => `<td>${K.cell(r.docs[k].st, r.docs[k].t, r.docs[k].s)}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
+      '<button type="button" class="btn" id="ev-again">다시 뽑기</button>', (form) => { form.querySelector('#ev-again').addEventListener('click', openPick); });
+  }
+  K.clicks({ item: openItem, ask: openAsk, stat: (s) => { f.state = f.state === s ? '' : s; render(); } }, { 'ev-print': () => window.print(), 'ev-ask': openAsk, 'ev-pick': openPick });
 })();
