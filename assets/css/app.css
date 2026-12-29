@@ -1067,3 +1067,7 @@ table.lg td.r { text-align: right; font-variant-numeric: tabular-nums; }
 @media print { body[data-page="forms"] #fm-paper { border: 0; padding: 0; max-width: none; } body[data-page="ledger"] table.lg { font-size: 8pt; } @page { margin: 14mm; } }
 table.bd.lg { font-size: 12.5px; } table.bd.lg th, table.bd.lg td { padding: 6px 3px; } table.bd.lg .bd-name { width: 76px; }
 .nt-bulk { align-items: flex-end; gap: 8px; margin: 0 0 10px; padding: 10px; background: #F7F5F8; border-radius: 8px; } .nt-bulk .f { margin: 0; }
+.fm-say { margin: 22px 4px; line-height: 2; white-space: pre-wrap; } .fm-tall td { height: 150px !important; } .fm-sub { text-align: center; margin: 0 0 10px; color: #555; } .fm-note { font-size: 13px; color: #555; margin: 10px 0 0; }
+#fm-paper.fm-list { max-width: none; } #fm-paper.fm-list th { width: auto; text-align: center; } #fm-paper.fm-list td { font-size: 14px; }
+#lg-paper { background: #fff; border: 1px solid #DDD6E2; border-radius: 4px; padding: 28px 30px; margin: 12px 0; } #lg-paper .lg-h { text-align: center; font-size: 22px; margin: 0 0 16px; } #lg-paper table { width: 100%; border-collapse: collapse; margin: 0 0 14px; } #lg-paper th, #lg-paper td { border: 1px solid #999; padding: 6px 6px; text-align: center; font-size: 13.5px; } #lg-paper th { background: #F7F5F8; font-weight: 600; } #lg-paper td.r { text-align: right; font-variant-numeric: tabular-nums; }
+@media print { #lg-paper { border: 0; padding: 0; } #lg-paper th, #lg-paper td { font-size: 9pt; padding: 4px 3px; } }
