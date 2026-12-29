@@ -191,3 +191,33 @@ test('달력: 한 달의 일 모으기', () => {
   ['04 입사: 나', '08 교육: 노인인권 (2명)', '08 메모', '10 급여일', '15 직원 회의', '16 2027년 예산 공고', '20 인정 만료: 가', '31 모니터링 자가진단 등록 (이번 달)'].forEach((x) => assert.ok(ev.includes(x), x));
   assert.ok(!ev.some((x) => x.includes('다른 달')));
 });
+
+test('전체 현황: 상태와 먼저 할 일을 급한 순서로 낸다', () => {
+  assert.deepEqual(data.clients.map((c) => B.stageOf(c, data)), ['이용 중', '종결']);
+  assert.equal(B.stageOf({ id: 'x', flow: { consult: { date: '2026-12-01' } } }, data), '초기상담');
+  assert.equal(B.stageOf({ id: 'x', flow: { consult: { date: '2026-12-01' }, contract: { date: '2026-12-02' } } }, data), '시작 준비');
+  assert.equal(B.stageOf({ id: 'x' }, data), '이용 중');                                      // 단계 날짜가 없으면 이미 이용 중으로 본다
+  assert.deepEqual(['2026-12-28', '2026-12-29', '2027-01-05', '2027-01-06', ''].map((d) => B.urgent(d, TODAY)), ['over', 'soon', 'soon', 'todo', 'todo']);
+  const w = B.workOf(data.clients[0], data, opts());
+  assert.equal(w.stage, '이용 중');
+  assert.deepEqual([w.all[0].u, B.tagOf(w.all[0], TODAY)], ['over', '기한 지남']);
+  const rank = { over: 0, soon: 1, todo: 2 }; w.all.forEach((x, i) => { if (i) assert.ok(rank[w.all[i - 1].u] <= rank[x.u]); });
+  assert.deepEqual(w.by.pay.list.map((x) => [x.v, x.text]), [['미납', '11월분 본인부담금 600원 받기']]);
+  assert.ok(w.all.some((x) => x.text === '기록 없는 방문 1건 쓰기'));
+  assert.ok(!w.all.some((x) => x.text.includes('12.7~12.13')));                                 // 쓴 주는 할 일에 없다
+  assert.deepEqual(B.workOf(data.clients[1], data, opts()).all, []);                          // 종결한 분은 남은 돈 말고는 할 일이 없다
+  const h = B.build('c-home', data, opts({ all: true }));
+  assert.deepEqual([h.cols.length, h.rows.length, h.rows[0].cells.length], [7, 2, 7]);
+});
+test('급여제공계획·결과평가·사례관리·종결 표', () => {
+  const N = globalThis.LTC.notes, d = Object.assign({}, data, { notes: N.put([], { clientId: 'c1', type: 'plan', date: '2026-12-05', kind: '방문요양', staffId: 's1', told: '2026-12-06', sent: '엉뚱' }, () => 'n1').list, meetings: [{ id: 'm1', kind: 'case', clientId: 'c1', date: '2026-05-14', by: 's1', staffIds: [], apply: '일정을 바꿈' }] });
+  assert.deepEqual([d.notes[0].told, d.notes[0].sent], ['2026-12-06', undefined]);               // 날짜가 아닌 값은 버린다
+  const p = B.build('c-plan', d, opts()), at = (l) => p.rows[0].cells[p.cols.findIndex((c) => c.label === l)];
+  assert.deepEqual([at('계획서 (방문요양)').k, at('설명·서명').t, at('공단 통보').t], ['ok', '26.12.06', '통보']);
+  assert.equal(at('계획서 (방문목욕)').k, 'na');                                               // 방문목욕을 쓰지 않는 분
+  assert.deepEqual(B.build('c-review', d, opts()).rows[0].cells.map((c) => c.k), ['miss', 'miss', 'warn']);
+  assert.deepEqual(B.build('c-case', d, opts()).rows[0].cells.slice(2).map((c) => c.t), ['26.05.14', '반영함', '미작성']);
+  const e = B.build('c-end', d, opts());
+  assert.deepEqual(e.rows.map((r) => [r.name, r.cells[1].t]), [['나들꽃', '25.01.05 ~ 26.03.01']]);
+  assert.equal(B.build('c-end', d, opts({ ym: '2025-12' })).rows.length, 0);
+});

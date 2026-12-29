@@ -9,9 +9,10 @@
   /* 왼쪽 메뉴: 업무가 흐르는 차례대로 여덟 묶음. 묶음을 누르면 제자리에서 펼쳐진다.
      items: [화면, 이름, 점 색(없으면 ''), 같은 메뉴에 묶인 다른 화면들] 또는 작은 제목 글자. 만들지 않은 화면은 넣지 않는다 */
   const PAGES = [
-    { group: '수급자', items: [['board?g=c-flow', '전체 현황', '', ['board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
-      '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'],
-      '이용 중', ['board?g=c-visit', '급여제공 기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case']] },
+    { group: '수급자', items: [['board?g=c-home', '전체 현황', '', ['board?g=c-flow', 'board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
+      '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'], ['board?g=c-plan', '급여제공계획', 'plan'],
+      '이용 중', ['board?g=c-visit', '급여제공 기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case'], ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
+      '종결', ['board?g=c-end', '종결 관리', 'close']] },
     { group: '직원', items: [['board?g=s-flow', '전체 현황', '', ['board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', ''], ['labor', '근로계약', ''],
       '근무 중', ['board?g=s-edu', '교육', '', ['board?g=s-edu2']], ['board?g=s-notes', '자격·검진·상담', '']] },
@@ -63,7 +64,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-flow'}` : here;
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here;
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);

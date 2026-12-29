@@ -3,6 +3,7 @@
   const LTC = root.LTC = root.LTC || {};
   const GROUPS = [
     ['c-basic', 'clients', '기본·인정'], ['c-flow', 'clients', '진행 단계'], ['c-docs', 'clients', '서류'], ['c-assess', 'clients', '기초평가'], ['c-consult', 'clients', '상담일지'], ['c-duty', 'clients', '업무수행일지'], ['c-guide', 'clients', '안내사항'], ['c-weekly', 'clients', '주간 기록'], ['c-visit', 'clients', '일정·기록'], ['c-copay', 'clients', '본인부담금'],
+    ['c-home', 'clients', '전체 현황'], ['c-plan', 'clients', '급여제공계획'], ['c-case', 'clients', '직원변경·사례관리'], ['c-review', 'clients', '결과평가'], ['c-end', 'clients', '종결 관리'],
     ['s-basic', 'staff', '기본·근무'], ['s-flow', 'staff', '진행 단계'], ['s-docs', 'staff', '서류'], ['s-edu', 'staff', '법정 교육'], ['s-edu2', 'staff', '평가 교육'], ['s-notes', 'staff', '자격·검진·상담'],
   ].map(([id, who, label]) => ({ id, who, label }));
   const p2 = (n) => String(n).padStart(2, '0');
@@ -28,6 +29,61 @@
     const extra = r.list.filter((d) => d.doc && !base.includes(d.name)).length;
     return cells.concat(extra ? cell(`${extra}건`, 'ok') : NA());
   }
+  /* 급한 정도: over(지남) · soon(7일 안) · todo(그 뒤). by = 그때까지 해야 하는 날 */
+  const dayNo = (s) => { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+  const urgent = (by, today) => (!by ? 'todo' : by < today ? 'over' : dayNo(by) - dayNo(today) <= 7 ? 'soon' : 'todo');
+  const lastDay = (ym) => `${ym}-${p2(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate())}`;
+  const halves = (year) => [[`${year}-01-01`, `${year}-06-30`, '상반기'], [`${year}-07-01`, `${year}-12-31`, '하반기']];
+
+  /* 지금 어디까지 왔나: 초기상담 · 시작 준비 · 이용 중 · 종결. 단계 날짜가 하나도 없는 사람은 이미 이용 중으로 본다 */
+  function stageOf(c, data) {
+    const f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
+    if (at('end')) return '종결';
+    if (at('service') || Object.keys((data && data.months) || {}).some((m) => ((data.months[m] || {}).visits || []).some((v) => v.clientId === c.id))) return '이용 중';
+    return at('contract') ? '시작 준비' : at('consult') ? '초기상담' : '이용 중';
+  }
+  /* 업무 일곱 묶음마다 마지막에 한 날과 남은 일. 일 = {v: 칸에 쓰는 말, text, by, u, n: 기록 창 | tab: 수급자 정보의 탭} */
+  const WORK = [['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공 기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].map(([id, label, hue]) => ({ id, label, hue }));
+  function workOf(c, data, opts) {
+    const F = LTC.clientFlow, N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
+    const stage = stageOf(c, data), out = {}, notes = (data.notes || []).filter((r) => r.clientId === c.id), start = at('service') || at('contract');
+    WORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
+    const add = (g, v, text, by, more) => out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
+    const lastOf = (types, to) => notes.filter((r) => types.includes(r.type) && (!to || r.date <= to)).map((r) => r.date).sort().pop() || '';
+    const has = (type, from, to) => notes.some((r) => r.type === type && r.date >= from && r.date <= to), rec = (type, kind) => ({ n: { who: 'client', pid: c.id, type, kind: kind || '', id: '' } });
+    out.start.last = [at('consult'), at('contract')].sort().pop(); out.assess.last = lastOf(['fall', 'sore', 'cog', 'need', 'plan', 'review']); out.staff.last = at('service'); out.record.last = lastOf(['duty']); out.case.last = lastOf(['consult']); out.end.last = at('end');
+    if (stage !== '종결') {
+      if (stage === '초기상담') add('start', '계약', '이용 계약하기', '', { tab: 'info' });
+      if (!c.grade) add('start', '넣기', '등급 넣기', '', { tab: 'info', u: 'soon' });
+      if (!c.copay) add('start', '넣기', '본인부담 구분 넣기', '', { tab: 'info', u: 'soon' });
+      const left = F.daysTo(c.certTo, today); if (left !== null && left <= F.RENEW_DAYS) add('start', '갱신', left < 0 ? '인정 유효기간 갱신' : '인정 유효기간 갱신 신청', c.certTo, { tab: 'info' });
+      const names = D.BASE.client.slice(0, 4).map(([n]) => n); D.rows(c, 'client', today, D.link(c, 'client', data)).list.filter((x) => names.includes(x.name) && x.state !== 'ok').forEach((x) => { if (x.name === names[0] && c.certTo) return; const short = x.name.replace('장기요양급여 ', '').replace('표준장기요양', '');
+        if (x.state === 'miss') add('start', '넣기', `${short} 넣기`, '', { tab: 'docs' }); else if (x.state === 'sign') add('start', '서명', `${short} 서명 받기`, '', { tab: 'docs', u: 'soon' }); else add('start', '갱신', `${short} 새로 받기`, x.doc.until, { tab: 'docs' }); });
+      if (stage === '이용 중' || stage === '시작 준비') {
+        const using = stage === '이용 중', H = halves(year).filter((h) => h[0] <= today && !(start && start > h[1]));
+        [['fall', '낙상위험도'], ['sore', '욕창위험도'], ['cog', '인지기능']].concat(using ? [['review', '결과평가']] : []).forEach(([t, label]) => H.forEach((h) => { if (!has(t, h[0], h[1])) add('assess', '쓰기', `${h[2]} ${label} 쓰기`, using ? h[1] : '', rec(t)); }));
+        if (!has('need', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '욕구사정 쓰기', using ? `${year}-12-31` : '', rec('need'));
+        if (!has('plan', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '급여제공계획 쓰기', using ? `${year}-12-31` : '', rec('plan'));
+        else { const p = notes.filter((r) => r.type === 'plan').sort((a, b) => b.date.localeCompare(a.date))[0]; if (!p.told) add('assess', '서명', '급여제공계획 설명하고 서명 받기', '', { n: Object.assign(rec('plan').n, { id: p.id }) }); else if (!p.sent) add('assess', '통보', '급여제공계획 공단에 통보하기', '', { n: Object.assign(rec('plan').n, { id: p.id }) }); }
+      }
+      if (stage === '시작 준비') add('staff', '정하기', '담당 요양보호사와 첫 방문일 정하기', '', { tab: 'sched' });
+      if (stage === '이용 중') {
+        const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id), late = plans.filter((p) => !p.done && p.date < today);
+        if (late.length) add('record', '쓰기', `기록 없는 방문 ${late.length}건 쓰기`, late.map((p) => p.date).sort()[0], { tab: 'sched' });
+        if (!has('duty', `${ym}-01`, lastDay(ym))) add('record', '쓰기', `${Number(ym.slice(5))}월 업무수행일지 쓰기`, lastDay(ym), rec('duty'));
+        if (opts.weekly && LTC.weekly) { const W = LTC.weekly;
+          for (let w = W.weekOf(`${ym}-01`); w <= today; w = W.shift(w, 1)) { if (!W.targets([c], w).length) continue; const r = W.find(opts.weekly, c.id, w), sun = new Date(Date.parse(w + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10); if (W.statusOf(r) === 'none') add('record', '쓰기', `${W.label(w)} 상태변화 쓰기`, sun, { week: w }); else if ((r.written || '') > out.record.last) out.record.last = r.written; } }
+        const did = plans.filter((p) => p.done).map((p) => p.date).sort().pop() || ''; if (did > out.record.last) out.record.last = did;
+        if (!has('consult', `${ym}-01`, lastDay(ym))) add('case', '쓰기', `${Number(ym.slice(5))}월 방문상담 쓰기`, lastDay(ym), rec('consult'));
+      }
+    }
+    if (opts.copay) monthsOf(year).filter((m) => m <= ym).forEach((m) => { const b = opts.copay(m), x = b && b[c.id]; if (!x || (x.due <= 0 && x.paid <= 0)) return; if (x.paid >= x.due) out.pay.done = `${Number(m.slice(5))}월분`; else if (m < ym) out.pay.list.push({ v: '미납', text: `${Number(m.slice(5))}월분 본인부담금 ${LTC.fmt(x.due - x.paid)}원 받기`, by: lastDay(m), u: 'over', tab: 'pay' }); });
+    const RANK = { over: 0, soon: 1, todo: 2 }, sort = (l) => l.sort((a, b) => RANK[a.u] - RANK[b.u] || (a.by || '9').localeCompare(b.by || '9'));
+    WORK.forEach((w) => sort(out[w.id].list));
+    return { stage, by: out, all: sort(WORK.flatMap((w) => out[w.id].list.map((x) => Object.assign({ g: w.id }, x)))) };
+  }
+  const tagOf = (t, today) => (t.u === 'over' ? '기한 지남' : t.by ? ((n) => (n === 0 ? '오늘까지' : `${n}일 남음`))(dayNo(t.by) - dayNo(today)) : t.u === 'soon' ? '바로' : '다음 순서');
+
   const monthsOf = (year) => Array.from({ length: 12 }, (_, i) => `${year}-${p2(i + 1)}`);
 
   /* 한 묶음의 표: {cols: [{label}], rows: [{id, name, sub, cells}], count: [{done, target}]}
@@ -86,11 +142,14 @@
       const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
       const pick = (c, type, from, to, kind) => { const l = notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
       const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) }));
-      const show = (c, list, from, to) => tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? cell('미작성', 'miss') : NA(), list);
+      const show = (c, list, from, to) => tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? Object.assign(cell('미작성', 'miss'), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(), list);
+      // 점수 서식은 점수를 크게, 쓴 사람과 날짜를 작게
+      const big = (x, list) => { const r = list[0]; return r && x.k !== 'na' ? Object.assign(x, { m: r.score !== undefined ? `${r.score}점` : r.type === 'cog' && r.result ? r.result : '작성 완료', b: r.result === '고위험' || r.result === '치매진단' ? r.result : '', s2: `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}${list.length > 1 ? ` · ${list.length}회` : ''}`.trim(), risk: r.result || '' }) : x; };
       if (id === 'c-assess') {
         const H = [[`${year}-01-01`, `${year}-06-30`, '상반기'], [`${year}-07-01`, `${year}-12-31`, '하반기']];
         cols = ['fall', 'sore', 'cog'].flatMap((t) => H.map((h) => `${N.TYPES[t].label} ${h[2]}`)).concat('욕구사정 (연 1회)');
-        cellsOf = (c) => ['fall', 'sore', 'cog'].flatMap((t) => H.map(([from, to]) => show(c, pick(c, t, from, to), from, to))).concat(show(c, pick(c, 'need', `${year}-01-01`, `${year}-12-31`), `${year}-01-01`, `${year}-12-31`));
+        const one = (c, t, from, to) => { const l = pick(c, t, from, to); return big(show(c, l, from, to), l); };
+        cellsOf = (c) => ['fall', 'sore', 'cog'].flatMap((t) => H.map(([from, to]) => one(c, t, from, to))).concat(one(c, 'need', `${year}-01-01`, `${year}-12-31`));
       } else if (id === 'c-duty') {
         cols = monthsOf(year).map((m) => `${Number(m.slice(5))}월`);
         cellsOf = (c) => monthsOf(year).map((m) => show(c, pick(c, 'duty', `${m}-01`, `${m}-31`), `${m}-01`, `${m}-31`));
@@ -100,6 +159,40 @@
       } else {
         cols = ['수급자 안전관리 자료', `직원인권 보호지침 (${year}년)`];
         cellsOf = (c) => [show(c, pick(c, 'guide', '0000', '9999', N.TYPES.guide.kinds[0]), '0000', '9999'), show(c, pick(c, 'guide', `${year}-01-01`, `${year}-12-31`, N.TYPES.guide.kinds[1]), `${year}-01-01`, `${year}-12-31`)];
+      }
+    } else if (id === 'c-home') {
+      cols = WORK.map((w) => w.label);
+      cellsOf = (c) => { const w = workOf(c, data, opts), cells = WORK.map((g) => { const x = w.by[g.id], t = x.list[0];
+        const go = (o) => (o.n ? { n: o.n } : { tab: o.tab || '', week: o.week || '' });
+        if (t) return Object.assign(cell(t.v, t.u === 'over' ? 'err' : t.u === 'soon' ? 'warn' : 'miss', x.list.length > 1 ? `${x.list.length}가지` : ''), { d: false, u: t.u }, go(t));
+        return x.done ? Object.assign(cell(x.done, 'ok'), { tab: 'pay' }) : x.last ? Object.assign(cell(md(x.last), 'ok'), { tab: g.id === 'assess' || g.id === 'case' ? 'sum' : g.id === 'staff' || g.id === 'record' ? 'sched' : 'info' }) : NA(); });
+        cells.work = w; return cells; };
+    } else if (id === 'c-plan' || id === 'c-review' || id === 'c-case' || id === 'c-end') {
+      const Y = [`${year}-01-01`, `${year}-12-31`], startOf = (c) => ((c.flow || {}).service || {}).date || ((c.flow || {}).contract || {}).date || '', notes = data.notes || [];
+      const pick = (c, type, from, to, kind) => notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date));
+      const to = (x, c, type, r, kind) => Object.assign(x, { n: { who: 'client', pid: c.id, type, kind: kind || '', id: r ? r.id : '' } }), miss = (t, by) => Object.assign(cell(t, 'miss'), { by: by || '' });
+      const live = (c, from, till) => from <= today && !(startOf(c) && startOf(c) > till) && !(F.ended(c) && c.flow.end.date < from), who2 = (r) => `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}`.trim();
+      if (id === 'c-plan') {
+        const kinds = LTC.notes.TYPES.plan.kinds, uses = (c, k) => k !== '방문목욕' || pick(c, 'plan', '0000', '9999', k).length || (c.routine || []).some((r) => r.service === 'bath') || Object.values(data.months || {}).some((m) => (m.visits || []).some((v) => v.clientId === c.id && v.service === 'bath'));
+        cols = kinds.map((k) => `계획서 (${k})`).concat('적용기간', '설명·서명', '공단 통보');
+        cellsOf = (c) => { const l = pick(c, 'plan', Y[0], Y[1]), r = l[0], on = live(c, Y[0], Y[1]);
+          return kinds.map((k) => { const x = l.find((p) => p.kind === k); return x ? to(cell(md(x.date), 'ok', staffName(x.staffId)), c, 'plan', x) : on && uses(c, k) ? to(miss('미작성', Y[1]), c, 'plan', null, k) : NA(); })
+            .concat(r && r.to ? to(cell(r.to, 'ok'), c, 'plan', r) : NA(), !r ? NA() : r.told ? to(cell(md(r.told), 'ok'), c, 'plan', r) : to(miss('서명'), c, 'plan', r), !r ? NA() : r.sent ? to(cell(md(r.sent), 'ok'), c, 'plan', r) : r.told ? to(miss('통보'), c, 'plan', r) : NA('서명 뒤')); };
+      } else if (id === 'c-review') {
+        cols = halves(year).map((h) => `결과평가 ${h[2]}`).concat('인정 유효기간');
+        cellsOf = (c) => { const left = F.daysTo(c.certTo, today);
+          return halves(year).map((h) => { const l = pick(c, 'review', h[0], h[1]), r = l[0]; return r ? to(Object.assign(cell(md(r.date), 'ok', staffName(r.staffId)), { m: '작성 완료', s2: who2(r) }), c, 'review', r) : live(c, h[0], h[1]) ? to(miss('미작성', h[1]), c, 'review') : NA(); })
+            .concat(Object.assign(left === null ? cell('미입력', 'miss') : left < 0 ? cell(md(c.certTo), 'err', `${-left}일 지남`) : left <= F.RENEW_DAYS ? cell(md(c.certTo), 'warn', `${left}일 남음`) : cell(md(c.certTo), 'ok'), { tab: 'info' })); };
+      } else if (id === 'c-case') {
+        const meets = (data.meetings || []).filter((m) => m.kind === 'case' && m.date >= Y[0] && m.date <= Y[1]);
+        cols = ['담당 요양보호사', '직원변경 상담', '사례관리 회의', '급여제공 반영', '회의 평가'];
+        cellsOf = (c) => { const info = F.svcInfo(c.id, data.months, ym), ids = info ? Array.from(new Set(info.items.flatMap((x) => x.staffIds))) : [], l = pick(c, 'consult', Y[0], Y[1], '직원변경 상담'), m = meets.filter((x) => x.clientId === c.id).sort((a, b) => b.date.localeCompare(a.date))[0], meet = (x) => Object.assign(x, { page: 'meetings' });
+          return [ids.length ? Object.assign(cell(ids.map(staffName).filter(Boolean).join(', '), 'ok'), { tab: 'info' }) : NA(), l.length ? to(cell(md(l[0].date), 'ok', l.length > 1 ? `${l.length}건` : staffName(l[0].staffId)), c, 'consult', l[0]) : to(NA('–'), c, 'consult', null, '직원변경 상담'),
+            m ? meet(cell(md(m.date), 'ok', staffName(m.by))) : meet(NA()), m ? meet(m.apply ? cell('반영함', 'ok') : miss('미작성')) : NA(), m ? meet(m.review ? cell('평가함', 'ok') : miss('미작성')) : NA()]; };
+      } else {
+        cols = ['종결한 날', '이용한 기간', '사유·메모', '남은 본인부담금', '마지막 결과평가'];
+        cellsOf = (c) => { const e = (c.flow || {}).end || {}, from = startOf(c), r = pick(c, 'review', '0000', '9999')[0]; let owe = 0; if (opts.copay) monthsOf(year).concat(monthsOf(String(Number(year) - 1))).forEach((m) => { const x = (opts.copay(m) || {})[c.id]; if (x && x.due > x.paid) owe += x.due - x.paid; });
+          const info = (x, tab) => Object.assign(x, { tab }); return [info(cell(md(e.date), 'ok'), 'sum'), info(from ? cell(`${md(from)} ~ ${md(e.date)}`, 'ok') : miss('미입력'), 'sum'), info(e.memo ? cell(e.memo, 'ok') : miss('미입력'), 'sum'), info(owe ? cell(`${LTC.fmt(owe)}원`, 'err') : cell('없음', 'ok'), 'pay'), r ? to(cell(md(r.date), 'ok'), c, 'review', r) : to(miss('미작성'), c, 'review')]; };
       }
     } else if (id === 's-notes' || id === 's-edu' || id === 's-edu2') {
       const N = LTC.notes, notes = data.snotes || [], Y1 = `${year}-01-01`, Y2 = `${year}-12-31`;
@@ -120,13 +213,14 @@
         return [has(s.job, s.job && ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || s.job).split(' · ')[0]), has(s.birth), has(s.join, md(s.join)), s.join ? cell(mon >= 12 ? `${Math.floor(mon / 12)}년 ${mon % 12}개월` : `${Math.max(0, mon)}개월`, 'ok') : NA(),
           has(s.slipPhone || s.phone), has(s.account, s.account && '있음'), s.leave ? cell(md(s.leave), 'ok') : NA()]; };
     }
-    const rows = people.map((p) => ({ id: p.id, name: p.name, sub: who === 'clients' ? (F.ended(p) ? '종결' : '') : (p.leave ? '퇴사' : ''), cells: cellsOf(p) }));
+    const rows = (id === 'c-end' ? data.clients.filter((c) => F.ended(c) && (opts.all || c.flow.end.date.slice(0, 4) === year)).sort((a, b) => b.flow.end.date.localeCompare(a.flow.end.date)) : people).map((p) => ({ id: p.id, name: p.name, sub: who === 'clients' ? (F.ended(p) ? '종결' : '') : (p.leave ? '퇴사' : ''), cells: cellsOf(p) }));
+    const HUE = { 'c-home': WORK.map((w) => w.hue), 'c-assess': Array(7).fill('assess'), 'c-plan': Array(5).fill('plan'), 'c-review': ['schedule', 'schedule', 'consult'], 'c-case': ['schedule', 'case', 'case', 'case', 'case'], 'c-end': Array(5).fill('close'), 'c-docs': Array(7).fill('consult'), 'c-guide': ['consult', 'consult'], 'c-consult': Array(13).fill('case'), 'c-visit': Array(12).fill('record'), 'c-weekly': Array(6).fill('record'), 'c-duty': Array(12).fill('record'), 'c-copay': Array(12).fill('copay') }[id] || [];
     const count = cols.map((_, i) => ({ done: rows.filter((r) => r.cells[i].d).length, target: rows.filter((r) => r.cells[i].k !== 'na').length }));
-    return { cols: cols.map((label) => ({ label })), rows, count };
+    return { cols: cols.map((label, i) => Object.assign({ label }, HUE[i] ? { hue: HUE[i] } : {})), rows, count };
   }
   // 빠진 것(안 함·기한 지남)이 있는 줄만
   const lacking = (row) => row.cells.some((c) => c.k === 'miss' || c.k === 'err');
 
-  LTC.board = { GROUPS, build, lacking };
+  LTC.board = { GROUPS, WORK, build, lacking, urgent, tagOf, stageOf, workOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
