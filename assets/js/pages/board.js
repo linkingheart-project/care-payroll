@@ -16,7 +16,7 @@
   }
   app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td.bd-click'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCell(td); } });
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const GO = { 'c-basic': 'clients', 'c-flow': 'clients', 'c-docs': 'clients', 'c-assess': 'notes', 'c-consult': 'notes', 'c-guide': 'notes', 'c-duty': 'notes', 's-notes': 'snotes', 'c-weekly': 'weekly', 'c-visit': 'schedule', 'c-copay': 'copay', 's-basic': 'staff', 's-flow': 'staff', 's-docs': 'staff' };
+  const GO = { 'c-basic': 'clients', 'c-flow': 'clients', 'c-docs': 'clients', 'c-assess': 'notes', 'c-consult': 'notes', 'c-guide': 'notes', 'c-duty': 'notes', 's-notes': 'snotes', 's-edu': 'snotes', 'c-weekly': 'weekly', 'c-visit': 'schedule', 'c-copay': 'copay', 's-basic': 'staff', 's-flow': 'staff', 's-docs': 'staff' };
   const NOTE = { 'c-weekly': '보고 있는 달의 주마다 작성일과 작성자를 보여 줍니다.', 'c-visit': '칸의 숫자는 기록한 방문 / 잡힌 일정입니다. 지난 날짜인데 기록이 없으면 미기록으로 셉니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구내역을 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.' };
 
   // 달마다 수급자별 청구액과 입금액. 청구내역이 없는 달은 null
@@ -47,7 +47,7 @@
     const g = B.GROUPS.find((x) => x.id === gid), who = g.who;
     if (gid === 'c-weekly' && !weekly) { loadWeekly(); if (!weekly) { app.innerHTML = `${bar('통합 현황', '')}<p class="hint">서버에서 주간 기록을 불러오는 중입니다.</p>`; return; } }
     const t = view(), lack = t.rows.filter(B.lacking).length, year = LTC.ui.ym.slice(0, 4);
-    const period = gid === 'c-weekly' ? LTC.ui.monthLabel(LTC.ui.ym) : gid === 'c-visit' || gid === 'c-copay' || gid === 'c-assess' || gid === 'c-consult' || gid === 'c-duty' || gid === 's-notes' ? `${year}년` : '오늘 기준';
+    const period = gid === 'c-weekly' ? LTC.ui.monthLabel(LTC.ui.ym) : gid === 'c-visit' || gid === 'c-copay' || gid === 'c-assess' || gid === 'c-consult' || gid === 'c-duty' || gid === 's-notes' || gid === 's-edu' ? `${year}년` : '오늘 기준';
     app.innerHTML = `${bar('통합 현황', '<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn main" id="bd-print">인쇄</button>')}
       <div class="chips" role="group" aria-label="대상">${[['clients', `수급자 (${store.data.clients.length})`], ['staff', `직원 (${store.data.staff.length})`]].map(([k, label]) => `<button type="button" class="btn" data-who="${k}" aria-pressed="${who === k}">${label}</button>`).join('')}</div>
       <nav class="subtabs bd-tabs" aria-label="묶음">${B.GROUPS.filter((x) => x.who === who).map((x) => `<a href="#" data-g="${x.id}"${x.id === gid ? ' aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>

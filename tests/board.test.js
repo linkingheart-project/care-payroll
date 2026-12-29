@@ -80,7 +80,9 @@ test('직원 기록: 교육·건강검진을 넣으면 통합 현황과 직원 �
   assert.deepEqual([got.add, got.unknown.length, got.list.map((r) => r.type).join(), staff[0].flow.train.date, staff[0].flow.health.date], [3, 0, 'edu,health,cert', '2026-03-10', '2026-05-02']);
   assert.equal(N.merge(got.list, N.rowsOf(got.list, [], staff, 'staff'), [], staff, id, 'staff').same, 3);
   const cells = B.build('s-notes', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
-  assert.deepEqual(cells.map((c) => c.t), ['요양보호사', '26.05.02', '26.03.10', '미작성', '미작성', '미작성', '미작성', '미작성']);
+  assert.deepEqual(cells.map((c) => c.t), ['요양보호사', '26.05.02', '미작성']);
+  const edu = B.build('s-edu', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
+  assert.deepEqual([edu.length, edu[0].t, edu[5].t, edu[0].n.type], [11, '26.03.10', '미작성', 'edu']);
 });
 
 test('회의록: 반기별 건수를 세고, 업무수행일지는 달마다 잡힌다', () => {
