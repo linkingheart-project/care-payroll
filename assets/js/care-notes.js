@@ -110,7 +110,10 @@
     const dates = []; (body + ' ' + name).replace(/(20\d{2})[년.\-\/](\d{1,2})[월.\-\/](\d{1,2})/g, (_, y, m, d) => { const v = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (isDate(v) && Number(m) <= 12 && Number(d) <= 31 && (!today || v <= today)) dates.push(v); return _; });
     const a = who(body), b = a || who(name);
     const near = /(?:수료일자?|이수일자?|발급일자?|교부일자?|수료연월일|발행일자?)[:：]?(20\d{2})[년.\-\/](\d{1,2})[월.\-\/](\d{1,2})/.exec(body), nearDate = near ? `${near[1]}-${String(near[2]).padStart(2, '0')}-${String(near[3]).padStart(2, '0')}` : '';
-    return { staffId: b ? b.id : '', kind: kindIn(body) || kindIn(name) || '', date: (isDate(nearDate) && nearDate) || dates.sort().pop() || '', by: a ? 'text' : b ? 'name' : '' };
+    // 수료증 맨 아래에 따로 적힌 'yyyy년 m월 d일'(기간 표시가 아닌 것)이 수료일이다
+    const alone = []; body.replace(/(20\d{2})년(\d{1,2})월(\d{1,2})일(.{0,3})/g, (all, y, m, d, tail, at) => { const v = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, before = body.slice(Math.max(0, at - 2), at);
+      if (isDate(v) && Number(m) <= 12 && Number(d) <= 31 && (!today || v <= today) && !/^[~∼\-–―]|^부터|^에실/.test(tail) && !/[~∼\-–―]$|부터$/.test(before)) alone.push(v); return all; });
+    return { staffId: b ? b.id : '', kind: kindIn(body) || kindIn(name) || '', date: (isDate(nearDate) && nearDate) || alone.pop() || dates.sort().pop() || '', by: a ? 'text' : b ? 'name' : '' };
   }
 
   /* ---------- 회의록 ---------- */

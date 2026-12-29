@@ -62,24 +62,34 @@
     toast('수료증을 읽는 중입니다. 파일이 많으면 조금 걸립니다.');
     const items = [];
     for (const file of files) {
-      if (/\.zip$/i.test(file.name)) { try { (await LTC.pdfText.zipList(file)).filter((z) => /\.(pdf|jpe?g|png|gif|webp|bmp|tiff?)$/i.test(z.name)).forEach((z) => items.push({ name: z.name, path: z.path, buffer: async () => (await z.bytes()).buffer })); } catch (e) { toast(`${file.name}을 열지 못했습니다.`); } }
-      else items.push({ name: file.name, buffer: () => file.arrayBuffer() });
+      if (/\.zip$/i.test(file.name)) { try { (await LTC.pdfText.zipList(file)).filter((z) => /\.(pdf|jpe?g|png|gif|webp|bmp|tiff?)$/i.test(z.name)).forEach((z) => items.push({ name: z.name, path: z.path, made: z.made, buffer: async () => (await z.bytes()).buffer })); } catch (e) { toast(`${file.name}을 열지 못했습니다.`); } }
+      else items.push({ name: file.name, made: file.lastModified ? new Date(file.lastModified - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '', buffer: () => file.arrayBuffer() });
     }
     if (!items.length) { toast('읽을 수료증 파일(PDF, 사진)이 없습니다.'); return; }
     for (const file of items) {
-      let text = '';
-      if (/\.pdf$/i.test(file.name)) { try { text = await LTC.pdfText.read(await file.buffer()); } catch (e) { text = ''; } }
-      rows.push(Object.assign({ file: file.name, buffer: file.buffer, read: !!text.replace(/\s/g, '') }, N.certOf(text, (file.path || file.name).replace(/\.[^.]+$/, ''), staff, today())));
+      let text = '', made = '';
+      try { const buf = await file.buffer(); made = LTC.pdfText.madeOn(buf); if (/\.pdf$/i.test(file.name)) text = await LTC.pdfText.read(buf); } catch (e) { text = ''; }
+      const got = N.certOf(text, (file.path || file.name).replace(/\.[^.]+$/, ''), staff, today());
+      if (!got.date) { const d = [made, file.made].find((x) => x && x <= today() && x >= '2000-01-01'); if (d) { got.date = d; got.dateBy = 'file'; } }
+      rows.push(Object.assign({ file: file.name, buffer: file.buffer, read: !!text.replace(/\s/g, '') }, got));
     }
     const dlg = document.getElementById('dlg'); dlg.classList.add('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">수료증 ${rows.length}개 확인</h2>
-      <p class="hint">파일에서 찾은 직원·과목·날짜입니다. 틀린 곳은 고치고, 넣지 않을 줄은 체크를 끄세요. 글자를 읽을 수 없는 파일(사진·스캔본)은 파일 이름에서 찾습니다.</p>
+      <p class="hint">파일에서 찾은 직원·과목·날짜입니다. 틀린 곳은 고치고, 넣지 않을 줄은 체크를 끄세요. 글자를 읽을 수 없는 파일(사진·스캔본)은 파일 이름·폴더 이름에서 찾고, 날짜는 파일이 만들어진 날로 넣습니다(‘날짜 확인’ 표시).</p>
+      <div class="chips nt-bulk"><label class="f">과목${select([['', '전체']].concat(T.kinds.map((k) => [k, k])), '', { name: 'bk' })}</label><label class="f">교육한 날<input type="date" name="bd" max="${today()}"></label><button type="button" class="btn small" id="nt-fill">빈 날짜에 넣기</button><button type="button" class="btn small" id="nt-fillall">그 과목 전부 이 날짜로</button><button type="button" class="btn small" id="nt-all">모두 체크</button><button type="button" class="btn small" id="nt-none">모두 끄기</button><span class="hint" id="nt-count"></span></div>
       <div class="scroll"><table data-nosort><thead><tr><th scope="col">넣기</th><th scope="col" class="l">파일</th><th scope="col">직원</th><th scope="col">과목</th><th scope="col">교육한 날</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td><input type="checkbox" name="on${i}" aria-label="넣기"${r.staffId && r.date ? ' checked' : ''}></td><td class="l">${esc(r.file)}<br><span class="pill ${r.by === 'text' ? 'ok' : r.by === 'name' ? 'warn' : 'err'}">${r.by === 'text' ? '파일 내용에서 찾음' : r.by === 'name' ? '파일 이름에서 찾음' : r.read ? '직원을 찾지 못함' : '글자를 읽지 못함'}</span></td>
-        <td>${select([['', '고르기']].concat(staff.map((s) => [s.id, s.name + (s.leave ? ' (퇴사)' : '')])), r.staffId, { name: `s${i}`, class: r.staffId ? null : 'need' })}</td><td>${select(T.kinds.map((k) => [k, k]), r.kind || T.kinds[T.kinds.length - 1], { name: `k${i}` })}</td><td><input type="date" name="d${i}" value="${esc(r.date)}" max="${today()}"${r.date ? '' : ' class="need"'}></td></tr>`).join('')}</tbody></table></div></div>
+        <td>${select([['', '고르기']].concat(staff.map((s) => [s.id, s.name + (s.leave ? ' (퇴사)' : '')])), r.staffId, { name: `s${i}`, class: r.staffId ? null : 'need' })}</td><td>${select(T.kinds.map((k) => [k, k]), r.kind || T.kinds[T.kinds.length - 1], { name: `k${i}` })}</td><td><input type="date" name="d${i}" value="${esc(r.date)}" max="${today()}"${r.date ? '' : ' class="need"'}>${r.dateBy === 'file' ? '<br><span class="pill warn">날짜 확인 (파일 만든 날)</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="foot"><button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">교육 기록에 넣기</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
-    form.addEventListener('click', (e) => { if (e.target.id === 'nt-cancel') dlg.close(); });
+    const count = () => { let on = 0, noDate = 0; rows.forEach((r, i) => { if (f(`on${i}`).checked) on += 1; if (!f(`d${i}`).value) noDate += 1; }); form.querySelector('#nt-count').textContent = `넣을 것 ${on}개 · 날짜 없는 것 ${noDate}개`; };
+    count(); form.addEventListener('change', count);
+    form.addEventListener('click', (e) => { const id = e.target.id;
+      if (id === 'nt-cancel') dlg.close();
+      else if (id === 'nt-all' || id === 'nt-none') { rows.forEach((r, i) => { f(`on${i}`).checked = id === 'nt-all' && !!f(`s${i}`).value && !!f(`d${i}`).value; }); count(); }
+      else if (id === 'nt-fill' || id === 'nt-fillall') { const k = f('bk').value, d = f('bd').value; if (!d) { toast('넣을 날짜를 고르세요.'); return; }
+        let n = 0; rows.forEach((r, i) => { if (k && f(`k${i}`).value !== k) return; const el = f(`d${i}`); if (id === 'nt-fill' && el.value) return; el.value = d; el.classList.remove('need'); if (f(`s${i}`).value) f(`on${i}`).checked = true; n += 1; });
+        count(); toast(`${n}개에 날짜를 넣었습니다.`); } });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       let add = 0, same = 0, skip = 0, filed = 0; const made = [], pairs = [];

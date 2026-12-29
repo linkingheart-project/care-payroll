@@ -1066,3 +1066,4 @@ body.embed { display: block; } body.embed #rail, body.embed .skip, body.embed .c
 table.lg td.r { text-align: right; font-variant-numeric: tabular-nums; }
 @media print { body[data-page="forms"] #fm-paper { border: 0; padding: 0; max-width: none; } body[data-page="ledger"] table.lg { font-size: 8pt; } @page { margin: 14mm; } }
 table.bd.lg { font-size: 12.5px; } table.bd.lg th, table.bd.lg td { padding: 6px 3px; } table.bd.lg .bd-name { width: 76px; }
+.nt-bulk { align-items: flex-end; gap: 8px; margin: 0 0 10px; padding: 10px; background: #F7F5F8; border-radius: 8px; } .nt-bulk .f { margin: 0; }

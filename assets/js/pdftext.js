@@ -64,7 +64,8 @@
       try { name = new TextDecoder(flag & 0x800 ? 'utf-8' : 'euc-kr', { fatal: true }).decode(raw); } catch (e) { name = new TextDecoder('utf-8').decode(raw); }
       p += 46 + nlen + xlen + clen;
       if (/\/$/.test(name) || (method !== 0 && method !== 8)) continue;
-      out.push({ name: name.split('/').pop(), path: name, size: csize, async bytes() {
+      const dd = v.getUint16(p - (46 + nlen + xlen + clen) + 14, true), made = dd ? `${1980 + (dd >> 9)}-${String((dd >> 5) & 15).padStart(2, '0')}-${String(dd & 31).padStart(2, '0')}` : '';
+      out.push({ name: name.split('/').pop(), path: name, made, size: csize, async bytes() {
         const h = await buf(off, off + 30), hv = new DataView(h.buffer), from = off + 30 + hv.getUint16(26, true) + hv.getUint16(28, true), body = await buf(from, from + csize);
         if (method === 0) return body;
         const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(body).catch(() => {}); w.close().catch(() => {});
@@ -73,6 +74,13 @@
     }
     return out;
   }
-  LTC.pdfText = { read, cmapOf, tokens, zipList };
+  /* 파일이 만들어진 날: PDF의 만든 날, 사진의 찍은 날. 글자를 못 읽는 수료증의 날짜 대신 쓴다 */
+  function madeOn(buffer) {
+    const u = new Uint8Array(buffer), part = (a, b) => { let s = ''; for (let i = Math.max(0, a); i < Math.min(u.length, b); i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, Math.min(u.length, b, i + 8192))); return s; };
+    const s = u.length > 600000 ? part(0, 300000) + part(u.length - 300000, u.length) : part(0, u.length);
+    const m = /\/CreationDate\s*\(\s*D:(\d{4})(\d{2})(\d{2})/.exec(s) || /CreateDate>\s*(\d{4})-(\d{2})-(\d{2})/.exec(s) || /(20\d{2}):(\d{2}):(\d{2}) \d{2}:\d{2}:\d{2}/.exec(s.slice(0, 70000)) || /\/ModDate\s*\(\s*D:(\d{4})(\d{2})(\d{2})/.exec(s);
+    return m && m[2] >= '01' && m[2] <= '12' && m[3] >= '01' && m[3] <= '31' ? `${m[1]}-${m[2]}-${m[3]}` : '';
+  }
+  LTC.pdfText = { read, cmapOf, tokens, zipList, madeOn };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
