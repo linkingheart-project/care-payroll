@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'docs', 'weekly', 'board'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'docs', 'weekly', 'care-notes', 'board'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const B = globalThis.LTC.board, TODAY = '2026-12-29';
 const data = {
   clients: [{ id: 'c1', name: '강보리', no: 'L0000001234', grade: '3', copay: 'general', birth: '1940-03-05', certTo: '2027-01-31', tel: '010-0000-0000', flow: { contract: { date: '2026-01-02' }, service: { date: '2026-01-05' } }, docs: [{ id: 'd1', name: '장기요양인정서', date: '2026-01-02' }] },
@@ -38,4 +38,26 @@ test('통합 현황: 서류와 직원 묶음', () => {
   const s = B.build('s-basic', data, opts());
   assert.deepEqual([s.rows.length, s.rows[0].cells[0].t, s.rows[0].cells[3].t, s.rows[0].cells[4].k], [1, '요양보호사', '1년 11개월', 'miss']);
   assert.equal(B.build('s-flow', data, opts({ all: true })).rows.length, 2);
+});
+
+test('통합 현황: 기초평가는 반기마다, 상담일지는 달마다, 안내사항은 제공 여부를 보여 준다', () => {
+  const N = globalThis.LTC.notes; let n = 0; const id = () => 'r' + (++n);
+  let list = [];
+  [{ type: 'fall', date: '2026-02-03', score: 12 }, { type: 'sore', date: '2026-08-03', score: 20 }, { type: 'need', date: '2026-02-03', areas: { '질병': '고혈압' } },
+    { type: 'consult', date: '2026-03-10', text: '식사량 줄어듦', action: '죽으로 바꿈' }, { type: 'consult', date: '2026-03-20', text: '전화' }, { type: 'guide', date: '2026-01-05', kind: '수급자 안전관리 자료' }]
+    .forEach((r) => { list = N.put(list, Object.assign({ clientId: 'c1' }, r), id).list; });
+  const d = Object.assign({}, data, { notes: list });
+  const a = B.build('c-assess', d, opts()).rows[0].cells;
+  assert.deepEqual(a.map((c) => c.t), ['26.02.03', '미작성', '미작성', '26.08.03', '미작성', '미작성', '26.02.03']);
+  assert.deepEqual([a[0].s, a[3].s, a[6].s], ['12점 고위험', '20점 낮음', '작성 1/9']);
+  const c = B.build('c-consult', d, opts()).rows[0].cells;
+  assert.deepEqual([c[0].t, c[2].t, c[2].s, c[12].t], ['미작성', '26.03.20', '외 1건', '1건']);
+  const g = B.build('c-guide', d, opts()).rows[0].cells;
+  assert.deepEqual(g.map((x) => x.t), ['26.01.05', '미작성']);
+  // 엑셀로 다시 올려도 같은 기록은 넣지 않고, 새 기록은 수급자 전 과정 날짜를 맞춘다
+  const cl = [{ id: 'c1', name: '강보리', no: 'L0000001234' }];
+  const again = N.merge(list, N.rowsOf(list, cl, []), cl, [], id);
+  assert.deepEqual([again.add, again.same], [0, 6]);
+  const more = N.merge(list, N.template(), cl, [{ id: 's1', name: '윤새봄' }], id);
+  assert.deepEqual([more.add, more.list.slice(-1)[0].result, more.list.slice(-1)[0].staffId, cl[0].flow.visit.date, cl[0].flow.assess.date], [2, '고위험', 's1', '2026-01-15', '2026-01-15']);
 });

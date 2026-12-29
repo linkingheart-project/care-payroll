@@ -2,7 +2,7 @@
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
   const GROUPS = [
-    ['c-basic', 'clients', '기본·인정'], ['c-flow', 'clients', '진행 단계'], ['c-docs', 'clients', '서류'], ['c-weekly', 'clients', '주간 기록'], ['c-visit', 'clients', '일정·기록'], ['c-copay', 'clients', '본인부담금'],
+    ['c-basic', 'clients', '기본·인정'], ['c-flow', 'clients', '진행 단계'], ['c-docs', 'clients', '서류'], ['c-assess', 'clients', '기초평가'], ['c-consult', 'clients', '상담일지'], ['c-guide', 'clients', '안내사항'], ['c-weekly', 'clients', '주간 기록'], ['c-visit', 'clients', '일정·기록'], ['c-copay', 'clients', '본인부담금'],
     ['s-basic', 'staff', '기본·근무'], ['s-flow', 'staff', '진행 단계'], ['s-docs', 'staff', '서류'],
   ].map(([id, who, label]) => ({ id, who, label }));
   const p2 = (n) => String(n).padStart(2, '0');
@@ -74,6 +74,23 @@
         if (!x || (x.due <= 0 && x.paid <= 0)) return NA();
         return x.paid >= x.due ? cell('완납', 'ok') : x.paid > 0 ? cell('일부', 'warn', `미납 ${LTC.fmt(x.due - x.paid)}`) : cell('미납', 'miss', LTC.fmt(x.due));
       });
+    } else if (id === 'c-assess' || id === 'c-consult' || id === 'c-guide') {
+      const N = LTC.notes, notes = data.notes || [], startOf = (c) => { const f = c.flow || {}; return (f.service || {}).date || (f.contract || {}).date || ''; }, endOf = (c) => ((c.flow || {}).end || {}).date || '';
+      // 그 기간(from~to)에 이용 중이었고 이미 시작된 기간인가
+      const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
+      const pick = (c, type, from, to, kind) => notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date));
+      const show = (c, list, from, to) => (list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? cell('미작성', 'miss') : NA());
+      if (id === 'c-assess') {
+        const H = [[`${year}-01-01`, `${year}-06-30`, '상반기'], [`${year}-07-01`, `${year}-12-31`, '하반기']];
+        cols = ['fall', 'sore', 'cog'].flatMap((t) => H.map((h) => `${N.TYPES[t].label} ${h[2]}`)).concat('욕구사정 (연 1회)');
+        cellsOf = (c) => ['fall', 'sore', 'cog'].flatMap((t) => H.map(([from, to]) => show(c, pick(c, t, from, to), from, to))).concat(show(c, pick(c, 'need', `${year}-01-01`, `${year}-12-31`), `${year}-01-01`, `${year}-12-31`));
+      } else if (id === 'c-consult') {
+        cols = monthsOf(year).map((m) => `${Number(m.slice(5))}월`).concat('급여반영');
+        cellsOf = (c) => monthsOf(year).map((m) => show(c, pick(c, 'consult', `${m}-01`, `${m}-31`), `${m}-01`, `${m}-31`)).concat((() => { const l = pick(c, 'consult', `${year}-01-01`, `${year}-12-31`).filter((r) => r.action); return l.length ? cell(`${l.length}건`, 'ok') : due(c, `${year}-01-01`, `${year}-12-31`) ? cell('미반영', 'miss') : NA(); })());
+      } else {
+        cols = ['수급자 안전관리 자료', `직원인권 보호지침 (${year}년)`];
+        cellsOf = (c) => [show(c, pick(c, 'guide', '0000', '9999', N.TYPES.guide.kinds[0]), '0000', '9999'), show(c, pick(c, 'guide', `${year}-01-01`, `${year}-12-31`, N.TYPES.guide.kinds[1]), `${year}-01-01`, `${year}-12-31`)];
+      }
     } else if (id === 's-basic') {
       cols = ['직종', '생년', '입사일', '근속', '휴대폰', '계좌', '퇴사일'];
       cellsOf = (s) => { const mon = s.join ? LTC.serviceMonths(s, ym) : 0;
