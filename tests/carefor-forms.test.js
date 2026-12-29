@@ -71,3 +71,12 @@ test('수급자 상담과 요양보호사 상담일지를 읽는다', () => {
   const r = F.apply([], [tk], ST, ST, id, false);
   assert.equal(r.add, 1); assert.equal(r.list[0].clientId, 's1'); assert.equal(r.list[0].action, '조치대상 아님');
 });
+test('청구자료에서 급여 종류와 담당 직원을 찾는다: 고른 달에 없으면 가장 가까운 앞 달', () => {
+  require('../assets/js/client-flow.js');
+  const months = { '2026-10': { visits: [{ clientId: 'c1', staffId: 's1', service: 'family', code: '60', count: 20 }] },
+    '2026-11': { visits: [{ clientId: 'c1', staffId: 's1', service: 'family', code: '90', count: 25 }, { clientId: 'c1', staffId: 's1', service: 'family', code: '60', count: 2 }, { clientId: 'c1', staffId: 's2', service: 'bath', code: 'car', count: 4 }, { clientId: 'c2', staffId: 's3', service: 'care', code: '180', count: 20 }] }, '2026-12': { visits: [] } };
+  const a = globalThis.LTC.clientFlow.svcInfo('c1', months, '2026-12');
+  assert.equal(a.ym, '2026-11'); assert.deepEqual(a.items.map((g) => [g.service, g.code, g.staffIds.join()]), [['family', '90', 's1'], ['bath', 'car', 's2']]);
+  assert.equal(globalThis.LTC.clientFlow.svcInfo('c1', months, '2026-10').items[0].code, '60');
+  assert.equal(globalThis.LTC.clientFlow.svcInfo('c9', months, '2026-12'), null);
+});

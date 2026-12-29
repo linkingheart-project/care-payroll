@@ -1282,3 +1282,7 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 .cf-cmp { max-height: 220px; overflow-y: auto; font-size: 14px; line-height: 1.5; text-align: left; }
 .cf-cmp p { margin: 0 0 6px; white-space: pre-line; } .cf-cmp b { display: block; font-size: 13px; color: #524959; }
 .cf-cmptable td:last-child select { min-width: 170px; } .cf-cmptable td.l { width: 34%; }
+/* 수급자 정보: 가족요양 구분과 사유 */
+.cl-fam { margin-top: 16px; border: 1px solid #DDD6E2; border-radius: 4px; padding: 12px 14px; } .cl-fam legend { font-weight: 600; padding: 0 6px; }
+.cl-famh { margin: 12px 0 4px; font-weight: 600; font-size: 15px; } .cl-fam .ck { display: block; padding: 4px 0; font-size: 15px; }
+.link.err, .hint.err { color: #B91C1C; font-weight: 600; }

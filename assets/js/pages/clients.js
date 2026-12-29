@@ -32,6 +32,16 @@
   }
   const nameOfStaff = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '담당 없음';
   const svcLabel = (k) => (LTC.SERVICES[k] || {}).label || k;
+  /* 급여 종류·담당: 청구자료에서 저절로. 가족요양 시간은 수급자 정보에 정해 둔 것이 먼저다 */
+  const svcOfClient = (c) => F.svcInfo(c.id, store.data.months, LTC.ui.ym);
+  const famOf = (c, info) => { const g = info && info.items.find((x) => x.service === 'family'), f = c.fam || {}; return f.type || g ? { type: f.type || g.code, auto: !f.type, claim: g ? g.code : '', rel: f.rel || '', why: f.why || [], check: f.check || [] } : null; };
+  const svcText = (c, info) => { const fam = famOf(c, info), out = (info ? info.items : []).map((g) => (g.service === 'care' ? '방문요양 (일반)' : g.service === 'family' ? `방문요양 (가족요양 ${fam.type}분)` : g.service === 'bath' ? '방문목욕' : svcLabel(g.service)));
+    if (fam && !(info && info.items.some((g) => g.service === 'family'))) out.unshift(`방문요양 (가족요양 ${fam.type}분)`); return out; };
+  const staffText = (info) => (info ? info.items.map((g) => g.staffIds.map((id) => `${esc(nameOfStaff(id))} <span class="hint">(${g.service === 'bath' ? '목욕' : g.service === 'family' ? '가족요양' : g.service === 'care' ? '요양' : esc(svcLabel(g.service))})</span>`).join(', ')).filter(Boolean).join(', ') : '');
+  const famWarn = (c, info) => { const fam = famOf(c, info); if (!fam) return ''; const out = [];
+    if (fam.claim && c.fam && c.fam.type && fam.claim !== c.fam.type) out.push(`청구자료는 ${fam.claim}분입니다`);
+    if (fam.type === '90' && !fam.why.length) out.push('90분 사유를 체크해 주세요');
+    if (F.FAM_CHECK.some(([k]) => !fam.check.includes(k))) out.push('가족요양 확인 사항을 체크해 주세요'); return out.join(' · '); };
 
   // 전 과정 기록 가운데 고른 단계만 표로
   const stageCard = (title, st, ids) => `<section class="dcard"><h3>${title}</h3>
@@ -121,14 +131,14 @@
     return true;
   }
   function detail(c, m, t) {
-    const st = F.states(c, t), td = F.todos(c, t), u = useOf(c.id, m);
+    const st = F.states(c, t), td = F.todos(c, t), u = useOf(c.id, m), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info);
     const text = (name, label, type, hint) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(c[name] || '')}"${type === 'date' ? ' max="2099-12-31"' : ''}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
     const meta = [noText(c), esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
-      u.used.length && '담당 ' + Array.from(new Set(u.used.map((g) => esc(nameOfStaff(g.staffId))))).join(', ')].filter(Boolean).join(' · ');
+      svcText(c, info).map(esc).join(', '), info && staffText(info) && '담당 ' + staffText(info)].filter(Boolean).join(' · ');
     return `<header class="cl-head"><div><h2>${esc(c.name || '이름 없는 수급자')}</h2><p class="sub">${meta}</p></div>
         <div class="actions no-print"><button type="button" class="btn small" data-sheet="${c.id}">수급자 정보 출력</button>${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : ''}<button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
       ${(() => { const kv = (k, v) => `<div><dt>${k}</dt><dd>${v || '–'}</dd></div>`, staffs = Array.from(new Set(u.used.map((g) => esc(nameOfStaff(g.staffId))))).join(', ');
-        return `<div class="pwrap"><dl class="pinfo">${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('등급', esc(labelOf(gradeList, c.grade)))}${kv('인정 유효기간', c.certFrom || c.certTo ? `${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')}` : '')}${kv('본인부담', COPAY[c.copay] ? esc(COPAY[c.copay].label) : '')}${kv('생년월일', esc(c.birth || ''))}${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian ? `${esc(c.guardian)}${c.guardianRel ? ` (${esc(c.guardianRel)})` : ''}` : '')}${kv('보호자 연락처', esc(c.guardianTel || ''))}${kv('담당 직원', staffs)}<div class="wide"><dt>주소</dt><dd>${esc(c.addr || '') || '–'}</dd></div></dl></div>`; })()}
+        return `<div class="pwrap"><dl class="pinfo">${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('등급', esc(labelOf(gradeList, c.grade)))}${kv('인정 유효기간', c.certFrom || c.certTo ? `${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')}` : '')}${kv('본인부담', COPAY[c.copay] ? esc(COPAY[c.copay].label) : '')}${kv('생년월일', esc(c.birth || ''))}${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian ? `${esc(c.guardian)}${c.guardianRel ? ` (${esc(c.guardianRel)})` : ''}` : '')}${kv('보호자 연락처', esc(c.guardianTel || ''))}<div class="wide"><dt>급여 종류</dt><dd>${svcText(c, info).map(esc).join(', ') || '–'}${info ? ` <span class="hint">(${LTC.ui.monthLabel(info.ym)} 청구자료 기준)</span>` : ' <span class="hint">청구내역을 올리면 저절로 채워집니다</span>'}</dd></div><div class="wide"><dt>담당 요양보호사</dt><dd>${staffText(info) || '–'}</dd></div>${fam ? `<div class="wide"><dt>가족요양</dt><dd>${fam.type}분${fam.auto ? ' <span class="hint">(청구자료에서 읽음)</span>' : ''}${fam.rel ? ` · 요양보호사는 수급자의 ${esc(fam.rel)}` : ''}${fam.type === '90' && fam.why.length ? ` · 90분 사유: ${F.FAM_WHY.filter(([k]) => fam.why.includes(k)).map(([, l]) => esc(l)).join(', ')}` : ''}${fw ? ` <button type="button" class="link err" data-ctab="info">${esc(fw)}</button>` : ''}</dd></div>` : ''}<div class="wide"><dt>주소</dt><dd>${esc(c.addr || '') || '–'}</dd></div></dl></div>`; })()}
       ${(c.past || []).length ? `<p class="hint">이전 이용: ${c.past.map((p) => `${esc(p.from || '?')} ~ ${esc(p.to || '?')}`).join(' · ')}</p>` : ''}
       <ol class="stages line" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-stage="${x.id}" title="${esc(x.date || { now: '지금 할 차례', due: '기한 임박' }[x.state] || '기록 없음')} · ${esc(x.hint)}"><span>${i + 1}. ${x.label}</span></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
@@ -151,6 +161,12 @@
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}${text('addr', '주소')}
             ${text('certFrom', '인정 유효기간 시작', 'date')}${text('certTo', '인정 유효기간 끝', 'date', `끝나기 ${F.RENEW_DAYS}일 전부터 알려 드립니다`)}
             ${text('guardian', '보호자 이름')}${text('guardianRel', '보호자 관계')}${text('guardianTel', '보호자 연락처', 'tel')}</div>
+          <fieldset class="cl-fam"><legend>가족요양 (가족인 요양보호사)</legend>
+            <div class="grid"><label class="f">가족요양 구분${select([['', fam && fam.claim ? `청구자료대로 (${fam.claim}분)` : '가족요양 아님'], ['60', '60분 (월 20일까지)'], ['90', '90분 (월 20일 넘게 산정 가능)']], (c.fam || {}).type || '', { name: 'famType' })}</label>
+            <label class="f">요양보호사와 수급자의 관계${select([['', '고르기']].concat(F.FAM_REL.map((r) => [r, r])), (c.fam || {}).rel || '', { name: 'famRel' })}</label></div>
+            <p class="cl-famh">90분 사유 <span class="hint">(고시 제23조제6항, 하나 이상)</span></p>${F.FAM_WHY.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famWhy" value="${k}"${((c.fam || {}).why || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
+            <p class="cl-famh">60분·90분 공통 확인 <span class="hint">(고시 제23조제2항·제3항)</span></p>${F.FAM_CHECK.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famCheck" value="${k}"${((c.fam || {}).check || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
+            ${fw ? `<p class="hint err">${esc(fw)}</p>` : ''}</fieldset>
           <label class="f" style="margin-top:16px">메모<textarea name="memo" rows="3">${esc(c.memo || '')}</textarea></label>
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p>
           <div class="actions" style="margin-top:12px"><button type="submit" class="btn main">저장</button></div>
@@ -179,16 +195,17 @@
     const t = today(), stOf = (c) => F.status(c, t), isTodo = (c) => ['err', 'warn'].includes(stOf(c));
     const n = { all: list.length, todo: list.filter(isTodo).length, on: list.filter((c) => stOf(c) !== 'end').length, end: list.filter((c) => stOf(c) === 'end').length };
     if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
-    const svcHit = (c) => !svcF.size || m.visits.some((x) => x.v.clientId === c.id && svcF.has(x.v.service));
+    const infoOf = {}; list.forEach((c) => { infoOf[c.id] = svcOfClient(c); });
+    const svcHit = (c) => !svcF.size || (infoOf[c.id] ? infoOf[c.id].items : []).some((g) => svcF.has(g.service)) || (svcF.has('family') && !!(c.fam || {}).type);
     const shown = list.filter(svcHit).filter((c) => filt === 'all' || (filt === 'todo' ? isTodo(c) : filt === 'end' ? stOf(c) === 'end' : stOf(c) !== 'end'));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
-    const svcOf = (id) => Array.from(new Set(m.visits.filter((x) => x.v.clientId === id).map((x) => x.v.service)));
+    const svcOf = (id) => (infoOf[id] ? infoOf[id].items : []).map((g) => g.service);
     const chip = (k, label) => `<button type="button" class="btn small" data-cfilt="${k}" aria-pressed="${filt === k}">${label} (${n[k]})</button>`;
     return `<div class="cl2" data-list><section class="cl-list" aria-label="수급자 명단">
         <div class="cl-tools"><button type="button" class="btn main cl-add no-print" id="add">수급자 추가</button>${finder('clients', '이름 찾기')}<label class="f cl-filt"><span class="sr">골라 보기</span>${select([['on', `이용 중 (${n.on})`], ['todo', `할 일 있음 (${n.todo})`], ['end', `종결 (${n.end})`], ['all', `전체 (${n.all})`]], filt, { name: 'cfilt' })}</label>${svcBoxes()}
           <div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두 고르기</label>${LTC.ui.pickDel('clients', '명')}</div></div>
-        <ul>${shown.map((c) => { const s = stOf(c); return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${LTC.ui.pickBox('clients', c.id, c.name)}<button type="button" class="cl-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(labelOf(gradeList, c.grade)) || '등급 확인 필요'}</span>${c.no || c.tail ? `<span class="no">인정번호 ${esc(c.no || '끝 ' + c.tail)}</span>` : ''}${svcOf(c.id).map((k) => `<span class="tagc">${esc(svcLabel(k))}</span>`).join('')}<span class="pill ${PILL[s][0]}">${PILL[s][1]}</span></button></li>`; }).join('')}</ul></section>
+        <ul>${shown.map((c) => { const s = stOf(c); return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${LTC.ui.pickBox('clients', c.id, c.name)}<button type="button" class="cl-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(labelOf(gradeList, c.grade)) || '등급 확인 필요'}</span>${c.no || c.tail ? `<span class="no">인정번호 ${esc(c.no || '끝 ' + c.tail)}</span>` : ''}${svcOf(c.id).map((k) => `<span class="tagc">${esc(k === 'family' ? `가족 ${famOf(c, infoOf[c.id]).type}분` : k === 'care' ? '요양' : k === 'bath' ? '목욕' : svcLabel(k))}</span>`).join('')}<span class="pill ${PILL[s][0]}">${PILL[s][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="수급자 상세">${cur ? detail(cur, m, t) : empty('왼쪽 명단에서 수급자를 고르세요.')}</section></div>`;
   }
 
@@ -251,6 +268,8 @@
     if (!setNo(c, v('no'))) return;
     F.track(c, { grade: v('grade'), copay: v('copay'), certTo: v('certTo') }, today());
     ['name', 'grade', 'copay', 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo'].forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
+    { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
+      if (fam.type || fam.rel || fam.why.length || fam.check.length) c.fam = fam; else delete c.fam; }
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
