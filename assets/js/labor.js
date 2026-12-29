@@ -32,8 +32,10 @@
     // 기본급과 따로 매월 주는 식대·차량유지비(비과세). 직원 정보나 급여계약 어디에 적었든 가져온다
     const monthlyOf = (k) => num(staff[k]) || Math.max(0, ...(staff.contracts || []).map((x) => num(x[k])));
     const fixed = [['식대', monthlyOf('meal')], ['차량유지비', monthlyOf('car')]].filter((r) => r[1] > 0);
-    // 따로 표를 만들지 않고 첫 급여 표의 합계 아래에 이어 적는다
-    if (wages.length && fixed.length) wages[0].after = fixed.map(([k, v]) => [`${k} (월, 비과세, 따로 지급)`, v]);
+    // 월급 계약이면 급여 표의 항목으로 넣고 월 합계에 더한다. 시급·회당 계약은 단위가 달라 합계 아래에 월 금액으로 적는다
+    const mon = wages.find((w) => w.unit === '월');
+    if (mon && fixed.length) { fixed.forEach(([k, v]) => mon.rows.push([`${k} (비과세)`, v])); mon.amount += fixed.reduce((t, r) => t + r[1], 0); }
+    else if (wages.length && fixed.length) wages[0].after = fixed.map(([k, v]) => [`${k} (월, 비과세)`, v]);
     const birth = staff.birth ? `${staff.birth.replace('-', '.')}.${staff.birthDay ? String(staff.birthDay).padStart(2, '0') + '.' : ''}` : '';
     const missing = [!wages.length && '급여계약', !staff.birth && '생년월일', !(staff.bank && staff.account) && '계좌', !org.owner && '대표자 이름', !org.address && '기관 주소'].filter(Boolean);
     return {

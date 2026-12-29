@@ -9,6 +9,80 @@
   let wantEdit = new URLSearchParams(location.search).get('edit') || ''; // 다른 화면에서 넘어와 바로 고칠 직원
   let view = 'now'; // now 재직, left 퇴사, all 전체
 
+  /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 이달 근무·급여가 나온다 ---------- */
+  const SF = LTC.staffFlow;
+  let mode = 'list', sel = '';
+  const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const PILL = { err: ['err', '수정 필요'], warn: ['warn', '확인 필요'], ok: ['ok', '갖춤'], end: ['gray', '퇴사'] };
+  const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto"><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;
+  // 급여 계산에서 나온 알림과 전 과정 할 일을 함께 본다
+  const statusOf = (s, t) => { const base = SF.status(s, t), w = todo[s.id] || []; return base === 'end' ? 'end' : base === 'err' || w.some((x) => x.level === 'error') ? 'err' : base === 'warn' || w.length ? 'warn' : 'ok'; };
+
+  function staffDetail(s, ym, at, m, t) {
+    const st = SF.states(s, t), p = m.pays.find((x) => x.staff.id === s.id), age = LTC.ageAt(s, ym);
+    const td = (todo[s.id] || []).map((w) => ({ level: w.level === 'error' ? 'err' : 'warn', text: w.text })).concat(SF.todos(s, t));
+    const now = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly));
+    const meta = [jobLabel(s.job), SERVICES[s.unit || 'care'].label, age === null ? '' : `만 ${age}세`, s.join ? `입사 ${esc(s.join)}` : '입사일 없음', s.join || s.longevityFrom ? `근속 ${LTC.serviceMonths(s, ym)}개월` : '', s.leave ? `${esc(s.leave)} 퇴사` : ''].filter(Boolean).join(' · ');
+    return `<header class="cl-head"><div><h2>${esc(s.name)}</h2><p class="sub">${meta}</p></div>
+        <div class="actions no-print"><button type="button" class="btn small" data-detail="${s.id}">상세 보기</button><button type="button" class="btn small" data-edit="${s.id}">직원 정보 고치기</button></div></header>
+      <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-sstage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '다시 할 때' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
+      ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<div class="cl-todo"></div>'}
+      <div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(ym)} 근무·급여</h3>
+          ${p && (p.gross || p.workedHours) ? `<dl class="dl2"><div><dt>근무시간</dt><dd>${LTC.fmt(Math.round(p.workedHours * 10) / 10)}시간</dd></div><div><dt>지급총액</dt><dd>${LTC.ui.won(p.gross)}</dd></div><div><dt>공제총액</dt><dd>${LTC.ui.won(p.gross - p.net)}</dd></div><div><dt>실수령액</dt><dd><strong>${LTC.ui.won(p.net)}</strong></dd></div></dl>
+            <p class="hint"><a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">임금명세서 보기</a></p>` : '<p class="hint">이달에 계산된 급여가 없습니다.</p>'}
+          <h3 style="margin-top:16px">급여계약 · 4대보험</h3>
+          <p>${now.map((c) => `<span class="line">${LTC.contractKey(c) === 'base' ? '' : esc(contractName(c)) + ' '}<strong>${payText(c)}</strong> <span class="hint">${payNote(c)}</span></span>`).join('') || '<span class="neg">계약 없음</span>'}</p>
+          <p>${insText(s, at)}</p>
+          <p class="hint">계약은 <a href="${link('contracts')}">급여계약</a>에서, 보험과 계좌는 ‘직원 정보 고치기’에서 고칩니다.</p></section>
+        <section class="dcard"><h3>전 과정 기록</h3>
+          <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+          <tbody>${st.map((x, i) => `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${x.auto ? '<span class="hint">직원 정보에서 가져옴</span>' : esc(x.memo)}</td><td class="r">${x.auto ? '' : `<button type="button" class="link no-print" data-sstage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button>`}</td></tr>`).join('')}</tbody></table>
+          <p class="hint">분기 상담은 ${SF.CONSULT_DAYS}일, 건강검진은 1년이 지나면 알려 드립니다. 교육 이수와 서류 보관은 다음에 더합니다.</p></section></div>`;
+  }
+
+  function staffList(list, ym, at, m) {
+    const t = today();
+    if (!list.some((s) => s.id === sel)) sel = list[0].id;
+    const cur = list.find((s) => s.id === sel);
+    return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단"><div class="cl-tools">${finder('staff', '이름 찾기')}</div>
+        <ul>${list.map((s) => { const k = statusOf(s, t); return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${jobLabel(s.job)}</span><span class="tagc">${SERVICES[s.unit || 'care'].label}</span><span class="pill ${PILL[k][0]}">${PILL[k][1]}</span></button></li>`; }).join('')}</ul></section>
+      <section class="cl-detail" aria-label="직원 상세">${staffDetail(cur, ym, at[cur.id], m, t)}</section></div>`;
+  }
+
+  function openStage(sid, stage) {
+    const s = store.data.staff.find((x) => x.id === sid), st = SF.STAGES.find((x) => x.id === stage);
+    if (!s || !st) return;
+    if (st.auto === 'join') { open(sid); return; }
+    if (st.auto === 'leave') { toast('퇴사일은 ‘표로 보기’에서 직원을 고른 뒤 ‘고른 것 퇴사 처리’로 넣습니다.'); return; }
+    const rec = (s.flow || {})[stage] || {}, dlg = document.getElementById('dlg');
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} · ${st.label}</h2>
+      <p class="hint">${st.hint}을 적습니다.</p>
+      <label class="f">한 날<input type="date" name="date" value="${esc(rec.date || '')}" max="2099-12-31"></label>
+      <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="3">${esc(rec.memo || '')}</textarea></label></div>
+      <div class="foot">${rec.date ? '<button type="button" class="btn danger" id="s-clear">기록 지우기</button>' : ''}<button type="button" class="btn" id="s-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = dlg.querySelector('form');
+    form.addEventListener('click', (e) => {
+      if (e.target.id === 's-cancel') dlg.close();
+      if (e.target.id === 's-clear') { const flow = Object.assign({}, s.flow); delete flow[stage]; s.flow = flow; store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = form.elements.namedItem('date').value;
+      if (!date) { toast('한 날을 넣어 주세요.'); return; }
+      s.flow = Object.assign({}, s.flow, { [stage]: { date, memo: form.elements.namedItem('memo').value.trim() } });
+      store.save(); dlg.close(); render(); toast('저장했습니다.');
+    });
+    dlg.showModal();
+  }
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ssel], [data-smode], [data-sstage]');
+    if (!b) return;
+    if (b.dataset.sstage) { openStage(sel, b.dataset.sstage); return; }
+    if (b.dataset.ssel) sel = b.dataset.ssel; else { mode = b.dataset.smode; LTC.ui.clearPicks('staff'); }
+    render();
+  });
+
   start(() => {
     const ym = LTC.ui.ym;
     const at = {};
@@ -27,9 +101,9 @@
       ${bar('직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
       ${everyone.length ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}
       ${missing(list, ym)}
-      ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}</div>` : ''}
+      ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}${modeChips()}</div>` : ''}
       ${everyone.length && !list.length ? empty('재직 중인 직원이 없습니다. 퇴사한 직원은 ‘퇴사’에서 볼 수 있습니다.') : ''}
-      ${list.length ? `<div data-list><div class="head"><p class="lead">${view === 'left' ? `퇴사한 직원 ${list.length}명. 지난 급여와 실적은 그대로 남아 있습니다.` : `직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.`}</p><div class="actions">${view === 'left' ? '<button type="button" class="btn small" id="rejoin">고른 것 퇴사 취소</button>' : '<button type="button" class="btn small" id="retire">고른 것 퇴사 처리</button>'}${LTC.ui.pickEdit('staff', '명')}${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
+      ${mode === 'list' && list.length ? staffList(list, ym, at, m) : list.length ? `<div data-list><div class="head"><p class="lead">${view === 'left' ? `퇴사한 직원 ${list.length}명. 지난 급여와 실적은 그대로 남아 있습니다.` : `직원 ${list.length}명. 금액을 올리거나 여러 명에게 같은 조건을 줄 때는 <a href="${link('contracts')}">급여계약</a>을 쓰세요.`}</p><div class="actions">${view === 'left' ? '<button type="button" class="btn small" id="rejoin">고른 것 퇴사 취소</button>' : '<button type="button" class="btn small" id="retire">고른 것 퇴사 처리</button>'}${LTC.ui.pickEdit('staff', '명')}${LTC.ui.pickDel('staff', '명')}${list.length > 8 ? finder('staff') : ''}</div></div>
         <div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('staff', list.map((s) => s.id))}</th><th scope="col">이름</th><th scope="col">담당</th><th scope="col" style="min-width:170px">급여계약</th><th scope="col">입사일</th><th scope="col" class="r">근속</th><th scope="col">${Number(ym.slice(5))}월 4대보험</th><th scope="col"><span class="sr">고치기</span></th></tr></thead>
         <tbody>${list.map((s) => row(s, ym, at[s.id])).join('')}</tbody></table></div></div>` : everyone.length ? '' : empty('등록한 직원이 없습니다. 이름과 시급(또는 월급)만 넣어도 계산할 수 있습니다. 엑셀 명단이 있으면 ‘여러 명 추가’로 한 번에 넣으세요.')}

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -296,7 +296,14 @@ test('근로계약서: 기본급과 따로 주는 식대·차량유지비(비과
   const s = worker([c1], { birthDay: 3, bank: '국민은행', account: '123', meal: 100000, car: 50000 });
   const d = L.labor.laborDoc(s, { name: '센터', owner: '대표', address: '주소' }, { from: '2027-01-01', to: '2027-12-31' }, 10700);
   assert.deepEqual(d.fixed, [['식대', 100000], ['차량유지비', 50000]]);
-  assert.deepEqual(d.wages[0].after, [['식대 (월, 비과세, 따로 지급)', 100000], ['차량유지비 (월, 비과세, 따로 지급)', 50000]]);
+  assert.deepEqual(d.wages[0].after, [['식대 (월, 비과세)', 100000], ['차량유지비 (월, 비과세)', 50000]]);
+  // 월급 계약이면 급여 항목에 넣고 월 합계에 더한다
+  const cm = contract({ payType: 'monthly', monthly: 2200000, from: '2027-01', to: '2027-12' });
+  const w = L.labor.laborDoc(worker([cm], { meal: 200000 }), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).wages[0];
+  assert.equal(w.amount, 2400000);
+  assert.deepEqual(w.rows[w.rows.length - 1], ['식대 (비과세)', 200000]);
+  assert.equal(w.rows.reduce((t, r) => t + r[1], 0), 2400000);
+  assert.equal(w.after, undefined);
   assert.deepEqual(L.labor.laborDoc(worker([c1]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).fixed, []);
 });
 
@@ -329,4 +336,32 @@ test('수급자 전 과정: 등급·본인부담 구분이 비면 수정 필요,
   assert.equal(F.status(past, T), 'err');
   assert.ok(F.todos(past, T).some((x) => x.text.includes('1일 지났습니다')));
   assert.equal(F.daysTo('', T), null);
+});
+
+/* ---------- 종사자 전 과정 ---------- */
+
+test('종사자 전 과정: 입사일·퇴사일은 직원 정보에서 가져오고, 퇴사하면 할 일이 없다', () => {
+  const F = L.staffFlow, T = '2026-12-29';
+  assert.equal(F.STAGES.length, 9);
+  const s = { join: '2024-03-02', birth: '1970-05', flow: { recruit: { date: '2024-02-20', memo: '자격증 확인' } } };
+  const st = F.states(s, T);
+  assert.deepEqual(st.slice(0, 4).map((x) => [x.id, x.state, x.date]), [['recruit', 'done', '2024-02-20'], ['join', 'done', '2024-03-02'], ['train', 'now', ''], ['work', 'todo', '']]);
+  assert.equal(F.status(s, T), 'ok');
+  assert.deepEqual(F.todos(s, T), [{ level: 'info', text: '다음 단계: 신규 교육' }]);
+  assert.equal(F.status({ birth: '1970-05' }, T), 'err');
+  const gone = Object.assign({}, s, { leave: '2026-11-30', join: '' });
+  assert.equal(F.status(gone, T), 'end');
+  assert.deepEqual(F.todos(gone, T), []);
+  assert.equal(F.states(gone, T)[8].state, 'done');
+});
+
+test('종사자 전 과정: 분기 상담 92일, 건강검진 1년이 지나면 알린다', () => {
+  const F = L.staffFlow, T = '2026-12-29', base = { join: '2024-03-02', birth: '1970-05' };
+  const of = (flow) => Object.assign({}, base, { flow });
+  assert.equal(F.status(of({ consult: { date: '2026-09-28' } }), T), 'ok');   // 92일째
+  assert.equal(F.status(of({ consult: { date: '2026-09-27' } }), T), 'warn'); // 93일째
+  assert.equal(F.states(of({ consult: { date: '2026-09-27' } }), T)[4].state, 'due');
+  assert.equal(F.status(of({ health: { date: '2026-01-29' } }), T), 'ok');    // 334일
+  assert.equal(F.status(of({ health: { date: '2026-01-27' } }), T), 'warn');  // 336일: 30일 안쪽
+  assert.equal(F.status(of({ health: { date: '2025-12-28' } }), T), 'err');   // 366일
 });
