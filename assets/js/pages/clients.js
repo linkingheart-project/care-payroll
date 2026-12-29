@@ -240,7 +240,7 @@
     const rec = (c.flow || {})[sid] || {}, dlg = document.getElementById('dlg');
     dlg.classList.remove('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '수급자')} · ${s.label}</h2>
-      <p class="hint">${s.hint}을 적습니다.${sid === 'renew' ? ' 새 인정 유효기간은 ‘기본·인정·보호자’에서 고치세요.' : ''}${sid === 'end' ? ' 종결한 수급자는 명단의 ‘종결’로 옮겨지고, 지난 실적은 그대로 남습니다.' : ''}</p>
+      <p class="hint">${s.hint}을 적습니다.${sid === 'renew' ? ' 새 인정 유효기간은 위의 ‘기본정보 수정’에서 고치세요.' : ''}${sid === 'end' ? ' 종결한 수급자는 명단의 ‘종결’로 옮겨지고, 지난 실적은 그대로 남습니다.' : ''}</p>
       <label class="f">한 날<input type="date" name="date" value="${esc(rec.date || '')}" max="2099-12-31"></label>
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="3">${esc(rec.memo || '')}</textarea></label></div>
       <div class="foot">${rec.date ? '<button type="button" class="btn danger" id="s-clear">기록 지우기</button>' : ''}<button type="button" class="btn" id="s-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
