@@ -83,14 +83,14 @@
   }
 
   function dropHtml() {
-    return `<div class="drop big" id="drop"><p class="strong">${reading ? '파일을 읽고 있습니다…' : '공단 청구내역상세 엑셀이나 청구명세서(.xls)를 여기에 끌어다 놓으세요'}</p>
+    return `<div class="drop big${files.length ? '' : ' line1'}" id="drop"><p class="strong">${reading ? '파일을 읽고 있습니다…' : '공단 청구내역상세 엑셀이나 청구명세서(.xls)를 여기에 끌어다 놓으세요'}</p>
       <p class="hint">여러 달 파일을 한꺼번에 올려도 됩니다. 청구명세서를 올리면 그달의 가산금을 넣습니다. 파일은 이 컴퓨터에서만 읽습니다. 읽어 낸 실적은 다른 자료와 같이 저장됩니다.</p>
       <label class="btn${files.length ? '' : ' main'}">파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.xls,.zip"></label></div>`;
   }
 
   function mapHtml() {
     const f = files.find((x) => x.parsed);
-    if (!f) return `<section class="panel"><h2>자동으로 맞추는 열</h2><ul class="plain">${claims.FIELDS.map((x) => `<li>${x.label.replace(/\(.*\)/, '')}</li>`).join('')}</ul></section>`;
+    if (!f) return '';
     const head = f.rows[f.header];
     const bad = files.some((x) => x.parsed && x.parsed.missing.length);
     return `<section class="panel"><h2>자동으로 맞춘 열</h2>
@@ -136,13 +136,6 @@
       <p>${stmtDone.months.map(monthLabel).join(', ')} 매출에 청구명세서의 가산금액을 씁니다.</p>
       <div class="actions"><a class="btn main" href="${link('profit')}">수익률에서 보기</a></div></section>`;
   }
-  function stmtSavedHtml() {
-    const rows = Object.keys(store.data.months).sort().reverse().flatMap((ym) => { const p = LTC.addPaidOf(store.data.months[ym]); return Object.keys(p).filter((k) => p[k].count).map((kind) => ({ ym, kind, p: p[kind] })); });
-    if (!rows.length) return '';
-    return `<h2>넣어 둔 청구명세서 가산금</h2><div class="scroll"><table><thead><tr><th scope="col">달</th><th scope="col">급여</th><th scope="col" class="r">명세서</th><th scope="col" class="r">가산기준금</th><th scope="col" class="r">가산금액</th><th scope="col">올린 날</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
-      <tbody>${rows.map(({ ym, kind, p }) => `<tr><th scope="row" class="nw">${monthLabel(ym)}</th><td>${KIND(kind)}</td><td class="r">${fmt(p.count)}건</td><td class="r">${won(p.base)}</td><td class="r">${won(p.amount)}</td><td class="nw">${esc(p.at)}</td><td><button type="button" class="link" data-stmt-del="${ym}|${kind}"${closedMonth(ym) ? ' disabled' : ''}>지우기</button></td></tr>`).join('')}</tbody></table></div>`;
-  }
-
   function doneHtml() {
     const { staff, clients, short, months: list } = done;
     return `<section class="panel good"><h2>${list.length === 1 ? monthLabel(list[0]) : `${list.length}개월`} 실적을 넣었습니다</h2>
@@ -153,22 +146,27 @@
       <div class="actions"><a class="btn main" href="${link('contracts')}">급여계약으로 가기</a><a class="btn" href="${link('services')}">서비스 실적 보기</a></div></section>`;
   }
 
+  /* 올린 자료를 한 표로: 청구내역상세, 청구명세서(가산금), 청구확정내역(본인부담금) */
+  const sees = { ym: '', kind: '' };
   function logHtml() {
-    const log = store.data.claimLog || [];
-    if (!log.length) return '';
-    return `<h2>올린 기록</h2><div class="scroll"><table><thead><tr><th scope="col">올린 날</th><th scope="col">달</th><th scope="col">파일</th><th scope="col" class="r">방문</th><th scope="col" class="r">수가 합계</th></tr></thead>
-      <tbody>${log.slice().reverse().slice(0, 24).map((x) => `<tr><td class="nw">${esc(x.at)}</td><td class="nw">${monthLabel(x.ym)}</td><td>${esc(x.file)}${x.denied ? `<span class="sub">심사불능 ${fmt(x.denied)}건 ${MODES[x.mode].split(' (')[0]}</span>` : ''}</td><td class="r">${fmt(x.count)}건</td><td class="r">${won(x.total)}</td></tr>`).join('')}</tbody></table></div>`;
+    const D = store.data, months = Object.keys(D.months), list = (D.claimLog || []).map((x, i) => ({ at: x.at, ym: x.ym, kind: '청구내역상세', file: x.file, n: `${fmt(x.count)}건`, amount: x.total, fill: '방문 실적, 담당 요양보호사', note: x.denied ? `심사불능 ${fmt(x.denied)}건 ${MODES[x.mode].split(' (')[0]}` : '', last: !(D.claimLog || []).slice(i + 1).some((y) => y.ym === x.ym) }))
+      .concat(months.flatMap((ym) => { const p = LTC.addPaidOf(D.months[ym]); return Object.keys(p).filter((k) => p[k].count).map((k) => ({ at: p[k].at, ym, kind: '청구명세서', file: p[k].file, n: `${fmt(p[k].count)}건`, amount: p[k].amount, fill: `${KIND(k)} 가산금`, del: `${ym}|${k}`, last: true })); }))
+      .concat(months.filter((ym) => Object.keys(((D.months[ym] || {}).copay || {}).fixed || {}).length).map((ym) => { const x = D.months[ym].copay.fixed; return { at: '', ym, kind: '청구확정내역', file: '', n: `${Object.keys(x).length}명`, amount: LTC.sum(Object.values(x), (y) => y), fill: '확정된 본인부담금', last: true }; }));
+    if (!list.length) return '<p class="hint">올린 자료가 여기에 쌓입니다.</p>';
+    const rows = list.filter((x) => (!sees.ym || x.ym === sees.ym) && (!sees.kind || x.kind === sees.kind)).sort((a, b) => b.ym.localeCompare(a.ym) || String(b.at).localeCompare(String(a.at))), yms = Array.from(new Set(list.map((x) => x.ym))).sort().reverse(), box = (k, l, o) => `<label class="fsel${sees[k] ? ' on' : ''}"><span>${l}</span>${select(o, sees[k], { name: `see-${k}` })}</label>`;
+    return `<div class="bd-bar">${box('ym', '급여 월', [['', '전체']].concat(yms.map((y) => [y, monthLabel(y)])))}${box('kind', '자료', [['', '전체']].concat(['청구내역상세', '청구명세서', '청구확정내역'].map((k) => [k, k])))}<b class="bd-n">${rows.length}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 lk" data-sort-keep><thead><tr><th scope="col">올린 날</th><th scope="col">급여 월</th><th scope="col">자료</th><th scope="col">건수</th><th scope="col">금액</th><th scope="col">저절로 맞춘 것</th><th scope="col">파일</th><th scope="col">확인할 것</th></tr></thead>
+      <tbody>${rows.map((x) => `<tr${x.last ? '' : ' class="dim"'}><td>${esc(x.at) || '–'}</td><td>${monthLabel(x.ym)}</td><td>${x.kind}</td><td>${x.n}</td><td class="r">${won(x.amount)}</td><td>${x.fill}</td><td class="l">${esc(x.file) || '–'}</td><td>${x.note ? `<span class="tagu todo">${esc(x.note)}</span>` : x.last ? '' : '<span class="mut">다시 올림</span>'}${x.del ? `<button type="button" class="link" data-stmt-del="${x.del}"${closedMonth(x.ym) ? ' disabled' : ''}>지우기</button>` : x.note || !x.last ? '' : x.kind === '청구내역상세' ? `<a class="link" href="${link('billing?v=diff')}">일정과 비교</a>` : `<a class="link" href="${link('copay')}">본인부담금</a>`}</td></tr>`).join('') || '<tr class="bd-none"><td colspan="8">조건에 맞는 자료가 없습니다.</td></tr>'}</tbody></table></div>`;
   }
 
   start(() => {
     const list = months();
     app.innerHTML = `${bar('청구내역 올리기', files.length || stmts.length ? '<button type="button" class="btn" id="clear">파일 모두 빼기</button>' : '')}${notices(LTC.ui.month())}
       ${done ? doneHtml() : ''}${stmtDone ? stmtDoneHtml() : ''}
-      <div class="split">${dropHtml()}${mapHtml()}</div>
+      ${files.length ? `<div class="split">${dropHtml()}${mapHtml()}</div>` : dropHtml()}
       ${files.length ? resultHtml(list) : ''}
       ${stmtHtml()}
-      ${stmtSavedHtml()}
-      ${logHtml()}`;
+      ${files.length || stmts.length ? '' : logHtml()}`;
     dropzone($('#drop'), open);
   });
 
@@ -184,6 +182,7 @@
     }
     if (t.dataset.monthUse) { if (t.checked) skip.delete(t.dataset.monthUse); else skip.add(t.dataset.monthUse); render(); }
     if (t.dataset.denied) { modes[t.dataset.denied] = t.value; render(); }
+    if (/^see-/.test(t.name || '')) { sees[t.name.slice(4)] = t.value; render(); }
     if (t.id === 'manual') { keepManual = t.value === 'keep'; render(); }
   });
 

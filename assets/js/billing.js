@@ -1,0 +1,65 @@
+/* 급여청구와 본인부담금을 한 줄로 모으는 계산. 금액은 engine의 달 계산과 공단 확정 금액에서만 온다. 화면과 무관한 순수 함수만 둔다 */
+(function (root) {
+  const LTC = root.LTC = root.LTC || {};
+  const sum = (l, f) => l.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const boxOf = (data, ym) => ((data.months || {})[ym] || {}).copay || {};
+  const hasWork = (data, ym) => { const m = (data.months || {})[ym]; return !!m && !!((m.visits || []).length || (m.stays || []).length); };
+  const monthsWith = (data) => Object.keys(data.months || {}).filter((ym) => hasWork(data, ym)).sort();
+
+  /* 그달 수급자마다 급여비용·본인부담금·입금. 공단 청구확정내역을 올린 달은 확정된 본인부담금을 쓴다
+     state: paid 다 받음 · part 일부 · none 안 받음 · over 더 받음 · zero 낼 돈 없음 */
+  function monthRows(data, ym, computed) {
+    const m = computed || (hasWork(data, ym) ? LTC.computeMonth(data, ym) : null), box = boxOf(data, ym);
+    return ((m && m.bills) || []).map((b) => {
+      const id = b.client.id, pays = (box.pays || []).filter((p) => p.clientId === id).sort((x, y) => String(x.date).localeCompare(String(y.date))), paid = sum(pays, (p) => p.amount);
+      const fixed = !!box.fixed && box.fixed[id] !== undefined, self = fixed ? box.fixed[id] : b.selfPay, fromPay = b.fromPay || 0, due = Math.max(0, self - fromPay);
+      return { id, client: b.client, ym, total: b.total || 0, nhis: b.nhis || 0, fixed, calc: b.selfPay, self, fromPay, due, pays, paid, left: Math.max(0, due - paid), receipt: ((box.receipts || {})[id] || {}).no || '',
+        state: due <= 0 && paid <= 0 ? 'zero' : paid > due ? 'over' : paid === due ? 'paid' : paid > 0 ? 'part' : 'none' };
+    }).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko'));
+  }
+
+  /* before 달보다 앞선 달에서 아직 못 받은 돈. 오래된 달부터 */
+  function unpaid(data, before) {
+    const by = {};
+    monthsWith(data).filter((ym) => ym < before).forEach((ym) => monthRows(data, ym).filter((r) => r.left > 0).forEach((r) => {
+      const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid }); x.left += r.left;
+    }));
+    return Object.values(by).sort((a, b) => a.months[0].ym.localeCompare(b.months[0].ym) || b.left - a.left);
+  }
+
+  /* 한 해: 수급자마다 달별 청구·입금·미납 */
+  function yearRows(data, year) {
+    const rows = {}, blank = (v) => Array(12).fill(v);
+    for (let i = 0; i < 12; i++) monthRows(data, `${year}-${p2(i + 1)}`).forEach((x) => {
+      const r = rows[x.id] = rows[x.id] || { id: x.id, name: x.client.name, copay: x.client.copay, due: blank(0), paid: blank(0), left: blank(0), total: blank(0), nhis: blank(0), day: blank(''), receipt: blank(''), pays: [] };
+      r.copay = x.client.copay; r.due[i] = x.due; r.paid[i] = x.paid; r.left[i] = x.left; r.total[i] = x.total; r.nhis[i] = x.nhis; r.receipt[i] = x.receipt;
+      x.pays.forEach((p) => { r.pays.push({ date: p.date || '', amount: p.amount, month: i + 1, how: howOf(p) }); if ((p.date || '') > r.day[i]) r.day[i] = p.date || ''; });
+    });
+    return Object.values(rows).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  }
+  const HOWS = ['계좌이체', '자동이체', '카드', '현금'];
+  const howOf = (p) => (HOWS.includes(p.how) ? p.how : p.src === 'bank' ? '계좌이체' : '');
+
+  /* 일정 · 급여기록 · 청구 횟수를 수급자와 급여 종류마다 견준다. today까지 지난 일정만 기록이 있어야 한다
+     state: same 같음 · diff 다름 · noplan 일정 없음 · noclaim 청구자료 없음 */
+  function compare(data, ym, today, computed) {
+    const m = (data.months || {})[ym] || {}, by = {}, got = (cid, svc) => { const k = `${cid}|${svc}`; return by[k] = by[k] || { clientId: cid, service: svc, plan: 0, done: 0, miss: 0, claim: 0, amount: 0, src: false, staff: {} }; };
+    const who = (x, sid, k, n) => { const s = x.staff[sid || ''] = x.staff[sid || ''] || { plan: 0, done: 0, claim: 0 }; s[k] += n; };
+    (m.plans || []).forEach((p) => { const x = got(p.clientId, p.service); x.plan += 1; who(x, p.staffId, 'plan', 1); if (p.done) { x.done += 1; who(x, p.staffId, 'done', 1); } else if (p.date < today) x.miss += 1; });
+    const comp = computed || (hasWork(data, ym) ? LTC.computeMonth(data, ym) : null);
+    ((comp && comp.visits) || []).forEach(({ v, rev }) => { const x = got(v.clientId, v.service), n = Number(v.count) || 0; x.claim += n; x.amount += rev.benefit || 0; if (v.src === 'claim') x.src = true; who(x, v.staffId, 'claim', n); });
+    return Object.values(by).map((x) => Object.assign(x, { gap: x.claim - x.plan, state: !x.claim ? 'noclaim' : !x.plan ? 'noplan' : x.claim === x.plan ? 'same' : 'diff' }));
+  }
+
+  /* 상담할 때 쓰는 계산: 가상 수급자 한 명의 한 달을 달 계산에 그대로 넣는다 */
+  function quote(data, ym, o) {
+    const visits = (o.visits || []).filter((v) => Number(v.count) > 0).map((v, i) => Object.assign({ id: `q${i}`, clientId: 'q', staffId: '', sunday: 0, holiday: 0, night: 0 }, v));
+    const tmp = { version: 2, org: {}, staff: [], rateOverrides: data.rateOverrides || {}, clients: [{ id: 'q', name: '', grade: o.grade, copay: o.copay }], months: { [ym]: Object.assign(LTC.emptyMonth(), { visits }) } };
+    const b = visits.length ? LTC.computeMonth(tmp, ym).bills[0] : null, limit = LTC.ratesFor(ym, data.rateOverrides).limit[o.grade] || 0;
+    return { limit, cost: b ? b.total : 0, inside: b ? b.copay : 0, over: b ? b.over : 0, pay: b ? b.selfPay : 0, nhis: b ? b.nhis : 0 };
+  }
+
+  LTC.billing = { monthRows, unpaid, yearRows, compare, quote, monthsWith, HOWS, howOf };
+  if (typeof module === 'object') module.exports = LTC;
+})(typeof window === 'undefined' ? globalThis : window);

@@ -7,9 +7,10 @@
   const codeLabel = (p) => ((SERVICES[p.service] || { codes: [] }).codes.find((c) => String(c.id) === String(p.code)) || {}).label || '';
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-  const Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff'].includes(Q.get('v')) ? Q.get('v') : 'month';
+  const Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record'].includes(Q.get('v')) ? Q.get('v') : 'month';
   const f = { q: '', svc: '', who: '', state: '', grade: '', range: Q.get('state') ? 'month' : '' };
   if (Q.get('state')) f.state = Q.get('state');
+  if (VIEW === 'record') { f.res = Q.get('c') ? '' : 'todo'; f.q = (store.data.clients.find((c) => c.id === Q.get('c')) || {}).name || ''; }
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '';
 
   const plansOf = (ym) => { const m = store.monthOf(ym); if (!Array.isArray(m.plans)) m.plans = []; return m.plans; };
@@ -84,11 +85,26 @@
       <p class="hint bd-legend">숫자는 그날 찾아가는 수급자 수입니다. 누르면 그날 방문이 열립니다. 초록은 모두 기록함, 노랑은 기록 없는 방문 있음, 빨강은 시간 겹침입니다.</p>`;
   }
 
+  /* 급여기록 확인: 청구하기 전에 다녀온 방문의 기록을 정한 시간과 견준다 */
+  const mins = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  function checkOf(p, x) {
+    if (x.clash.has(p.id)) return ['over', '시간 겹침', '']; if (!p.done) return ['soon', '기록 없음', '']; if (p.diff) return p.why ? ['done', '다르게 제공', p.why] : ['todo', '다르게 제공', '까닭 없음'];
+    const a = mins(p.from), b = mins(p.to), s = mins(p.time), len = Number(p.code) || 0; if (a === null || b === null || s === null) return ['done', '기록 있음', ''];
+    const real = (b - a + 1440) % 1440, short = len - real, off = Math.abs(a - s); return short > 0 ? ['todo', `${short}분 짧음`, ''] : off > 30 ? ['todo', `${off}분 ${a > s ? '늦게' : '일찍'} 시작`, ''] : ['done', '기록 있음', ''];
+  }
+  function recordView(ym, x) {
+    const past = x.plans.filter((p) => p.date <= x.t && (p.date < x.t || p.done)).map((p) => ({ p, r: checkOf(p, x) })), n = past.filter((o) => o.r[0] !== 'done').length, list = past.filter((o) => !f.res || (f.res === 'todo') === (o.r[0] !== 'done'));
+    return `<div class="bd-bar">${find('수급자, 요양보호사')}${box('res', '결과', [['', '전체'], ['todo', '확인할 것'], ['ok', '기록 있음']])}${svcBox()}${whoBox(x)}${n ? `<span class="tagu soon">확인할 것 ${n}</span>` : ''}<b class="bd-n">${list.length}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">정한 시간</th><th scope="col">급여기록</th><th scope="col">결과</th></tr></thead>
+        <tbody>${list.map(({ p, r }) => `<tr><td class="nw">${dayText(p.date)}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc((x.cl[p.clientId] || {}).name || '')}</a></th><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${esc(x.names(p).join(', ') || '직원 미정')}</td><td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '시각 없음') : '–'}</td><td class="bd-click" tabindex="0" role="button" data-plan="${p.id}"><span class="cb ${r[0]}"><span>${esc(r[1])}</span>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</span></td></tr>`).join('') || `<tr class="bd-none"><td colspan="7">${past.length ? '확인할 기록이 없습니다. 모두 맞습니다.' : '이달에 다녀온 방문이 없습니다.'}</td></tr>`}</tbody></table></div>
+      <p class="hint bd-legend">기록이 없거나, 정한 시간보다 짧거나, 30분 넘게 다르게 시작한 방문을 확인할 것으로 봅니다. 결과를 누르면 기록 창이 열립니다.</p>`;
+  }
+
   start(() => {
     const ym = LTC.ui.ym, t = today(); if (!day || day.slice(0, 7) !== ym) day = t.slice(0, 7) === ym ? t : `${ym}-01`;
     const x = pick(ym), ready = store.data.clients.length && store.data.staff.length;
-    app.innerHTML = `${bar('일정', '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
-      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
+    app.innerHTML = `${bar('일정', VIEW === 'record' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
+      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' ? recordView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
