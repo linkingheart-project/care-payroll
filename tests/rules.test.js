@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -370,4 +370,32 @@ test('종사자 전 과정: 분기 상담 92일, 건강검진 1년이 지나면 
   assert.equal(F.status(of({ health: { date: '2026-01-29' } }), T), 'ok');    // 334일
   assert.equal(F.status(of({ health: { date: '2026-01-27' } }), T), 'warn');  // 336일: 30일 안쪽
   assert.equal(F.status(of({ health: { date: '2025-12-28' } }), T), 'err');   // 366일
+});
+
+/* ---------- 일정·기록 ---------- */
+
+test('일정: 달력 주, 요일 반복, 시간 겹침, 기록 상태', () => {
+  const S = L.schedule;
+  const w = S.weeks('2026-12'); // 2026-12-01은 화요일
+  assert.equal(w.length, 5);
+  assert.deepEqual(w[0], ['', '', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+  assert.equal(w[4][4], '2026-12-31');
+  assert.deepEqual(S.repeatDates('2026-12-10', []), ['2026-12-10']);
+  assert.deepEqual(S.repeatDates('2026-12-10', [1, 4]), ['2026-12-10', '2026-12-14', '2026-12-17', '2026-12-21', '2026-12-24', '2026-12-28', '2026-12-31']);
+  const p = (id, time, code, staffId, o) => Object.assign({ id, date: '2026-12-10', time, code, staffId, service: 'care' }, o);
+  assert.deepEqual([...S.clashes([p('a', '09:00', '180', 's1'), p('b', '12:00', '60', 's1'), p('c', '11:30', '60', 's1'), p('d', '09:00', '180', 's2'), p('e', '10:00', 'in', 's9', { staffId2: 's2', service: 'bath' }), p('f', '13:00', '60', 's1')])].sort(), ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(S.endText(p('a', '09:00', '180')), '12:00');
+  assert.equal(S.statusOf({ date: '2026-12-10', done: true }, '2026-12-29'), 'done');
+  assert.equal(S.statusOf({ date: '2026-12-10' }, '2026-12-29'), 'miss');
+  assert.equal(S.statusOf({ date: '2026-12-29' }, '2026-12-29'), 'plan');
+});
+
+test('일정: 지난달 일정을 같은 주·같은 요일로 옮기고 기록은 비운다', () => {
+  const S = L.schedule; let n = 0;
+  const src = [{ id: 'x', date: '2026-12-08', time: '09:00', clientId: 'c', staffId: 's', service: 'care', code: '180', done: true, note: '메모' }, { id: 'y', date: '2026-12-31', time: '', clientId: 'c', service: 'care', code: '60' }];
+  const out = S.copyMonth(src, '2027-01', () => 'n' + (++n)); // 둘째 화요일 → 2027-01-12, 다섯째 목요일 → 2027-01-29(금 1일 시작이라 다섯째 목요일은 없음)
+  assert.equal(out[0].date, '2027-01-12');
+  assert.deepEqual([out[0].done, out[0].note, out[0].id], [false, '', 'n1']);
+  assert.equal(out.length, 1);
+  assert.equal(S.prevMonth('2027-01'), '2026-12');
 });

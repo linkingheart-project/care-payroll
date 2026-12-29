@@ -850,3 +850,25 @@ body[data-page="report"] { page: filing; }
 .lc-pay tfoot tr.after th, .lc-pay tfoot tr.after td { font-weight: 400; border-top: 0; }
 
 @media screen { .cl-todo:empty { padding: 0; border-bottom: 0; min-height: 4px; } .cl-detail .line { display: block; } }
+
+/* 일정·기록 달력 */
+.cal { border: 1px solid var(--line); border-radius: 4px; background: var(--card); margin: 12px 0; overflow: hidden; }
+.cal-h, .cal-w { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-h span { padding: 7px 0; text-align: center; font-size: 13px; font-weight: 600; background: #F1ECF5; border-right: 1px solid var(--line); }
+.cal-h span:last-child, .cal-d:last-child { border-right: 0; }
+.cal .sun { color: #B91C1C; }
+.cal-d { min-height: 86px; padding: 4px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-d.off { background: #F7F5F8; }
+.cal-d.today { background: #FBF8FD; }
+.cal-n { align-self: flex-start; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; padding: 2px 6px; border-radius: 4px; cursor: pointer; color: inherit; }
+.cal-n:hover { background: #EDE6F2; }
+.cal-n i { font-style: normal; font-size: 11px; margin-left: 4px; padding: 0 4px; border: 1px solid #4A2C5D; border-radius: 3px; color: #4A2C5D; }
+.ev { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.35; padding: 3px 5px; border-radius: 4px; border: 1px solid #4A2C5D; background: #fff; color: inherit; cursor: pointer; overflow: hidden; }
+.ev small { display: block; font-size: 11.5px; color: #5B5462; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.done { border-color: #9FD3CC; background: #E6F4F1; }
+.ev.miss, .ev.clash { border-color: #E3A3A3; background: #FDF0F0; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+label.check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+@media (max-width: 700px) { .cal-d { min-height: 60px; padding: 2px; } .ev small { display: none; } .ev { font-size: 11.5px; padding: 2px 3px; } }
+label.f[hidden] { display: none; }
+label.f input[type=time] { display: block; width: 100%; margin-top: 6px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; font: inherit; background: #fff; }
