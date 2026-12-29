@@ -2,19 +2,20 @@
 (() => {
   const LTC = window.LTC, { store } = LTC;
   const { app, bar, esc, start, render, select, empty } = LTC.ui;
-  const B = (...xs) => xs.map((x) => `<span class="fm-b">□ ${x}</span>`).join(''), TR = (k, v, n) => `<tr><th scope="row"${n ? ` rowspan="${n}"` : ''}>${k}</th>${v}</tr>`, TD = (v, n) => `<td${n ? ` colspan="${n}"` : ''}>${v}</td>`;
+  const RQ = '<b class="req" title="평가 매뉴얼 필수사항">*</b>', BQ = '<b class="req blue" title="모니터링 점검항목">*</b>';
+  const B = (...xs) => xs.map((x) => `<span class="fm-b"><i>□</i> ${x.replace(/\(\s+\)/g, '(<u class="fm-in"></u>)').replace(/\[ \]/g, '<em class="fm-t">□</em>')}</span>`).join(''), TR = (k, v, n) => `<tr><th scope="row"${n ? ` rowspan="${n}"` : ''}>${k}</th>${v}</tr>`, TD = (v, n) => `<td${n ? ` colspan="${n}"` : ''}>${v}</td>`;
   const gradeOf = (p) => (p ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '');
   /* 가정방문급여 급여관리 업무수행 일지 (세부사항 별지 제24호서식의 칸) */
   function dutySheet(p, org) {
-    const lv = '⓪ ① ② ③', ybo = '<td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td>', give = `<td>${B('제공', '미제공')}</td><td></td><td></td>`;
+    const lv = '⓪ ① ② ③', ybo = '<td class="c fm-t">□</td><td class="c fm-t">□</td><td class="c fm-t">□</td><td></td>', give = (k) => `<td>${B('제공', '미제공')}</td><td data-k="ok-${k}"></td><td></td>`;
     return `<section id="fm-paper" class="fm-wide"><p class="fm-law">[별지 제24호서식]</p><h1>가정방문급여(통합재가서비스 포함) 급여관리 업무수행 일지</h1><p class="fm-sub">(공통) 방문요양 인지활동형 프로그램관리자 업무수행 일지 · (        )년 (    )월</p>
       <h3>1. 기본정보</h3><table><tbody>
         <tr><th scope="row">수급자 성명</th><td>${esc(p ? p.name : '')}</td><th scope="row">장기요양인정번호</th><td>${esc(p ? p.no || '' : '')}</td><th scope="row">장기요양등급</th><td>${esc(gradeOf(p))}</td></tr>
-        <tr><th scope="row">방문일시</th><td colspan="2">      년    월    일 (   :   )</td><td colspan="3">${B('급여제공 중 방문', '급여제공 외 시간 방문')}</td></tr>
+        <tr><th scope="row">방문일시${BQ}</th><td colspan="2" data-k="when">      년    월    일 (   :   )</td><td colspan="3">${B('급여제공 중 방문', '급여제공 외 시간 방문')}</td></tr>
         <tr><th scope="row">방문장소</th><td colspan="5">${B('수급자 자택', '기타장소(                    )')}</td></tr>
-        <tr><th scope="row">방문불가 사유</th><td colspan="5">${B('사망', '입원', '월 중 급여제공 종료', '기타(            )')}<br>내용:</td></tr>
-        <tr><th scope="row">방문(확인)자 성명</th><td colspan="2" class="r">(서명)</td><th scope="row">시설장(관리책임자) 성명</th><td colspan="2" class="r">${esc(org.owner || '')} (서명)</td></tr></tbody></table>
-      <h3>2. 욕구조사</h3><table><tbody>
+        <tr><th scope="row">방문불가 사유</th><td colspan="5">${B('사망', '입원', '월 중 급여제공 종료', '기타(            )')}<br>내용: <u class="fm-in fm-long"></u></td></tr>
+        <tr><th scope="row">방문(확인)자 성명${BQ}</th><td colspan="2" class="r" data-k="by">(서명)</td><th scope="row">시설장(관리책임자) 성명${BQ}</th><td colspan="2" class="r">${esc(org.owner || '')} (서명)</td></tr></tbody></table>
+      <h3>2. 욕구조사${BQ}</h3><table><tbody>
         ${TR('가. 보유질환', TD(B('없음', '있음(                              )')))}
         ${TR('나. 영양상태', TD(B('양호', '불량 [ ]식욕부진 [ ]체중감소 [ ]체중과다 [ ]기타(        )')))}
         ${TR('다. 신체상태 1) 보행상태', TD(B('자립보행 가능', '보장구를 사용하여 자립보행 가능', '부축해주면 보행 가능', '보장구를 사용하여 부축을 받아 보행 가능', '보행 불가')))}
@@ -28,16 +29,16 @@
       <h3>3. 수급자의 심신상태 및 환경변화 <small>※ 직전 방문상태와 비교하여 작성</small></h3><table><thead><tr><th scope="col">심신상태 구분</th><th scope="col">유지</th><th scope="col">악화</th><th scope="col">호전</th><th scope="col">판단근거 (구체적 변화 내용)</th></tr></thead><tbody>
         ${['가. 식사 및 영양상태', '나. 신체상태 — 가) 보행', '나) 신체기능', '다) 배뇨·배변기능', '다. 일상생활 기능 — 가) 위생관리', '나) 일상생활수행', '라. 인지기능', '마. 행동증상', '바. 가족 및 생활환경'].map((k) => `<tr><th scope="row">${k}</th>${ybo}</tr>`).join('')}
         <tr class="fm-h2"><th scope="row">사. 기타 및 종합의견</th><td colspan="4"></td></tr></tbody></table>
-      <h3>4. 급여제공 계획 및 내용 확인 <small>※ 가산이 적용되는 급여관리 업무 수행 시 필수 작성</small></h3><table><thead><tr><th scope="col">급여종류</th><th scope="col">필요영역</th><th scope="col">필요내용</th><th scope="col">필요내용 제공여부</th><th scope="col">제공 확인내용</th><th scope="col">미제공 사유</th></tr></thead><tbody>
-        ${['방문요양', '방문목욕', '방문간호'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td><td></td>${give}</tr>`).join('')}</tbody></table>
+      <h3>4. 급여제공 계획 및 내용 확인${BQ} <small>※ 가산이 적용되는 급여관리 업무 수행 시 필수 작성</small></h3><table><thead><tr><th scope="col">급여종류</th><th scope="col">필요영역</th><th scope="col">필요내용</th><th scope="col">필요내용 제공여부</th><th scope="col">제공 확인내용</th><th scope="col">미제공 사유</th></tr></thead><tbody>
+        ${['방문요양', '방문목욕', '방문간호'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td><td></td>${give(k)}</tr>`).join('')}</tbody></table>
       <h3>5. 인지활동형 프로그램 제공 계획 및 내용 확인 <small>※ 인지활동형 프로그램관리자 필수 작성</small></h3><table><thead><tr><th scope="col">인지활동형 프로그램</th><th scope="col">제공계획</th><th scope="col">필요내용 제공여부</th><th scope="col">제공 확인내용</th><th scope="col">미제공 사유</th><th scope="col">향후 제공계획</th></tr></thead><tbody>
-        ${['인지자극활동', '일상생활 함께하기'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td>${give}<td></td></tr>`).join('')}</tbody></table>
-      <h3>6. 수급자(보호자) 상담 <small>※ 월 중 1회 통합상담인 경우, 각 급여종류별 상담내용 모두 기재</small></h3><table><tbody><tr class="fm-h3"><td></td></tr></tbody></table>
+        ${['인지자극활동', '일상생활 함께하기'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td>${give(k)}<td></td></tr>`).join('')}</tbody></table>
+      <h3>6. 수급자(보호자) 상담${BQ} <small>※ 월 중 1회 통합상담인 경우, 각 급여종류별 상담내용 모두 기재</small></h3><table><tbody><tr class="fm-h3"><td></td></tr></tbody></table>
       <h3>7. 향후계획 및 기타사항</h3><table><tbody>
         ${TR('수급자 욕구 확인', TD(B('서비스 욕구 변화 있음', '변화 없음', '수급자 심신상태 등 변화 있음')))}
         ${TR('급여제공계획 재작성 여부', TD(B('급여제공계획 유지', '욕구조사 재실시 및 급여제공계획서 재작성')))}
-        <tr class="fm-h2"><th scope="row">급여제공 관련 유의사항 및 세부계획</th><td></td></tr></tbody></table>
-      <div class="fm-sign2"><p>수급자(보호자) 성명:                       (서명)</p><p>급여제공자 성명:                       (서명)</p></div></section>`;
+        <tr class="fm-h2"><th scope="row">급여제공 관련 유의사항 및 세부계획</th><td data-k="note"></td></tr></tbody></table>
+      <div class="fm-sign2"><p>수급자(보호자) 성명:                       (서명)</p><p>급여제공자 성명:                       (서명)</p></div><p class="fm-note no-print">${BQ} 모니터링 점검항목(방문요양 사회복지사 등 배치 가산): 작성항목별(욕구사정, 급여제공계획, 상담) 작성, 급여종류별 작성, 급여제공시간 중 방문, 방문자·시설장 서명</p></section>`;
   }
   const FORMS = [
     { id: 'c-duty', who: 'client', title: '급여관리 업무수행 일지 (법정 서식)', html: dutySheet },
@@ -58,7 +59,7 @@
     { id: 'l-edu', who: 'list', title: '교육시간 관리 대장' },
     { id: 'l-grief', who: 'list', title: '고충 접수 및 처리대장' },
   ];
-  let who = 'client', pid = '', fid = 'c-privacy';
+  let who = 'client', pid = '', fid = 'c-duty', doc = '', from = null;
   const today = () => { const d = new Date(); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const row = (k, v) => `<tr><th scope="row">${k}</th><td>${v || ''}</td></tr>`;
 
@@ -88,7 +89,7 @@
         <p class="fm-note">작성 요령 — 1. 본 서식은 참고용 서식이나 서식에서 제시하고 있는 내용을 포함하여야 합니다. 2. 고시 제20조제1항제4호에 따른 유급휴일에 근무한 종사자 중 해당 월에 월 기준 근무시간을 초과한 근무자에 한하여 작성합니다. 3. 이월 가능 시간은 최대 8시간 범위 내에서 작성합니다. 4. 「근로기준법」 제55조제2항에 따라 근로자대표와 서면 합의한 증빙자료는 본 관리대장과 함께 별도 보관하여야 합니다.</p></section>`; }
     const y = LTC.ui.ym.slice(0, 4), staff = store.data.staff, sOf = (id) => staff.find((s) => s.id === id) || {}, org = store.data.org || {};
     const recs = (store.data.snotes || []).filter((r) => r.type === (f.id === 'l-edu' ? 'edu' : 'grief') && r.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date) || (sOf(a.clientId).name || '').localeCompare(sOf(b.clientId).name || '', 'ko'));
-    const head = f.id === 'l-edu' ? ['연번', '교육일자', '교육명', '교육시간 · 주관처', '주요내용', '종사자 성명', '종사자 직종', '근거'] : ['접수번호', '접수일자', '신청인 성명', '고충내용', '처리결과', '회신일자', '확인'];
+    const head = f.id === 'l-edu' ? ['연번', '교육일자' + RQ, '교육명' + RQ, '교육시간 · 주관처' + RQ, '주요내용' + RQ, '종사자 성명' + RQ, '종사자 직종', '근거'] : ['접수번호', '접수일자', '신청인 성명', '고충내용', '처리결과', '회신일자', '확인'];
     const body = recs.map((r, i) => { const s = sOf(r.clientId), job = (LTC.JOBS.find((j) => j.id === s.job) || {}).label || '';
       return f.id === 'l-edu' ? [i + 1, r.date, r.kind, r.to || '', r.text || '', s.name || '', job, r.file ? '수료증' : ''] : [i + 1, r.date, s.name || '', r.text || '', r.action || '', '', '']; });
     return `<section id="fm-paper" class="fm-list"><h1>${esc(f.title)}</h1><p class="fm-sub">${esc(org.name || '')} · ${y}년 · ${recs.length}건</p>
@@ -96,6 +97,26 @@
       ${f.id === 'l-edu' ? '<p class="fm-note">‘근거’ 칸은 외부기관의 교육참여요청 문서번호 등을 적거나 이수증 등을 갖춥니다.</p>' : ''}</section>`;
   }
 
+  /* 화면에서 바로 쓰기: 네모 체크, 빈칸 입력, 저장·다시 열기 */
+  const docs = () => (store.data.formDocs || []).filter((d) => d.fid === fid && d.pid === pid).sort((a, b) => b.at.localeCompare(a.at));
+  const duties = () => (store.data.notes || []).filter((r) => r.type === 'duty' && r.clientId === pid).sort((a, b) => b.date.localeCompare(a.date));
+  const fromId = () => (from !== null ? from : ((duties().find((r) => r.date.slice(0, 7) === LTC.ui.ym) || {}).id || ''));
+  const isOn = (t) => t.classList.contains('on');
+  const flip = (t, on) => { t.classList.toggle('on', on); const i = t.classList.contains('fm-b') ? t.querySelector('i') : t.classList.contains('fm-t') ? t : null; if (i) i.textContent = on ? '☑' : '□'; };
+  const marks = () => Array.from(document.querySelectorAll('#fm-paper .fm-b, #fm-paper .fm-t, #fm-paper .fm-check span'));
+  const cells = () => Array.from(document.querySelectorAll('#fm-paper [contenteditable]'));
+  const grab = () => { const on = [], text = {}; marks().forEach((t, i) => { if (isOn(t)) on.push(i); }); cells().forEach((el, i) => { const v = el.innerText.replace(/\u00a0/g, ' '); if (v !== el.dataset.init) text[i] = v; }); return { on, text }; };
+  function enhance() {
+    const paper = document.getElementById('fm-paper'); if (!paper || who === 'list') return;
+    paper.querySelectorAll('td, .fm-in, .fm-say, .fm-sign p, .fm-sign2 p').forEach((el) => { if (el.classList.contains('fm-t') || el.querySelector('table, .fm-b')) return; el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true'); });
+    cells().forEach((el) => { el.dataset.init = el.innerText.replace(/\u00a0/g, ' '); });
+    const saved = (store.data.formDocs || []).find((d) => d.id === doc);
+    if (saved) { const m = marks(), c = cells(); (saved.on || []).forEach((i) => m[i] && flip(m[i], true)); Object.keys(saved.text || {}).forEach((i) => { if (c[i]) c[i].innerText = saved.text[i]; }); return; }
+    const r = fid === 'c-duty' && pid ? duties().find((x) => x.id === fromId()) : null;   // 수급자 기록의 업무수행일지를 법정 서식 칸으로 옮긴다
+    if (r) { const put = (k, v) => { const el = paper.querySelector(`[data-k="${k}"]`); if (el && v) el.innerText = v; }, [y, m, d] = r.date.split('-'), by = (store.data.staff.find((s) => s.id === r.staffId) || {}).name || '';
+      put('when', `${y}년 ${Number(m)}월 ${Number(d)}일 ${r.to ? `(${r.to})` : ''}`); put('by', by ? `${by} (서명)` : ''); put(`ok-${r.kind || '방문요양'}`, r.text); put('note', r.action);
+      const row = paper.querySelector(`[data-k="ok-${r.kind || '방문요양'}"]`); if (row && r.text) { const g = row.parentNode.querySelector('.fm-b'); if (g) flip(g, true); } }
+  }
   start(() => {
     const people = who === 'list' ? [] : (who === 'client' ? store.data.clients : store.data.staff.filter((s) => !s.leave)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const forms = FORMS.filter((f) => f.who === who);
@@ -106,12 +127,23 @@
       <div class="chips no-print" role="group" aria-label="대상"><button type="button" class="btn" data-fwho="client" aria-pressed="${who === 'client'}">수급자 서식</button><button type="button" class="btn" data-fwho="staff" aria-pressed="${who === 'staff'}">직원 서식</button><button type="button" class="btn" data-fwho="list" aria-pressed="${who === 'list'}">대장</button>
         <label class="f fm-pick"${who === 'list' ? ' hidden' : ''}>${who === 'client' ? '수급자' : '직원'}${select([['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.name])), pid, { name: 'fm-pid' })}</label></div>
       <div class="chips no-print" role="group" aria-label="서식">${forms.map((x) => `<button type="button" class="btn small" data-fid="${x.id}" aria-pressed="${fid === x.id}">${esc(x.title)}</button>`).join('')}</div>
+      ${who === 'list' ? '' : `<div class="chips no-print fm-tools"><label class="f">저장한 서식${select([['', '새로 쓰기']].concat(docs().map((d) => [d.id, d.at])), doc, { name: 'fm-doc' })}</label>
+        ${fid === 'c-duty' && pid ? `<label class="f">업무수행일지 기록에서 채우기${select([['', '채우지 않음']].concat(duties().map((r) => [r.id, `${r.date} ${r.kind || ''}`])), fromId(), { name: 'fm-from' })}</label>` : ''}
+        <button type="button" class="btn" id="fm-save">저장</button>${doc ? '<button type="button" class="btn danger" id="fm-del">지우기</button>' : ''}<span class="hint">네모 칸은 눌러서 체크하고, 빈칸은 눌러서 바로 적습니다.</span></div>`}
       ${who === 'list' ? listPaper(f) : paper(f, p)}
       <p class="hint no-print">사람을 고르면 저장된 정보로 채워집니다. 공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다. 대장은 직원 기록에 적은 내용으로 채워지고, 위쪽 달 고르기의 연도를 따릅니다.</p>`;
+    enhance();
   });
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-fwho],[data-fid],#fm-print'); if (!b) return;
-    if (b.dataset.fwho) { who = b.dataset.fwho; pid = ''; render(); } else if (b.dataset.fid) { fid = b.dataset.fid; render(); } else window.print();
+    const t = e.target.closest('.fm-b,.fm-t,.fm-check span'); if (t && t.closest('#fm-paper')) { flip(t, !isOn(t)); return; }
+    const b = e.target.closest('[data-fwho],[data-fid],#fm-print,#fm-save,#fm-del'); if (!b) return;
+    if (b.dataset.fwho) { who = b.dataset.fwho; pid = ''; doc = ''; from = null; render(); } else if (b.dataset.fid) { fid = b.dataset.fid; doc = ''; from = null; render(); }
+    else if (b.id === 'fm-save') { const list = store.data.formDocs = store.data.formDocs || [], now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, st = grab();
+      const old = list.find((d) => d.id === doc); if (old) Object.assign(old, st, { at }); else { doc = store.id(); list.push(Object.assign({ id: doc, fid, pid, at }, st)); }
+      store.save(); render(); LTC.ui.toast('서식을 저장했습니다.'); }
+    else if (b.id === 'fm-del') { store.data.formDocs = (store.data.formDocs || []).filter((d) => d.id !== doc); doc = ''; store.save(); render(); LTC.ui.toast('저장한 서식을 지웠습니다.'); }
+    else window.print();
   });
-  app.addEventListener('change', (e) => { if (e.target.name === 'fm-pid') { pid = e.target.value; render(); } });
+  app.addEventListener('change', (e) => { const n = e.target.name;
+    if (n === 'fm-pid') { pid = e.target.value; doc = ''; from = null; render(); } else if (n === 'fm-doc') { doc = e.target.value; render(); } else if (n === 'fm-from') { from = e.target.value; render(); } });
 })();

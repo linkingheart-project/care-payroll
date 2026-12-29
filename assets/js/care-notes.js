@@ -119,7 +119,21 @@
         if (got) { out.list = got.list; out.add += 1; } }); });
     return seen ? out : null;
   }
-  LTC.notes = { bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
+  const A = ['date', 'staffId'];
+  const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A.concat('areas', 'text') },
+    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] },
+    caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
+  function star(form, req) {
+    if (!form || !req) return; let any = false;
+    [['red', req.red || []], ['blue', (req.blue || []).filter((n) => !(req.red || []).includes(n))]].forEach(([color, names]) => names.forEach((n) => {
+      const els = n === 'areas' ? Array.from(form.querySelectorAll('textarea[name^="area"]')) : [form.querySelector(`[name="${n}"]`)];
+      els.forEach((el) => { const box = el && (el.closest('label.f') || el.closest('fieldset')); if (!box || box.querySelector('.req')) return;
+        const b = form.ownerDocument.createElement('b'); b.className = 'req' + (color === 'blue' ? ' blue' : ''); b.textContent = '*'; b.title = color === 'blue' ? '모니터링 점검항목' : '평가 매뉴얼 필수사항';
+        const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
+    const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
+  }
+  LTC.notes = { REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

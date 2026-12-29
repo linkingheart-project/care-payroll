@@ -44,6 +44,7 @@
       if (isCase && !rec.clientId) { toast('대상 수급자를 골라 주세요.'); return; }
       store.data.meetings = list().filter((x) => x.id !== rec.id).concat(rec); store.save(); dlg.close(); render(); toast('저장했습니다.');
     });
+    LTC.notes.star(dlg.querySelector('form'), LTC.notes.REQ[isCase ? 'caseMeet' : 'meet']);
     dlg.showModal();
   }
 

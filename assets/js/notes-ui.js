@@ -79,6 +79,7 @@
       if (pickFile) { toast('파일을 올리는 중입니다.'); note = (await attach(who, got.rec, pickFile.name, pickFile)) ? ' 파일도 올렸습니다.' : ' 파일은 올리지 못했습니다(20MB까지, 로그인 필요).'; }
       store.save(); dlg.close(); render(); toast('저장했습니다.' + note);
     });
+    N.star(form, N.REQ[ty]);
     dlg.showModal();
   }
 
