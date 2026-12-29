@@ -1260,3 +1260,20 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 .en-item:hover, .en-item:focus-visible { background: #F3ECF8; }
 .en-item strong { font-size: 16px; font-weight: 600; color: #4A2C5D; }
 .en-item span { font-size: 14px; color: #524959; }
+/* 시안 v4(직원 화면): 단계 알약 색, 상세 탭 높이, 기본정보 표, 명단 알약 */
+@media screen and (min-width: 761px) {
+  #app .chips[aria-label="상세 내용"] .btn { min-height: 42px; padding: 0 12px; font-size: 14px; font-weight: 600; }
+  #app .cl-head .btn { padding: 0 12px; }
+  #app .chips .btn.small[data-view], #app .chips .btn.small[data-cfilt] { min-height: 32px; padding: 0 12px; font-weight: 600; }
+  #app .cl-row .pill { line-height: 22px; font-weight: 500; }
+}
+@media screen {
+  .stages.line .stage { font-weight: 400; }
+  .stages.line .stage.done { background: #E6F4F1; border-color: #9FD3CB; color: #0F5F58; }
+  .stages.line .stage.now { font-weight: 600; }
+  .stages.line .stage.due { background: #FEF2F2; border-color: #B91C1C; color: #B91C1C; font-weight: 400; }
+  .stages.line .stage.todo { color: #6B6275; }
+  .pinfo dt { padding: 8px 12px; background: #F1ECF5; font-size: 14px; font-weight: 600; color: #1F1A24; }
+  .pinfo dd { padding: 8px 12px; font-size: 15px; color: #1F1A24; }
+  .cl-row .tagc { padding: 3px 6px; background: #F1ECF4; color: #4A2C5D; }
+}
