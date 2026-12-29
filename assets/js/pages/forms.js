@@ -2,7 +2,64 @@
 (() => {
   const LTC = window.LTC, { store } = LTC;
   const { app, bar, esc, start, render, select, empty } = LTC.ui;
+  const B = (...xs) => xs.map((x) => `<span class="fm-b">□ ${x}</span>`).join(''), TR = (k, v, n) => `<tr><th scope="row"${n ? ` rowspan="${n}"` : ''}>${k}</th>${v}</tr>`, TD = (v, n) => `<td${n ? ` colspan="${n}"` : ''}>${v}</td>`;
+  const gradeOf = (p) => (p ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '');
+  /* 가정방문급여 급여관리 업무수행 일지 (세부사항 별지 제24호서식의 칸) */
+  function dutySheet(p, org) {
+    const lv = '⓪ ① ② ③', ybo = '<td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td>', give = `<td>${B('제공', '미제공')}</td><td></td><td></td>`;
+    return `<section id="fm-paper" class="fm-wide"><p class="fm-law">[별지 제24호서식]</p><h1>가정방문급여(통합재가서비스 포함) 급여관리 업무수행 일지</h1><p class="fm-sub">(공통) 방문요양 인지활동형 프로그램관리자 업무수행 일지 · (        )년 (    )월</p>
+      <h3>1. 기본정보</h3><table><tbody>
+        <tr><th scope="row">수급자 성명</th><td>${esc(p ? p.name : '')}</td><th scope="row">장기요양인정번호</th><td>${esc(p ? p.no || '' : '')}</td><th scope="row">장기요양등급</th><td>${esc(gradeOf(p))}</td></tr>
+        <tr><th scope="row">방문일시</th><td colspan="2">      년    월    일 (   :   )</td><td colspan="3">${B('급여제공 중 방문', '급여제공 외 시간 방문')}</td></tr>
+        <tr><th scope="row">방문장소</th><td colspan="5">${B('수급자 자택', '기타장소(                    )')}</td></tr>
+        <tr><th scope="row">방문불가 사유</th><td colspan="5">${B('사망', '입원', '월 중 급여제공 종료', '기타(            )')}<br>내용:</td></tr>
+        <tr><th scope="row">방문(확인)자 성명</th><td colspan="2" class="r">(서명)</td><th scope="row">시설장(관리책임자) 성명</th><td colspan="2" class="r">${esc(org.owner || '')} (서명)</td></tr></tbody></table>
+      <h3>2. 욕구조사</h3><table><tbody>
+        ${TR('가. 보유질환', TD(B('없음', '있음(                              )')))}
+        ${TR('나. 영양상태', TD(B('양호', '불량 [ ]식욕부진 [ ]체중감소 [ ]체중과다 [ ]기타(        )')))}
+        ${TR('다. 신체상태 1) 보행상태', TD(B('자립보행 가능', '보장구를 사용하여 자립보행 가능', '부축해주면 보행 가능', '보장구를 사용하여 부축을 받아 보행 가능', '보행 불가')))}
+        ${TR('2) 신체기능', TD('바닥에 앉은 상태에서 일어서기: ' + B('혼자수행', '지시(준비)도움', '직접(부축)도움', '전혀 수행할 수 없음') + '<br>누운 상태에서 몸 일으켜 앉기: ' + B('혼자수행', '지시(준비)도움', '직접(부축)도움', '전혀 수행할 수 없음')))}
+        ${TR('3) 배뇨기능', TD(B('양호', '요실금', '배뇨곤란(배뇨 시 통증, 배뇨지연 등)', '요의 느끼지 못함', '기타(        )')))}
+        ${TR('4) 배변기능', TD(B('양호', '변실금', '잦은 설사', '변비', '변의 느끼지 못함', '기타(        )')))}
+        ${TR('라. 일상생활기능', TD(`※ ⓪ 혼자 할 수 있음, ① 지시(준비)도움, ② 직접(부축)도움, ③ 전혀 수행할 수 없음<br>1) 식사하기 ${lv}   2) 세수하기 ${lv}   3) 양치질하기(틀니관리) ${lv}   4) 화장실(이동변기) 사용하기 ${lv}`))}
+        ${TR('마. 인지 및 행동증상 1) 인지기능', TD(B('양호', '기억력 저하([ ]단기, [ ]장기)', '지남력 저하([ ]시간, [ ]장소, [ ]사람)', '판단력 저하', '이해력 저하', '주의력 저하')))}
+        ${TR('2) 행동증상', TD(B('없음', '있음(                              )')))}
+        ${TR('바. 동거인', TD(B('독거', '배우자', '자녀', '며느리·사위', '형제·자매', '손자녀', '부모', '친척', '기타(      )')))}</tbody></table>
+      <h3>3. 수급자의 심신상태 및 환경변화 <small>※ 직전 방문상태와 비교하여 작성</small></h3><table><thead><tr><th scope="col">심신상태 구분</th><th scope="col">유지</th><th scope="col">악화</th><th scope="col">호전</th><th scope="col">판단근거 (구체적 변화 내용)</th></tr></thead><tbody>
+        ${['가. 식사 및 영양상태', '나. 신체상태 — 가) 보행', '나) 신체기능', '다) 배뇨·배변기능', '다. 일상생활 기능 — 가) 위생관리', '나) 일상생활수행', '라. 인지기능', '마. 행동증상', '바. 가족 및 생활환경'].map((k) => `<tr><th scope="row">${k}</th>${ybo}</tr>`).join('')}
+        <tr class="fm-h2"><th scope="row">사. 기타 및 종합의견</th><td colspan="4"></td></tr></tbody></table>
+      <h3>4. 급여제공 계획 및 내용 확인 <small>※ 가산이 적용되는 급여관리 업무 수행 시 필수 작성</small></h3><table><thead><tr><th scope="col">급여종류</th><th scope="col">필요영역</th><th scope="col">필요내용</th><th scope="col">필요내용 제공여부</th><th scope="col">제공 확인내용</th><th scope="col">미제공 사유</th></tr></thead><tbody>
+        ${['방문요양', '방문목욕', '방문간호'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td><td></td>${give}</tr>`).join('')}</tbody></table>
+      <h3>5. 인지활동형 프로그램 제공 계획 및 내용 확인 <small>※ 인지활동형 프로그램관리자 필수 작성</small></h3><table><thead><tr><th scope="col">인지활동형 프로그램</th><th scope="col">제공계획</th><th scope="col">필요내용 제공여부</th><th scope="col">제공 확인내용</th><th scope="col">미제공 사유</th><th scope="col">향후 제공계획</th></tr></thead><tbody>
+        ${['인지자극활동', '일상생활 함께하기'].map((k) => `<tr class="fm-h2"><th scope="row">${k}</th><td></td>${give}<td></td></tr>`).join('')}</tbody></table>
+      <h3>6. 수급자(보호자) 상담 <small>※ 월 중 1회 통합상담인 경우, 각 급여종류별 상담내용 모두 기재</small></h3><table><tbody><tr class="fm-h3"><td></td></tr></tbody></table>
+      <h3>7. 향후계획 및 기타사항</h3><table><tbody>
+        ${TR('수급자 욕구 확인', TD(B('서비스 욕구 변화 있음', '변화 없음', '수급자 심신상태 등 변화 있음')))}
+        ${TR('급여제공계획 재작성 여부', TD(B('급여제공계획 유지', '욕구조사 재실시 및 급여제공계획서 재작성')))}
+        <tr class="fm-h2"><th scope="row">급여제공 관련 유의사항 및 세부계획</th><td></td></tr></tbody></table>
+      <div class="fm-sign2"><p>수급자(보호자) 성명:                       (서명)</p><p>급여제공자 성명:                       (서명)</p></div></section>`;
+  }
+  /* 사례관리 종결 및 평가 기록지 */
+  function closeSheet(p) {
+    const hml = '<td class="c">상</td><td class="c">중</td><td class="c">하</td>'.repeat(4), blank12 = '<td></td>'.repeat(12);
+    return `<section id="fm-paper" class="fm-wide"><h1>사례관리 종결 및 평가 기록지</h1><table><tbody>
+        <tr><th scope="row">평가일자</th><td></td><th scope="row">회의장소</th><td></td></tr><tr><th scope="row">대상자 성명</th><td>${esc(p ? p.name : '')}</td><th scope="row">작성자명</th><td></td></tr>
+        <tr class="fm-h2"><th scope="row">선정사유</th><td colspan="3"></td></tr>
+        <tr><th scope="row">선정사유 해결여부</th><td>${B('선정사유 해소')}</td><th scope="row">종결유형</th><td>${B('대상자의 기능 변화와 안정화', '대상자의 비협조적 태도 및 서비스 거부', '대상자의 퇴소', '대상자의 사망', '기타(          )')}</td></tr></tbody></table>
+      <table><thead><tr><th scope="col" rowspan="2">사례관리 평가</th><th scope="col" rowspan="2">서비스 종류</th><th scope="col" colspan="3">필요성</th><th scope="col" colspan="3">효과성</th><th scope="col" colspan="3">효율성</th><th scope="col" colspan="3">달성정도</th></tr><tr>${hml.replace(/<td/g, '<th scope="col"').replace(/<\/td>/g, '</th>')}</tr></thead><tbody>
+        ${['복지', '간호', '물리치료', '영양'].map((k) => `<tr><th scope="row">${k} 평가</th><td></td>${blank12}</tr>`).join('')}</tbody></table>
+      <table><tbody><tr><th scope="col" colspan="3" class="c">서비스 모니터링</th></tr>
+        ${TR('대상자', TD('서비스 만족도') + TD(B('매우만족', '만족', '보통', '측정할 수 없음')), 5)}
+        ${[['신체기능유지 및 증진', ['저하', '유지', '향상', '해당없음']], ['인지, 정신 기능의 증진', ['저하', '유지', '향상', '해당없음']], ['문제행동변화양상', ['증가', '유지', '개선', '해당없음']], ['생활수준의 향상', ['저하', '유지', '향상', '해당없음']]].map(([k, o]) => `<tr><td>${k}</td><td>${B(...o)}</td></tr>`).join('')}
+        ${TR('사례관리', TD('서비스 제공자들의 협력정도') + TD(B('상', '중', '하')), 3)}<tr><td>자원활용의 적절성</td><td>${B('상', '중', '하')}</td></tr><tr><td>보호계획의 적절성</td><td>${B('상', '중', '하')}</td></tr></tbody></table>
+      <table><tbody><tr><th scope="col" colspan="2" class="c">조치계획</th></tr>${['복지', '간호', '물리치료', '영양', '비고'].map((k) => TR(k, '<td></td>')).join('')}</tbody></table></section>`;
+  }
   const FORMS = [
+    { id: 'c-duty', who: 'client', title: '급여관리 업무수행 일지 (법정 서식)', html: dutySheet },
+    { id: 'c-close', who: 'client', title: '사례관리 종결 및 평가 기록지', html: closeSheet },
+    { id: 'c-link', who: 'client', title: '(전원/퇴소) 연계기록지', own: ['수급자명', '성별', '생년월일', '등급'], blank: ['제공한 급여', '현재 심신기능 상태', '특이사항', '퇴소 후 이용계획 (또는 희망급여)', '종합소견'], tall: [0, 1], sign: ['작성자'], to: '(직인)' },
+    { id: 's-phone', who: 'staff', title: '전송단말기 미사용 신청서', own: ['기관명', '신청자', '생년월일'], blank: ['기관기호', '해지요청 전화번호', '신청 사유'], say: '해당기관의 폐업 및 연락두절 등의 사유로 스마트폰 해지 처리가 불가하여 위와 같이 스마트폰 해지를 신청하오니 처리하여 주시기 바랍니다.', sign: ['신청자', '연락처'], foot: '국민건강보험공단 이사장 귀하' },
+    { id: 'l-holiday', who: 'list', title: '유급휴일 근무 관리대장' },
     { id: 'c-privacy', who: 'client', title: '개인정보 수집·이용 동의서', lines: ['수집·이용 목적: 장기요양급여 제공, 급여비용 청구, 본인부담금 수납, 상담과 사례관리', '수집 항목: 성명, 생년월일, 주소, 연락처, 장기요양인정번호·등급, 건강 상태, 보호자 성명·연락처', '보유 기간: 급여 제공이 끝난 날부터 5년', '동의를 거부할 수 있으며, 거부하면 급여 제공이 어려울 수 있습니다.'], check: ['개인정보 수집·이용에 동의합니다', '민감정보(건강 상태) 수집·이용에 동의합니다', '공단·지자체 등 법령에 따른 제공에 동의합니다'], sign: ['수급자', '보호자(대리인)'] },
     { id: 'c-safety', who: 'client', title: '수급자 안전관리 안내 확인서', lines: ['아래 내용을 자료와 함께 설명 들었음을 확인합니다.'], check: ['낙상 예방', '욕창 예방', '탈수 예방', '배변 도움', '관절 구축 예방', '치매 예방', '감염 예방', '노인 인권 보호(학대 예방)'], sign: ['설명한 직원', '수급자 또는 보호자'] },
     { id: 'c-visit', who: 'client', title: '가정방문 이용 확인서', lines: ['위 수급자가 본 기관의 재가급여를 아래와 같이 이용하고 있음을 확인합니다.'], blank: ['이용 급여', '이용 기간', '이용 요일·시간', '제출처·용도'], sign: ['기관장'] },
@@ -24,7 +81,8 @@
 
   function paper(f, p) {
     const org = store.data.org || {}, grade = p && who === 'client' ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '';
-    const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(p.slipPhone || p.phone || ''), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
+    const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 수급자명: esc(p.name), 성별: '', 등급: esc(gradeOf(p)), 생년월일: esc(p.birth || ''), 기관명: esc(org.name || ''), 신청자: esc(p.name), 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(p.slipPhone || p.phone || ''), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
+    if (f.html) return f.html(p, org);
     const info = f.own ? f.own.map((k) => row(k, OWN[k] || '')).join('') : !p ? '' : who === 'client'
       ? row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('장기요양인정번호 · 등급', [esc(p.no || ''), esc(grade)].filter(Boolean).join(' · ')) + row('주소', esc(p.addr || '')) + row('연락처', esc(p.tel || '')) + row('보호자 (관계) · 연락처', [esc(p.guardian || ''), p.guardianRel && `(${esc(p.guardianRel)})`, esc(p.guardianTel || '')].filter(Boolean).join(' '))
       : row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('직종', esc((LTC.JOBS.find((j) => j.id === p.job) || {}).label || '')) + row('입사일', esc(p.join || '')) + row('주소', esc(p.address || '')) + row('연락처', esc(p.slipPhone || p.phone || ''));
@@ -35,10 +93,16 @@
       ${(f.check || []).length ? `<ul class="fm-check">${f.check.map((x) => `<li><span></span>${esc(x)}</li>`).join('')}</ul>` : ''}
       <p class="fm-day">${today()}</p>
       <div class="fm-sign">${f.sign.map((s) => `<p>${esc(s)}: ${s === '기관장' ? esc(org.owner || '') : ''} <i></i> (서명 또는 인)</p>`).join('')}</div>
-      <p class="fm-org">${esc(org.name || '')} ${esc(f.to || '귀중')}</p></section>`;
+      <p class="fm-org">${f.foot ? esc(f.foot) : `${esc(org.name || '')} ${esc(f.to || '귀중')}`}</p></section>`;
   }
   /* 대장: 직원 기록에 적은 교육·고충을 서식 모음집의 대장 모양으로 보여 준다 */
   function listPaper(f) {
+    if (f.id === 'l-holiday') { const yy = LTC.ui.ym.slice(0, 4), o = store.data.org || {};
+      return `<section id="fm-paper" class="fm-list"><p class="fm-law">「장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 세부사항」 [별지 제27호서식]</p><h1>유급휴일 근무 관리대장</h1><p class="fm-sub">( ${yy} )년</p>
+        <table data-nosort><tbody><tr><th scope="row">장기요양기관명</th><td>${esc(o.name || '')}</td><th scope="row">장기요양기관기호</th><td></td></tr></tbody></table>
+        <table data-nosort><thead><tr><th scope="col" rowspan="2">연번</th><th scope="col" colspan="2">해당 일자</th><th scope="col" rowspan="2">종사자 (직종)</th><th scope="col" rowspan="2">성명</th><th scope="col" colspan="3">해당 월(유급휴일)</th><th scope="col" colspan="2">서명</th></tr><tr><th scope="col">근무일자 (유급휴일)</th><th scope="col">사용 예정 일자</th><th scope="col">월 기준 근무시간</th><th scope="col">실 근무시간</th><th scope="col">이월 가능시간</th><th scope="col">종사자</th><th scope="col">시설장</th></tr></thead>
+        <tbody>${Array.from({ length: 15 }, (_, i) => `<tr><td>${i + 1}</td>${'<td></td>'.repeat(9)}</tr>`).join('')}</tbody></table>
+        <p class="fm-note">작성 요령 — 1. 본 서식은 참고용 서식이나 서식에서 제시하고 있는 내용을 포함하여야 합니다. 2. 고시 제20조제1항제4호에 따른 유급휴일에 근무한 종사자 중 해당 월에 월 기준 근무시간을 초과한 근무자에 한하여 작성합니다. 3. 이월 가능 시간은 최대 8시간 범위 내에서 작성합니다. 4. 「근로기준법」 제55조제2항에 따라 근로자대표와 서면 합의한 증빙자료는 본 관리대장과 함께 별도 보관하여야 합니다.</p></section>`; }
     const y = LTC.ui.ym.slice(0, 4), staff = store.data.staff, sOf = (id) => staff.find((s) => s.id === id) || {}, org = store.data.org || {};
     const recs = (store.data.snotes || []).filter((r) => r.type === (f.id === 'l-edu' ? 'edu' : 'grief') && r.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date) || (sOf(a.clientId).name || '').localeCompare(sOf(b.clientId).name || '', 'ko'));
     const head = f.id === 'l-edu' ? ['연번', '교육일자', '교육명', '교육시간 · 주관처', '주요내용', '종사자 성명', '종사자 직종', '근거'] : ['접수번호', '접수일자', '신청인 성명', '고충내용', '처리결과', '회신일자', '확인'];
