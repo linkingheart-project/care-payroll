@@ -137,6 +137,8 @@
 
       <h2 class="no-print">저장 상태</h2>
       ${LTC.ui.kpis([['저장하는 곳', cloud && cloud.state.on ? '서버 저장 중' : '이 기기에만 저장', cloud && cloud.state.on && cloud.state.at ? `마지막 저장 ${esc(when(cloud.state.at))}` : '', cloud && cloud.state.on ? 'teal' : ''], ['저장된 자료', `직원 ${store.data.staff.length}명 · 수급자 ${store.data.clients.length}명`, `${Object.keys(store.data.months).length}개월`], ((n) => ['올리지 못한 변경', n ? '있음' : '없음', '', n ? 'bad' : ''])(cloud && cloud.state.on && cloud.state.dirty)])}
+      ${(() => { let used = 0; try { for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i); used += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { /* 무시 */ } const pct = Math.round(used / 5200000 * 100), on = cloud && cloud.state.on;
+        return `<p class="${pct >= 80 ? 'notice error' : 'hint'}">이 브라우저 저장 공간을 약 ${pct}% 쓰고 있습니다. ${on ? '모든 자료는 고칠 때마다 서버에도 저장됩니다. 이 브라우저의 것은 빨리 열려고 둔 사본입니다.' : '지금은 이 기기에만 저장하고 있습니다. 아래에서 로그인하면 모든 자료가 서버에 저장됩니다.'}${pct >= 80 ? ' 공간이 얼마 남지 않았으니 백업 파일을 받아 두고 알려 주세요.' : ''}</p>`; })()}
       ${cloudBox()}
       <h2 id="data">자료 백업</h2>
       <p>${cloud && cloud.state.on ? '서버에 저장하고 있어도 급여를 마감할 때마다 백업 파일을 받아 두면 안전합니다.' : '로그인하지 않으면 입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.'}</p>
