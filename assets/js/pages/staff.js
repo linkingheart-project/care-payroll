@@ -27,7 +27,7 @@
         <div class="actions no-print"><button type="button" class="btn small" data-detail="${s.id}">상세 보기</button><button type="button" class="btn small" data-edit="${s.id}">직원 정보 고치기</button></div></header>
       <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-sstage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '다시 할 때' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<div class="cl-todo"></div>'}
-      <div class="chips no-print" role="group" aria-label="상세 내용">${[['sum', '한눈에'], ['info', '기본 정보'], ['pay', '급여계약'], ['care', '상담·교육·검진']].map(([k, label]) => `<button type="button" class="btn small" data-stab="${k}" aria-pressed="${stab === k}">${label}</button>`).join('')}</div>
+      <div class="chips no-print" role="group" aria-label="상세 내용">${[['sum', '한눈에'], ['info', '기본 정보'], ['pay', '급여계약'], ['care', '상담·교육·검진'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-stab="${k}" aria-pressed="${stab === k}">${label}</button>`).join('')}</div>
       ${stab === 'info' ? (() => { const bank = (LTC.BANKS.find((x) => x[0] === s.bank) || [])[1] || '', dl = (rows) => `<dl class="dl2">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v || '<span class="hint">없음</span>'}</dd></div>`).join('')}</dl>`;
         return `<div class="dgrid"><section class="dcard"><h3>인적사항 · 재직 정보</h3>${dl([['성명', esc(s.name)], ['직종', jobLabel(s.job)], ['태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` (만 ${age}세)`}` : ''], ['명세서 수신 휴대전화', esc(LTC.phone(s.slipPhone))], ['주소', esc(s.address || '')], ['담당 급여 유형', SERVICES[s.unit || 'care'].label], ['입사일', esc(s.join || '')], ['퇴사일', esc(s.leave || '')]])}</section>
           <section class="dcard"><h3>급여 지급 계좌 · 4대보험</h3>${dl([['은행', esc(bank)], ['계좌번호', esc(s.account || '')], ['4대보험', insText(s, at)]])}<p class="hint">고칠 때는 위의 ‘직원 정보 고치기’를 누르세요.</p></section></div>`; })()
@@ -37,6 +37,7 @@
           <section class="dcard"><h3>${LTC.ui.monthLabel(ym)} 근무·급여</h3>
           ${p && (p.gross || p.workedHours) ? `<dl class="dl2"><div><dt>근무시간</dt><dd>${LTC.fmt(Math.round(p.workedHours * 10) / 10)}시간</dd></div><div><dt>지급총액</dt><dd>${LTC.ui.won(p.gross)}</dd></div><div><dt>공제총액</dt><dd>${LTC.ui.won(p.gross - p.net)}</dd></div><div><dt>실수령액</dt><dd><strong>${LTC.ui.won(p.net)}</strong></dd></div></dl>
             <p class="hint"><a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">임금명세서 보기</a></p>` : '<p class="hint">이달에 계산된 급여가 없습니다.</p>'}</section></div>`
+      : stab === 'docs' ? LTC.docsUI.card(s, 'staff')
       : stab === 'care' ? `<div class="dgrid"><section class="dcard"><h3>상담·교육·검진 기록</h3>
           <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
           <tbody>${st.map((x, i) => (['recruit', 'train', 'consult', 'health', 'change'].includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-sstage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>
@@ -91,6 +92,7 @@
     dlg.showModal();
   }
   app.addEventListener('click', (e) => {
+    if (LTC.docsUI.click(e)) return;
     const b = e.target.closest('[data-ssel], [data-smode], [data-sstage], [data-stab]');
     if (!b) return;
     if (b.dataset.sstage) { openStage(sel, b.dataset.sstage); return; }

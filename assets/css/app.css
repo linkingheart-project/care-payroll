@@ -1014,3 +1014,7 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
 @media (max-width: 900px) { .ev-pick { grid-template-columns: 1fr; } }
 @media print { .ev-meet { display: none; } }
 @media screen { ul.cl-todo.plain { display: block; } ul.cl-todo.plain li { margin: 0 0 6px; } }
+
+.docs-bar { justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; } .docs-bar .chips { margin: 0; }
+.docs-sum { margin: 0 0 8px; font-size: 14px; font-weight: 600; } .docs-t th[scope=row] { text-align: left; }
+@media screen { .chips[aria-label="상세 내용"] + .dcard.docs { padding: 0 16px 14px; } .dcard.docs > h3:first-child { margin: 0 -16px 10px; padding: 10px 16px; font-size: 16px; background: #F7F5F8; border-bottom: 1px solid var(--line); } }

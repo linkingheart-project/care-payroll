@@ -69,7 +69,7 @@
         <div class="actions no-print"><button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
       <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-stage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '기한 임박' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
-      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
+      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
       ${tab === 'deal' ? `<div class="dgrid">${stageCard('상담·계약 기록', st, ['consult', 'contract', 'renew', 'end'])}<section class="dcard"><h3>보호자</h3>
           <dl class="dl2"><div><dt>이름</dt><dd>${esc(c.guardian) || '–'}</dd></div><div><dt>관계</dt><dd>${esc(c.guardianRel) || '–'}</dd></div><div><dt>연락처</dt><dd>${esc(c.guardianTel) || '–'}</dd></div>
           <div><dt>인정 유효기간</dt><dd>${c.certFrom || c.certTo ? `${c.certFrom || '?'} ~ ${c.certTo || '?'}` : '–'}</dd></div></dl>
@@ -79,6 +79,7 @@
           <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 서식 작성과 보관은 다음에 더합니다.</p></section></div>`
       : tab === 'sched' ? schedCard(c, m, t)
       : tab === 'pay' ? payCard(c, m)
+      : tab === 'docs' ? LTC.docsUI.card(c, 'client')
       : tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
           <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
             <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
@@ -152,6 +153,7 @@
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
+    if (LTC.docsUI.click(e)) return;
     const b = e.target.closest('[data-sel], [data-cfilt], [data-ctab], [data-cview], [data-stage]');
     if (!b) return;
     if (b.dataset.sel) sel = b.dataset.sel;

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'budget', 'weekly'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'budget', 'weekly', 'docs'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -637,4 +637,22 @@ test('주간 기록: 같은 작성자의 같은 주 기록이 여러 번 오면 
   assert.deepEqual([r.add, r.list.length, r.list[0].text, r.list[0].staffId], [1, 1, '조금 더 긴 글입니다', 's']);
   const r2 = W.merge([], [it('김하나', '가'), it('이두리', '나'), it('김하나', '가나다'), it('이두리', '나')], [{ id: 'a', name: '강보리' }], [], () => 'w' + (n += 1), '2026-12-29');
   assert.equal(r2.list[0].text, '[김하나] 가나다\n[이두리] 나');
+});
+
+test('서류 대장: 빠진 기본 서류, 기한, 서명 대기, 해당 없음', () => {
+  const D = L.docs, T = '2026-12-29'; let n = 0; const id = () => 'd' + (n += 1);
+  const p = { id: 'c1', name: '강보리' };
+  assert.deepEqual([D.summary(p, 'client', T).miss, D.summary(p, 'client', T).level], [6, 'err']);
+  D.put(p, { name: '장기요양인정서', kind: 'in', date: '2026-01-01', until: '2027-01-10' }, id);
+  D.put(p, { name: '장기요양급여 이용계약서', kind: 'deal', date: '2026-01-02', sign: 'wait' }, id);
+  D.put(p, { name: '욕구사정 평가서', kind: 'plan', until: '2026-12-01' }, id);
+  const st = (name) => D.rows(p, 'client', T).list.find((x) => x.name === name).state;
+  assert.deepEqual([st('장기요양인정서'), st('장기요양급여 이용계약서'), st('욕구사정 평가서'), st('급여제공계획서')], ['soon', 'sign', 'over', 'miss']);
+  D.skip(p, '표준장기요양이용계획서', true);
+  assert.deepEqual([D.summary(p, 'client', T).miss, D.rows(p, 'client', T).skipped], [2, ['표준장기요양이용계획서']]);
+  const d = p.docs[0]; D.put(p, Object.assign({}, d, { until: '2028-01-01' }), id);
+  assert.deepEqual([p.docs.length, st('장기요양인정서')], [3, 'ok']);
+  D.remove(p, d.id); assert.equal(st('장기요양인정서'), 'miss');
+  assert.equal(D.put(p, { name: '  ' }, id), null);
+  assert.equal(D.summary({ id: 's', docs: D.BASE.staff.map(([name], i) => ({ id: 'x' + i, name })) }, 'staff', T).level, 'ok');
 });
