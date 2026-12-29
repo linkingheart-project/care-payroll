@@ -91,11 +91,11 @@
     const dlg = document.getElementById('dlg');
     dlg.classList.add('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">이미 있는 기록과 다른 ${list.length}건</h2>
-      <p class="hint">${esc(msg)} 아래 기록은 같은 수급자·같은 주에 이미 다른 내용이 있습니다. 건마다 어느 쪽을 둘지 고르세요. 고르지 않으면 기존 기록을 그대로 둡니다.</p>
+      <p class="hint">${esc(msg)} 아래 기록은 같은 수급자·같은 주에 이미 다른 내용이 있습니다. 글자 수가 많은 쪽을 미리 골라 두었습니다(글자 수가 같으면 기존 기록). 건마다 살펴보고 바꿀 것만 바꾸세요.</p>
       <div class="actions"><button type="button" class="btn small" data-all="old">모두 기존 기록 유지</button><button type="button" class="btn small" data-all="new">모두 새 자료로 바꾸기</button></div>
-      <div class="wk-cmp">${list.map((k, i) => `<fieldset><legend>${esc(k.name)} · ${esc(W.label(k.week))}</legend>
-        <label><input type="radio" name="p${i}" value="old" checked> <b>기존 기록</b> <span class="hint">${esc(staffName(k.old.staffId))}${k.old.checked ? ' · 확인함' : ''}${k.old.written ? ` · 작성일 ${esc(k.old.written)}` : ''} · ${W.count(k.old.text)}자</span><p>${esc(k.old.text)}</p></label>
-        <label><input type="radio" name="p${i}" value="new"> <b>새 자료</b> <span class="hint">${esc(staffName(k.next.staffId) || k.next.staff)}${k.next.written ? ` · 작성일 ${esc(k.next.written)}` : ''} · ${W.count(k.next.text)}자</span><p>${esc(k.next.text)}</p></label></fieldset>`).join('')}</div></div>
+      <div class="wk-cmp">${list.map((k, i) => { const nw = W.count(k.next.text) > W.count(k.old.text); return `<fieldset><legend>${esc(k.name)} · ${esc(W.label(k.week))}</legend>
+        <label><input type="radio" name="p${i}" value="old"${nw ? '' : ' checked'}> <b>기존 기록</b> <span class="hint">${esc(staffName(k.old.staffId))}${k.old.checked ? ' · 확인함' : ''}${k.old.written ? ` · 작성일 ${esc(k.old.written)}` : ''} · ${W.count(k.old.text)}자</span><p>${esc(k.old.text)}</p></label>
+        <label><input type="radio" name="p${i}" value="new"${nw ? ' checked' : ''}> <b>새 자료</b> <span class="hint">${esc(staffName(k.next.staffId) || k.next.staff)}${k.next.written ? ` · 작성일 ${esc(k.next.written)}` : ''} · ${W.count(k.next.text)}자</span><p>${esc(k.next.text)}</p></label></fieldset>`; }).join('')}</div></div>
       <div class="foot"><button type="button" class="btn" id="wk-cancel">모두 그대로 두고 닫기</button><button type="submit" class="btn main">고른 대로 저장</button></div></form>`;
     const form = dlg.querySelector('form');
     form.addEventListener('click', (e) => {
