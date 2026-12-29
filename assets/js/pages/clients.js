@@ -16,7 +16,7 @@
 
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 정보가 나온다 ---------- */
   const F = LTC.clientFlow;
-  let view = 'list', sel = '', filt = 'on', tab = 'sum';
+  let view = 'list', sel = '', filt = 'on', tab = 'sum', back = 'sum'; // back: 기본정보 수정 창을 닫으면 돌아갈 탭
   { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = q.get('tab'); if (q.get('view') === 'table') view = 'table'; if (q.get('many')) window.addEventListener('load', () => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const labelOf = (list, v) => (list.find(([k]) => k === v) || ['', ''])[1];
@@ -136,20 +136,15 @@
     const meta = [noText(c), esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
       svcText(c, info).map(esc).join(', '), info && staffText(info) && '담당 ' + staffText(info)].filter(Boolean).join(' · ');
     return `<header class="cl-head"><div><h2>${esc(c.name || '이름 없는 수급자')}</h2></div>
-        <div class="actions no-print"><button type="button" class="btn small" data-sheet="${c.id}">수급자 정보 출력</button>${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : ''}<button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
+        <div class="actions no-print"><button type="button" class="btn small" data-ctab="info">기본정보 수정</button><button type="button" class="btn small" data-sheet="${c.id}">수급자 정보 출력</button>${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : ''}<button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
       ${(() => { const kv = (k, v) => `<div><dt>${k}</dt><dd>${v || '–'}</dd></div>`, staffs = Array.from(new Set(u.used.map((g) => esc(nameOfStaff(g.staffId))))).join(', ');
         return `<div class="pwrap"><dl class="pinfo c6">${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('등급', [esc(labelOf(gradeList, c.grade)), c.certFrom || c.certTo ? `<span class="hint">${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')}</span>` : ''].filter(Boolean).join(' '))}${kv('본인부담', COPAY[c.copay] ? esc(COPAY[c.copay].label) : '')}${kv('생년월일', esc(c.birth || ''))}${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', esc(c.guardianTel || '')].filter(Boolean).join(' ') : '')}<div class="s3"><dt>급여 종류</dt><dd>${svcText(c, info).map(esc).join(', ') || '–'}${info ? '' : ' <span class="hint">청구내역을 올리면 채워집니다</span>'}</dd></div><div class="s3"><dt>담당 요양보호사</dt><dd>${staffText(info) || '–'}${fam && fam.rel ? ` · ${esc(fam.rel)}` : ''}${fw ? ` <button type="button" class="link err" data-ctab="info">${esc(fw)}</button>` : ''}</dd></div><div class="wide"><dt>주소</dt><dd>${esc(c.addr || '') || '–'}</dd></div></dl></div>`; })()}
       ${(c.past || []).length ? `<p class="hint">이전 이용: ${c.past.map((p) => `${esc(p.from || '?')} ~ ${esc(p.to || '?')}`).join(' · ')}</p>` : ''}
       <ol class="stages line" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-stage="${x.id}" title="${esc(x.date || { now: '지금 할 차례', due: '기한 임박' }[x.state] || '기록 없음')} · ${esc(x.hint)}"><span>${i + 1}. ${x.label}</span></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
-      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
-      ${tab === 'deal' ? `<div class="dgrid">${stageCard('상담·계약 기록', st, ['consult', 'contract', 'renew', 'end'])}<section class="dcard"><h3>보호자</h3>
-          <dl class="dl2"><div><dt>이름</dt><dd>${esc(c.guardian) || '–'}</dd></div><div><dt>관계</dt><dd>${esc(c.guardianRel) || '–'}</dd></div><div><dt>연락처</dt><dd>${esc(c.guardianTel) || '–'}</dd></div>
-          <div><dt>인정 유효기간</dt><dd>${c.certFrom || c.certTo ? `${c.certFrom || '?'} ~ ${c.certTo || '?'}` : '–'}</dd></div></dl>
-          <p class="hint">보호자와 인정 유효기간은 ‘기본·인정·보호자’에서 고칩니다.</p></section></div>${LTC.notesUI.card(c, 'client', ['consult', 'guide'])}`
-      : tab === 'plan' ? `<div class="dgrid">${stageCard('평가·계획 기록', st, ['assess', 'plan', 'visit', 'review'])}<section class="dcard"><h3>챙길 일</h3>
-          ${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
-          <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 아래에서 기초평가를 바로 씁니다.</p></section></div>${LTC.notesUI.card(c, 'client', ['assess'])}`
+      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum' || (tab === 'info' && back === 'sum')}">한눈에</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
+      ${tab === 'deal' ? `<div class="dgrid">${stageCard('상담·계약 기록', st, ['consult', 'contract', 'renew', 'end'])}</div>${LTC.notesUI.card(c, 'client', ['consult', 'guide'])}`
+      : tab === 'plan' ? `<div class="dgrid">${stageCard('평가·계획 기록', st, ['assess', 'plan', 'visit', 'review'])}</div>${LTC.notesUI.card(c, 'client', ['assess'])}`
       : tab === 'sched' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
       : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['due'])
       : tab === 'docs' ? LTC.docsUI.card(c, 'client')
@@ -170,7 +165,7 @@
             ${fw ? `<p class="hint err">${esc(fw)}</p>` : ''}</fieldset>
           <label class="f" style="margin-top:16px">메모<textarea name="memo" rows="3">${esc(c.memo || '')}</textarea></label>
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p>
-          <div class="actions" style="margin-top:12px"><button type="submit" class="btn main">저장</button></div>
+          <div class="actions cinfo-foot"><button type="button" class="btn" data-ctab="${back}">닫기</button><button type="submit" class="btn main">저장</button></div>
           ${(c.history || []).length ? `<h3 style="margin-top:18px">바뀐 이력 <span class="hint">(적용일 기준, 달마다 이 이력으로 본인부담금을 계산합니다)</span></h3><ul class="plain">${c.history.map((h, i) => [h, i]).reverse().map(([h, i]) => `<li>${esc(h.at)}부터 · ${esc(h.label)}: ${esc(h.field === 'grade' ? labelOf(gradeList, h.from) : h.field === 'copay' ? (COPAY[h.from] || {}).label || h.from : h.from)} → ${esc(h.field === 'grade' ? labelOf(gradeList, h.to) : h.field === 'copay' ? (COPAY[h.to] || {}).label || h.to : h.to)}${h.src ? ` <span class="hint">(${esc(h.src)})</span>` : ''} <button type="button" class="link no-print" data-hdel="${i}">지우기</button></li>`).join('')}</ul>` : ''}</form>`
       : `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용</h3>
           ${u.used.length || u.stays.length ? `<dl class="dl2">${u.used.map((g) => `<div><dt>${esc(svcLabel(g.service))} · ${esc(nameOfStaff(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${u.stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(u.stays, (x) => x.rev.total))}</dd></div>` : ''}
@@ -283,6 +278,7 @@
       fam.relFrom = (c.fam || {}).relFrom || '';
       if (F.FAM_REL.includes(c.guardianRel) && (fam.relFrom !== c.guardianRel || !fam.rel)) { fam.rel = c.guardianRel; fam.relFrom = c.guardianRel; } // 보호자 관계를 넣거나 바꾸면 요양보호사와의 관계도 따라간다
       fam.seeded = true; c.fam = fam; }
+    if (tab === 'info') tab = back;
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
@@ -291,7 +287,7 @@
     if (!b) return;
     if (b.dataset.sel) sel = b.dataset.sel;
     else if (b.dataset.cfilt) filt = b.dataset.cfilt;
-    else if (b.dataset.ctab) tab = b.dataset.ctab;
+    else if (b.dataset.ctab) { if (b.dataset.ctab === 'info' && tab !== 'info') back = tab; tab = b.dataset.ctab; }
     else if (b.dataset.cview) view = b.dataset.cview;
     else { openStage(sel, b.dataset.stage); return; }
     render();
