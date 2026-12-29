@@ -64,6 +64,13 @@
     return Object.assign({}, c, { past, flow: isDate(date) ? { contract: { date, memo: '다시 이용 시작' } } : {} });
   }
 
-  LTC.clientFlow = { STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen };
+  /* 등급·본인부담 구분·인정 유효기간이 바뀌면 이력에 남긴다(처음 넣는 것은 남기지 않는다) → 남긴 건수 */
+  const TRACK = [['grade', '등급'], ['copay', '본인부담 구분'], ['certTo', '인정 유효기간 끝']];
+  function track(c, next, today) {
+    let n = 0;
+    TRACK.forEach(([k, label]) => { const from = c[k] || '', to = next[k] || ''; if (from && to && from !== to) { c.history = (c.history || []).concat({ at: today, field: k, label, from, to }); n += 1; } });
+    return n;
+  }
+  LTC.clientFlow = { STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

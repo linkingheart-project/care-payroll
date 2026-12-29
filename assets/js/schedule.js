@@ -25,6 +25,17 @@
     return out;
   }
 
+  /* 수급자의 기본 이용 일정(요일·시각·담당)으로 그달 일정을 만든다. 같은 날 같은 서비스·시각이 이미 있으면 넣지 않는다. from: 이 날부터(없으면 1일부터) */
+  function fromRoutine(routine, clientId, ym, plans, newId, from) {
+    const out = [];
+    (routine || []).forEach((r) => { if (!(r.days || []).length || !r.service) return;
+      repeatDates(from && from.slice(0, 7) === ym ? from : `${ym}-01`, r.days).forEach((date) => {
+        if (plans.concat(out).some((p) => p.clientId === clientId && p.date === date && p.service === r.service && (p.time || '') === (r.time || ''))) return;
+        out.push({ id: newId(), date, time: r.time || '', clientId, staffId: r.staffId || '', staffId2: r.service === 'bath' ? r.staffId2 || '' : '', service: r.service, code: r.code, done: false, note: '' });
+      }); });
+    return out;
+  }
+
   const minutesOf = (p) => Number(p.code) || 60; // 방문요양은 제공시간(분), 목욕·간호처럼 분이 아닌 것은 60분으로 본다
   const startOf = (p) => { const m = /^(\d{1,2}):(\d{2})$/.exec(p.time || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const endText = (p) => { const s = startOf(p); if (s === null) return ''; const e = s + minutesOf(p); return `${p2(Math.floor(e / 60) % 24)}:${p2(e % 60)}`; };
@@ -51,6 +62,6 @@
     }).filter(Boolean);
   }
 
-  LTC.schedule = { weeks, repeatDates, clashes, statusOf, copyMonth, prevMonth, endText, minutesOf, weekday, lastDay };
+  LTC.schedule = { fromRoutine, weeks, repeatDates, clashes, statusOf, copyMonth, prevMonth, endText, minutesOf, weekday, lastDay };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

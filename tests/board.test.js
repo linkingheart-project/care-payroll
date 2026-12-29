@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'docs', 'weekly', 'care-notes', 'board'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'schedule', 'docs', 'weekly', 'care-notes', 'board'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const B = globalThis.LTC.board, TODAY = '2026-12-29';
 const data = {
   clients: [{ id: 'c1', name: '강보리', no: 'L0000001234', grade: '3', copay: 'general', birth: '1940-03-05', certTo: '2027-01-31', tel: '010-0000-0000', flow: { contract: { date: '2026-01-02' }, service: { date: '2026-01-05' } }, docs: [{ id: 'd1', name: '장기요양인정서', date: '2026-01-02' }] },
@@ -15,7 +15,7 @@ const opts = (o) => Object.assign({ today: TODAY, ym: '2026-12', weekly: [{ clie
 test('통합 현황: 묶음마다 줄은 사람, 칸은 챙길 것이고 맨 위에 한 사람 / 대상 수를 센다', () => {
   const t = B.build('c-basic', data, opts());
   assert.deepEqual(t.rows.map((r) => r.name), ['강보리']);                                   // 이용이 끝난 사람은 기본으로 뺀다
-  assert.deepEqual(t.rows[0].cells.map((c) => c.k), ['ok', 'ok', 'ok', 'ok', 'warn', 'ok', 'ok']);   // 인정 만료 33일 남음
+  assert.deepEqual(t.rows[0].cells.map((c) => c.k), ['ok', 'ok', 'ok', 'ok', 'warn', 'ok', 'ok', 'miss', 'miss']);   // 인정 만료 33일 남음
   assert.equal(t.rows[0].cells[4].s, '33일 남음');
   const all = B.build('c-basic', data, opts({ all: true }));
   assert.deepEqual(all.rows.map((r) => [r.name, r.sub]), [['강보리', ''], ['나들꽃', '종결']]);
@@ -60,4 +60,15 @@ test('통합 현황: 기초평가는 반기마다, 상담일지는 달마다, �
   assert.deepEqual([again.add, again.same], [0, 6]);
   const more = N.merge(list, N.template(), cl, [{ id: 's1', name: '윤새봄' }], id);
   assert.deepEqual([more.add, more.list.slice(-1)[0].result, more.list.slice(-1)[0].staffId, cl[0].flow.visit.date, cl[0].flow.assess.date], [2, '고위험', 's1', '2026-01-15', '2026-01-15']);
+});
+
+test('기본 이용 일정으로 그달 일정을 만들고, 등급이 바뀌면 이력을 남긴다', () => {
+  const L = globalThis.LTC; let n = 0; const id = () => 'p' + (++n);
+  const routine = [{ days: [1, 3], service: 'care', time: '09:00', code: '90', staffId: 's1' }];
+  const first = L.schedule.fromRoutine(routine, 'c1', '2026-12', [], id);
+  assert.deepEqual([first.length, first[0].date, first[0].time, first[0].code, first[0].staffId], [9, '2026-12-02', '09:00', '90', 's1']);
+  assert.equal(L.schedule.fromRoutine(routine, 'c1', '2026-12', first, id).length, 0);
+  const c = { grade: '3', copay: 'general', certTo: '' };
+  assert.equal(L.clientFlow.track(c, { grade: '2', copay: 'general', certTo: '2028-01-01' }, TODAY), 1);
+  assert.deepEqual(c.history, [{ at: TODAY, field: 'grade', label: '등급', from: '3', to: '2' }]);
 });

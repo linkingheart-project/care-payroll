@@ -39,13 +39,13 @@
     const people = (who === 'clients' ? data.clients : data.staff).filter((p) => opts.all || !(who === 'clients' ? F.ended(p) : p.leave)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     let cols = [], cellsOf = () => [];
     if (id === 'c-basic') {
-      cols = ['인정번호', '등급', '본인부담', '생년월일', '인정 만료', '이용 시작', '연락처'];
+      cols = ['인정번호', '등급', '본인부담', '생년월일', '인정 만료', '이용 시작', '연락처', '보호자', '기본 일정'];
       cellsOf = (c) => {
         const left = F.daysTo(c.certTo, today), f = c.flow || {}, from = (f.service || {}).date || (f.contract || {}).date || '';
         return [c.no ? cell(c.no, 'ok') : c.tail ? cell(`끝 ${c.tail}`, 'warn', '전체 번호 없음') : cell('미입력', 'miss'),
           has(c.grade, c.grade && ((LTC.GRADES.find((g) => g.id === c.grade) || {}).label || c.grade)), has(c.copay, c.copay && ((LTC.COPAY[c.copay] || {}).label || c.copay).split(' · ')[0]), has(c.birth),
           left === null ? cell('미입력', 'miss') : left < 0 ? cell(md(c.certTo), 'err', `${-left}일 지남`) : left <= F.RENEW_DAYS ? cell(md(c.certTo), 'warn', `${left}일 남음`) : cell(md(c.certTo), 'ok'),
-          has(from, md(from)), has(c.tel)];
+          has(from, md(from)), has(c.tel), c.guardian ? cell(c.guardian, c.guardianTel ? 'ok' : 'warn', c.guardianTel ? c.guardianRel || '' : '연락처 없음') : cell('미입력', 'miss'), (c.routine || []).length ? cell(`${c.routine.length}건`, 'ok') : cell('미입력', 'miss')];
       };
     } else if (id === 'c-flow') { cols = F.STAGES.map((s) => s.label); cellsOf = (c) => flowCells(F.states(c, today), 'end'); }
     else if (id === 's-flow') { cols = SF.STAGES.map((s) => s.label); cellsOf = (s) => flowCells(SF.states(s, today), 'leave'); }
