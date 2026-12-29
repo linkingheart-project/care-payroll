@@ -14,7 +14,7 @@
     const shown = s.rows.filter((x) => filt === 'all' || x.state === filt);
     const chips = [['all', `전체 (${s.total})`], ['none', `미작성 (${s.none})`], ['in', `받음 (${s.wait})`], ['ok', `확인함 (${s.ok})`]].map(([k, label]) => `<button type="button" class="btn small" data-wfilt="${k}" aria-pressed="${filt === k}">${label}</button>`).join('');
     const c = clients.find((x) => x.id === sel), hist = c ? W.history(all, c.id) : [];
-    app.innerHTML = `${bar('주간 상태변화 기록', '<button type="button" class="btn" id="wk-print">기록지 인쇄</button><button type="button" class="btn main" id="wk-up">기록 파일 올리기</button>')}<input type="file" id="wk-file" accept=".csv,.xlsx,.xls,.txt" multiple hidden>
+    app.innerHTML = `${bar('주간 상태변화 기록', `${all.length ? '<button type="button" class="btn danger" id="wk-clear">기록 모두 지우기</button>' : ''}` + '<button type="button" class="btn" id="wk-print">기록지 인쇄</button><button type="button" class="btn main" id="wk-up">기록 파일 올리기</button>')}<input type="file" id="wk-file" accept=".csv,.xlsx,.xls,.txt" multiple hidden>
       <div class="actions wk-nav"><button type="button" class="btn" data-wshift="-1">이전 주</button><b class="wk-week">${esc(W.label(week))}${week === W.weekOf(today()) ? ' <span class="pill ok">금주</span>' : ''}</b><button type="button" class="btn" data-wshift="1">다음 주</button>${week === W.weekOf(today()) ? '' : '<button type="button" class="btn" data-wshift="0">금주로</button>'}</div>
       ${clients.length ? `${LTC.ui.kpis([['받을 수급자', `${s.total}명`], ['미작성', `${s.none}명`, '', s.none ? 'neg' : ''], ['받음 · 확인 전', `${s.wait}건`], ['확인함', `${s.ok}건`, '', 'teal']])}
       <div data-list><div class="head"><div class="actions"><span class="chips" role="group" aria-label="골라 보기">${chips}</span></div><div class="actions">${finder('weekly', '이름 찾기')}</div></div>
@@ -119,6 +119,11 @@
   app.addEventListener('change', (e) => { if (e.target.id === 'wk-file' && e.target.files.length) upload(Array.from(e.target.files)); });
   app.addEventListener('click', (e) => {
     if (e.target.id === 'wk-print') { paper(); return; }
+    if (e.target.id === 'wk-clear') {
+      const n = recs().length;
+      LTC.ui.ask(`주간 상태변화 기록 ${n}건을 모두 지울까요? 모든 주, 모든 수급자의 기록이 사라지고 되돌릴 수 없습니다. 수급자·직원 등 다른 자료는 그대로입니다.`).then((yes) => { if (!yes) return; store.data.weekly = []; sel = ''; store.save(); render(); toast(`기록 ${n}건을 지웠습니다.`); });
+      return;
+    }
     if (e.target.id === 'wk-up') { const f = document.getElementById('wk-file'); f.value = ''; f.click(); return; }
     const b = e.target.closest('[data-wshift], [data-wfilt], [data-wsel], [data-wedit], [data-wok], [data-wundo]');
     if (!b) return;
