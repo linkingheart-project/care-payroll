@@ -1,0 +1,70 @@
+/* 주간 상태변화 기록: 요양보호사가 쓴 주간 기록을 수급자·주별로 받아 두고 확인한다 */
+(() => {
+  const LTC = window.LTC, { store } = LTC, W = LTC.weekly;
+  const { app, bar, finder, esc, start, render, select, toast, empty, link } = LTC.ui;
+  const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const ST = { none: ['err', '미작성'], in: ['warn', '받음'], ok: ['ok', '확인함'] };
+  let week = '', filt = 'all', sel = '';
+  const recs = () => { if (!Array.isArray(store.data.weekly)) store.data.weekly = []; return store.data.weekly; };
+  const staffName = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
+
+  start(() => {
+    if (!week) week = W.weekOf(today());
+    const all = recs(), clients = store.data.clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), s = W.summary(clients, all, week);
+    const shown = s.rows.filter((x) => filt === 'all' || x.state === filt);
+    const chips = [['all', `전체 (${s.total})`], ['none', `미작성 (${s.none})`], ['in', `받음 (${s.wait})`], ['ok', `확인함 (${s.ok})`]].map(([k, label]) => `<button type="button" class="btn small" data-wfilt="${k}" aria-pressed="${filt === k}">${label}</button>`).join('');
+    const c = clients.find((x) => x.id === sel), hist = c ? W.history(all, c.id) : [];
+    app.innerHTML = `${bar('주간 상태변화 기록', '')}
+      <div class="actions wk-nav"><button type="button" class="btn" data-wshift="-1">이전 주</button><b class="wk-week">${esc(W.label(week))}${week === W.weekOf(today()) ? ' <span class="pill ok">금주</span>' : ''}</b><button type="button" class="btn" data-wshift="1">다음 주</button>${week === W.weekOf(today()) ? '' : '<button type="button" class="btn" data-wshift="0">금주로</button>'}</div>
+      ${clients.length ? `${LTC.ui.kpis([['받을 수급자', `${s.total}명`], ['미작성', `${s.none}명`, '', s.none ? 'neg' : ''], ['받음 · 확인 전', `${s.wait}건`], ['확인함', `${s.ok}건`, '', 'teal']])}
+      <div data-list><div class="head"><div class="actions"><span class="chips" role="group" aria-label="골라 보기">${chips}</span></div><div class="actions">${finder('weekly', '이름 찾기')}</div></div>
+      <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">상태</th><th scope="col">작성자</th><th scope="col">최종 기록</th><th scope="col" class="r">글자 수</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
+      <tbody>${shown.map((x) => { const r = x.record, n = r ? W.count(r.text) : 0; return `<tr data-name="${esc(x.client.name)}"><th scope="row" class="nw"><button type="button" class="link" data-wsel="${x.client.id}">${esc(x.client.name)}</button></th><td class="nw"><span class="pill ${ST[x.state][0]}">${ST[x.state][1]}</span>${r && r.checked ? `<span class="sub">${esc(r.checked)}</span>` : ''}</td><td class="nw">${r ? esc(staffName(r.staffId)) || '–' : '–'}</td><td class="wk-text">${r ? esc(r.text) : '<span class="hint">아직 받은 기록이 없습니다.</span>'}</td><td class="r${n && (n < W.MIN || n > W.MAX) ? ' neg' : ''}">${n || '–'}</td>
+        <td class="r nw"><button type="button" class="link" data-wedit="${x.client.id}">${r ? '고치기' : '기록 넣기'}<span class="sr"> ${esc(x.client.name)}</span></button>${x.state === 'in' ? ` <button type="button" class="btn small" data-wok="${r.id}">확인함</button>` : x.state === 'ok' ? ` <button type="button" class="link" data-wundo="${r.id}">확인 취소</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6">해당하는 수급자가 없습니다.</td></tr>'}</tbody></table></div></div>
+      <p class="hint">요양보호사가 상태변화 기록지 시스템에서 ‘복사하기’로 복사한 글을 ‘기록 넣기’에 붙여 넣으세요. 최종 기록은 ${W.MIN}~${W.MAX}자가 알맞습니다. 이용이 끝난 수급자는 목록에서 빠집니다.</p>
+      ${c ? `<section class="dcard wk-hist"><h3>${esc(c.name)} · 주차별 기록 ${hist.length}건</h3>${hist.length ? `<ol class="flowlog">${hist.map((r) => `<li><b>${esc(W.label(r.week))}</b> <span class="pill ${ST[W.statusOf(r)][0]}">${ST[W.statusOf(r)][1]}</span> <span class="hint">${esc(staffName(r.staffId))}</span><p>${esc(r.text)}</p>${r.raw ? `<p class="hint">요양보호사 입력 원문: ${esc(r.raw)}</p>` : ''}</li>`).join('')}</ol>` : '<p class="hint">받은 기록이 없습니다.</p>'}</section>` : ''}` : empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`)}
+      <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
+  });
+
+  function open(cid) {
+    const all = recs(), c = store.data.clients.find((x) => x.id === cid), old = W.find(all, cid, week), dlg = document.getElementById('dlg');
+    if (!c) return;
+    const staff = [['', '작성자 고르기']].concat(store.data.staff.filter((s) => !s.leave || s.leave >= week).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name)} · ${esc(W.label(week))}</h2>
+      <label class="f">작성자(요양보호사)${select(staff, old ? old.staffId || '' : '', { name: 'staffId' })}</label>
+      <label class="f" style="margin-top:14px">최종 기록 <span class="hint" id="wk-n"></span><textarea name="text" rows="6" placeholder="복사한 글을 여기에 붙여 넣으세요">${esc(old ? old.text : '')}</textarea></label>
+      <label class="f" style="margin-top:14px">요양보호사 입력 원문 (있으면)<textarea name="raw" rows="3">${esc(old ? old.raw || '' : '')}</textarea></label>
+      <p class="hint">‘입력 원문’과 ‘최종 기록’ 제목이 함께 든 글을 붙여 넣으면 두 칸으로 나눠 넣습니다.</p></div>
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="wk-del">지우기</button>' : ''}<button type="button" class="btn" id="wk-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
+    const cnt = () => { const n = W.count(f('text').value); form.querySelector('#wk-n').textContent = `${n}자${n && (n < W.MIN || n > W.MAX) ? ` (${W.MIN}~${W.MAX}자가 알맞습니다)` : ''}`; };
+    f('text').addEventListener('input', cnt);
+    f('text').addEventListener('paste', () => setTimeout(() => { const p = W.split(f('text').value); if (p.raw) { f('text').value = p.text; if (!f('raw').value) f('raw').value = p.raw; } cnt(); }));
+    form.addEventListener('click', (e) => {
+      if (e.target.id === 'wk-cancel') dlg.close();
+      if (e.target.id === 'wk-del') { store.data.weekly = all.filter((r) => r !== old); store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = f('text').value.trim();
+      if (!text) { toast('최종 기록을 넣어 주세요.'); return; }
+      const next = { staffId: f('staffId').value, text, raw: f('raw').value.trim() };
+      if (old) { if (old.text !== text) old.checked = ''; Object.assign(old, next); } else all.push(Object.assign({ id: store.id(), clientId: cid, week, at: today(), checked: '' }, next));
+      store.save(); dlg.close(); render(); toast('기록을 저장했습니다.');
+    });
+    cnt(); dlg.showModal();
+  }
+
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wshift], [data-wfilt], [data-wsel], [data-wedit], [data-wok], [data-wundo]');
+    if (!b) return;
+    const d = b.dataset, all = recs();
+    if (d.wedit) { open(d.wedit); return; }
+    if (d.wshift !== undefined) week = d.wshift === '0' ? W.weekOf(today()) : W.shift(week, Number(d.wshift));
+    else if (d.wfilt) filt = d.wfilt;
+    else if (d.wsel) sel = sel === d.wsel ? '' : d.wsel;
+    else { const r = all.find((x) => x.id === (d.wok || d.wundo)); if (r) { r.checked = d.wok ? today() : ''; store.save(); toast(d.wok ? '확인함으로 표시했습니다.' : '확인을 취소했습니다.'); } }
+    render();
+  });
+})();

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'budget'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'budget', 'weekly'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -518,4 +518,25 @@ test('예산·결산: 추경이 있으면 마지막 추경이 예산이고, 손�
   assert.deepEqual([row('o111').actual, row('o111').diff, row('o111').pct, row('o811').actual, row('o811').manual], [1300, 100, 108.3, 0, true]);
   assert.equal(B.settle(b, { i611: 1400 }, 'i').actual, 1400);
   assert.ok(B.checks(b, { o111: 1300 }).some((w) => w.level === 'warn' && w.text.includes('111 급여')));
+});
+
+/* ---------- 주간 상태변화 기록 ---------- */
+
+test('주간 기록: 주는 월요일에 시작하고, 이용이 끝난 수급자는 빠진다', () => {
+  const W = L.weekly;
+  assert.deepEqual([W.weekOf('2026-12-29'), W.weekOf('2026-12-28'), W.weekOf('2027-01-03'), W.shift('2026-12-28', 1), W.label('2026-12-28')], ['2026-12-28', '2026-12-28', '2026-12-28', '2027-01-04', '12월 28일 ~ 1월 3일']);
+  const clients = [{ id: 'a', name: '강보리' }, { id: 'b', name: '나들꽃', flow: { end: { date: '2026-12-20' } } }, { id: 'c', name: '도라지', flow: { service: { date: '2027-01-04' } } }, { id: 'd', name: '마루한', flow: { end: { date: '2026-12-30' } } }];
+  const recs = [{ id: '1', clientId: 'a', week: '2026-12-28', text: '식사량이 늘고 보행이 안정됨', checked: '' }, { id: '2', clientId: 'd', week: '2026-12-28', text: '기록', checked: '2026-12-29' }, { id: '3', clientId: 'a', week: '2026-12-21', text: '지난주 기록', checked: '' }];
+  const s = W.summary(clients, recs, '2026-12-28');
+  assert.deepEqual([s.total, s.none, s.wait, s.ok, s.rows.map((x) => x.client.id)], [2, 0, 1, 1, ['a', 'd']]);
+  assert.equal(W.summary(clients, recs, '2027-01-04').none, 2);
+  assert.deepEqual(W.history(recs, 'a').map((r) => r.week), ['2026-12-28', '2026-12-21']);
+  assert.equal(W.count('  가 나\n다 '), 5);
+});
+
+test('주간 기록: 붙여 넣은 글에서 원문과 최종 기록을 가른다', () => {
+  const W = L.weekly;
+  assert.deepEqual(W.split('요양보호사 입력 원문: 식사 잘함, 무릎 통증\n최종 기록: 식사량은 양호하나 무릎 통증을 호소함.'), { raw: '식사 잘함, 무릎 통증', text: '식사량은 양호하나 무릎 통증을 호소함.' });
+  assert.deepEqual(W.split('식사량은 양호함.'), { raw: '', text: '식사량은 양호함.' });
+  assert.deepEqual(W.split('최종 기록\n보행이 안정됨.'), { raw: '', text: '보행이 안정됨.' });
 });

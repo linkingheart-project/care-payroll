@@ -904,3 +904,12 @@ input.bg-in { width: 140px; padding: 5px 8px; text-align: right; font-variant-nu
 .cf-sum { margin: 4px 0 10px; }
 .cf-scroll { max-height: 420px; overflow: auto; }
 tr.cf-off > * { opacity: .5; }
+
+/* 주간 상태변화 기록 */
+.wk-nav { align-items: center; gap: 10px; margin: 6px 0 10px; }
+.wk-week { font-size: 17px; min-width: 190px; text-align: center; }
+td.wk-text { min-width: 320px; max-width: 560px; white-space: normal; line-height: 1.55; }
+.wk-hist { margin-top: 14px; }
+.wk-hist .flowlog p { margin: 4px 0 0; line-height: 1.6; }
+
+body[data-page="weekly"] textarea { white-space: pre-wrap; }
