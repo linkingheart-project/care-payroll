@@ -64,7 +64,7 @@
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'nt-cancel') dlg.close();
-      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); if (old.file && !recs().some((x) => x.file && x.file.path === old.file.path)) FS().remove(old.file.path); render(); // 여러 기록이 함께 쓰는 원본 파일은 남긴다 toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); if (old.file && !recs().some((x) => x.file && x.file.path === old.file.path)) FS().remove(old.file.path); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
