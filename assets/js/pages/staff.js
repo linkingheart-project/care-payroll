@@ -425,6 +425,13 @@
     </form>`;
 
     const form = $('form', dlg);
+    /* 묶음이 많은 창은 왼쪽에 묶음 이름 목록을 두고 한 묶음씩 보여 준다 */
+    setTimeout(() => { const body = $('.body', dlg); if (!body || body.classList.contains('secnav')) return; const secs = Array.from(body.querySelectorAll(':scope > section.dcard'));
+      if (secs.length > 3) { const nav = document.createElement('div'); nav.className = 'fk-nav sec-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '묶음');
+        nav.innerHTML = secs.map((x, i) => `<button type="button" class="btn small" data-sec="${i}">${esc(((x.querySelector(':scope > h3') || {}).textContent || '기본 정보').replace(/\s*\(.*$/, ''))}</button>`).join('') + '<button type="button" class="btn small" data-sec="all">전체 보기</button>';
+        body.classList.add('secnav'); secs[0].before(nav);
+        const show = (i) => { secs.forEach((x, j) => { x.hidden = i !== 'all' && j !== Number(i); }); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.sec === String(i)))); };
+        show(0); nav.addEventListener('click', (e) => { const x = e.target.closest('[data-sec]'); if (x) show(x.dataset.sec); }); } }, 0);
     const el = (name) => form.elements.namedItem(name);
     const current = { c: Object.assign({}, base) };
     LTC.form.wire(form, current, { baseOnly: true });
