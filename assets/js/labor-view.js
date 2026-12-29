@@ -21,7 +21,7 @@
         ['kv', [['①', '주휴일(매주 일요일)'], ['②', '근로자의 날(5.1.)'], ['③', '근로기준법 시행령 제30조 제2항에서 정하고 있는 공휴일 및 대체공휴일']]],
         ['note', '위 휴일에는 근무하지 않음을 원칙으로 하나, 불가피한 사유로 수급자(보호자) 요청이 있을 시 근무할 수 있다.']]],
       ['6', '임금', [['li', '1', `급여적용기간 : ${B(d.from)}부터 ${B(d.to)}까지`], ['li', '2', `급여항목 : ${d.form}`]]
-        .concat((d.wages || []).map((w) => ['table', w]), (d.fixed || []).length ? [['table', { label: '기본급과 따로 매월 지급 (비과세)', unit: '월', amount: d.fixed.reduce((s, r) => s + r[1], 0), rows: d.fixed.map(([k, v]) => [`${k} (비과세)`, v]) }]] : [], [
+        .concat((d.wages || []).map((w) => ['table', w]), [
           ['note', '식대가 법정 비과세 범위(20만원)를 넘으면 넘는 금액은 기타수당으로 지급한다.'],
           ['li', '3', '연장, 야간, 휴일근로를 한 경우에는 해당 시간에 대해 근로기준법 제56조에 따라 가산수당을 지급한다.'],
           ['li', '4', `임금지급일 : 급여는 매월 1일부터 말일까지 정산하여 ${d.payday}에 지급한다. (휴일의 경우는 전일 또는 익일 지급)`],
@@ -75,6 +75,7 @@
           t.append(el('p', 'c-cap', w.label));
           w.rows.forEach(([k, v]) => { const r = el('div', 's-row'); r.append(el('div', 'l', k), el('div', 'a', won(v))); t.append(r); });
           const sum = el('div', 's-row sum'); sum.append(el('div', 'l', `${w.unit} 합계`), el('div', 'a', won(w.amount))); t.append(sum);
+          (w.after || []).forEach(([k, v]) => { const r = el('div', 's-row'); r.append(el('div', 'l', k), el('div', 'a', won(v))); t.append(r); });
           body.append(t);
         }
       });
@@ -156,11 +157,12 @@
         }
         if (x[0] === 'table') {
           const w = x[1], tx = BX + 34, tw = BW - 34;
-          need(40 + (w.rows.length + 1) * 36 + 16);
+          need(40 + (w.rows.length + 1 + (w.after || []).length) * 36 + 16);
           y += 6;
           g.fillStyle = '#e6f0fa'; g.fillRect(tx, y, tw, 38); one(w.label, tx + 14, y + 19, 19, { bold: true }); y += 38;
           w.rows.forEach(([k, v]) => { one(k, tx + 14, y + 18, 19); one(won(v), tx + tw - 14, y + 18, 19, { align: 'right' }); y += 36; rule(tx, tw); });
           rule(tx, tw, INK, 2); one(`${w.unit} 합계`, tx + 14, y + 20, 19, { bold: true }); one(won(w.amount), tx + tw - 14, y + 20, 20, { bold: true, align: 'right' }); y += 46;
+          (w.after || []).forEach(([k, v]) => { one(k, tx + 14, y + 18, 19); one(won(v), tx + tw - 14, y + 18, 19, { align: 'right' }); y += 36; rule(tx, tw); });
         }
       });
       // 조 번호와 제목은 그 조가 시작한 쪽의 왼쪽에 적는다

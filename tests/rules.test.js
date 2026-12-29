@@ -296,6 +296,7 @@ test('근로계약서: 기본급과 따로 주는 식대·차량유지비(비과
   const s = worker([c1], { birthDay: 3, bank: '국민은행', account: '123', meal: 100000, car: 50000 });
   const d = L.labor.laborDoc(s, { name: '센터', owner: '대표', address: '주소' }, { from: '2027-01-01', to: '2027-12-31' }, 10700);
   assert.deepEqual(d.fixed, [['식대', 100000], ['차량유지비', 50000]]);
+  assert.deepEqual(d.wages[0].after, [['식대 (월, 비과세, 따로 지급)', 100000], ['차량유지비 (월, 비과세, 따로 지급)', 50000]]);
   assert.deepEqual(L.labor.laborDoc(worker([c1]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).fixed, []);
 });
 

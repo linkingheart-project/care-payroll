@@ -846,3 +846,5 @@ body[data-page="report"] { page: filing; }
   .flowlog { width: 100%; font-size: 14px; } .flowlog th, .flowlog td { padding: 6px 8px; }
   @media (max-width: 1100px) { .cl2 { grid-template-columns: 1fr; } .cl-list { position: static; max-height: 320px; } .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cl-detail .dgrid { grid-template-columns: 1fr; } }
 }
+
+.lc-pay tfoot tr.after th, .lc-pay tfoot tr.after td { font-weight: 400; border-top: 0; }
