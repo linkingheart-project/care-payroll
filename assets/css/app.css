@@ -1018,3 +1018,17 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
 .docs-bar { justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; } .docs-bar .chips { margin: 0; }
 .docs-sum { margin: 0 0 8px; font-size: 14px; font-weight: 600; } .docs-t th[scope=row] { text-align: left; }
 @media screen { .chips[aria-label="상세 내용"] + .dcard.docs { padding: 0 16px 14px; } .dcard.docs > h3:first-child { margin: 0 -16px 10px; padding: 10px 16px; font-size: 16px; background: #F7F5F8; border-bottom: 1px solid var(--line); } }
+
+/* 통합 현황 */
+.bd-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; } .bd-bar .chips { margin: 0; }
+.bd-title { margin: 8px 0; font-size: 18px; } .bd-title small { font-size: 14px; font-weight: 400; color: var(--muted, #6B6470); }
+table.bd { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 1.35; background: #fff; }
+table.bd th, table.bd td { border: 1px solid #DDD6E2; padding: 6px 4px; text-align: center; vertical-align: middle; word-break: keep-all; overflow-wrap: anywhere; }
+table.bd thead th { background: #F1ECF5; font-weight: 600; font-size: 13px; } table.bd .bd-count td { background: #FAF8FB; font-size: 13px; font-weight: 600; }
+table.bd .bd-no { width: 44px; } table.bd .bd-name { width: 108px; font-weight: 600; background: #fff; }
+table.bd td small { display: block; font-size: 12px; color: #5F5866; }
+.bd-ok { background: #E6F4F1; } .bd-warn { background: #FFF1DC; } .bd-miss { background: #FFFBE0; color: #7A5B00; } .bd-err { background: #FDECEC; color: #B91C1C; font-weight: 600; } .bd-na { color: #9A93A0; }
+.bd-key { display: inline-block; padding: 1px 8px; margin: 0 6px 4px 0; border: 1px solid #DDD6E2; border-radius: 4px; font-size: 13px; }
+@media screen { .bd-wrap { max-height: calc(100vh - 330px); min-height: 260px; overflow: auto; } table.bd thead tr:first-child th { position: sticky; top: 0; z-index: 2; } table.bd .bd-count td { position: sticky; top: 33px; z-index: 2; } }
+@media (max-width: 900px) { table.bd { min-width: 860px; } }
+@media print { .bd-bar, .bd-tabs, .bd-legend a { display: none !important; } table.bd { font-size: 8.5pt; } table.bd th, table.bd td { padding: 2pt; } table.bd thead { display: table-header-group; } table.bd tr { break-inside: avoid; } .bd-title { font-size: 12pt; } }

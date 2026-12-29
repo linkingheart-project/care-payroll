@@ -8,7 +8,7 @@
 
   /* 메뉴: 여섯 묶음. 묶음을 누르면 세부 메뉴가 옆으로 뜬다. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다). soon: 아직 만들지 않은 화면 */
   const PAGES = [
-    { group: '오늘', ic: 'home', items: [['index', '현황', 'home']], soon: ['달력'] },
+    { group: '오늘', ic: 'home', items: [['index', '현황', 'home'], ['board', '통합 현황', 'table']], soon: ['달력'] },
     { group: '사람', ic: 'people', items: [['clients', '수급자 관리', 'person'], ['staff', '직원 관리', 'people']], soon: ['상담·접수', '종사자 관리 대장'] },
     { group: '서비스', ic: 'note', items: [['schedule', '일정·기록', 'note'], ['weekly', '주간 상태변화 기록', 'edit'], ['services', '서비스 실적', 'table'], ['claims', '청구내역 올리기', 'upload'], ['copay', '본인부담금', 'wallet'], ['equip', '복지용구', 'doc']], soon: ['알림 발송'] },
     { group: '급여·정산', ic: 'pay', items: [['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['contracts', '급여계약 · 근로계약서', 'edit', 'labor']] },

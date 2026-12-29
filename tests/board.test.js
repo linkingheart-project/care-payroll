@@ -1,0 +1,41 @@
+/* 통합 현황. 이름과 번호는 모두 지어낸 것이다 */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'docs', 'weekly', 'board'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+const B = globalThis.LTC.board, TODAY = '2026-12-29';
+const data = {
+  clients: [{ id: 'c1', name: '강보리', no: 'L0000001234', grade: '3', copay: 'general', birth: '1940-03-05', certTo: '2027-01-31', tel: '010-0000-0000', flow: { contract: { date: '2026-01-02' }, service: { date: '2026-01-05' } }, docs: [{ id: 'd1', name: '장기요양인정서', date: '2026-01-02' }] },
+    { id: 'c2', name: '나들꽃', tail: '5678', flow: { service: { date: '2025-01-05' }, end: { date: '2026-03-01' } } }],
+  staff: [{ id: 's1', name: '윤새봄', job: 'caregiver', join: '2025-01-02', birth: '1970-01' }, { id: 's2', name: '한도담', job: 'caregiver', join: '2024-01-02', leave: '2026-02-01' }],
+  months: { '2026-12': { plans: [{ clientId: 'c1', date: '2026-12-01', done: true }, { clientId: 'c1', date: '2026-12-02', done: false }, { clientId: 'c1', date: '2026-12-30', done: false }] } },
+};
+const opts = (o) => Object.assign({ today: TODAY, ym: '2026-12', weekly: [{ clientId: 'c1', week: '2026-12-07', text: '식사를 잘 하심. 걷기 연습을 함.', written: '2026-12-09', staffId: 's1', checked: '2026-12-10' }], copay: (ym) => (ym === '2026-11' ? { c1: { due: 1000, paid: 400 } } : null) }, o);
+
+test('통합 현황: 묶음마다 줄은 사람, 칸은 챙길 것이고 맨 위에 한 사람 / 대상 수를 센다', () => {
+  const t = B.build('c-basic', data, opts());
+  assert.deepEqual(t.rows.map((r) => r.name), ['강보리']);                                   // 이용이 끝난 사람은 기본으로 뺀다
+  assert.deepEqual(t.rows[0].cells.map((c) => c.k), ['ok', 'ok', 'ok', 'ok', 'warn', 'ok', 'ok']);   // 인정 만료 33일 남음
+  assert.equal(t.rows[0].cells[4].s, '33일 남음');
+  const all = B.build('c-basic', data, opts({ all: true }));
+  assert.deepEqual(all.rows.map((r) => [r.name, r.sub]), [['강보리', ''], ['나들꽃', '종결']]);
+  assert.deepEqual([all.rows[1].cells[0].t, all.rows[1].cells[0].k, all.count[0]], ['끝 5678', 'warn', { done: 2, target: 2 }]);
+  assert.equal(B.lacking(all.rows[1]), true);
+});
+test('통합 현황: 주간 기록은 주마다, 일정과 본인부담금은 달마다 보여 준다', () => {
+  const w = B.build('c-weekly', data, opts());
+  assert.deepEqual(w.cols.map((c) => c.label), ['11.30~12.6', '12.7~12.13', '12.14~12.20', '12.21~12.27', '12.28~1.3']);
+  assert.deepEqual(w.rows[0].cells.map((c) => c.t), ['미작성', '26.12.09', '미작성', '미작성', '미작성']);
+  assert.deepEqual([w.rows[0].cells[1].s, w.count[1]], ['윤새봄', { done: 1, target: 1 }]);
+  const v = B.build('c-visit', data, opts()).rows[0].cells;
+  assert.deepEqual([v[11].t, v[11].k, v[11].s, v[0].k], ['1/3', 'miss', '1건 미기록', 'na']);
+  const c = B.build('c-copay', data, opts()).rows[0].cells;
+  assert.deepEqual([c[10].t, c[10].s, c[11].k], ['일부', '미납 600', 'na']);
+});
+test('통합 현황: 서류와 직원 묶음', () => {
+  const d = B.build('c-docs', data, opts());
+  assert.deepEqual(d.rows[0].cells.map((c) => c.t), ['26.01.02', '없음', '없음', '없음', '없음', '없음', '–']);
+  const s = B.build('s-basic', data, opts());
+  assert.deepEqual([s.rows.length, s.rows[0].cells[0].t, s.rows[0].cells[3].t, s.rows[0].cells[4].k], [1, '요양보호사', '1년 11개월', 'miss']);
+  assert.equal(B.build('s-flow', data, opts({ all: true })).rows.length, 2);
+});
