@@ -805,3 +805,10 @@ body[data-page="report"] { page: filing; }
   .tcard { padding: 12px; gap: 2px; } .tcard h3 { font-size: 15px; line-height: 22px; }
   .tcard .acts { gap: 6px; } .tcard .acts .btn { min-height: 32px; padding: 4px 8px; font-size: 14px; }
 }
+@media screen {
+  .taxsum { gap: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); overflow: hidden; margin: 8px 0 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .taxsum div { border: 0; border-radius: 0; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); padding: 12px 16px; }
+  .taxsum dd { font-size: 20px; line-height: 28px; white-space: nowrap; letter-spacing: -.3px; }
+  .kpis.big { gap: 12px; margin-bottom: 16px; }
+  .kpis.big .kpi { padding: 16px; min-height: 104px; gap: 4px; } .kpis.big .k { font-size: 14px; line-height: 20px; } .kpis.big .v { font-size: 28px; line-height: 36px; } .kpis.big .s { font-size: 13px; line-height: 20px; }
+}
