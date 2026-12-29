@@ -118,3 +118,10 @@ test('보호자 관계 글자를 목록 항목으로 맞추고 가족요양 확�
   assert.equal(F.famFill(cs), 0);
   cs[0].guardianRel = '며느리'; assert.equal(F.famFill(cs), 1); assert.equal(cs[0].fam.rel, '며느리·사위');
 });
+test('낙상·욕창·인지: 항목별 점수의 합이 총점이 된다', () => {
+  const K = globalThis.LTC.formKit;
+  for (const k of ['fall', 'sore', 'cog']) { const keys = K.rowsOf(K.SPECS[k]).filter((r) => r.key).map((r) => r.key); assert.equal(new Set(keys).size, keys.length, k); }
+  const SP = K.SPECS.sore, form = {}; K.rowsOf(SP).filter((r) => r.type === 'p').forEach((r) => { form[r.key] = r.pts[r.pts.length - 1][1]; });
+  assert.equal(K.total(SP, form), 23); assert.equal(K.total(SP, {}), null);
+  assert.match(K.scoreText(K.SPECS.fall, { [K.keyOf(K.SPECS.fall, /^연령$/)]: 3 }), /연령 3점/);
+});

@@ -15,7 +15,7 @@
     spec.sections.forEach((s, si) => { let sub = ''; (s.rows || []).forEach((r) => {
       if (r[0] === 'h') { sub = r[1]; out.push({ sec: s.t, secNo: si, type: 'h', label: r[1], hint: r[2] || '' }); return; }
       const star = typeof r[r.length - 1] === 'string' && /^[RB]$/.test(r[r.length - 1]) ? r[r.length - 1] : '';
-      out.push({ sec: s.t, secNo: si, area: r.area || s.area || '', sub, type: r[0], label: r[1], key: `${si}|${flat(sub)}|${flat(r[1])}`, opts: r[0] === 'c' || r[0] === 'r' ? r[2].map(opt) : null, cols: r[0] === 'g' ? r[2] : null, star });
+      out.push({ sec: s.t, secNo: si, area: r.area || s.area || '', sub, type: r[0], label: r[1], key: `${si}|${flat(sub)}|${flat(r[1])}`, opts: r[0] === 'c' || r[0] === 'r' ? r[2].map(opt) : null, cols: r[0] === 'g' ? r[2] : null, pts: r[0] === 'p' ? r[2] : null, max: r[0] === 'n' ? r[2] : null, star });
     }); });
     return out;
   }
@@ -37,6 +37,10 @@
         html += `<div class="fk-row fk-s" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${SCALE.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}</div></div>`;
       } else if (r.type === 'e') {
         html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${TREND.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}<input type="text" class="fk-in wide" name="${k}:why" value="${esc(v[`${r.key}:why`] || '')}" placeholder="판단근거" aria-label="${esc(r.label)} 판단근거"></div></div>`;
+      } else if (r.type === 'p') { // 점수가 붙은 보기 가운데 하나
+        html += `<div class="fk-row fk-p" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${r.pts.map(([t, n, d]) => `<label class="fk-pt"><input type="radio" name="${k}" value="${n}" data-fkpt${String(v[r.key]) === String(n) ? ' checked' : ''}> <b>${n}점</b> ${esc(t)}${d ? `<span class="hint">${esc(d)}</span>` : ''}</label>`).join('')}</div></div>`;
+      } else if (r.type === 'n') { // 점수를 숫자로 적기
+        html += `<label class="fk-row fk-num">${lab}<span class="fk-o"><input type="number" class="fk-in" name="${k}" data-fkpt min="0"${r.max ? ` max="${r.max}"` : ''} value="${v[r.key] === undefined ? '' : esc(v[r.key])}">${r.max ? `<span class="hint">/ ${r.max}점</span>` : ''}</span></label>`;
       } else if (r.type === 't') {
         html += `<label class="fk-row">${lab}<input type="text" class="fk-in wide" name="${k}" value="${esc(v[r.key] || '')}"></label>`;
       } else if (r.type === 'T') {
@@ -56,6 +60,8 @@
         const on = q(r.key).filter((x) => x.checked).map((x) => Number(x.value)); if (on.length) out[r.key] = r.type === 'r' ? on[0] : on;
         r.opts.forEach((o, i) => { if (o.text || o.only) { const t = (q(`${r.key}:${i}`)[0] || {}).value || ''; if (t.trim()) out[`${r.key}:${i}`] = t.trim(); } if (o.sub) { const s = q(`${r.key}>${i}`).filter((x) => x.checked).map((x) => Number(x.value)); if (s.length) out[`${r.key}>${i}`] = s; } });
       } else if (r.type === 's' || r.type === 'e') { const on = q(r.key).find((x) => x.checked); if (on) out[r.key] = Number(on.value); if (r.type === 'e') { const t = (q(`${r.key}:why`)[0] || {}).value || ''; if (t.trim()) out[`${r.key}:why`] = t.trim(); } }
+      else if (r.type === 'p') { const on = q(r.key).find((x) => x.checked); if (on) out[r.key] = Number(on.value); }
+      else if (r.type === 'n') { const t = (q(r.key)[0] || {}).value; if (t !== '' && t !== undefined && isFinite(Number(t))) out[r.key] = Number(t); }
       else if (r.type === 't' || r.type === 'T') { const t = (q(r.key)[0] || {}).value || ''; if (t.trim()) out[r.key] = t.trim(); }
       else if (r.type === 'g') { const tb = box.querySelector(`[data-fkg="${r.key.replace(/"/g, '\\"')}"] tbody`); const list = tb ? Array.from(tb.rows).map((tr) => Array.from(tr.querySelectorAll('textarea')).map((x) => x.value.trim())).filter((row) => row.some(Boolean)) : []; if (list.length) out[r.key] = list; }
     });
@@ -75,6 +81,8 @@
       const parts = r.opts.map((o, i) => { const t = v[`${r.key}:${i}`], s = (v[`${r.key}>${i}`] || []).map((j) => o.sub[j]).join('·'); if (o.only) return t ? `${o.label} ${t}` : ''; if (!on.includes(i)) return ''; return o.label + (t || s ? ` (${[t, s].filter(Boolean).join(', ')})` : ''); }).filter(Boolean);
       return parts.join(', ');
     }
+    if (r.type === 'p') { const o = r.pts.find((x) => x[1] === v[r.key]); return v[r.key] === undefined ? '' : `${v[r.key]}점${o ? ` (${o[0]})` : ''}`; }
+    if (r.type === 'n') return v[r.key] === undefined ? '' : `${v[r.key]}점`;
     if (r.type === 's') return v[r.key] === undefined ? '' : ['혼자 할 수 있음', '지시(준비) 도움', '직접(부축) 도움', '전혀 못함'][v[r.key]];
     if (r.type === 'e') return v[r.key] === undefined && !v[`${r.key}:why`] ? '' : [TREND[v[r.key]], v[`${r.key}:why`]].filter(Boolean).join(' · ');
     if (r.type === 'g') return (v[r.key] || []).map((row) => row.filter(Boolean).join(' / ')).join('\n');
@@ -86,6 +94,10 @@
     rowsOf(spec).forEach((r) => { if (r.type === 'h' || !r.area) return; const t = say(r, v); if (!t) return; const line = /판단근거|종합의견/.test(r.label) ? (/종합의견/.test(r.label) ? t : `판단근거: ${t}`) : `${r.label.replace(/^\d+\)\s*/, '')}: ${t}`; out[r.area] = out[r.area] ? out[r.area] + '\n' + line : line; });
     return out;
   }
+  /* 점수 칸(p·n)의 합. 하나도 안 적었으면 null */
+  function total(spec, form) { const v = form || {}; let n = 0, any = false; rowsOf(spec).forEach((r) => { if ((r.type === 'p' || r.type === 'n') && v[r.key] !== undefined) { n += Number(v[r.key]) || 0; any = true; } }); return any ? n : null; }
+  /* 점수 항목을 읽는 글로: '연령 2점, 배변 4점' */
+  const scoreText = (spec, form) => rowsOf(spec).filter((r) => (r.type === 'p' || r.type === 'n') && (form || {})[r.key] !== undefined).map((r) => `${r.label} ${form[r.key]}점`).join(', ');
   const filled = (spec, form) => rowsOf(spec).filter((r) => r.type !== 'h' && say(r, form || {})).length;
   /* 별표 붙은 줄 가운데 비어 있는 것의 이름 */
   const missing = (spec, form) => rowsOf(spec).filter((r) => r.star === 'R' && !say(r, form || {})).map((r) => `${r.sec.replace(/^\d+\.\s*/, '')} ${r.label}`);
@@ -99,5 +111,5 @@
     return hit;
   }
   const keyOf = (spec, labelRe, secNo) => (rowsOf(spec).find((r) => r.type !== 'h' && labelRe.test(r.label) && (secNo === undefined || r.secNo === secNo)) || {}).key;
-  LTC.formKit = { rowsOf, render, collect, click, say, areasOf, filled, missing, tick, keyOf, SPECS: {} };
+  LTC.formKit = { total, scoreText, rowsOf, render, collect, click, say, areasOf, filled, missing, tick, keyOf, SPECS: {} };
 })(typeof window !== 'undefined' ? window : globalThis);

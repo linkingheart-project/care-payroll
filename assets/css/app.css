@@ -1311,3 +1311,5 @@ dialog.big:has(.fk) { width: min(1080px, 96vw); max-width: 1080px; }
 .pwrap .pinfo.c6 dt, .pwrap .pinfo.c6 dd { padding: 5px 10px; } .pinfo.c6 dd .hint { white-space: nowrap; }
 .cl-head { padding-top: 8px; padding-bottom: 8px; }
 @media (max-width: 900px) { .pinfo.c6 > div, .pinfo.c6 > div.s3 { grid-column: span 3; } } @media (max-width: 560px) { .pinfo.c6 > div, .pinfo.c6 > div.s3 { grid-column: 1 / -1; } }
+.fk-p .fk-o { flex-direction: column; align-items: stretch; gap: 4px; } .fk-pt { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 400; margin: 0; padding: 3px 6px; border-radius: 4px; cursor: pointer; } .fk-pt:has(input:checked) { background: #F1ECF5; } .fk-pt b { color: #4A2C5D; } .fk-pt .hint { flex-basis: 100%; padding-left: 26px; font-size: 13px; }
+.fk-num .fk-o { flex-wrap: nowrap; } .fk input.fk-in[type=number] { width: 90px; flex: 0 0 90px; }

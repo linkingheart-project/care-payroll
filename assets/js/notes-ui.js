@@ -68,6 +68,7 @@
       ${FS().on ? `<label class="f" style="margin-top:14px">붙일 파일 (PDF·사진, 20MB까지)<input type="file" name="nfile" accept=".pdf,image/*">${r.file ? `<span class="hint">지금 붙은 파일: ${esc(r.file.name)} · 새로 고르면 바뀝니다</span>` : ''}</label>` : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}<button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
+    if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {
       if (SP && K.click(e)) return;

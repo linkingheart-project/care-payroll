@@ -66,17 +66,28 @@
   }
   function scoreTable(rows) { // 낙상·욕창: '구 분' 줄의 '점수' 칸 아래 숫자
     const h = at(rows, '구분'); if (!h) return {};
-    const sc = (rows[h[0]] || []).findIndex((c) => flat(c) === '점수'), end = at(rows, '합계점수', h[0]); let label = ''; const items = [];
-    for (let i = h[0] + 1; i < (end ? end[0] : rows.length); i += 1) { const r = rows[i] || []; if (txt(r[0])) label = txt(r[0]); const n = sc >= 0 && txt(r[sc]) !== '' ? num(r[sc]) : undefined; if (label && n !== undefined) items.push(`${label} ${n}점`); }
-    return { score: end ? num(right(rows, end)) : undefined, items };
+    const sc = (rows[h[0]] || []).findIndex((c) => flat(c) === '점수'), end = at(rows, '합계점수', h[0]); let label = ''; const items = [], pairs = [];
+    for (let i = h[0] + 1; i < (end ? end[0] : rows.length); i += 1) { const r = rows[i] || []; if (txt(r[0])) label = txt(r[0]); const n = sc >= 0 && txt(r[sc]) !== '' ? num(r[sc]) : undefined; if (label && n !== undefined) { items.push(`${label} ${n}점`); pairs.push([label, n]); } }
+    return { score: end ? num(right(rows, end)) : undefined, items, pairs };
   }
-  function readScore(rows) { const t = scoreTable(rows), memo = val(rows, '비고'); return { score: t.score, text: [(t.items || []).join(', '), memo].filter(Boolean).join('\n') }; }
+  /* 항목 이름이 같은 점수 칸에 점수를 넣는다 (낙상·욕창·인지 공통) */
+  function scoreForm(kinds, pairs, rows) {
+    const K = LTC.formKit; if (!K) return undefined; let best = null;
+    kinds.forEach((k) => { const SP = K.SPECS[k]; if (!SP) return; const form = {}; let hit = 0;
+      K.rowsOf(SP).forEach((r) => { if (r.type !== 'p' && r.type !== 'n') return; const p = pairs.find(([l]) => flat(l) === flat(r.label)); if (p && (r.type === 'n' || r.pts.some((o) => o[1] === p[1]))) { form[r.key] = p[1]; hit += 1; } });
+      const why = rows.map((r) => (r || []).map(txt).find((c) => /[■●]/.test(c) && /신규|재사정|상태변화/.test(c))).find(Boolean); if (why && hit) K.tick(SP, form, /조사사유/, picked(why).replace(/^\d+\.\s*/, ''));
+      if (hit && (!best || hit > best.hit)) best = { hit, form }; });
+    return best ? best.form : undefined;
+  }
+  function readScore(rows) { const t = scoreTable(rows), memo = val(rows, '비고'); return { score: t.score, text: [(t.items || []).join(', '), memo].filter(Boolean).join('\n'), form: scoreForm(['fall', 'sore'], t.pairs || [], rows) }; }
   function readCog(rows) {
     const sum = at(rows, '결과요약표') || [0, 0], h = at(rows, '인지영역', sum[0]), out = {};
     if (h) { const head = (rows[h[0]] || []).map(txt), v = (rows[h[0] + 1] || []).map(txt), parts = head.map((x, j) => (j > 0 && x && v[j] ? `${x} ${v[j]}` : '')).filter(Boolean); const tj = head.findIndex((x) => flat(x) === '총점'); out.score = tj >= 0 ? num(v[tj]) : undefined; out.text = parts.join(', '); }
     const j = at(rows, '판정', sum[0]), on = j ? picked((rows[j[0]] || []).map(txt).filter((c) => /[■●]/.test(c)).join(' ')) : '';
     out.result = /치매/.test(on) ? '치매진단' : /저하|의심/.test(on) ? '저하의심' : on ? '정상' : undefined;
     const memo = val(rows, '비고'); if (memo) out.text = [out.text, memo].filter(Boolean).join('\n');
+    { const st = at(rows, '점수표'), pairs = []; if (st) for (let i = st[0] + 1; i < (sum[0] || rows.length); i += 1) { const r = (rows[i] || []).map(txt).filter((c) => c !== ''); r.forEach((c, j2) => { if (/^\d+$/.test(r[j2 + 1] || '') && !/^\d+$/.test(c)) pairs.push([c, Number(r[j2 + 1])]); }); }
+      out.form = scoreForm(['cog'], pairs, []); }
     return out;
   }
   function readPlan(rows) {
