@@ -30,7 +30,7 @@
   function more(date) {
     const dlg = document.getElementById('dlg'), mine = C.events(store.data, LTC.ui.ym, today()).filter((e) => e.date === date && !off[e.kind]);
     dlg.classList.remove('big');
-    dlg.innerHTML = `<form method="dialog"><div class="body"><h2 id="dlg-title">${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일</h2><ul class="cl-list">${mine.map((e) => `<li>${e.href ? `<a href="${e.href}">${esc(e.text)}</a>` : esc(e.text)}</li>`).join('')}</ul></div><div class="foot"><button type="submit" class="btn main">닫기</button></div></form>`;
+    dlg.innerHTML = `<form method="dialog"><div class="body"><h2 id="dlg-title">${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일</h2><ul class="cl-evlist">${mine.map((e) => `<li>${e.href ? `<a href="${e.href}">${esc(e.text)}</a>` : esc(e.text)}</li>`).join('')}</ul></div><div class="foot"><button type="submit" class="btn main">닫기</button></div></form>`;
     dlg.showModal();
   }
   app.addEventListener('click', (e) => {
