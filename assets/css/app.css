@@ -1680,3 +1680,12 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 }
 @media screen and (min-width: 1024px) { body:not(.no-pay) #app:has(> .bd-wrap) { height: calc(100vh - var(--sb, 40px)); } }
 @media screen { .bd-bar:has(> #lg-back) { justify-content: flex-start; } @media (max-width: 760px) { .bd-none td { text-align: left !important; padding: 40px 14px !important; } .drop.big { margin-bottom: 12px; } } }
+/* 새 디자인 8: 직원 급여 */
+@media screen {
+  .bd-stat.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bd-stat > div { display: flex; align-items: baseline; gap: 8px; padding: 9px 14px; background: #fff; border: 1px solid #dfe4ec; border-radius: 8px; } .bd-stat > div .mdot { align-self: center; }
+  body #app > .scroll > table.bd.v2.lk.pv12 > tbody td, body #app > .scroll > table.bd.v2.lk.pv12 > thead th { padding-left: 4px; padding-right: 4px; } table.pv12 .cb { padding: 3px 2px; min-width: 44px; } table.lk td.mut, table.lk small.mut { color: #7b8697; }
+  body #app > .scroll > table.bd.v2.lk.pvl > tbody td, body #app > .scroll > table.bd.v2.lk.pvl > thead th, table.pvl tfoot td { padding-left: 6px; padding-right: 8px; } table.lk .cb.plain { border-color: #b4bfce; background: #fff; color: #154e9e; font-weight: 600; }
+  .btn.warn { background: #ffc043; border-color: #ffc043; color: #3d2700; }
+  @media (max-width: 760px) { .bd-stat.three { grid-template-columns: 1fr; } }
+}
+@media print { body[data-page="payroll"] .bd-wrap { display: none !important; } }

@@ -70,7 +70,7 @@
       <h2>알림톡 일괄 발송</h2>
       ${LTC.ui.kpis([['발송 대상 직원', `${rows.length}명`], ['접수함', `${sent}명`, '', 'plum'], ['직원에게 전달됨', `${okN}명`, '', 'teal'], ['미발송 · 오류', `${badN}명`, badN ? '수정 필요, 접수 확인 필요, 전달 실패' : '', badN ? 'bad' : '']])}
       <p class="lead">급여가 있는 직원 ${rows.length}명 가운데 <strong>발송 가능 ${ready}명</strong>${fix ? `, <span class="neg">수정 필요 ${fix}명</span>` : ''}${sent ? `, 이미 접수 ${sent}명` : ''}${check ? `, <span class="neg">접수 확인 필요 ${check}명</span>` : ''}.${same ? ` 같은 번호를 쓰는 직원이 ${same}명 있습니다.` : ''}</p>
-      ${m.month.closed ? '' : `<p class="notice">급여를 마감한 뒤에 보낼 수 있습니다. <a href="${link('index')}">현황</a>에서 ${monthLabel(m.ym)}을 마감하세요.</p>`}
+      ${m.month.closed ? '' : `<p class="notice">급여를 마감한 뒤에 보낼 수 있습니다. <a href="${link('payroll')}">급여대장</a>에서 ${monthLabel(m.ym)}을 마감하세요.</p>`}
       <div class="head"><div class="actions">
         <button type="button" class="btn main" id="send-all"${can ? '' : ' disabled'}>전체 직원 일괄 발송 (${ready}명)</button>
         <button type="button" class="btn" id="send-picked"${can && picked ? '' : ' disabled'}>선택 직원 일괄 발송 (${picked}명)</button>
@@ -113,7 +113,7 @@
     const m = LTC.ui.month(), dlg = document.querySelector('#delivery'), ym = m.ym;
     const all = LTC.slipTargets(m.pays, LTC.store.data.staff, logOf(ym));
     const targets = LTC.slipPick(all, ids, again);
-    if (!m.month.closed) return LTC.ui.toast('발송 전 현황에서 해당 월 급여를 마감하세요.');
+    if (!m.month.closed) return LTC.ui.toast('먼저 급여대장에서 해당 월 급여를 마감하세요.');
     if (!targets.length) return LTC.ui.toast('보낼 수 있는 직원이 없습니다.');
     const title = `${monthLabel(ym)} 급여명세서 ${again ? '다시 보내기' : '일괄 발송'}`;
     let running = false, stop = false;

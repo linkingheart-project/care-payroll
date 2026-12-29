@@ -55,13 +55,13 @@
         <h3>${esc(t.name)}</h3><p class="pay${hasPay(t) ? '' : ' neg'}">${payText(t)}</p><p class="sub">${esc(note(t))}</p>
         <div class="acts"><button type="button" class="btn small" data-template="${t.id}">수정<span class="sr"> ${esc(t.name)}</span></button><button type="button" class="btn small main" data-apply="${t.id}">직원 적용<span class="sr"> ${esc(t.name)}</span></button></div></article>`).join('')}</div>
       <div class="scroll print-ledger"><table data-sort-keep>
-      <thead><tr><th scope="col" style="min-width:190px">템플릿</th><th scope="col" class="r">금액</th><th scope="col" class="r">쓰는<br>직원</th><th scope="col" class="r">계약이<br>없는 직원</th><th scope="col"><span class="sr">직원 고르기와 고치기</span></th></tr></thead>
+      <thead><tr><th scope="col" style="min-width:190px">급여 틀</th><th scope="col" class="r">금액</th><th scope="col" class="r">쓰는<br>직원</th><th scope="col" class="r">계약이<br>없는 직원</th><th scope="col"><span class="sr">직원 고르기와 고치기</span></th></tr></thead>
       <tbody>${templates().map((t) => `<tr><th scope="row">${esc(t.name)}<span class="sub">${esc(note(t))}</span></th>
         <td class="r nw${hasPay(t) ? '' : ' neg'}">${payText(t)}</td><td class="r">${using[t.id] || 0}명</td><td class="r strong">${need(t) ? `<span class="neg">${need(t)}명</span>` : '–'}</td>
         <td class="r nw"><button type="button" class="btn small" data-apply="${t.id}" tabindex="-1">직원 고르기<span class="sr"> ${esc(t.name)}</span></button> <button type="button" class="link" data-template="${t.id}" tabindex="-1">고치기<span class="sr"> ${esc(t.name)}</span></button></td></tr>`).join('')}</tbody></table></div>
       ${waiting.length ? `<p class="hint">‘계약이 없는 직원’은 ${monthNo(m.ym)}에 그 서비스를 했는데 맞는 계약이 없어 급여가 빠진 직원입니다.${waiting.some((t) => twinOf(t)) ? ' 급여공제와 미공제에는 같은 직원이 함께 세어져 있으니 둘 중 하나만 고르세요.' : ''}</p>` : ''}
-      ${Object.keys(lost).length ? `<h3>템플릿이 없는 서비스</h3><p class="hint">${monthNo(m.ym)}에 이 서비스를 한 직원은 아직 급여가 빠져 있습니다.</p>
-      <ul class="lost">${Object.entries(lost).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => `<li><span><strong>${contractLabel(x.c)}</strong> ${x.n}명</span><button type="button" class="btn small" data-template="" data-for="${k}">템플릿 만들기</button></li>`).join('')}</ul>` : ''}`;
+      ${Object.keys(lost).length ? `<h3>급여 틀이 없는 서비스</h3><p class="hint">${monthNo(m.ym)}에 이 서비스를 한 직원은 아직 급여가 빠져 있습니다.</p>
+      <ul class="lost">${Object.entries(lost).sort((a, b) => b[1].n - a[1].n).map(([k, x]) => `<li><span><strong>${contractLabel(x.c)}</strong> ${x.n}명</span><button type="button" class="btn small" data-template="" data-for="${k}">급여 틀 만들기</button></li>`).join('')}</ul>` : ''}`;
   }
 
   /* ---------- 직원이 가는 수급자와 서비스마다 템플릿 고르기 ---------- */
@@ -74,7 +74,7 @@
   // own: 이 줄에 정한 계약, other: 정하지 않았을 때 쓰는 계약(없으면 급여가 빠진다)
   function picker(m, staff, s, clientId, own, other) {
     const list = fits(s), same = own && matchOf(list, own);
-    const first = other || (list.length ? '템플릿 고르기' : '금액을 넣은 템플릿이 없음');
+    const first = other || (list.length ? '급여 틀 고르기' : '금액을 넣은 급여 틀이 없음');
     const options = [['', first]].concat(own && !same ? [['own', `${payText(own)} (직접 정함)`]] : [], list.map((t) => [t.id, `${t.name}, ${payText(t)}`]));
     return select(options, same ? same.id : own ? 'own' : '', {
       class: own || other ? false : 'need', disabled: !!m.month.closed || (!list.length && !own),
@@ -143,19 +143,38 @@
   // 기간이 끝났는데 이어 쓰고 있는 계약
   const endedOf = (s, ym) => (s.leave && s.leave.slice(0, 7) < ym ? [] : Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.isEnded(c, ym) && hasPay(c)));
 
+  /* 직원마다 한 줄: 근로계약, 급여 틀, 금액, 급여계약 */
+  const K = LTC.kit, f = { q: '', view: 'list', todo: '', job: '', form: '' }, { box, find, hit, line } = K.filters(f);
+  let viewBox = '';
+  const VIEWS = [['list', '직원별'], ['pick', '수급자마다 정하기'], ['tpl', '급여 틀']];
+  function dealOf(s, ym) {
+    const y = ym.slice(0, 4), o = store.data.org, done = Object.keys(o.laborSigned || {}).filter((k) => o.laborSigned[k][s.id]).sort().pop(), sent = ((o.laborSent || {})[y] || {})[s.id];
+    return done ? K.cell('done', String(o.laborSigned[done][s.id].at || '').slice(0, 10).replace(/-/g, '.') || `${done}년`, '서명') : sent ? K.cell('todo', '서명 기다림') : K.cell('todo', '쓰기');
+  }
+  function listView(m) {
+    const all = m.ctx.staff.filter((s) => (!s.leave || s.leave.slice(0, 7) >= m.ym)).map((s) => {
+      const terms = Object.values(LTC.termsAt(s, m.ym)).filter(hasPay), p = m.pays.find((x) => x.staff.id === s.id), names = Array.from(new Set(terms.map((c) => (templates().find((t) => t.id === c.templateId) || { name: contractLabel(c) }).name))), pays = Array.from(new Set(terms.map(payText))), end = terms.some((c) => LTC.isEnded(c, m.ym));
+      return { s, terms, names, pays, end, open: !!(p && p.noPay), job: LTC.payview.jobOf(s).label, form: !terms.length ? '–' : terms.some((c) => c.payType === 'monthly') ? '월급' : terms.every((c) => c.payType === 'visit') ? '1회 금액' : '시급', from: terms.map((c) => c.from || '').sort().pop() };
+    }).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
+    if (!all.length) return empty('등록한 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`);
+    const todo = (x) => x.open || x.end || !x.terms.length, rows = all.filter((x) => hit(x.s.name) && (!f.job || x.job === f.job) && (!f.form || x.form === f.form) && (!f.todo || (f.todo === 'yes') === todo(x))), many = (l) => (l.length ? `${esc(l[0])}${l.length > 1 ? `<small class="mut"> 외 ${l.length - 1}</small>` : ''}` : '–');
+    return `${line(`${find('직원')}${viewBox}${box('todo', '할 일', [['', '전체'], ['yes', '있음'], ['no', '없음']])}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((x) => x.job))).map((j) => [j, j])))}${box('form', '급여 형태', [['', '전체'], ['시급', '시급'], ['1회 금액', '1회 금액'], ['월급', '월급']])}`, `${rows.length}명`)}
+      ${K.table(['직원', '직종', '근로계약', '급여 형태', '급여 틀', '시급·기본급', '급여계약'], rows.map((x) => `<tr><th scope="row">${K.staffLink(x.s.id, x.s.name)}</th><td>${esc(x.job)}</td>${K.click('go=labor', dealOf(x.s, m.ym))}<td>${x.form}</td><td title="${esc(x.names.join(', '))}">${many(x.names)}</td><td title="${esc(x.pays.join(', '))}">${many(x.pays)}</td>
+        ${K.click(`deal=${x.s.id}`, x.open ? K.cell('soon', '금액 없음', '급여가 빠짐') : !x.terms.length ? K.cell('todo', '쓰기') : x.end ? K.cell('soon', '기간 끝남') : K.cell('done', x.from ? `${x.from.replace('-', '.')}부터` : '있음', x.terms.length > 1 ? `${x.terms.length}건` : ''))}</tr>`), { hint: '급여계약 칸을 누르면 그 직원의 계약을 쓰고 고치는 창이 열립니다. 여러 명에게 한꺼번에 넣으려면 보기에서 ‘급여 틀’을 고르세요.' })}`;
+  }
+
   start(() => {
-    const m = LTC.ui.month(), t = termNow();
+    const m = LTC.ui.month(), t = termNow(); viewBox = box('view', '보기', VIEWS);
     const ended = m.month.closed ? 0 : store.data.staff.filter((s) => endedOf(s, m.ym).length).length;
     app.innerHTML = `
-      ${bar('급여계약', '<button type="button" class="btn" id="reset">급여계약 초기화</button><button type="button" class="btn main" data-template="">템플릿 추가</button>')}${notices(m)}
+      ${bar('급여계약', '<button type="button" class="btn" id="reset">급여계약 초기화</button><button type="button" class="btn main" data-template="">급여 틀 추가</button>')}${notices(m)}
       ${ended ? `<div class="notice"><p>계약 기간이 끝난 직원이 ${ended}명 있습니다. 새로 계약할 때까지 같은 조건으로 계산합니다.</p><div class="actions"><button type="button" class="btn small" id="renew">같은 조건으로 ${periodText(LTC.fiscalYear(m.ym))} 계약하기</button></div></div>` : ''}
-      <p class="lead">템플릿에 금액을 정해 두고, 직원이 가는 수급자와 서비스마다 맞는 템플릿을 고릅니다. 요양 계약은 요양에만, 목욕 계약은 목욕에만 쓰입니다.</p>
-      <section><h2>급여계약 템플릿</h2>
-        ${templates().length ? templateTable(m) : empty('템플릿이 없습니다.', '<button type="button" class="btn" id="defaults">기본 템플릿 8개 다시 넣기</button>')}</section>
-      <section data-list><div class="head"><h2>직원별 계약</h2><div class="actions"><label class="k"><input type="checkbox" id="only-open"${onlyOpen ? ' checked' : ''}><span>계약이 없는 직원만</span></label>${m.ctx.staff.length > 8 ? finder('contracts') : ''}</div></div>
+      ${f.view === 'list' ? listView(m) : f.view === 'tpl' ? `${line(viewBox, `${templates().length}가지`)}<p class="hint">급여 틀에 금액을 정해 두고 ‘직원 적용’을 누르면 여러 직원에게 한 번에 넣습니다.</p>
+        ${templates().length ? templateTable(m) : empty('급여 틀이 없습니다.', '<button type="button" class="btn" id="defaults">기본 급여 틀 8개 다시 넣기</button>')}`
+        : `<section data-list>${line(`${viewBox}<label class="k"><input type="checkbox" id="only-open"${onlyOpen ? ' checked' : ''}><span>계약이 없는 직원만</span></label>${m.ctx.staff.length > 8 ? finder('contracts') : ''}`, '')}
         <div class="period"><label>계약 기간 <input type="month" data-term="from" data-key="term-from" aria-label="계약 시작" value="${esc(t.from)}"></label><span>~</span><input type="month" data-term="to" data-key="term-to" aria-label="계약 끝" value="${esc(t.to)}">
-          <p class="hint">아래에서 템플릿을 고르면 이 기간의 계약으로 바로 저장합니다. 처음에는 회계연도(1월~12월)로 채웁니다. 기간에 든 지난달 급여도 함께 바뀌고, 마감한 달은 그대로입니다.</p></div>
-        ${staffTable(m)}</section>
+          <p class="hint">아래에서 급여 틀을 고르면 이 기간의 계약으로 바로 저장합니다. 처음에는 회계연도(1월~12월)로 채웁니다. 기간에 든 지난달 급여도 함께 바뀌고, 마감한 달은 그대로입니다.</p></div>
+        ${staffTable(m)}</section>`}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
@@ -186,16 +205,16 @@
     const fold = only && hasPay(current.c);
     const period = Object.assign({}, termNow());
     const chosen = new Set(), dlg = $('#dlg');
-    const terms = `<label class="f" style="max-width:420px;margin-bottom:16px">템플릿 이름<input type="text" name="name" value="${esc(current.c.name)}"><span class="hint">비우면 ‘가족요양 60분’처럼 자동으로 붙입니다.</span></label><div id="terms"></div>`;
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${fold ? `${esc(t.name)} 적용할 직원` : t ? '템플릿 고치기' : '템플릿 추가'}</h2>
+    const terms = `<label class="f" style="max-width:420px;margin-bottom:16px">급여 틀 이름<input type="text" name="name" value="${esc(current.c.name)}"><span class="hint">비우면 ‘가족요양 60분’처럼 자동으로 붙입니다.</span></label><div id="terms"></div>`;
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${fold ? `${esc(t.name)} 적용할 직원` : t ? '급여 틀 고치기' : '급여 틀 추가'}</h2>
       ${fold ? `<details class="fold"><summary>${payText(t)}, ${esc(payNote(t))} <span class="link">금액 고치기</span></summary>${terms}</details>` : terms}
-      <div data-list>${fold ? '' : '<h3>적용할 직원</h3><p class="hint">고르지 않고 저장하면 템플릿만 저장합니다. 이미 적용한 계약의 금액은 직원을 다시 골라야 바뀝니다.</p>'}
+      <div data-list>${fold ? '' : '<h3>적용할 직원</h3><p class="hint">고르지 않고 저장하면 급여 틀만 저장합니다. 이미 적용한 계약의 금액은 직원을 다시 골라야 바뀝니다.</p>'}
         <div class="grid">${LTC.form.periodFields(period)}
           <label class="f" data-scope>보여 줄 직원${select([['did', `${monthNo(m.ym)}에 이 서비스를 한 직원`], ['all', '재직 중인 직원 모두']], 'did', { name: 'scope' })}</label></div>
         <div id="past"></div>
         <div class="head" style="margin-top:14px"><label class="k"><input type="checkbox" data-all><span class="strong">모두 고르기</span></label>${finder('apply')}</div>
         <ul class="people" tabindex="0" aria-label="적용할 직원"></ul><div id="tips"></div></div></div>
-      <div class="foot">${t && !fold ? '<button type="button" class="btn danger" id="remove">템플릿 삭제</button>' : ''}<button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn main" id="save">저장</button></div></form>`;
+      <div class="foot">${t && !fold ? '<button type="button" class="btn danger" id="remove">급여 틀 삭제</button>' : ''}<button type="button" class="btn" id="cancel">닫기</button><button type="submit" class="btn main" id="save">저장</button></div></form>`;
     const form = $('form', dlg), el = (name) => form.elements.namedItem(name), people = $('.people', form), find = $('.find', form);
     find.value = '';
     wire(form, current);
@@ -209,7 +228,7 @@
     let drawn = '', list = [];
     const picks = () => list.filter((x) => !x.using && chosen.has(x.s.id));
     const note = (x) => [x.count ? `${monthNo(m.ym)} ${fmt(x.count)}회` : '',
-      x.using ? '이 템플릿을 쓰는 중' : x.now ? `지금 ${x.own ? '' : '기본 계약 '}${payText(x.now)}${x.now.target === 'family' ? (x.now.copayDeduct ? ', 급여공제' : ', 미공제') : ''}` : x.special ? '' : '계약 없음',
+      x.using ? '이 급여 틀을 쓰는 중' : x.now ? `지금 ${x.own ? '' : '기본 계약 '}${payText(x.now)}${x.now.target === 'family' ? (x.now.copayDeduct ? ', 급여공제' : ', 미공제') : ''}` : x.special ? '' : '계약 없음',
       x.special ? '수급자마다 따로 정한 계약 있음' : ''].filter(Boolean).join(', ');
     function mark() {
       const n = picks().length, can = list.filter((x) => !x.using).length;
@@ -253,9 +272,9 @@
       if (e.target.id === 'cancel') dlg.close();
       if (e.target.id === 'from-now') { el('from').value = m.ym; el('from').dispatchEvent(new Event('change', { bubbles: true })); }
       if (e.target.id === 'remove') {
-        if (!await LTC.ui.ask(`‘${t.name}’ 템플릿을 삭제할까요? 이미 적용한 계약은 그대로 남습니다.`)) return;
+        if (!await LTC.ui.ask(`‘${t.name}’ 급여 틀을 삭제할까요? 이미 적용한 계약은 그대로 남습니다.`)) return;
         store.data.templates = templates().filter((x) => x.id !== t.id);
-        store.save(); dlg.close(); render(); toast('템플릿을 삭제했습니다.');
+        store.save(); dlg.close(); render(); toast('급여 틀을 삭제했습니다.');
       }
     });
     form.addEventListener('submit', (e) => {
@@ -271,7 +290,7 @@
       if (t) Object.assign(t, next); else templates().push(next);
       store.data.staff = store.data.staff.map((s) => (ids.has(s.id) ? LTC.assignContract(s, LTC.contractFrom(next, when.from, store.id(), when.to)) : s));
       store.save(); dlg.close(); render();
-      toast(ids.size ? `${ids.size}명에게 적용했습니다. 계약 기간: ${periodText(when)}` : '템플릿을 저장했습니다.');
+      toast(ids.size ? `${ids.size}명에게 적용했습니다. 계약 기간: ${periodText(when)}` : '급여 틀을 저장했습니다.');
     });
     dlg.showModal();
   }
@@ -294,10 +313,10 @@
       dlg.innerHTML = `<div class="sheet"><div class="body"><h2 id="dlg-title">${esc(s.name)} 급여계약</h2>
         ${rows.length ? `<div class="scroll"><table><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">계약 기간</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">고치기와 지우기</span></th></tr></thead>
         <tbody>${rows.map((c) => `<tr><th scope="row">${esc(contractName(c))}<span class="sub">${esc(payNote(c))}</span></th><td class="r">${payText(c)}</td><td class="nw">${periodText(c)}</td><td class="nw">${state(c)}</td>
-          <td class="r nw"><button type="button" class="link" data-c-edit="${c.id}">고치기</button> <button type="button" class="link del" data-c-del="${c.id}">지우기</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 템플릿을 고르거나 직접 추가하세요.</p>'}
+          <td class="r nw"><button type="button" class="link" data-c-edit="${c.id}">고치기</button> <button type="button" class="link del" data-c-del="${c.id}">지우기</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 급여 틀을 고르거나 직접 추가하세요.</p>'}
         <p class="hint" style="margin-top:14px">금액이 바뀌면 고치지 말고 새 시작 달로 추가하세요. 고치면 그 계약을 쓴 지난달 급여도 함께 바뀝니다(마감한 달 제외).</p>
         <h3>공제 항목</h3><p>${esc(LTC.form.insText(s))}${at ? `<span class="sub">${esc(at)}</span>` : ''}</p><button type="button" class="btn small" data-ins>공제 항목 고치기</button></div>
-        <div class="foot"><div class="left">${select([['', '템플릿으로 추가']].concat(templates().map((t) => [t.id, `${t.name}, ${payText(t)}`])), '', { id: 'c-template', 'aria-label': '템플릿으로 추가' })}</div>
+        <div class="foot"><div class="left">${select([['', '급여 틀로 추가']].concat(templates().map((t) => [t.id, `${t.name}, ${payText(t)}`])), '', { id: 'c-template', 'aria-label': '급여 틀로 추가' })}</div>
         <button type="button" class="btn" data-c-edit="">직접 추가</button><button type="button" class="btn main" id="cancel">닫기</button></div></div>`;
     }
 
@@ -307,7 +326,7 @@
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(current.c)}</div>
         <div id="terms"></div>
         <h3>공제 항목<span class="sub">계약이 여러 개여도 직원 한 명에 하나만 씁니다.</span></h3>${LTC.form.insuranceFields(staff())}</div>
-        <div class="foot"><button type="button" class="btn" id="back">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+        <div class="foot"><button type="button" class="btn" id="back">뒤로</button><button type="submit" class="btn main">저장</button></div></form>`;
       const form = $('form', dlg);
       wire(form, current, { clients: clientsOf(id, current.c.clientId) });
       $('#back', form).addEventListener('click', list);
@@ -324,7 +343,7 @@
 
     function deductions() {
       dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 공제 항목</h2>${LTC.form.insuranceFields(staff())}</div>
-        <div class="foot"><button type="button" class="btn" id="back">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+        <div class="foot"><button type="button" class="btn" id="back">뒤로</button><button type="submit" class="btn main">저장</button></div></form>`;
       const form = $('form', dlg);
       $('#back', form).addEventListener('click', list);
       form.addEventListener('submit', (e) => {
@@ -370,10 +389,10 @@
     const has = store.data.staff.filter((s) => LTC.contractsOf(s).some((c) => contractKey(c) !== 'base' || hasPay(c) || num(c.meal) || num(c.car) || (c.fixed || []).length));
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">급여계약 초기화</h2>
       <p>직원 ${has.length}명에게 넣은 급여계약을 모두 지웁니다. 기본 계약의 시급·월급, 식대, 매월 고정 수당도 함께 지워집니다. 직원 정보, 수급자, 방문 실적, 마감한 달의 급여는 그대로 남습니다.</p>
-      <label class="k"><input type="checkbox" name="templates" checked><span>템플릿도 처음 상태로 되돌리기<span class="hint">만들어 둔 템플릿을 지우고, 금액이 빈 기본 템플릿 8개로 바꿉니다.</span></span></label>
+      <label class="k"><input type="checkbox" name="templates" checked><span>급여 틀도 처음 상태로 되돌리기<span class="hint">만들어 둔 급여 틀을 지우고, 금액이 빈 기본 급여 틀 8개로 바꿉니다.</span></span></label>
       <p class="notice error" style="margin-top:16px">지우면 되돌릴 수 없습니다. 나중에 다시 볼 수 있게 백업 파일을 먼저 받아 두세요.</p>
       <button type="button" class="btn" id="backup">백업 파일 받기</button></div>
-      <div class="foot"><button type="button" class="btn" id="cancel">취소</button><button type="submit" class="btn danger">초기화</button></div></form>`;
+      <div class="foot"><button type="button" class="btn" id="cancel">닫기</button><button type="submit" class="btn danger">초기화</button></div></form>`;
     const form = $('form', dlg);
     $('#cancel', form).addEventListener('click', () => dlg.close());
     $('#backup', form).addEventListener('click', LTC.ui.backup);
@@ -386,12 +405,13 @@
       });
       const all = form.elements.namedItem('templates').checked;
       if (all) store.data.templates = LTC.defaultTemplates();
-      store.save(); dlg.close(); render(); toast(all ? '급여계약과 템플릿을 초기화했습니다.' : '급여계약을 초기화했습니다.');
+      store.save(); dlg.close(); render(); toast(all ? '급여계약과 급여 틀을 초기화했습니다.' : '급여계약을 초기화했습니다.');
     });
     dlg.showModal();
   }
 
   /* ---------- 누르기 ---------- */
+  K.clicks({ deal: (id) => openStaff(id), go: (v) => { location.href = link(v); } });
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button');

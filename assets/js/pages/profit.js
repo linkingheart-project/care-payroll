@@ -83,6 +83,17 @@
         <tfoot><tr><th scope="row">${months.length}개월 합계</th><td class="r">${won(r)}</td><td class="r">${won(t((x) => x.cost.labor))}</td><td class="r">${won(t((x) => x.cost.expenses))}</td><td class="r ${neg(p)}">${won(p)}</td><td class="r ${neg(p)}">${r ? pct(p / r) : '–'}</td><td></td></tr></tfoot></table></div>`;
   }
 
+  /* 수급자별·직원별 한 줄 */
+  const K = LTC.kit, f = { q: '', view: 'client' }, { box, find, hit, line } = K.filters(f), VIEWS = [['client', '수급자별'], ['staff', '직원별'], ['all', '센터 전체']];
+  function rowsView(m) {
+    const x = LTC.payview.profitRows(m), who = f.view === 'client', rows = (who ? x.clients : x.staff).filter((r) => hit(r.name)), t = (k) => sum(rows, (r) => r[k]), rv = t('benefit') + t('added'), left = t('left');
+    const part = (n, label) => (Math.round(n || 0) ? ` ${n < 0 ? '−' : '+'} ${label} ${won(Math.abs(n))}` : ''), cut = who ? x.rest.revenue - x.rest.labor : (m.revenueParts || {}).staffing || 0;
+    return `${line(`${find('이름')}${box('view', '보기', VIEWS)}`, `${rows.length}명`)}
+      ${K.table([who ? '수급자' : '직원', '급여비용', '가산금', '직원 급여', '기관 부담 (보험료·퇴직 적립)', '남는 돈', '수익률'], rows.map((r) => `<tr><th scope="row">${who ? K.nameLink(r.id, r.name) : K.staffLink(r.id, r.name)}</th><td class="r">${won(r.benefit)}</td><td class="r">${won(r.added)}</td><td class="r">${won(r.wage)}</td><td class="r">${won(r.employer)}</td><td class="r ${neg(r.left)}"><b>${won(r.left)}</b></td><td class="r ${neg(r.left)}">${pct(r.rate)}</td></tr>`),
+      { none: '맞는 자료가 없습니다.', foot: `<tr><th scope="row">합계 ${rows.length}명</th><td class="r">${won(t('benefit'))}</td><td class="r">${won(t('added'))}</td><td class="r">${won(t('wage'))}</td><td class="r">${won(t('employer'))}</td><td class="r ${neg(left)}">${won(left)}</td><td class="r">${rv ? pct(left / rv) : '–'}</td></tr>`,
+        hint: `${who ? '직원 급여는 그 수급자에게 방문한 몫만큼 나눴습니다. ' : ''}센터 남는 돈 ${won(m.profit)} = 모두 합쳐 ${won(sum(who ? x.clients : x.staff, (r) => r.left))}${part(cut, who ? '방문으로 나눌 수 없는 가산금과 인건비' : '사회복지사 등 배치 가산금')}${part(m.revenue.other, '기타 수입')}${part(-m.cost.expenses, '운영비')}` })}`;
+  }
+
   start(() => {
     const m = LTC.ui.month();
     if (!m.hasData) {
@@ -92,7 +103,9 @@
     const headline = LTC.ui.unready(m) ? `매출은 ${won(m.revenue.total)}입니다. 급여계약을 정하면 수익률이 나옵니다.` : m.revenue.total
       ? `수익률 ${pct(m.margin)}. ${won(m.revenue.total)}을 벌어 ${won(Math.abs(m.profit))}이 ${m.profit >= 0 ? '남았습니다' : '모자랐습니다'}.`
       : '매출이 아직 없습니다.';
-    app.innerHTML = `${bar('수익률')}${notices(m)}
+    const ACT = `<a class="btn" href="${link('simulator')}">시급 시뮬레이션</a><button type="button" class="btn" id="pf-print">인쇄</button>`;
+    if (f.view !== 'all' && !LTC.ui.unready(m)) { app.innerHTML = `${bar('수익률', ACT)}${notices(m)}${rowsView(m)}`; return; }
+    app.innerHTML = `${bar('수익률', ACT)}${notices(m)}${LTC.ui.unready(m) ? '' : line(box('view', '보기', VIEWS), '')}
       ${LTC.ui.kpis([['이달 총매출', won(m.revenue.total)], ['총 지출 (인건비 + 운영비)', won(m.cost.labor + m.cost.expenses), m.revenue.total && !LTC.ui.unready(m) ? `인건비 비율 ${pct(m.cost.labor / m.revenue.total)}` : '', 'plum'], LTC.ui.unready(m) ? ['이번 달 남는 돈', '–', '급여계약을 정하면 나옵니다'] : m.profit >= 0 ? [`이번 달 남는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(m.profit), '', 'surplus'] : [`이번 달 모자라는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(-m.profit), '', 'bad']], true)}
       <p class="headline">${headline}</p>
       ${band(bandOf(m), { tall: true })}${legend()}
@@ -100,6 +113,7 @@
       ${income(m)}${addsBox(m)}${byService(m)}${byStaff(m)}${byMonth(m)}`;
   });
 
+  app.addEventListener('click', (e) => { if (e.target.id === 'pf-print') window.print(); });
   app.addEventListener('change', (e) => {
     if (e.target.dataset.add) {
       const org = store.data.org, type = e.target.dataset.add;

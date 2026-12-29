@@ -1,7 +1,7 @@
 /* 급여대장 */
 (() => {
   const LTC = window.LTC, { store, fmt, sum, JOBS } = LTC;
-  const { app, bar, finder, select, esc, monthLabel, start, render, renderRail, csv, toast, empty, notices, warningsHtml, link } = LTC.ui;
+  const { app, bar, select, esc, monthLabel, start, render, renderRail, csv, toast, empty, notices, warningsHtml, link } = LTC.ui;
 
   // 지급 항목을 대장의 아홉 칸으로 묶는다
   const PREMIUM = ['ot', 'night', 'hol', 'hol8', 'holprem', 'paidhol'];
@@ -78,6 +78,16 @@
       <p class="hint no-print legend2"><span class="la"></span>윗줄은 지급 항목 <span class="lb"></span>아랫줄은 공제와 기관 부담</p>`;
   }
 
+  /* 한눈에 보기: 묶은 항목으로 한 직원 한 줄. 항목별 보기는 위의 두 줄 표 그대로 */
+  const K = LTC.kit, f = { q: '', view: 'sum', job: '', form: '' }, { box, find, hit, line } = K.filters(f);
+  let openBank = /[?&]bank=1\b/.test(location.search);
+  const VIEWS = [['sum', '한눈에'], ['item', '항목별']];
+  function sumView(m, list) {
+    const rows = LTC.payview.payRows(Object.assign({}, m, { pays: list })), n = (v) => (v ? fmt(v) : '0'), t = (k) => fmt(sum(rows, (r) => r[k])), KEYS = ['base', 'rest', 'extra', 'gross', 'ins', 'tax', 'others', 'deducted', 'net'];
+    return K.table(['직원', '직종', '근무시간', '기본급', '주휴·연차', '기타 수당', '지급 합계', '4대보험', '세금', '기타 공제', '공제 합계', '실수령액'].concat(m.month.closed ? [] : ['금액']), rows.map((r) => `<tr><th scope="row"><a href="${link('payslip')}?id=${encodeURIComponent(r.id)}" data-slip="${r.id}">${esc(r.name)}</a></th><td>${r.noPay ? '<span class="neg">급여계약 없음</span>' : esc(r.job)}</td><td>${fmt(r.hours)}</td>${KEYS.map((k) => `<td class="r">${k === 'gross' || k === 'net' ? `<b>${n(r[k])}</b>` : n(r[k])}</td>`).join('')}${m.month.closed ? '' : `<td><button type="button" class="link" data-fix-open="${r.id}">고치기</button>${r.p.fixes ? '<small class="mut"> 고침</small>' : ''}</td>`}</tr>`),
+      { cls: 'pvl', foot: `<tr><th scope="row" colspan="2">합계 ${rows.length}명</th><td>${t('hours')}</td>${KEYS.map((k) => `<td class="r">${t(k)}</td>`).join('')}${m.month.closed ? '' : '<td></td>'}</tr>`, hint: '이름을 누르면 임금명세서가 열립니다. 기타 공제는 가족요양 본인부담금과 가불금 등입니다. 마감하면 그때의 시급과 요율로 고정됩니다.' });
+  }
+
   start(() => {
     const m = LTC.ui.month();
     const title = monthLabel(m.ym) + ' 급여대장';
@@ -87,23 +97,23 @@
     const all = paid.length ? paid : m.pays;
     const kinds = SVC.filter((k) => all.some((p) => servicesOf(p).includes(k)));
     if (svc && !kinds.includes(svc)) svc = '';
-    const list = sorted(svc ? all.filter((p) => servicesOf(p).includes(svc)) : all);
+    const inJob = (p) => (!f.job || job(p.staff) === f.job) && (!f.form || LTC.payview.formOf(p.staff) === f.form) && hit(p.staff.name), list = sorted((svc ? all.filter((p) => servicesOf(p).includes(svc)) : all).filter(inJob));
     const checks = m.warnings.filter((x) => x.staffId);
     app.innerHTML = `
       ${bar('급여대장', m.pays.length ? `
         <button type="button" class="btn" id="csv">엑셀용 파일 받기</button><button type="button" class="btn" id="bank">이체 파일 받기</button><button type="button" class="btn" id="print">인쇄</button>
         <a class="btn" href="${link('payslip')}">명세서 모두 보기</a>
         ${m.month.closed ? '<button type="button" class="btn" id="open">마감 풀기</button>' : '<button type="button" class="btn main" id="close">급여 마감</button>'}` : '')}${notices(m)}
-      ${m.pays.length ? LTC.ui.kpis([['지급 대상 직원', `${all.length}명`], ['지급 총액 (세전)', LTC.ui.won(sum(all, (p) => p.gross))], ['공제 총액 (4대보험·세금 등)', LTC.ui.won(sum(all, (p) => p.gross - p.net))], ['직원 실수령액 총액', LTC.ui.won(sum(all, (p) => p.net)), '', 'teal']]) : ''}
-      <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p><div class="tools">${kinds.length > 1 ? `<div class="chips svcchips no-print" role="group" aria-label="서비스 종류로 골라 보기"><button type="button" class="btn small" data-svc="" aria-pressed="${!svc}">전체 (${all.length})</button>${kinds.map((k) => `<button type="button" class="btn small" data-svc="${k}" aria-pressed="${svc === k}">${LTC.SERVICES[k].label} (${all.filter((p) => servicesOf(p).includes(k)).length})</button>`).join('')}</div><span hidden>` : ''}${kinds.length > 1 ? select([['', '모든 서비스']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', 'data-key': 'svc', 'aria-label': '서비스 종류로 골라 보기' }) + '</span>' : ''}${all.length > 8 ? finder('payroll') : ''}</div></div>
-      ${m.pays.length ? `${ledger2(m, list, title)}<div class="scroll wide print-ledger"><table class="ledger">
+      <p class="lead only-print"><strong>${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p>
+      ${m.pays.length ? line(`${find('직원')}${box('view', '보기', VIEWS)}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((p) => job(p.staff)))).map((j) => [j, j])))}${box('form', '급여 형태', [['', '전체'], ['시급', '시급'], ['월급', '월급']])}${kinds.length > 1 ? `<label class="fsel${svc ? ' on' : ''}"><span>서비스</span>${select([['', '전체']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', name: 'svc' })}</label>` : ''}${checks.length ? `<button type="button" class="btn small${checks.some((x) => x.level === 'error') ? ' warn' : ''}" id="led-todo">마감 전 확인할 것 ${LTC.ui.groupWarnings(checks).length}건</button>` : ''}`, `${list.length}명, 단위 원`) : ''}
+      ${m.pays.length ? `${f.view === 'sum' ? sumView(m, list) : ledger2(m, list, title)}<div class="scroll wide print-ledger"><table class="ledger">
         <thead><tr class="grp"><td class="stick"></td><td></td><td></td><th colspan="10" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
         <tr>${head('name', '직원', 'stick')}${head('svc', '서비스', '')}${head('hours', '근무시간', '')}${COLS.map(([l, , c], i) => head(i, l, c || '')).join('')}</tr></thead>
         <tbody>${list.map((p) => `<tr data-name="${esc(p.staff.name)}"><th scope="row" class="stick"><a href="${link('payslip')}?id=${encodeURIComponent(p.staff.id)}">${esc(p.staff.name)}</a><span class="sub${p.noPay ? ' neg' : ''}">${p.noPay ? '급여계약 없음' : job(p.staff)}${p.fixes ? ', 직접 고침' : ''}</span>${m.month.closed ? '' : `<button type="button" class="link no-print" data-fix-open="${p.staff.id}" aria-label="${esc(p.staff.name)} 급여 고치기">고치기</button>`}</th><td class="c nw">${esc(serviceText(p)) || '–'}</td><td class="r">${fmt(hours(p.workedHours, 10))}</td>${COLS.map(([, f, c]) => cell(f(p), c)).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" class="stick">합계 ${list.length}명</th><td></td><td class="r">${fmt(hours(sum(list, (p) => p.workedHours), 10))}</td>${COLS.map(([, f, c]) => `<td class="r ${c || ''}">${fmt(sum(list, f))}</td>`).join('')}</tr></tfoot>
       </table></div>
-      <p class="hint no-print" style="margin-top:12px">이름을 누르면 계산 방법이 적힌 급여명세서가 열립니다. 마감하면 그 시점의 시급과 요율로 고정되어, 나중에 직원 정보를 바꿔도 이 달 급여는 변하지 않습니다.${list.length < m.pays.length ? ` 이달 일하지 않은 직원 ${m.pays.length - list.length}명은 표에서 뺐습니다.` : ''}</p>
-      ${checks.length ? `<section class="card no-print" style="margin-top:24px"><div class="card-head"><h2>마감 전 필수 점검 항목</h2><span>${checks.some((x) => x.level === 'error') ? `<span class="pill err">수정 필요 ${checks.filter((x) => x.level === 'error').length}건</span> ` : ''}<span class="pill ok">확인 ${checks.filter((x) => x.level !== 'error').length}건</span></span></div>${warningsHtml(checks)}</section>` : ''}` : empty('이달에 재직 중인 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`)}</div>`;
+      ` : empty('이달에 재직 중인 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`)}${K.DIALOG}`;
+    if (openBank && m.pays.length) { openBank = false; setTimeout(() => app.querySelector('#bank').click(), 0); }
   });
 
   app.addEventListener('change', (e) => { if (e.target.id === 'svc') { svc = e.target.value; render(); } });
@@ -120,6 +130,7 @@
       render();
       return;
     }
+    if (e.target.id === 'led-todo') { K.win(`${monthLabel(m.ym)} 마감 전 확인할 것`, warningsHtml(m.warnings.filter((x) => x.staffId))); return; }
     if (e.target.id === 'print') window.print();
     if (e.target.id === 'csv') {
       const rows = [['이름', '직종', '서비스', '근무시간'].concat(COLS.map((c) => c[0]))];
