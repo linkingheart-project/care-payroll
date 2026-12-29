@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -297,4 +297,35 @@ test('근로계약서: 기본급과 따로 주는 식대·차량유지비(비과
   const d = L.labor.laborDoc(s, { name: '센터', owner: '대표', address: '주소' }, { from: '2027-01-01', to: '2027-12-31' }, 10700);
   assert.deepEqual(d.fixed, [['식대', 100000], ['차량유지비', 50000]]);
   assert.deepEqual(L.labor.laborDoc(worker([c1]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).fixed, []);
+});
+
+/* ---------- 수급자 전 과정 ---------- */
+
+test('수급자 전 과정: 기록한 단계는 done, 그다음 단계가 now, 종결하면 할 일이 없다', () => {
+  const F = L.clientFlow, T = '2026-12-29';
+  assert.equal(F.STAGES.length, 10);
+  const c = { grade: '3', copay: 'normal', flow: { consult: { date: '2026-11-01' }, contract: { date: '2026-11-03', memo: '계약서 2부' } } };
+  const st = F.states(c, T);
+  assert.deepEqual(st.slice(0, 4).map((x) => x.state), ['done', 'done', 'now', 'todo']);
+  assert.equal(st[1].memo, '계약서 2부');
+  assert.deepEqual(F.todos(c, T), [{ level: 'info', text: '다음 단계: 욕구사정·위험도' }]);
+  assert.equal(F.status(c, T), 'ok');
+  const over = Object.assign({}, c, { grade: '', flow: Object.assign({}, c.flow, { end: { date: '2026-12-01' } }) });
+  assert.deepEqual(F.todos(over, T), []);
+  assert.equal(F.status(over, T), 'end');
+  assert.ok(!F.states(over, T).some((x) => x.state === 'now'));
+});
+
+test('수급자 전 과정: 등급·본인부담 구분이 비면 수정 필요, 인정 유효기간 90일 전부터 알린다', () => {
+  const F = L.clientFlow, T = '2026-12-29';
+  assert.equal(F.status({ grade: '', copay: 'normal' }, T), 'err');
+  assert.equal(F.daysTo('2027-03-29', T), 90);
+  const soon = { grade: '3', copay: 'normal', certTo: '2027-03-29' }, far = { grade: '3', copay: 'normal', certTo: '2027-03-30' }, past = { grade: '3', copay: 'normal', certTo: '2026-12-28' };
+  assert.equal(F.status(soon, T), 'warn');
+  assert.equal(F.states(soon, T).find((x) => x.id === 'renew').state, 'due');
+  assert.equal(F.status(far, T), 'ok');
+  assert.equal(F.states(far, T).find((x) => x.id === 'renew').state, 'todo');
+  assert.equal(F.status(past, T), 'err');
+  assert.ok(F.todos(past, T).some((x) => x.text.includes('1일 지났습니다')));
+  assert.equal(F.daysTo('', T), null);
 });
