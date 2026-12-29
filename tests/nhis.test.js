@@ -21,7 +21,8 @@ test('공단 자료: 파일 종류를 알아보고, 읽지 않는 파일은 안�
   assert.equal(N.kindOf(COPAY).kind, 'copay');
   assert.deepEqual(N.kindOf([['제목'], PLAN[0]]), { kind: 'plan', header: 1 });
   assert.equal(N.kindOf(DEVICES).kind, 'devices');
-  assert.match(N.kindOf([['처리상태', '청구년월', '수급자명', '수급자인정번호', '서비스구분', '총액', '공단부담금']]).other, /청구확정내역/);
+  assert.equal(N.kindOf([['처리상태', '청구년월', '수급자명', '수급자인정번호', '서비스구분', '총액', '공단부담금', '수급자부담금', '가산금']]).kind, 'fixed');
+  assert.match(N.kindOf([['일자', '계획\n시작시간', '수급자\n인정번호', '근무\n시작시간']]).other, /청구내역상세/);
   assert.equal(N.kindOf([['이름', '나이']]), null);
   assert.equal(N.day('46032.0'), '2026-01-10'); assert.equal(N.day('20250625'), '2025-06-25'); assert.equal(N.day('2958465.0'), ''); assert.equal(N.day('____-__-__'), '');
 });
@@ -97,4 +98,40 @@ test('공단 자료: 계약이 모두 끝난 수급자는 종결로 넣고, 다�
   assert.match(v.clients[0].notes.join(), /공단 계약은 2026-02-28에 끝났습니다/);
   N.apply(live, v, { addNew: false }, newId);
   assert.equal((live.clients[0].flow || {}).end, undefined);
+});
+
+test('공단 자료: 일정계획은 일정으로, RFID 전송내용은 기록함으로, 청구확정내역은 확정 본인부담금으로 넣는다', () => {
+  const SCHED = [['일자', '시작시간', '종료시간', '수급자명', '수급자\n인정번호', '요양보호사명', '생년월일', '요양보호사번호', '종사자구분', '가족여부', '가족관계', '서비스구분', '수가코드', '수가명', '수가'],
+    ['46329.0', '09:00', '10:30', '강보리', 'L0000001234', '윤새봄', '25699.0', 'x', '11.요양보호사 1급', 'N', '', '방문요양', 'A', '90분이상', '1'],
+    ['46331.0', '09:00', '10:30', '강보리', 'L0000001234', '윤새봄', '25699.0', 'x', '11.요양보호사 1급', 'N', '', '방문요양', 'A', '90분이상', '1'],
+    ['46330.0', '14:00', '15:00', '강보리', 'L0000001234', '윤새봄', '25699.0', 'x', '11.요양보호사 1급', 'N', '', '방문목욕', 'B', '방문목욕 차량을 이용하지 아니한 경우', '1'],
+    ['46330.0', '14:00', '15:00', '강보리', 'L0000001234', '한도담', '23744.0', 'x', '11.요양보호사 1급', 'N', '', '방문목욕', 'B', '방문목욕 차량을 이용하지 아니한 경우', '1'],
+    ['46330.0', '16:00', '16:20', '강보리', 'L0000001234', '이관리', '23744.0', 'x', '3.사회복지사', 'N', '', '방문요양', 'A', '', '1']];
+  const head = ['인정번호', '수급자명', '요양보호사명', '구분', '급여종류', '급여제공년월', '시작일시', '종료일시', '수정일시', '총시간', '전송구분', '사용여부', '신체활동', '인지자극활동', '일상생활 함께하기', '인지행동변화 관리', '정서지원', '가사 및 일상생활', '신체기능', '식사기능', '인지기능', '대변실수횟수', '소변실수횟수', '특이사항'];
+  const rf = (staff, role, svc, at, mins, used, extra) => ['L0000001234', '강보리', staff, role, svc, '202611', at, '-', '-', mins, '자동', used].concat(extra || ['60 분', '-', '-', '-', '-', '30 분', '유지', '유지', '악화', '-', '1', '식사를 남김']);
+  const RFID = [head, rf('윤새봄', '11.요양보호사 1급', '요양', '2026-11-03 09:02:11', '92', 'Y'), rf('윤새봄', '11.요양보호사 1급', '목욕', '2026-11-04 14:01:00', '60', 'Y'), rf('한도담', '11.요양보호사 1급', '목욕', '2026-11-04 14:03:00', '58', 'Y'),
+    rf('이관리', '3.사회복지사', '요양', '2026-11-04 16:00:00', '20', 'Y'), rf('윤새봄', '11.요양보호사 1급', '요양', '2026-11-06 09:00:00', '', 'N')];
+  const FIXED = [['처리상태', '청구년월', '수급자명', '수급자인정번호', '서비스구분', '총액', '공단부담금', '수급자부담금', '가산금'], ['지급', '202611', '강보리', 'L0000001234', '방문요양', '100000.0', '85000.0', '15000.0', '0.0'], ['지급', '202611', '강보리', 'L0000001234', '방문목욕', '50000.0', '42500.0', '7500.0', '0.0'], ['심사불능', '202611', '강보리', 'L0000001234', '방문요양', '9.0', '9.0', '9.0', '0.0']];
+  const files = [N.read(SCHED, TODAY), N.read(RFID, TODAY), N.read(FIXED, TODAY)];
+  assert.deepEqual(files.map((f) => f.kind), ['sched', 'rfid', 'fixed']);
+  const data = { clients: [{ id: 'c1', name: '강보리', no: 'L0000001234' }], staff: [{ id: 's1', name: '윤새봄' }, { id: 's2', name: '한도담' }], months: {} };
+  const monthOf = (ym) => (data.months[ym] = data.months[ym] || {}), plansOf = (ym) => (data.months[ym] || {}).plans || [];
+  const plan = N.planVisits(files, data, plansOf, newId), m = plan.months['2026-11'];
+  assert.deepEqual([m.add.length, m.done.length, m.unused, m.worse, plan.visits.length, plan.fixedBad, plan.noStaff], [3, 2, 1, 2, 1, 1, ['이관리']]);
+  assert.deepEqual(N.applyVisits(data, plan, monthOf), { add: 3, done: 2, visits: 1, fixed: 1 });
+  const plans = data.months['2026-11'].plans.slice().sort((a, b) => a.date.localeCompare(b.date));
+  assert.deepEqual(plans.map((p) => [p.date, p.time, p.service, p.code, p.staffId, p.staffId2, p.done]), [['2026-11-03', '09:02', 'care', '90', 's1', '', true], ['2026-11-04', '14:01', 'bath', 'none', 's1', 's2', true], ['2026-11-05', '09:00', 'care', '90', 's1', '', false]]);
+  assert.equal(plans[0].note, '신체활동 60분, 가사 및 일상생활 30분 / 신체기능 유지, 식사기능 유지, 인지기능 악화, 소변 실수 1회 / 특이사항: 식사를 남김');
+  assert.equal(data.months['2026-11'].copay.fixed.c1, 22500);
+  assert.equal(data.clients[0].flow.visit.date, '2026-11-04');
+  // 다시 올리면 더 들어가지 않는다
+  const again = N.planVisits(files, data, plansOf, newId).months['2026-11'];
+  assert.deepEqual([again.add.length, again.done.length, again.same], [0, 0, 5]);
+});
+
+test('옛 엑셀(.xls)도 읽고, 쪽마다 나뉜 시트는 이어 붙인 것을 맨 앞에 둔다', async () => {
+  ['xls', 'xlsread'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+  const L = globalThis.LTC, bytes = L.xls([['이름', '금액'], ['가나다', 1000]], [], 'Page 1');
+  const sheets = await L.sheet.readSheets(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  assert.deepEqual(sheets[0].rows.slice(0, 2), [['이름', '금액'], ['가나다', '1000']]);
 });

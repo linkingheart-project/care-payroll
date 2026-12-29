@@ -12,9 +12,11 @@
     const ym = LTC.ui.ym, m = LTC.ui.month(), b = box(ym);
     return m.bills.map((bill) => {
       const c = bill.client, pays = b.pays.filter((p) => p.clientId === c.id), paid = pays.reduce((a, p) => a + p.amount, 0);
-      const due = Math.max(0, bill.selfPay - (bill.fromPay || 0)), last = pays.slice().sort((x, y) => x.date.localeCompare(y.date)).slice(-1)[0];
-      return { c, bill, pays, paid, due, left: Math.max(0, due - paid), last, state: C.statusOf(due, paid), receipt: (b.receipts[c.id] || {}).no || '' };
-    }).filter((r) => r.bill.selfPay > 0 || r.paid > 0).sort((a, b2) => a.c.name.localeCompare(b2.c.name, 'ko'));
+      // 공단 청구확정내역을 올린 달은 확정된 본인부담금을 쓴다
+      const fixed = b.fixed && b.fixed[c.id] !== undefined, self = fixed ? b.fixed[c.id] : bill.selfPay;
+      const due = Math.max(0, self - (bill.fromPay || 0)), last = pays.slice().sort((x, y) => x.date.localeCompare(y.date)).slice(-1)[0];
+      return { c, bill, pays, paid, due, fixed, self, left: Math.max(0, due - paid), last, state: C.statusOf(due, paid), receipt: (b.receipts[c.id] || {}).no || '' };
+    }).filter((r) => r.self > 0 || r.paid > 0).sort((a, b2) => a.c.name.localeCompare(b2.c.name, 'ko'));
   }
 
   start(() => {
@@ -36,7 +38,7 @@
       ${rows.length ? `<div data-list><div class="head"><div class="actions"><span class="chips" role="group" aria-label="골라 보기">${chips}</span></div><div class="actions">${finder('copay', '이름 찾기')}</div></div>
         <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">등급·부담률</th><th scope="col" class="r">청구액</th><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th><th scope="col" class="r">미납액</th><th scope="col">수납 상태</th><th scope="col">현금영수증 승인번호</th><th scope="col"><span class="sr">입금</span></th></tr></thead>
         <tbody>${shown.map((r) => `<tr data-name="${esc(r.c.name)}"><th scope="row" class="nw">${esc(r.c.name)}</th><td class="nw">${esc(grade(r.c.grade))} · ${(LTC.COPAY[r.c.copay] || LTC.COPAY.general).home}%</td>
-          <td class="r">${won(r.due)}${r.bill.fromPay ? `<span class="sub">급여에서 공제 ${won(r.bill.fromPay)}</span>` : ''}</td><td class="nw">${r.last ? esc(r.last.date.slice(5)) : '–'}${r.pays.length > 1 ? `<span class="sub">${r.pays.length}번 입금</span>` : ''}</td><td>${r.last ? esc(r.last.name || '') : '–'}</td>
+          <td class="r">${won(r.due)}${r.fixed ? `<span class="sub">공단 확정${r.self !== r.bill.selfPay ? ` · 계산 ${won(r.bill.selfPay)}` : ''}</span>` : ''}${r.bill.fromPay ? `<span class="sub">급여에서 공제 ${won(r.bill.fromPay)}</span>` : ''}</td><td class="nw">${r.last ? esc(r.last.date.slice(5)) : '–'}${r.pays.length > 1 ? `<span class="sub">${r.pays.length}번 입금</span>` : ''}</td><td>${r.last ? esc(r.last.name || '') : '–'}</td>
           <td class="r">${won(r.paid)}</td><td class="r${r.left ? ' neg strong' : ''}">${won(r.left)}</td><td class="nw"><span class="pill ${ST[r.state][0]}">${ST[r.state][1]}</span></td>
           <td><input type="text" inputmode="numeric" maxlength="9" class="cp-rc${r.receipt && !C.receiptOk(r.receipt) ? ' bad' : ''}" data-rc="${r.c.id}" value="${esc(r.receipt)}" placeholder="9자리" aria-label="${esc(r.c.name)} 현금영수증 승인번호"></td>
           <td class="r"><button type="button" class="link" data-pay="${r.c.id}">입금 ${r.pays.length ? '고치기' : '적기'}<span class="sr"> ${esc(r.c.name)}</span></button></td></tr>`).join('') || `<tr><td colspan="10">${'해당하는 수급자가 없습니다.'}</td></tr>`}</tbody>

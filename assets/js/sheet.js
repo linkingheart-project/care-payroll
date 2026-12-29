@@ -206,6 +206,12 @@
     if (!bytes.length) fail('빈 파일입니다.');
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readXlsx(bytes);
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf) {
+      // 예전 엑셀(.xls): 읽을 수 있으면 읽는다. 인쇄 창에서 받은 파일은 쪽마다 시트가 나뉘어 있어 한 장으로 이어 붙인 것을 맨 앞에 둔다
+      if (LTC.xlsRead) {
+        let old = null;
+        try { old = LTC.xlsRead.read(buffer).map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map((v) => (v == null ? '' : String(v)))) })).filter((s) => s.rows.length); } catch (e) { old = null; }
+        if (old && old.length) return old.length > 1 ? [{ name: '', rows: old.flatMap((s) => s.rows.filter((r) => r.some((v) => v !== ''))) }].concat(old) : old;
+      }
       fail('암호가 걸렸거나 예전 형식(.xls)인 엑셀 파일입니다. 엑셀에서 열어 암호 없이 .xlsx로 저장하거나, 표를 복사해 붙여 넣으세요.');
     }
     const text = decodeText(bytes);
