@@ -6,12 +6,14 @@
 
   store.load();
 
-  /* 메뉴: 쓰는 빈도대로 네 묶음. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다) */
+  /* 메뉴: 여섯 묶음. 묶음을 누르면 세부 메뉴가 옆으로 뜬다. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다). soon: 아직 만들지 않은 화면 */
   const PAGES = [
-    { group: '매일 · 수시 업무', items: [['index', '현황', 'home'], ['services', '서비스 실적', 'note'], ['staff', '직원 관리', 'people'], ['clients', '수급자 관리', 'person']] },
-    { group: '월간 급여정산', items: [['claims', '청구내역 올리기', 'upload'], ['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail']] },
-    { group: '신고 · 경영분석', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator']] },
-    { group: '계약 · 기준 · 설정', items: [['contracts', '급여계약 · 근로계약서', 'edit', 'labor'], ['guide', '계산 기준', 'rule'], ['settings', '설정 · 백업', 'tune']] },
+    { group: '오늘', ic: 'home', items: [['index', '현황', 'home']], soon: ['달력'] },
+    { group: '사람', ic: 'people', items: [['clients', '수급자 관리', 'person'], ['staff', '직원 관리', 'people']], soon: ['상담·접수', '종사자 관리 대장'] },
+    { group: '서비스', ic: 'note', items: [['services', '서비스 실적', 'note'], ['claims', '청구내역 올리기', 'upload']], soon: ['일정', '기록·태그', '본인부담금', '알림 발송'] },
+    { group: '급여·정산', ic: 'pay', items: [['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['contracts', '급여계약 · 근로계약서', 'edit', 'labor']] },
+    { group: '신고·회계', ic: 'shield', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator']], soon: ['회계·희망이음', '예산·결산'] },
+    { group: '평가·기관', ic: 'rule', items: [['guide', '계산 기준', 'rule'], ['settings', '설정 · 백업', 'tune']], soon: ['평가 준비', '교육 관리', '회의록', '기관 전 과정', '서식·공문', '비품·장비 관리'] },
   ];
   // 한 메뉴에 묶인 두 페이지를 오가는 탭
   const PAIRS = { profit: [['profit', '수익률'], ['simulator', '시급 시뮬레이션']], contracts: [['contracts', '급여계약'], ['labor', '근로계약서']] };
@@ -89,13 +91,49 @@
     $('#rail').innerHTML = `
       <a class="brand" href="${link('index')}"><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
       <nav aria-label="페이지">
-        ${PAGES.map((g) => `<div class="tabs"><p>${g.group}</p>${g.items.map(([id, label, ic, also]) =>
-          `<a href="${link(id)}"${id === here || also === here ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}</div>`).join('')}
-      </nav>`;
-    // 좁은 화면에서는 탭이 가로로 넘치므로 지금 페이지가 보이게 민다
-    const nav = $('#rail nav'), now = $('#rail [aria-current]');
-    if (now && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 40;
+        ${PAGES.map((g, i) => {
+          const ids = g.items.reduce((a, [id, , , also]) => a.concat(also ? [id, also] : [id]), []);
+          const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error);
+          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="false" aria-controls="fly${i}"${ids.includes(here) ? ' aria-current="true"' : ''}>${icon(g.ic)}<span>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}${icon('next', 'chev')}</button>
+          <div class="tabs fly" id="fly${i}" hidden><p>${g.group}</p>${g.items.map(([id, label, ic, also]) =>
+            `<a href="${link(id)}"${id === here || also === here ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
+        }).join('')}
+      </nav>
+      <div class="railfoot"><a href="${link('guide')}">${icon('rule')}<span>계산 기준</span></a><a href="${link('settings')}">${icon('tune')}<span>설정 · 백업</span></a><small id="railsave"></small></div>`;
+    railSave();
   }
+  // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
+  function railSave() {
+    const el = $('#railsave'), c = LTC.cloud;
+    if (!el) return;
+    const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
+    const two = (v) => String(v).padStart(2, '0');
+    el.textContent = !s || !s.on ? '이 컴퓨터에 저장' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
+      : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  // 묶음을 누르면 세부 메뉴가 옆에 뜬다. 좁은 화면에서는 아래로 뜬다
+  function closeFly(focus) {
+    $$('#rail .rbtn[aria-expanded="true"]').forEach((b) => { b.setAttribute('aria-expanded', 'false'); $('#' + b.getAttribute('aria-controls')).hidden = true; if (focus) b.focus(); });
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest ? e.target.closest('#rail .rbtn') : null;
+    if (!btn) { if (!(e.target.closest && e.target.closest('#rail .fly'))) closeFly(); return; }
+    const was = btn.getAttribute('aria-expanded') === 'true';
+    closeFly();
+    if (was) return;
+    const fly = $('#' + btn.getAttribute('aria-controls')), r = btn.getBoundingClientRect();
+    btn.setAttribute('aria-expanded', 'true');
+    fly.hidden = false;
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      fly.style.left = Math.round($('#rail').getBoundingClientRect().right + 4) + 'px';
+      fly.style.top = Math.max(8, Math.min(Math.round(r.top), window.innerHeight - fly.offsetHeight - 8)) + 'px';
+    } else {
+      fly.style.left = Math.max(8, Math.min(Math.round(r.left), window.innerWidth - fly.offsetWidth - 8)) + 'px';
+      fly.style.top = Math.round(r.bottom + 4) + 'px';
+    }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#rail .rbtn[aria-expanded="true"]')) closeFly(true); });
+  window.addEventListener('resize', () => closeFly());
 
   // 페이지마다 맨 위에 놓는 줄
   function bar(title, actions) {
@@ -445,7 +483,8 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (!LTC.cloud) return;
     let last = LTC.cloud.state.at;
-    LTC.cloud.onChange(() => { const at = LTC.cloud.state.at; if (at && at !== last) { last = at; logEvent('서버 저장'); } });
+    railSave();
+    LTC.cloud.onChange(() => { railSave(); const at = LTC.cloud.state.at; if (at && at !== last) { last = at; logEvent('서버 저장'); } });
   });
 
   function backup() {
