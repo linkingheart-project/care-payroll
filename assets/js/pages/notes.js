@@ -69,7 +69,7 @@
     for (const file of items) {
       let text = '';
       if (/\.pdf$/i.test(file.name)) { try { text = await LTC.pdfText.read(await file.buffer()); } catch (e) { text = ''; } }
-      rows.push(Object.assign({ file: file.name, read: !!text.replace(/\s/g, '') }, N.certOf(text, file.name.replace(/\.[^.]+$/, ''), staff, today())));
+      rows.push(Object.assign({ file: file.name, buffer: file.buffer, read: !!text.replace(/\s/g, '') }, N.certOf(text, file.name.replace(/\.[^.]+$/, ''), staff, today())));
     }
     const dlg = document.getElementById('dlg'); dlg.classList.add('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">수료증 ${rows.length}개 확인</h2>
@@ -80,36 +80,69 @@
       <div class="foot"><button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">교육 기록에 넣기</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     form.addEventListener('click', (e) => { if (e.target.id === 'nt-cancel') dlg.close(); });
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      let add = 0, same = 0, skip = 0;
+      let add = 0, same = 0, skip = 0, filed = 0; const made = [], pairs = [];
       rows.forEach((r, i) => { if (!f(`on${i}`).checked) return;
         const id = f(`s${i}`).value, date = f(`d${i}`).value, kind = f(`k${i}`).value;
         if (!id || !date) { skip += 1; return; }
-        if (recs().some((x) => x.clientId === id && x.type === 'edu' && x.kind === kind && x.date === date)) { same += 1; return; }
-        const got = N.put(recs(), { clientId: id, type: 'edu', date, kind, to: '수료증', text: `수료증 파일: ${r.file}` }, store.id);
-        if (got) { store.data[KEY] = got.list; N.touchFlow(store.data.staff.find((s) => s.id === id), got.rec); add += 1; } });
-      if (skip && !add && !same) { toast('직원과 교육한 날을 넣어 주세요.'); return; }
-      store.save(); dlg.close(); tab = 'edu'; render();
-      toast([`교육 기록 ${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, skip && `직원이나 날짜가 빈 ${skip}건은 건너뛰었습니다`].filter(Boolean).join(' · ') + '.');
+        const rec = { clientId: id, type: 'edu', date, kind, to: '수료증', text: `수료증 파일: ${r.file}` };
+        // 같은 직원이 같은 해에 같은 과목을 이미 받았으면 나란히 보여 주고 고르게 한다
+        const old = recs().find((x) => x.clientId === id && x.type === 'edu' && x.kind === kind && x.date.slice(0, 4) === date.slice(0, 4));
+        if (old) { pairs.push({ old, rec, src: r }); return; }
+        const got = N.put(recs(), rec, store.id);
+        if (got) { store.data[KEY] = got.list; N.touchFlow(store.data.staff.find((s) => s.id === id), got.rec); add += 1; made.push([got.rec, r]); } });
+      if (skip && !add && !pairs.length) { toast('직원과 교육한 날을 넣어 주세요.'); return; }
+      store.save(); dlg.close(); tab = 'edu'; if (!pairs.length) render();
+      const canFile = LTC.cloud && LTC.cloud.files && LTC.cloud.files.on;
+      const finish = async (extra, kept) => {
+        const all2 = made.concat(extra); add += extra.length; same += kept;
+        if (canFile && all2.length) { toast(`수료증 파일 ${all2.length}개를 서버에 올리는 중입니다. 창을 닫지 마세요.`); for (const [rec, r] of all2) { try { if (await LTC.notesUI.attach('staff', rec, r.file, await r.buffer())) filed += 1; } catch (err) { /* 다음 파일로 */ } } store.save(); render(); }
+        toast([`교육 기록 ${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 그대로 두었습니다`, skip && `직원이나 날짜가 빈 ${skip}건은 건너뛰었습니다`, add && (canFile ? `파일 ${filed}개를 그 직원 기록에 붙여 저장했습니다${all2.length - filed ? ` (${all2.length - filed}개는 올리지 못함)` : ''}` : '파일은 저장하지 않았습니다(설정에서 서버 저장에 로그인하면 저장됩니다)')].filter(Boolean).join(' · ') + '.');
+      };
+      if (pairs.length) resolve(pairs, finish); else finish([], 0);
+    });
+    dlg.showModal();
+  }
+
+  /* 이미 있는 기록과 겹치는 것을 나란히 보여 주고 고르게 한다. pairs: [{old, rec, src}] → done([[넣은 기록, src]], 그대로 둔 건수) */
+  function resolve(pairs, done) {
+    const dlg = document.getElementById('dlg'), nm = (id) => (pool().find((p) => p.id === id) || {}).name || '';
+    const say = (r) => [r.date, N.summaryOf(N.clean(r) || r), r.to, r.text, r.action, r.file && '파일 있음'].filter(Boolean).join(' · '), len = (r) => [r.to, r.text, r.action, Object.values(r.areas || {}).join('')].join('').length;
+    dlg.classList.add('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">겹치는 기록 ${pairs.length}건 확인</h2>
+      <p class="hint">이미 있는 기록과 새 기록을 견주어 보고 줄마다 고르세요. 내용이 더 많은 쪽을 먼저 골라 두었습니다.</p>
+      <div class="scroll"><table data-nosort><thead><tr><th scope="col">${NOUN}</th><th scope="col">종류</th><th scope="col" class="l">이미 있는 기록</th><th scope="col" class="l">새 기록</th><th scope="col">고르기</th></tr></thead>
+      <tbody>${pairs.map((p, i) => `<tr><td class="nw">${esc(nm(p.old.clientId))}</td><td class="nw">${esc(N.TYPES[p.old.type].label)}</td><td class="l">${esc(say(p.old))}</td><td class="l">${esc(say(p.rec))}</td><td>${select([['old', '기존 것 두기'], ['new', '새것으로 바꾸기'], ['both', '둘 다 두기']], len(p.rec) > len(p.old) ? 'new' : 'old', { name: `c${i}` })}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="foot"><button type="button" class="btn" id="nt-cancel">모두 기존 것 두기</button><button type="submit" class="btn main">고른 대로 정리</button></div></form>`;
+    const form = dlg.querySelector('form');
+    form.addEventListener('click', (e) => { if (e.target.id === 'nt-cancel') { dlg.close(); render(); done([], pairs.length); } });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault(); const out = []; let kept = 0;
+      pairs.forEach((p, i) => { const pick = form.elements.namedItem(`c${i}`).value;
+        if (pick === 'old') { kept += 1; return; }
+        const got = N.put(recs(), Object.assign({}, p.rec, pick === 'new' ? { id: p.old.id, file: p.old.file, staffId: p.rec.staffId || p.old.staffId } : {}), store.id);
+        if (got) { store.data[KEY] = got.list; N.touchFlow(pool().find((x) => x.id === got.rec.clientId), got.rec); out.push([got.rec, p.src]); } });
+      store.save(); dlg.close(); render(); done(out, kept);
     });
     dlg.showModal();
   }
 
   async function upload(files) {
-    let add = 0, same = 0, bad = 0; const unknown = [], fail = [];
+    let add = 0, same = 0, bad = 0; const unknown = [], fail = [], pairs = [];
     const before = JSON.stringify(store.data);
     for (const file of files) {
       try {
         const sheets = await LTC.sheet.readSheets(await file.arrayBuffer());
         const r = N.merge(recs(), (sheets[0] || { rows: [] }).rows, store.data.clients, store.data.staff, store.id, WHO);
         if (r.noHead) { fail.push(file.name); continue; }
-        store.data[KEY] = r.list; add += r.add; same += r.same; bad += r.bad; r.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); });
+        store.data[KEY] = r.list; add += r.add; same += r.same; bad += r.bad; (r.dups || []).forEach((d) => pairs.push(d)); r.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); });
       } catch (e) { fail.push(file.name); }
     }
     if (add && store.save() === false) { store.replaceAll(JSON.parse(before)); toast('저장하지 못했습니다.'); render(); return; }
-    render();
-    toast([`${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.');
+    if (!pairs.length) render();
+    const tell = (extra, kept) => { add += extra; same += kept; toast([`${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'); };
+    if (pairs.length) resolve(pairs, (out, kept) => tell(out.length, kept)); else tell(0, 0);
   }
 
   app.addEventListener('click', (e) => {

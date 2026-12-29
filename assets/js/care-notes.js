@@ -38,6 +38,7 @@
     if (T.methods) out.method = T.methods.includes(r.method) ? r.method : T.methods[0];
     if (T.to) out.to = t(r.to);
     if (T.action) out.action = t(r.action);
+    if (r.file && r.file.path) out.file = { path: String(r.file.path), name: t(r.file.name), size: Number(r.file.size) || 0 };
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;
   }
@@ -73,7 +74,7 @@
   function merge(list, rows, clients, staff, newId, who) {
     const nameCol = who === 'staff' ? '직원명' : '수급자명';
     const at = rows.findIndex((r) => r.some((c) => key(c) === nameCol) && r.some((c) => key(c) === '종류'));
-    const res = { list: (list || []).slice(), add: 0, same: 0, unknown: [], bad: 0 };
+    const res = { list: (list || []).slice(), add: 0, same: 0, unknown: [], bad: 0, dups: [] };
     if (at < 0) return Object.assign(res, { noHead: true });
     const head = rows[at].map(key), col = (name) => head.indexOf(key(name)), get = (r, name) => (col(name) < 0 ? '' : t(r[col(name)]));
     rows.slice(at + 1).forEach((r) => {
@@ -84,7 +85,11 @@
       const areas = {}; AREAS.forEach((a) => { areas[a] = get(r, `욕구사정: ${a}`); });
       const rec = clean({ clientId: cs[0].id, type: typeOf(get(r, '종류'), who), date: dayOf(get(r, '날짜')), staffId: ss.length === 1 ? ss[0].id : '', kind: get(r, '구분'), method: get(r, '방법'), to: get(r, '대상') || get(r, '대상·번호'), score: get(r, '점수'), result: get(r, '결과'), text: get(r, '내용'), action: get(r, '조치·급여반영'), areas });
       if (!rec) { res.bad += 1; return; }
-      if (res.list.some((x) => x.clientId === rec.clientId && x.type === rec.type && (x.kind || '') === (rec.kind || '') && x.date === rec.date)) { res.same += 1; return; }
+      const old = res.list.find((x) => x.clientId === rec.clientId && x.type === rec.type && (x.kind || '') === (rec.kind || '') && x.date === rec.date);
+      if (old) { // 내용까지 같으면 넘기고, 다르면 견주어 고르게 모아 둔다
+        const sig = (x) => JSON.stringify([x.to || '', x.score === undefined ? '' : x.score, x.result || '', x.text || '', x.action || '', x.areas || {}]);
+        if (sig(old) === sig(rec)) res.same += 1; else res.dups.push({ old, rec });
+        return; }
       rec.id = newId(); res.list.push(rec); res.add += 1; touchFlow(cs[0], rec);
     });
     return res;

@@ -119,3 +119,11 @@ test('압축파일 안의 파일을 하나씩 꺼내고, 수료일 옆 날짜를
   const got = L.notes.certOf('교육기간 2026.03.01 ~ 2026.03.31 수료일 : 2026년 3월 20일 나 들 꽃 감염 예방', '', [{ id: 's1', name: '나들꽃' }], TODAY);
   assert.deepEqual([got.date, got.kind, got.staffId], ['2026-03-20', '감염예방', 's1']);
 });
+
+test('엑셀로 올린 기록이 이미 있는 것과 내용이 다르면 견주어 고르게 모은다', () => {
+  const N = globalThis.LTC.notes, cl = [{ id: 'c1', name: '강보리', no: 'L0000001234' }]; let n = 0; const id = () => 'z' + (++n);
+  const first = N.merge([], N.template(), cl, [], id);
+  const rows = N.template(); rows[1][10] = '내용을 바꿈';
+  const again = N.merge(first.list, rows, cl, [], id);
+  assert.deepEqual([again.add, again.same, again.dups.length, again.dups[0].rec.text, again.dups[0].old.text.length > 0], [0, 1, 1, '내용을 바꿈', true]);
+});

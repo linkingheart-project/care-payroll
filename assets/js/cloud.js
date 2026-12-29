@@ -228,6 +228,22 @@
       if (!r.ok) throw Object.assign(Error(r.body?.error || '로그인 또는 발송 설정을 확인하세요.'), { status: r.status });
       return r.body;
     },
+    // 기록에 붙이는 파일(수료증 등)은 서버의 비공개 보관함에, 로그인한 사람의 폴더 아래에 둔다
+    files: {
+      get on() { return !!s.access && !store.data.sample && !s.expired; },
+      async put(path, blob, type) {
+        const t = await token(); if (!t) return { fail: true };
+        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.uid}/${path}`, { method: 'POST', headers: { apikey: API_KEY, Authorization: `Bearer ${t}`, 'Content-Type': type || 'application/octet-stream', 'x-upsert': 'true' }, body: blob }); return res.ok ? { ok: true } : { fail: true, status: res.status }; } catch (e) { return { fail: true }; }
+      },
+      async get(path) {
+        const t = await token(); if (!t) return null;
+        try { const res = await fetch(`${BASE}/storage/v1/object/authenticated/care-payroll-files/${s.uid}/${path}`, { headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok ? await res.blob() : null; } catch (e) { return null; }
+      },
+      async remove(path) {
+        const t = await token(); if (!t) return false;
+        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.uid}/${path}`, { method: 'DELETE', headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok; } catch (e) { return false; }
+      },
+    },
     // 주간 상태변화 기록은 급여 자료와 따로, 서버의 weekly 칸에만 둔다
     weeklyStore: {
       get on() { return !!s.access && !store.data.sample && !s.expired; },

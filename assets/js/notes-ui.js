@@ -14,12 +14,32 @@
       const list = recsOf(who).filter((r) => r.clientId === p.id && types.includes(r.type)).sort((a, b) => b.date.localeCompare(a.date));
       const inner = `<div class="actions nt-new no-print">${types.map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)} 새로 쓰기</button>`).join('')}</div>
         ${list.length ? `<div class="scroll"><table class="nt-t"><thead><tr><th scope="col">날짜</th><th scope="col">종류</th><th scope="col">결과·구분</th><th scope="col">작성자</th><th scope="col" class="l">내용</th><th scope="col"></th></tr></thead>
-          <tbody>${list.map((r) => `<tr><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw"><button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>`
+          <tbody>${list.map((r) => `<tr><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw">${r.file ? `<button type="button" class="link no-print" data-nfile="${r.id}" data-nwho="${who}" title="${esc(r.file.name)}">파일</button> · ` : ''}<button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>`
         : `<p class="hint">아직 적은 ${esc(label)} 기록이 없습니다.</p>`}`;
       return bare ? inner : `<section class="dcard"><h3>${esc(label)}</h3>${inner}</section>`;
     }).join('');
   }
+  const FS = () => (LTC.cloud && LTC.cloud.files) || { on: false };
+  const TYPE = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+  /* 기록 한 건에 파일을 붙여 서버에 올린다 → 붙였는지. data: Blob 또는 ArrayBuffer */
+  async function attach(who, rec, name, data) {
+    if (!FS().on) return false;
+    const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(name) || ['', 'bin'])[1].toLowerCase(), path = `${who}/${rec.clientId}/${rec.id}.${ext}`;
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    if (blob.size > 20 * 1024 * 1024) return false;
+    const r = await FS().put(path, blob, TYPE[ext]);
+    if (!r.ok) return false;
+    rec.file = { path, name, size: blob.size };
+    return true;
+  }
+  async function download(file) {
+    const blob = await FS().get(file.path);
+    if (!blob) { toast('파일을 불러오지 못했습니다. 설정에서 로그인 상태를 확인하세요.'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name || 'file'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
   function click(e) {
+    const fb = e.target.closest('[data-nfile]');
+    if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) download(r.file); return true; }
     const b = e.target.closest('[data-nnew],[data-nedit]');
     if (!b) return false;
     open(b.dataset.nwho, b.dataset.npid, b.dataset.nnew || '', b.dataset.nedit || '');
@@ -37,27 +57,30 @@
       ${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}
       ${T.areas ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
       <label class="f" style="margin-top:14px">${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
-      ${T.action ? `<label class="f" style="margin-top:14px">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}</div>
+      ${T.action ? `<label class="f" style="margin-top:14px">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}
+      ${FS().on ? `<label class="f" style="margin-top:14px">붙일 파일 (PDF·사진, 20MB까지)<input type="file" name="nfile" accept=".pdf,image/*">${r.file ? `<span class="hint">지금 붙은 파일: ${esc(r.file.name)} · 새로 고르면 바뀝니다</span>` : ''}</label>` : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}<button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'nt-cancel') dlg.close();
-      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); if (old.file) FS().remove(old.file.path); render(); toast('기록을 지웠습니다.'); }
     });
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const date = f('date').value;
       if (!date) { toast('날짜를 넣어 주세요.'); return; }
       if (T.score && !T.results && f('score').value === '') { toast('점수를 넣어 주세요.'); return; }
       const areas = {}; (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
-      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas }, store.id);
+      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: old ? old.file : null, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas }, store.id);
       if (!got) { toast('저장하지 못했습니다. 날짜를 확인해 주세요.'); return; }
       store.data[KEY] = got.list; N.touchFlow(pool().find((c) => c.id === sel), got.rec);
-      store.save(); dlg.close(); render(); toast('저장했습니다.');
+      const pickFile = f('nfile') && f('nfile').files[0]; let note = '';
+      if (pickFile) { toast('파일을 올리는 중입니다.'); note = (await attach(who, got.rec, pickFile.name, pickFile)) ? ' 파일도 올렸습니다.' : ' 파일은 올리지 못했습니다(20MB까지, 로그인 필요).'; }
+      store.save(); dlg.close(); render(); toast('저장했습니다.' + note);
     });
     dlg.showModal();
   }
 
-  LTC.notesUI = { card, click, open, recsOf };
+  LTC.notesUI = { card, click, open, recsOf, attach };
 })();
