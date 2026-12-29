@@ -72,6 +72,20 @@
     return out;
   }
 
-  LTC.budget = { ACCOUNTS, accounts, total, autoActual, guessOut, blank, versions, current, settle, checks };
+  /* 연간 일정(장기요양기관 재무·회계 규칙): 예산서는 회계연도 개시 5일 전까지, 결산보고서는 다음 해 3월 31일까지 제출하고, 각각 제출 뒤 20일 안에 공고한다.
+     done: { '연도:종류': 한 날 } */
+  function schedule(year, done, today) {
+    const y = Number(year), d = done || {}, plus = (date, n) => { const t = new Date(`${date}T00:00:00`); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+    const days = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
+    const list = [
+      { key: `${y}:plan`, name: `${y}년 예산서 제출`, due: `${y - 1}-12-27`, how: '운영위원회 보고 뒤 관할 시·군·구에 제출 (회계연도 개시 5일 전까지)' },
+      { key: `${y}:planPost`, name: `${y}년 예산 공고`, due: d[`${y}:plan`] ? plus(d[`${y}:plan`], 20) : `${y}-01-16`, how: '제출한 뒤 20일 안에 게시판·홈페이지에 20일 이상 공고' },
+      { key: `${y - 1}:settle`, name: `${y - 1}년 결산보고서 제출`, due: `${y}-03-31`, how: '운영위원회 보고 뒤 관할 시·군·구에 제출 (다음 해 3월 31일까지)' },
+      { key: `${y - 1}:settlePost`, name: `${y - 1}년 결산 공고`, due: d[`${y - 1}:settle`] ? plus(d[`${y - 1}:settle`], 20) : `${y}-04-20`, how: '제출한 뒤 20일 안에 게시판·홈페이지에 20일 이상 공고' },
+      { key: `${y + 1}:plan`, name: `${y + 1}년 예산서 제출`, due: `${y}-12-27`, how: '운영위원회 보고 뒤 관할 시·군·구에 제출 (회계연도 개시 5일 전까지)' },
+    ];
+    return list.map((r) => { const at = d[r.key] || '', left = days(today, r.due); return Object.assign(r, { at, left, state: at ? 'ok' : left < 0 ? 'err' : left <= 30 ? 'warn' : 'gray', text: at ? '했음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음` }); });
+  }
+  LTC.budget = { ACCOUNTS, accounts, total, autoActual, guessOut, blank, versions, current, settle, checks, schedule };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

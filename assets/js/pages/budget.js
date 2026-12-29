@@ -34,8 +34,12 @@
     const useRow = (r, side) => { const over = side === 'o' && r.budget > 0 && r.actual > r.budget, near = side === 'o' && !over && r.budget > 0 && r.actual >= r.budget * 0.9, w = r.budget ? Math.min(100, Math.round(r.actual / r.budget * 100)) : 0;
       return `<tr${over ? ' class="bad"' : ''}><th scope="row">${r.code} ${esc(r.name)}</th><td class="r">${fmt(r.budget)}</td><td class="r${over ? ' neg' : ''}">${fmt(r.actual)}</td><td class="r nw"><span class="bg-bar2" aria-hidden="true"><i class="${over ? 'over' : near ? 'near' : ''}" style="width:${w}%"></i></span> ${r.pct === null ? '–' : r.pct + '%'}</td><td class="r${over ? ' neg' : ''}">${r.budget ? fmt(r.budget - r.actual) : '–'}</td><td>${!r.budget ? '<span class="pill gray">예산 없음</span>' : over ? '<span class="pill err">예산 초과</span>' : near ? '<span class="pill warn">거의 다 씀</span>' : '<span class="pill ok">여유</span>'}</td></tr>`; };
     const used = (s) => s.rows.filter((r) => r.budget || r.actual), overs = so.rows.filter((r) => r.budget > 0 && r.actual > r.budget);
+    const d2 = new Date(), today = `${d2.getFullYear()}-${String(d2.getMonth() + 1).padStart(2, '0')}-${String(d2.getDate()).padStart(2, '0')}`, sched = B.schedule(y, store.data.budgetSched, today);
+    const schedCard = `<section class="dcard bg-docs"><h3>${y}년 연간 일정 <small class="hint">장기요양기관 재무·회계 규칙 기준</small></h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">할 일</th><th scope="col">기한</th><th scope="col">상태</th><th scope="col">한 날</th></tr></thead>
+      <tbody>${sched.map((r) => `<tr><th scope="row">${esc(r.name)}<span class="sub">${esc(r.how)}</span></th><td class="nw">${r.due.replace(/-/g, '.')}</td><td><span class="pill ${r.state}">${esc(r.text)}</span></td><td><input type="date" data-sk="${r.key}" value="${esc(r.at)}" max="${today}" aria-label="${esc(r.name)} 한 날"></td></tr>`).join('')}</tbody></table></div>
+      <p class="hint">추가경정예산은 확정한 날부터 7일 안에 제출합니다. 제출은 사회복지시설정보시스템(희망이음)으로 하며, 관할 시·군·구가 따로 안내한 날짜가 있으면 그 날짜를 따르세요. 한 날을 적으면 ‘했음’으로 바뀝니다.</p></section>`;
     const body = tab === 'now'
-      ? `<section class="dcard bg-docs"><h3>${y}년 문서</h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">문서</th><th scope="col" class="r">세입 합계</th><th scope="col" class="r">세출 합계</th><th scope="col" class="r">차액</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
+      ? `${schedCard}<section class="dcard bg-docs"><h3>${y}년 문서</h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">문서</th><th scope="col" class="r">세입 합계</th><th scope="col" class="r">세출 합계</th><th scope="col" class="r">차액</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
           <tbody>${vs.map((x) => { const i = B.total(x.plan, 'i'), o = B.total(x.plan, 'o'); return `<tr><th scope="row">${esc(x.name)}</th><td class="r">${i ? fmt(i) + '원' : '–'}</td><td class="r">${o ? fmt(o) + '원' : '–'}</td><td class="r${i - o ? ' neg' : ''}">${i || o ? fmt(i - o) + '원' : '–'}</td><td class="r"><button type="button" class="btn small" data-bgo="${x.id}">이어서 작성</button></td></tr>`; }).join('')}
             <tr><th scope="row">결산 (${months}개 달 실적)</th><td class="r">${fmt(si.actual)}원</td><td class="r">${fmt(so.actual)}원</td><td class="r">${fmt(si.actual - so.actual)}원</td><td class="r"><button type="button" class="btn small" data-btab="settle">결산 보기</button></td></tr></tbody></table></div></section>
         <div class="bg-now"><section class="dcard"><h3>예산 대비 집행 <small class="hint">${y}년 ${months}개 달 누계</small></h3>
@@ -101,6 +105,7 @@
   app.addEventListener('change', (e) => {
     const t = e.target, b = book();
     if (t.id === 'bg-ver') { ver = t.value; render(); return; }
+    if (t.dataset.sk) { const s = store.data.budgetSched = store.data.budgetSched || {}; if (t.value) s[t.dataset.sk] = t.value; else delete s[t.dataset.sk]; store.save(); render(); return; }
     const bk = t.dataset.bk, ak = t.dataset.ak;
     if (!bk && !ak) return;
     const raw = t.value.replace(/[^\d-]/g, ''), val = raw === '' || raw === '-' ? null : Number(raw);

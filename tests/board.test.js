@@ -170,3 +170,9 @@ test('보수교육: 홀수년에는 홀수년생, 짝수년에는 짝수년생�
   const at = (ym) => { const t = globalThis.LTC.board.build('s-edu', d, { today: '2027-12-29', ym, byYear: true, weekly: [], copay: () => null }), i = t.cols.findIndex((c) => c.label === '보수교육'); return t.rows.map((r) => r.cells[i].t); };
   assert.deepEqual(at('2026-12'), ['대상 아님', '미작성']); assert.deepEqual(at('2027-12'), ['미작성', '대상 아님']);
 });
+
+test('예산·결산 연간 일정', () => {
+  require('../assets/js/budget.js'); const S = globalThis.LTC.budget.schedule('2027', { '2026:settle': '2027-03-10' }, '2026-12-29');
+  assert.deepEqual(S.map((r) => r.due), ['2026-12-27', '2027-01-16', '2027-03-31', '2027-03-30', '2027-12-27']);
+  assert.deepEqual(S.map((r) => r.state), ['err', 'warn', 'ok', 'gray', 'gray']);
+});
