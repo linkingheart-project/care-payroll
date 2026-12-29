@@ -95,7 +95,7 @@
         <a class="btn" href="${link('payslip')}">명세서 모두 보기</a>
         ${m.month.closed ? '<button type="button" class="btn" id="open">마감 풀기</button>' : '<button type="button" class="btn main" id="close">급여 마감</button>'}` : '')}${notices(m)}
       ${m.pays.length ? LTC.ui.kpis([['지급 대상 직원', `${all.length}명`], ['지급 총액 (세전)', LTC.ui.won(sum(all, (p) => p.gross))], ['공제 총액 (4대보험·세금 등)', LTC.ui.won(sum(all, (p) => p.gross - p.net))], ['직원 실수령액 총액', LTC.ui.won(sum(all, (p) => p.net)), '', 'teal']]) : ''}
-      <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p><div class="tools">${kinds.length > 1 ? select([['', '모든 서비스']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', 'data-key': 'svc', 'aria-label': '서비스 종류로 골라 보기' }) : ''}${all.length > 8 ? finder('payroll') : ''}</div></div>
+      <div data-list><div class="head"><p class="lead"><strong class="only-print">${title}. </strong>${m.ctx.org.name ? esc(m.ctx.org.name) + ', ' : ''}지급일 ${esc(m.ctx.org.payday || '미정')}, 단위 원</p><div class="tools">${kinds.length > 1 ? `<div class="chips svcchips no-print" role="group" aria-label="서비스 종류로 골라 보기"><button type="button" class="btn small" data-svc="" aria-pressed="${!svc}">전체 (${all.length})</button>${kinds.map((k) => `<button type="button" class="btn small" data-svc="${k}" aria-pressed="${svc === k}">${LTC.SERVICES[k].label} (${all.filter((p) => servicesOf(p).includes(k)).length})</button>`).join('')}</div><span hidden>` : ''}${kinds.length > 1 ? select([['', '모든 서비스']].concat(kinds.map((k) => [k, LTC.SERVICES[k].label])), svc, { id: 'svc', 'data-key': 'svc', 'aria-label': '서비스 종류로 골라 보기' }) + '</span>' : ''}${all.length > 8 ? finder('payroll') : ''}</div></div>
       ${m.pays.length ? `${ledger2(m, list, title)}<div class="scroll wide print-ledger"><table class="ledger">
         <thead><tr class="grp"><td class="stick"></td><td></td><td></td><th colspan="10" scope="colgroup">지급</th><th colspan="8" scope="colgroup" class="edge">공제와 실수령</th><th colspan="3" scope="colgroup" class="edge">기관 부담</th></tr>
         <tr>${head('name', '직원', 'stick')}${head('svc', '서비스', '')}${head('hours', '근무시간', '')}${COLS.map(([l, , c], i) => head(i, l, c || '')).join('')}</tr></thead>
@@ -107,6 +107,7 @@
   });
 
   app.addEventListener('change', (e) => { if (e.target.id === 'svc') { svc = e.target.value; render(); } });
+  app.addEventListener('click', (e) => { const b = e.target.closest('[data-svc]'); if (b) { svc = b.dataset.svc; render(); } });
   app.addEventListener('click', async (e) => {
     const m = LTC.ui.month();
     const sorter = e.target.closest('[data-sort]');

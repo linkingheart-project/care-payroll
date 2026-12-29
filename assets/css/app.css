@@ -793,3 +793,15 @@ body[data-page="report"] { page: filing; }
     .rbtn .chev, .railfoot { display: none; }
   }
 }
+
+@media screen {
+  .kpis:not(.big) { gap: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); overflow: hidden; margin: 0 0 16px; }
+  .kpis:not(.big) .kpi { border: 0; border-radius: 0; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); padding: 12px 16px; gap: 2px; }
+  .kpis:not(.big) .kpi .v { text-align: left; font-size: 21px; line-height: 28px; }
+  .kpis:not(.big) .kpi .s { text-align: left; }
+  .svcchips { margin: 0; } .chips .btn { border-radius: 4px; } .chips .btn[aria-pressed=true] { background: #F1ECF5; border-color: var(--navy); color: var(--navy); }
+  .ledger2 thead tr.a th:not([rowspan]) { background: #E6F4F1; } .ledger2 thead tr.b th { background: #F1ECF5; }
+  .tcards { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
+  .tcard { padding: 12px; gap: 2px; } .tcard h3 { font-size: 15px; line-height: 22px; }
+  .tcard .acts { gap: 6px; } .tcard .acts .btn { min-height: 32px; padding: 4px 8px; font-size: 14px; }
+}
