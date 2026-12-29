@@ -9,7 +9,7 @@
   /* 메뉴: 여섯 묶음. 묶음을 누르면 세부 메뉴가 옆으로 뜬다. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다). soon: 아직 만들지 않은 화면 */
   const PAGES = [
     { group: '오늘', ic: 'home', items: [['index', '현황', 'home'], ['board', '통합 현황', 'table'], ['calendar', '달력', 'note']] },
-    { group: '사람', ic: 'people', items: [['intake', '상담·접수', 'note'], ['clients', '수급자 관리', 'person'], ['notes', '수급자 기록', 'note'], ['staff', '직원 관리', 'people'], ['snotes', '직원 기록', 'note']], },
+    { group: '사람', ic: 'people', items: [['intake', '상담·접수', 'note'], ['clients', '수급자 관리', 'person'], ['clients?view=table', '수급자 표로 고치기', 'table'], ['clients?many=1', '수급자 여러 명 추가', 'upload'], ['notes', '수급자 기록', 'note'], ['staff', '직원 관리', 'people'], ['staff?mode=table', '직원 표로 고치기', 'table'], ['staff?many=1', '직원 여러 명 추가', 'upload'], ['snotes', '직원 기록', 'note']], },
     { group: '서비스', ic: 'note', items: [['schedule', '일정·기록', 'note'], ['weekly', '주간 상태변화 기록', 'edit'], ['services', '서비스 실적', 'table'], ['claims', '청구내역 올리기', 'upload'], ['copay', '본인부담금', 'wallet'], ['ledger', '본인부담금 대장', 'table'], ['equip', '복지용구', 'doc']], soon: ['알림 발송'] },
     { group: '급여·정산', ic: 'pay', items: [['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['contracts', '급여계약 · 근로계약서', 'edit', 'labor']] },
     { group: '신고·회계', ic: 'shield', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator'], ['budget', '예산·결산', 'table']], soon: ['회계·희망이음'] },
@@ -48,8 +48,9 @@
   const won = (n) => fmt(Math.round(n)) + '원';
   const pct = (n, d) => (n === null || !Number.isFinite(n) ? '–' : (n * 100).toFixed(d === undefined ? 1 : d) + '%');
   const monthLabel = (ym) => Number(ym.slice(0, 4)) + '년 ' + Number(ym.slice(5, 7)) + '월';
-  const href = (page) => (page === 'index' ? './' : page + '.html');
+  const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
+  const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
   const filePage = location.protocol === 'file:';
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -97,7 +98,7 @@
           const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error);
           return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="false" aria-controls="fly${i}"${ids.includes(here) ? ' aria-current="true"' : ''}>${icon(g.ic)}<span>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}${icon('next', 'chev')}</button>
           <div class="tabs fly" id="fly${i}" hidden><p>${g.group}</p>${g.items.map(([id, label, ic, also]) =>
-            `<a href="${link(id)}"${id === here || also === here ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
+            `<a href="${link(id)}"${id === hereQ || also === here ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
         }).join('')}
       </nav>
       <div class="railfoot"><a href="${link('guide')}">${icon('rule')}<span>계산 기준</span></a><a href="${link('settings')}">${icon('tune')}<span>설정 · 백업</span></a><small id="railsave"></small></div>`;

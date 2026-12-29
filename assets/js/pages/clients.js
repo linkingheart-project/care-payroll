@@ -17,11 +17,11 @@
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 정보가 나온다 ---------- */
   const F = LTC.clientFlow;
   let view = 'list', sel = '', filt = 'on', tab = 'sum';
-  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = q.get('tab'); }
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = q.get('tab'); if (q.get('view') === 'table') view = 'table'; if (q.get('many')) window.addEventListener('load', () => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const labelOf = (list, v) => (list.find(([k]) => k === v) || ['', ''])[1];
   const PILL = { err: ['err', '수정 필요'], warn: ['warn', '기한 임박'], ok: ['ok', '갖춤'], end: ['gray', '종결'] };
-  const viewChips = () => `<div class="chips no-print" role="group" aria-label="보는 방식"><button type="button" class="btn small" data-cview="list" aria-pressed="${view === 'list'}">명단과 상세</button><button type="button" class="btn small" data-cview="table" aria-pressed="${view === 'table'}">표로 한꺼번에 고치기</button></div>`;
+  const viewChips = () => `<div class="chips no-print" role="group" aria-label="보는 방식" hidden><button type="button" class="btn small" data-cview="list" aria-pressed="${view === 'list'}">명단과 상세</button><button type="button" class="btn small" data-cview="table" aria-pressed="${view === 'table'}">표로 한꺼번에 고치기</button></div>`;
 
   function useOf(cid, m) {
     const c = store.data.clients.find((x) => x.id === cid) || {};
@@ -272,7 +272,7 @@
     const list = store.data.clients.slice().sort((a, b) => todo(b) - todo(a)); // 채울 것이 있는 사람을 위로
     const left = list.filter(todo).length;
     app.innerHTML = `
-      ${bar('수급자 관리', `<button type="button" class="btn" id="many">여러 명 추가</button>${view === 'list' && list.length ? '' : '<button type="button" class="btn main" id="add">수급자 추가</button>'}`)}${notices(m)}${list.length ? viewChips() : ''}
+      ${bar(view === 'table' ? '수급자 표로 고치기' : '수급자 관리', `<button type="button" class="btn" id="many" hidden>여러 명 추가</button>${view === 'list' && list.length ? '' : '<button type="button" class="btn main" id="add">수급자 추가</button>'}`)}${notices(m)}${list.length ? viewChips() : ''}
       ${view === 'list' && list.length ? listView(m, list) : `<div data-list><div class="head"><p class="lead">등급은 월 한도액에, 본인부담 구분은 청구액과 급여공제에 쓰입니다.${left ? ` <strong class="neg">${left}명의 등급이나 본인부담 구분이 비어 있습니다.</strong> ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채울 수 있습니다.` : ''}</p><div class="actions">${list.length ? LTC.ui.pickDel('clients', '명') : ''}${list.length > 8 ? finder('clients') : ''}</div></div>
       ${list.length ? `<div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('clients', list.map((c) => c.id))}</th><th scope="col">이름</th><th scope="col">등급</th><th scope="col">본인부담 구분</th><th scope="col" class="r">${m.rates.year}년 월 한도액</th><th scope="col"><span class="sr">삭제</span></th></tr></thead>

@@ -1200,3 +1200,48 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
   #app > .notice { margin: 0 0 10px; padding: 8px 12px; font-size: 14px; }
 }
 @media screen { .pagehead.slim { justify-content: flex-start; } }
+/* 시안 v3: 창(모달) — 머리 띠, 폭, 칸·단추 크기 */
+@media screen and (min-width: 761px) {
+  dialog#dlg:not(.big):not(.viewer):not(.ask) { width: min(640px, calc(100vw - 32px)); }
+  dialog#dlg:not(.big):has(#d-cancel), dialog#dlg:not(.big):has(#s-cancel) { width: min(560px, calc(100vw - 32px)); }
+  dialog#dlg:not(.big):has(#rt-cancel) { width: min(760px, calc(100vw - 32px)); }
+  dialog#dlg.big:has(#nt-cancel) { width: min(880px, calc(100vw - 32px)); }
+}
+@media screen {
+  dialog#dlg { border-radius: 4px; border: 1px solid #DDD6E2; }
+  dialog#dlg .body { position: relative; padding: 0 12px 12px; }
+  dialog#dlg .body > h2:first-of-type { margin: 0 -12px 12px; padding: 14px 44px 13px 12px; background: #F7F5F8; border-bottom: 1px solid #DDD6E2; font-size: 18px; line-height: 26px; font-weight: 700; position: sticky; top: 0; z-index: 2; }
+  dialog#dlg .body > .dlg-back { position: absolute; right: 8px; top: 10px; z-index: 3; width: 32px; height: 32px; padding: 0; font-size: 0; text-decoration: none; }
+  dialog#dlg .body > .dlg-back::after { content: "\2715"; font-size: 16px; line-height: 32px; color: #524959; }
+  dialog#dlg .f, dialog#dlg label.f { font-size: 15px; font-weight: 400; }
+  dialog#dlg .body input:not([type=checkbox]):not([type=radio]):not([type=file]), dialog#dlg .body select { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; font-size: 15px; }
+  dialog#dlg .body textarea { font-size: 15px; }
+  dialog#dlg .foot { padding: 10px 12px; background: #fff; border-top: 1px solid #DDD6E2; }
+  dialog#dlg .foot .btn { height: 36px; min-height: 36px; padding: 0 16px; font-size: 15px; font-weight: 500; }
+  dialog#dlg .foot .btn.danger { padding: 0 12px; border-color: #B91C1C; }
+}
+/* 시안 v3: 수급자·직원 상세 탭 안쪽 카드와 표 */
+@media screen {
+  .cl-detail .dcard { padding: 0 10px 10px; }
+  .cl-detail .dcard > h3:first-child { margin: 0 -10px 10px; padding: 10px 12px; font-size: 15px; line-height: 22px; font-weight: 600; background: #F7F5F8; border-bottom: 1px solid #DDD6E2; border-radius: 4px 4px 0 0; border-top: 0; }
+  .cl-detail .dcard .nt-new .btn, .cl-detail .dcard > .actions .btn.small { height: 28px; min-height: 28px; padding: 0 10px; font-size: 14px; font-weight: 400; }
+  .cl-detail .dcard table thead th { height: 36px; padding: 1px 12px; background: #F3EFF6; font-size: 13px; font-weight: 600; }
+  .cl-detail .dcard table tbody td, .cl-detail .dcard table tbody th { padding: 8px 12px; }
+  .cl-detail .dcard table .pill { padding: 2px 8px; font-size: 12px; line-height: 16px; font-weight: 600; }
+  .cl-detail .link { font-weight: 500; }
+  .cl-detail form .f input:not([type=checkbox]):not([type=radio]):not([type=file]), .cl-detail form .f select { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; font-size: 15px; }
+}
+/* 시안 v3 전수 대조: 표 안 글자 단추, 알약, 칸, 단추, 카드 여백 */
+[hidden] { display: none !important; }
+@media screen and (min-width: 761px) {
+  #app td .link, #app th .link { padding: 0; min-height: 0; line-height: 22px; }
+  #app .pill { padding: 2px 8px; font-size: 12px; line-height: 16px; font-weight: 600; }
+  #app .f { font-size: 15px; font-weight: 400; }
+  #app .f input:not([type=checkbox]):not([type=radio]):not([type=file]), #app .f select { height: 36px; min-height: 36px; padding-top: 0; padding-bottom: 0; font-size: 15px; }
+  #app .finder input, #app input[type=search] { height: 36px; min-height: 36px; font-size: 15px; }
+  #app .btn { min-height: 32px; padding: 0 12px; font-size: 14px; }
+  #app .btn.main { min-height: 36px; padding: 0 16px; }
+  #app .btn.small { min-height: 28px; padding: 0 10px; }
+  #app .card, #app .panel { padding: 12px; }
+  #app .tabs:not(.fly) button, #app .dtabs button { padding-left: 12px; padding-right: 12px; }
+}

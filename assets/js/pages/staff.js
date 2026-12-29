@@ -12,10 +12,10 @@
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 이달 근무·급여가 나온다 ---------- */
   const SF = LTC.staffFlow;
   let mode = 'list', sel = '', stab = 'sum';
-  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) stab = q.get('tab'); }
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) stab = q.get('tab'); if (q.get('mode') === 'table') mode = 'table'; if (q.get('many')) window.addEventListener('load', () => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const PILL = { err: ['err', '수정 필요'], warn: ['warn', '확인 필요'], ok: ['ok', '갖춤'], end: ['gray', '퇴사'] };
-  const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto"><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;
+  const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto" hidden><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;
   // 급여 계산에서 나온 알림과 전 과정 할 일을 함께 본다
   const statusOf = (s, t) => { const base = SF.status(s, t), w = todo[s.id] || []; return base === 'end' ? 'end' : base === 'err' || w.some((x) => x.level === 'error') ? 'err' : base === 'warn' || w.length ? 'warn' : 'ok'; };
 
@@ -118,7 +118,7 @@
     const list = everyone.filter((s) => view === 'all' || (view === 'left') === !!s.leave);
     const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
     app.innerHTML = `
-      ${bar('직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button>' + (mode === 'list' && list.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${bar(mode === 'table' ? '직원 표로 고치기' : '직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many" hidden>여러 명 추가</button>' + (mode === 'list' && list.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
       ${everyone.length ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}
       ${missing(list, ym)}
       ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}${modeChips()}</div>` : ''}
