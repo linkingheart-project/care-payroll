@@ -6,23 +6,30 @@
 
   store.load();
 
-  /* 메뉴: 여섯 묶음. 묶음을 누르면 세부 메뉴가 옆으로 뜬다. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다). soon: 아직 만들지 않은 화면 */
-  /* 왼쪽 메뉴: 케어포와 같은 묶음·순서(1.수급자관리 ~ 8.직원급여). 번호는 그릴 때 붙인다 */
+  /* 왼쪽 메뉴: 업무가 흐르는 차례대로 여덟 묶음. 묶음을 누르면 제자리에서 펼쳐진다.
+     items: [화면, 이름, 점 색(없으면 ''), 같은 메뉴에 묶인 다른 화면들] 또는 작은 제목 글자. 만들지 않은 화면은 넣지 않는다 */
   const PAGES = [
-    { group: '일일현황판', ic: 'home', items: [['index', '오늘 현황', 'home'], ['board', '통합 현황', 'table']] },
-    { group: '수급자관리', no: 1, ic: 'person', items: [['clients', '수급자 정보관리', 'person', 'notes'], ['intake', '상담·접수', 'note'], ['weekly', '상태변화기록', 'edit']] },
-    { group: '직원관리', no: 2, ic: 'people', items: [['staff', '직원 정보관리', 'people', 'snotes'], ['calendar', '연간 일정계획', 'note'], ['meetings', '회의록', 'note']] },
-    { group: '일정관리', no: 3, ic: 'note', items: [['schedule', '일정·기록', 'note']] },
-    { group: '급여제공', no: 4, ic: 'table', items: [['claims', '청구내역상세 올리기', 'upload'], ['services', '서비스 실적', 'table'], ['equip', '복지용구', 'doc']] },
-    { group: '본인부담금', no: 5, ic: 'wallet', items: [['copay', '본인부담금 청구·입금', 'wallet'], ['ledger', '본인부담금 대장', 'table']] },
-    { group: '운영관리', no: 6, ic: 'rule', items: [['settings', '기관정보 설정 · 백업', 'tune'], ['entry', '자료 입력', 'upload'], ['nhis', '공단 자료 올리기', 'upload'], ['carefor', '케어포 자료 옮겨 오기', 'upload'], ['expenses', '운영비', 'wallet'], ['budget', '예산·결산', 'table'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator'], ['guide', '계산 기준', 'rule']], soon: ['회계·희망이음', '기관 전 과정', '공문', '비품·장비 관리'] },
-    { group: '부가서비스', no: 7, ic: 'shield', items: [['eval', '평가 준비', 'shield'], ['monitor', '모니터링 자가진단', 'shield'], ['forms', '서식 모음', 'doc']], soon: ['알림 발송'] },
-    { group: '직원급여', no: 8, ic: 'pay', items: [['payroll', '월별 급여대장', 'table'], ['work', '근무·수당', 'pay'], ['contracts', '직원 급여계약 · 근로계약서', 'edit', 'labor'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc']] },
+    { group: '수급자', items: [['board?g=c-flow', '전체 현황', '', ['board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
+      '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'],
+      '이용 중', ['board?g=c-visit', '급여제공 기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case']] },
+    { group: '직원', items: [['board?g=s-flow', '전체 현황', '', ['board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
+      '입사', ['board?g=s-docs', '입사 서류', ''], ['labor', '근로계약', ''],
+      '근무 중', ['board?g=s-edu', '교육', '', ['board?g=s-edu2']], ['board?g=s-notes', '자격·검진·상담', '']] },
+    { group: '일정', items: [['schedule', '월 달력', ''], ['calendar', '기관 연간 일정', '']] },
+    { group: '급여청구', items: ['청구 전 확인', ['board?g=c-duty', '업무수행일지', ''], ['services', '서비스 실적', ''],
+      '청구 뒤 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''],
+      '따로 쓰는 급여', ['equip', '복지용구', '']] },
+    { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], ['board?g=c-copay', '수급자별 납부', ''],
+      '장부·증명', ['ledger', '대장 조회', '']] },
+    { group: '직원 급여', items: [['index', '이달 급여 현황', ''],
+      '급여 정하기', ['contracts', '급여계약', ''], ['guide', '계산 기준', ''],
+      '지급과 신고', ['work', '근무·수당', ''], ['payroll', '급여대장', ''], ['payslip', '임금명세서', ''], ['report', '4대보험 신고서', ''], ['tax', '국세청 신고 자료', ''],
+      '센터 살림', ['expenses', '운영비', ''], ['profit', '수익률', ''], ['simulator', '시급 시뮬레이션', '']] },
+    { group: '기관 운영', items: ['기관 자료', ['settings', '기관정보·백업', ''],
+      '회의·예산', ['meetings', '회의록', ''], ['budget', '예산·결산', ''],
+      '자료와 서식', ['entry', '자료 입력', ''], ['carefor', '케어포 자료 옮겨 오기', ''], ['forms', '서식 모음', '']] },
+    { group: '평가 준비', items: [['eval', '지표별 현황', ''], ['monitor', '모니터링 자가진단', '']] },
   ];
-
-  // 한 메뉴에 묶인 두 페이지를 오가는 탭
-  const PAIRS = { profit: [['profit', '수익률'], ['simulator', '시급 시뮬레이션']], contracts: [['contracts', '급여계약'], ['labor', '근로계약서']] };
-  PAIRS.simulator = PAIRS.profit; PAIRS.labor = PAIRS.contracts;
   /* 메뉴와 단추에 쓰는 선 그림 (24칸 기준) */
   const ICONS = {
     home: '<path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/>',
@@ -56,6 +63,10 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-flow'}` : here;
+  // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
+  const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
+  const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
   const filePage = location.protocol === 'file:';
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -97,16 +108,19 @@
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
       <a class="brand" href="${link('index')}"><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
-      <nav aria-label="페이지">
+      <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
-          const ids = g.items.reduce((a, [id, , , also]) => a.concat(also ? [id, also] : [id]), []);
-          const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error);
-          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="false" aria-controls="fly${i}"${ids.includes(here) ? ' aria-current="true"' : ''}>${icon(g.ic)}<span>${g.no ? g.no + '.' : ''}${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}${icon('next', 'chev')}</button>
-          <div class="tabs fly" id="fly${i}" hidden><p>${g.no ? g.no + '.' : ''}${g.group}</p>${g.items.map(([id, label, ic, also], k) =>
-            `<a href="${link(id)}"${(id === 'entry' ? here === 'entry' || hereQ !== here : (id === here && hereQ === here) || also === here) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${g.no ? `${g.no}-${k + 1}.` : ''}${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
+          const ids = g.items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
+          const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = g.items.some((x) => Array.isArray(x) && isHere(x));
+          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}</button>
+          <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${g.items.map((x) => {
+            if (!Array.isArray(x)) return `<p>${x}</p>`;
+            const [id, label, dot, also] = x;
+            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span>${label}</span>${flag(id)}${(also || []).map(flag).join('')}</a>`;
+          }).join('')}</div></div>`;
         }).join('')}
       </nav>
-      <div class="railfoot"><a href="${link('guide')}">${icon('rule')}<span>계산 기준</span></a><a href="${link('settings')}">${icon('tune')}<span>설정 · 백업</span></a><small id="railsave"></small></div>`;
+      <div class="railfoot"><small id="railsave"></small></div>`;
     railSave();
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
@@ -118,58 +132,33 @@
     el.textContent = !s || !s.on ? '이 컴퓨터에 저장' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
-  // 묶음을 누르면 세부 메뉴가 옆에 뜬다. 좁은 화면에서는 아래로 뜬다
-  function closeFly(focus) {
-    $$('#rail .rbtn[aria-expanded="true"]').forEach((b) => { b.setAttribute('aria-expanded', 'false'); $('#' + b.getAttribute('aria-controls')).hidden = true; if (focus) b.focus(); });
-  }
+  // 묶음을 누르면 제자리에서 펼치고, 펼쳐 있던 묶음은 접는다
   document.addEventListener('click', (e) => {
     const btn = e.target.closest ? e.target.closest('#rail .rbtn') : null;
-    if (!btn) { if (!(e.target.closest && e.target.closest('#rail .fly'))) closeFly(); return; }
+    if (!btn) return;
     const was = btn.getAttribute('aria-expanded') === 'true';
-    closeFly();
-    if (was) return;
-    const fly = $('#' + btn.getAttribute('aria-controls')), r = btn.getBoundingClientRect();
-    btn.setAttribute('aria-expanded', 'true');
-    fly.hidden = false;
-    if (window.matchMedia('(min-width: 1024px)').matches) {
-      fly.style.left = Math.round($('#rail').getBoundingClientRect().right + 4) + 'px';
-      fly.style.top = Math.max(8, Math.min(Math.round(r.top), window.innerHeight - fly.offsetHeight - 8)) + 'px';
-    } else {
-      fly.style.left = Math.max(8, Math.min(Math.round(r.left), window.innerWidth - fly.offsetWidth - 8)) + 'px';
-      fly.style.top = Math.round(r.bottom + 4) + 'px';
-    }
+    $$('#rail .rbtn').forEach((b) => { const on = b === btn && !was; b.setAttribute('aria-expanded', String(on)); $('#' + b.getAttribute('aria-controls')).hidden = !on; });
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#rail .rbtn[aria-expanded="true"]')) closeFly(true); });
-  window.addEventListener('resize', () => closeFly());
 
   // 페이지마다 맨 위에 놓는 줄
-  function bar(title, actions) {
+  function bar(given, actions) {
+    const title = !hereItem || hereQ !== here || given === '시작하기' ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
-    const pair = PAIRS[here];
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
     const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services', 'claims'], NOMONTH = ['entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor'];
     const pay = PAY.includes(here), monthOnly = !pay && !NOMONTH.includes(here);
     document.body.classList.toggle('no-pay', !pay);
-    const head = `<div class="pagehead"><h1>${title}</h1>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`, tabs = pair ? `<nav class="subtabs" aria-label="함께 쓰는 화면">${pair.map(([id, label]) => `<a href="${link(id)}"${id === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : '';
     const picker = `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
         <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
-    if (!pay) return `${tabs}<div class="pagehead slim"><h1>${title}</h1>${monthOnly ? picker : ''}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
-    return `<header class="bar">
-      <div class="month" role="group" aria-label="작업 월">
-        <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
-        <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
-        <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
-      </div>
+    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${monthOnly ? picker : ''}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    return `<div class="pagehead slim pay"><h1>${title}</h1>${picker}
       ${closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
       ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
-      <div class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">${icon('upload')}청구내역 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${icon(closed ? 'table' : 'lock')}${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</div>
-    </header>
-    ${pair ? `<nav class="subtabs" aria-label="함께 쓰는 화면">${pair.map(([id, label]) => `<a href="${link(id)}"${id === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : ''}
-    <div class="pagehead"><h1>${title}</h1>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+      <div class="actions">${actions || ''}<span class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다

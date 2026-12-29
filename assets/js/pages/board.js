@@ -3,13 +3,17 @@
   const LTC = window.LTC, { store } = LTC, B = LTC.board;
   const { app, bar, esc, start, render, toast, link } = LTC.ui;
   const WS = LTC.cloud && LTC.cloud.weeklyStore;
-  let gid = 'c-basic', only = false, all = false, weekly = null, loading = false, yr = '';
+  let gid = 'c-flow', only = false, all = false, weekly = null, loading = false, yr = '';
   const uiYear = () => LTC.ui.ym.slice(0, 4), yearNow = () => yr || uiYear(), ymNow = () => (yearNow() === uiYear() ? LTC.ui.ym : `${yearNow()}-12`);
   const years = () => { const set = {}; set[uiYear()] = 1; set[today().slice(0, 4)] = 1; Object.keys(store.data.months || {}).forEach((m) => { set[m.slice(0, 4)] = 1; }); (store.data.notes || []).concat(store.data.snotes || []).forEach((r) => { if (r.date) set[r.date.slice(0, 4)] = 1; }); Object.keys(store.data.bosu || {}).forEach((y) => { set[y] = 1; }); store.data.staff.forEach((s) => { if (s.join) set[s.join.slice(0, 4)] = 1; }); store.data.clients.forEach((c) => Object.keys(c.flow || {}).forEach((k) => { const d = (c.flow[k] || {}).date; if (d) set[d.slice(0, 4)] = 1; }));
     const ys = Object.keys(set).filter((y) => /^20\d{2}$/.test(y)).sort(), out = []; for (let y = Number(ys[ys.length - 1]); y >= Math.max(Number(ys[0]), Number(ys[ys.length - 1]) - 9); y--) out.push(String(y)); return out; };
   // 칸을 누르면 그 사람의 화면을 떠 있는 창으로 연다: 묶음 → [쪽, 탭]
   const FRAME = { 'c-basic': ['clients', 'tab=info'], 'c-flow': ['clients', 'tab=sum'], 'c-docs': ['clients', 'tab=docs'], 'c-weekly': ['weekly', ''], 'c-visit': ['clients', 'tab=sched'], 'c-copay': ['clients', 'tab=pay'], 's-basic': ['staff', 'tab=info'], 's-flow': ['staff', 'tab=sum'], 's-docs': ['staff', 'tab=docs'] };
-  try { const keep = JSON.parse(sessionStorage.getItem('bd-keep') || 'null'); sessionStorage.removeItem('bd-keep'); if (keep) { gid = keep.gid; only = keep.only; all = keep.all; yr = keep.yr || ''; } } catch (e) { /* 없으면 처음부터 */ }
+  try { const keep = JSON.parse(sessionStorage.getItem('bd-keep') || 'null'); sessionStorage.removeItem('bd-keep'); if (keep) { if (keep.gid) gid = keep.gid; only = keep.only; all = keep.all; yr = keep.yr || ''; } } catch (e) { /* 없으면 처음부터 */ }
+  { const g = new URLSearchParams(location.search).get('g'); if (B.GROUPS.some((x) => x.id === g)) gid = g; }
+  // 한 메뉴에서 오가는 표
+  const SETS = [['c-flow', 'c-basic'], ['c-docs', 'c-guide'], ['c-visit', 'c-weekly'], ['s-flow', 's-basic'], ['s-edu', 's-edu2']];
+  const TAB = { 'c-flow': '진행 단계', 'c-basic': '기본정보', 'c-docs': '서류', 'c-guide': '안내한 날', 'c-visit': '방문 기록', 'c-weekly': '주마다 상태변화', 's-flow': '진행 단계', 's-basic': '기본정보', 's-edu': '법정 교육', 's-edu2': '평가 교육' };
   function openCell(td) {
     if (td.dataset.note) { const [who, pid, type, id, kind] = td.dataset.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
     const [page, q] = FRAME[gid], dlg = document.getElementById('bd-frame');
@@ -52,8 +56,7 @@
     const t = view(), lack = t.rows.filter(B.lacking).length, year = yearNow();
     const period = gid === 'c-weekly' ? LTC.ui.monthLabel(ymNow()) : gid === 'c-visit' || gid === 'c-copay' || gid === 'c-assess' || gid === 'c-consult' || gid === 'c-duty' || gid === 's-notes' || gid === 's-edu' || gid === 's-edu2' ? `${year}년` : `${year}년 대상 · 오늘 기준`;
     app.innerHTML = `${bar('통합 현황', '<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn main" id="bd-print">인쇄</button>')}
-      <div class="chips" role="group" aria-label="대상">${[['clients', '수급자'], ['staff', '직원']].map(([k, label]) => `<button type="button" class="btn" data-who="${k}" aria-pressed="${who === k}">${label}</button>`).join('')}</div>
-      <nav class="subtabs bd-tabs" aria-label="묶음">${B.GROUPS.filter((x) => x.who === who).map((x) => `<a href="#" data-g="${x.id}"${x.id === gid ? ' aria-current="page"' : ''}>${x.label}</a>`).join('')}</nav>
+      ${((set) => (set ? `<nav class="subtabs bd-tabs" aria-label="묶음">${set.map((x) => `<a href="${link(`board?g=${x}`)}" data-g="${x}"${x === gid ? ' aria-current="page"' : ''}>${TAB[x]}</a>`).join('')}</nav>` : ''))(SETS.find((x) => x.includes(gid)))}
       <div class="bd-bar"><div class="chips" role="group" aria-label="보기">${[[false, `전체 (${t.rows.length})`], [true, `빠진 것 있는 사람 (${lack})`]].map(([k, label]) => `<button type="button" class="btn" data-only="${k ? 1 : ''}" aria-pressed="${only === k}">${label}</button>`).join('')}</div>
         <label class="f bd-year">조회 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), year, { name: 'bd-year' })}</label>
         <label class="check"><input type="checkbox" id="bd-all"${all ? ' checked' : ''}> ${who === 'clients' ? '그 해에 이용하지 않은 수급자도 보기' : '그 해에 근무하지 않은 직원도 보기'}</label></div>
@@ -68,11 +71,9 @@
   app.addEventListener('click', (e) => {
     if (e.target.id === 'bd-close') { document.getElementById('bd-frame').close(); return; }
     const td = e.target.closest('td.bd-click'); if (td) { openCell(td); return; }
-    const b = e.target.closest('[data-who],[data-g],[data-only],#bd-print,#bd-xlsx');
+    const b = e.target.closest('[data-only],#bd-print,#bd-xlsx');
     if (!b) return;
-    if (b.dataset.who) { gid = b.dataset.who === 'clients' ? 'c-basic' : 's-basic'; only = false; render(); }
-    else if (b.dataset.g) { e.preventDefault(); gid = b.dataset.g; render(); }
-    else if ('only' in b.dataset) { only = !!b.dataset.only; render(); }
+    if ('only' in b.dataset) { only = !!b.dataset.only; render(); }
     else if (b.id === 'bd-print') window.print();
     else if (b.id === 'bd-xlsx') {
       const t = view(), g = B.GROUPS.find((x) => x.id === gid);
