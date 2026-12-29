@@ -141,6 +141,17 @@
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
     const pair = PAIRS[here];
+    // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
+    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services', 'claims'], NOMONTH = ['clients', 'staff', 'settings', 'guide', 'nhis', 'carefor'];
+    const pay = PAY.includes(here), monthOnly = !pay && !NOMONTH.includes(here);
+    document.body.classList.toggle('no-pay', !pay);
+    const head = `<div class="pagehead"><h1>${title}</h1>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`, tabs = pair ? `<nav class="subtabs" aria-label="함께 쓰는 화면">${pair.map(([id, label]) => `<a href="${link(id)}"${id === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : '';
+    const picker = `<div class="month" role="group" aria-label="작업 월">
+        <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
+        <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
+        <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
+      </div>`;
+    if (!pay) return `${tabs}<div class="pagehead slim"><h1>${title}</h1>${monthOnly ? picker : ''}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<header class="bar">
       <div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
