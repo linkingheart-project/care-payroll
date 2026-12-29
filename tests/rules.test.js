@@ -304,6 +304,12 @@ test('근로계약서: 기본급과 따로 주는 식대·차량유지비(비과
   assert.deepEqual(w.rows[w.rows.length - 1], ['식대 (비과세)', 200000]);
   assert.equal(w.rows.reduce((t, r) => t + r[1], 0), 2400000);
   assert.equal(w.after, undefined);
+  // 월 수당이 더 있어도 월 합계는 표에 적힌 금액을 모두 더한 값이다
+  const ca = contract({ payType: 'monthly', monthly: 2300000, from: '2027-01', to: '2027-12', adds: [{ name: '직책보조비', per: 'month', amount: 500000, nontax: true }, { name: '장기근속 수당', per: 'month', amount: 100000 }] });
+  const wa = L.labor.laborDoc(worker([ca], { meal: 200000 }), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).wages[0];
+  assert.equal(wa.amount, 3100000);
+  assert.deepEqual(wa.rows.map((r) => r[0]).slice(-3), ['장기근속 수당 (월)', '직책보조비 (월, 비과세)', '식대 (비과세)']);
+  assert.equal(wa.rows.reduce((t, r) => t + r[1], 0), 3100000);
   assert.deepEqual(L.labor.laborDoc(worker([c1]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).fixed, []);
 });
 

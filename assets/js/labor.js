@@ -22,7 +22,10 @@
     const unit = monthly ? '월' : visit ? `1회${minutes ? ` (${minutes}분)` : ''}` : '1시간';
     const rows = [[monthly ? '기본급' : '기본시급', s.wage], ['주휴수당', s.juhyu], ['연차수당', s.annual], [LTC.extraNameOf(c), s.extra]].filter((r) => r[1] > 0);
     (c.adds || []).filter((a) => num(a.amount)).forEach((a) => rows.push([`${a.name || '수당'} (${{ visit: '1회', hour: '1시간', month: '월' }[a.per] || '월'}${a.nontax ? ', 비과세' : ''})`, num(a.amount)]));
-    return { label: LTC.contractLabel(c), unit, amount, rows, form: PAY_FORM[c.payType] || '시급제' };
+    // 표와 같은 단위로 주는 추가 수당은 합계에 더한다 (월급 표의 월 수당, 회당 표의 회당 수당, 시급 표의 시간당 수당)
+    const same = monthly ? 'month' : visit ? 'visit' : 'hour';
+    const plus = (c.adds || []).filter((a) => (a.per || 'month') === same).reduce((t, a) => t + num(a.amount), 0);
+    return { label: LTC.contractLabel(c), unit, amount: amount + plus, rows, form: PAY_FORM[c.payType] || '시급제' };
   }
 
   /* 직원 한 명의 근로계약서. o: {signed, from, to, workdays, retire}, insured: {np, hi} (이달 급여에서 뗐는지) */
@@ -36,6 +39,9 @@
     const mon = wages.find((w) => w.unit === '월');
     if (mon && fixed.length) { fixed.forEach(([k, v]) => mon.rows.push([`${k} (비과세)`, v])); mon.amount += fixed.reduce((t, r) => t + r[1], 0); }
     else if (wages.length && fixed.length) wages[0].after = fixed.map(([k, v]) => [`${k} (월, 비과세)`, v]);
+    // 비과세 항목은 표 아래쪽에 모은다
+    const free = (k) => /비과세/.test(k) || /^(식대|식비|중식대|식사대|차량유지비|차량보조금|자가운전보조)/.test(String(k).replace(/\s/g, ''));
+    wages.forEach((w) => { w.rows = w.rows.filter((r) => !free(r[0])).concat(w.rows.filter((r) => free(r[0]))); });
     const birth = staff.birth ? `${staff.birth.replace('-', '.')}.${staff.birthDay ? String(staff.birthDay).padStart(2, '0') + '.' : ''}` : '';
     const missing = [!wages.length && '급여계약', !staff.birth && '생년월일', !(staff.bank && staff.account) && '계좌', !org.owner && '대표자 이름', !org.address && '기관 주소'].filter(Boolean);
     return {
