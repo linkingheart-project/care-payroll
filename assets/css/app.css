@@ -897,3 +897,10 @@ input.cp-rc.bad { border-color: #B91C1C; background: #FDF0F0; }
 .bg-t td, .bg-t th { padding-top: 5px; padding-bottom: 5px; }
 input.bg-in { width: 140px; padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
 .bg-warn { margin: 8px 0; }
+
+/* 케어포 자료 옮겨 오기 */
+.cf-steps { margin: 6px 0 12px 20px; line-height: 1.9; }
+.cf-sec { margin-top: 12px; }
+.cf-sum { margin: 4px 0 10px; }
+.cf-scroll { max-height: 420px; overflow: auto; }
+tr.cf-off > * { opacity: .5; }
