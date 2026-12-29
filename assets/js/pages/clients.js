@@ -280,7 +280,8 @@
     logged.forEach((k) => F.logTerms(c, k, [{ at: v('termAt'), to: v(k) }], today(), '직접 고침'));
     ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
     { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
-      if (!fam.rel && F.FAM_REL.includes(c.guardianRel)) fam.rel = c.guardianRel;
+      fam.relFrom = (c.fam || {}).relFrom || '';
+      if (F.FAM_REL.includes(c.guardianRel) && (fam.relFrom !== c.guardianRel || !fam.rel)) { fam.rel = c.guardianRel; fam.relFrom = c.guardianRel; } // 보호자 관계를 넣거나 바꾸면 요양보호사와의 관계도 따라간다
       fam.seeded = true; c.fam = fam; }
     store.save(); render(); toast('저장했습니다.');
   });

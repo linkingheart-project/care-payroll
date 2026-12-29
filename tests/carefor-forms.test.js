@@ -116,4 +116,5 @@ test('보호자 관계 글자를 목록 항목으로 맞추고 가족요양 확�
   assert.equal(cs[0].guardianRel, '자녀'); assert.deepEqual(cs[0].fam.check, ['told', 'job']); assert.equal(cs[0].fam.rel, '자녀');
   assert.equal(cs[1].guardianRel, '친구·이웃'); assert.deepEqual(cs[1].fam.check, []); assert.equal(cs[1].fam.rel, '배우자');
   assert.equal(F.famFill(cs), 0);
+  cs[0].guardianRel = '며느리'; assert.equal(F.famFill(cs), 1); assert.equal(cs[0].fam.rel, '며느리·사위');
 });

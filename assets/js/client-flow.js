@@ -148,7 +148,7 @@
       if (r && r !== c.guardianRel) { c.guardianRel = r; hit = true; }
       const f = c.fam || {};
       if (!f.seeded) { c.fam = Object.assign({ type: '', rel: '', why: [] }, f, { check: FAM_CHECK.map((x) => x[0]), seeded: true }); hit = true; }
-      if (!c.fam.rel && FAM_REL.includes(r)) { c.fam.rel = r; hit = true; }
+      if (FAM_REL.includes(r) && c.fam.relFrom !== r) { c.fam.rel = r; c.fam.relFrom = r; hit = true; } // 보호자 관계가 새로 들어오거나 바뀌면 따라간다
       if (hit) n += 1; });
     return n;
   }
