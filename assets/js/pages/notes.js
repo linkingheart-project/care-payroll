@@ -57,6 +57,20 @@
   }
 
   // 수료증 여러 장을 읽어 직원·과목·날짜를 찾고, 확인 창에서 고친 뒤 교육 기록에 넣는다
+  /* 사진·스캔 수료증의 글자 읽기(OCR). 이 컴퓨터 안에서만 읽고 밖으로 보내지 않는다 */
+  const ocr = { pool: null,
+    async start() { if (this.pool) return this.pool; if (!window.Tesseract) return (this.pool = []);
+      const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), base = new URL('assets/ocr/', location.href).href, made = [];
+      try { for (let i = 0; i < n; i++) made.push(await window.Tesseract.createWorker('kor', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: false, workerBlobURL: false })); } catch (e) { /* 만든 만큼만 쓴다 */ }
+      return (this.pool = made); },
+    async image(name, buf) { let u = new Uint8Array(buf), type = /\.png$/i.test(name) ? 'image/png' : 'image/jpeg';
+      if (/\.pdf$/i.test(name)) { let s = -1, e = -1; for (let i = 0; i < u.length - 2; i++) if (u[i] === 0xff && u[i + 1] === 0xd8 && u[i + 2] === 0xff) { s = i; break; } for (let i = u.length - 2; i > s; i--) if (u[i] === 0xff && u[i + 1] === 0xd9) { e = i + 2; break; } if (s < 0 || e < 0) return null; u = u.subarray(s, e); type = 'image/jpeg'; }
+      let blob = new Blob([u], { type });
+      try { const bmp = await createImageBitmap(blob), max = Math.max(bmp.width, bmp.height); if (max > 2000) { const k = 2000 / max, c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); } if (bmp.close) bmp.close(); } catch (e) { return null; }
+      return blob; },
+    async read(worker, name, buf) { try { const img = await this.image(name, buf); return img ? (await worker.recognize(img)).data.text || '' : ''; } catch (e) { return ''; } },
+    async stop() { const p = this.pool || []; this.pool = null; for (const w of p) { try { await w.terminate(); } catch (e) { /* 넘어간다 */ } } } };
+
   async function certs(files) {
     const staff = store.data.staff.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), T = N.TYPES.edu, rows = [];
     toast('수료증을 읽는 중입니다. 파일이 많으면 조금 걸립니다.');
@@ -66,10 +80,18 @@
       else items.push({ name: file.name, made: file.lastModified ? new Date(file.lastModified - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '', buffer: () => file.arrayBuffer() });
     }
     if (!items.length) { toast('읽을 수료증 파일(PDF, 사진)이 없습니다.'); return; }
-    for (const file of items) {
-      let text = '', made = '';
-      try { const buf = await file.buffer(); made = LTC.pdfText.madeOn(buf); if (/\.pdf$/i.test(file.name)) text = await LTC.pdfText.read(buf); } catch (e) { text = ''; }
-      const got = N.certOf(text, (file.path || file.name).replace(/\.[^.]+$/, ''), staff, today());
+    const workers = await ocr.start(); let done = 0, nextAt = 0; const slots = new Array(items.length);
+    const one = async (file, worker) => {
+      let text = '', made = '', seen = false;
+      try { const buf = await file.buffer(); made = LTC.pdfText.madeOn(buf); if (/\.pdf$/i.test(file.name)) text = await LTC.pdfText.read(buf);
+        if (worker && (text.match(/[가-힣]/g) || []).length < 10) { const t2 = await ocr.read(worker, file.name, buf); if (t2.replace(/\s/g, '')) { text = t2; seen = true; } } } catch (e) { text = ''; }
+      const got = N.certOf(text, (file.path || file.name).replace(/\.[^.]+$/, ''), staff, today()); if (seen) got.seen = true;
+      // 폴더·파일 이름에 과목이 있으면 그쪽을 먼저 믿는다
+      const byName = N.certOf('', (file.path || file.name).replace(/\.[^.]+$/, ''), staff, today()); if (byName.kind) got.kind = byName.kind; if (seen && byName.staffId && !got.staffId) { got.staffId = byName.staffId; got.by = 'name'; }
+      return [file, text, made, got]; };
+    const run = async (worker) => { while (nextAt < items.length) { const i = nextAt++; slots[i] = await one(items[i], worker); done += 1; if (done % 10 === 0 || done === items.length) toast(`수료증을 읽는 중입니다. ${done} / ${items.length}`); } };
+    await Promise.all((workers.length ? workers : [null]).map((w) => run(w))); await ocr.stop();
+    for (const [file, text, made, got] of slots) {
       if (!got.date) { const d = [made, file.made].find((x) => x && x <= today() && x >= '2000-01-01'); if (d) { got.date = d; got.dateBy = 'file'; } }
       rows.push(Object.assign({ file: file.name, buffer: file.buffer, read: !!text.replace(/\s/g, '') }, got));
     }
@@ -79,7 +101,7 @@
       <div class="chips nt-bulk"><label class="f">과목${select([['', '전체']].concat(T.kinds.map((k) => [k, k])), '', { name: 'bk' })}</label><label class="f">교육한 날<input type="date" name="bd" max="${today()}"></label><button type="button" class="btn small" id="nt-fill">빈 날짜에 넣기</button><button type="button" class="btn small" id="nt-fillall">그 과목 전부 이 날짜로</button><button type="button" class="btn small" id="nt-all">모두 체크</button><button type="button" class="btn small" id="nt-none">모두 끄기</button><span class="hint" id="nt-count"></span></div>
       <div class="scroll"><table data-nosort><thead><tr><th scope="col">넣기</th><th scope="col" class="l">파일</th><th scope="col">직원</th><th scope="col">과목</th><th scope="col">교육한 날</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td><input type="checkbox" name="on${i}" aria-label="넣기"${r.staffId && r.date ? ' checked' : ''}></td><td class="l">${esc(r.file)}<br><span class="pill ${r.by === 'text' ? 'ok' : r.by === 'name' ? 'warn' : 'err'}">${r.by === 'text' ? '파일 내용에서 찾음' : r.by === 'name' ? '파일 이름에서 찾음' : r.read ? '직원을 찾지 못함' : '글자를 읽지 못함'}</span></td>
-        <td>${select([['', '고르기']].concat(staff.map((s) => [s.id, s.name + (s.leave ? ' (퇴사)' : '')])), r.staffId, { name: `s${i}`, class: r.staffId ? null : 'need' })}</td><td>${select(T.kinds.map((k) => [k, k]), r.kind || T.kinds[T.kinds.length - 1], { name: `k${i}` })}</td><td><input type="date" name="d${i}" value="${esc(r.date)}" max="${today()}"${r.date ? '' : ' class="need"'}>${r.dateBy === 'file' ? '<br><span class="pill warn">날짜 확인 (파일 만든 날)</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>
+        <td>${select([['', '고르기']].concat(staff.map((s) => [s.id, s.name + (s.leave ? ' (퇴사)' : '')])), r.staffId, { name: `s${i}`, class: r.staffId ? null : 'need' })}</td><td>${select(T.kinds.map((k) => [k, k]), r.kind || T.kinds[T.kinds.length - 1], { name: `k${i}` })}</td><td><input type="date" name="d${i}" value="${esc(r.date)}" max="${today()}"${r.date ? '' : ' class="need"'}>${r.dateBy === 'file' ? '<br><span class="pill warn">날짜 확인 (파일 만든 날)</span>' : r.seen ? '<br><span class="pill gray">사진에서 읽음</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="foot"><button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">교육 기록에 넣기</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     const count = () => { let on = 0, noDate = 0; rows.forEach((r, i) => { if (f(`on${i}`).checked) on += 1; if (!f(`d${i}`).value) noDate += 1; }); form.querySelector('#nt-count').textContent = `넣을 것 ${on}개 · 날짜 없는 것 ${noDate}개`; };
