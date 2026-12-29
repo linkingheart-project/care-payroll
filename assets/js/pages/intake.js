@@ -29,7 +29,7 @@
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">상담 ${old ? '고치기' : '쓰기'}</h2>
       <div class="grid2"><label class="f">상담한 날<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">상담자${select(people, r.staffId || '', { name: 'staffId' })}</label>
         ${inp('name', '어르신 성명')}<label class="f">등급${select([['', '아직 모름 · 신청 중']].concat(LTC.GRADES.map((g) => [g.id, g.label])), r.grade || '', { name: 'grade' })}</label>
-        ${inp('guardian', '상담 대상 (보호자 등)')}${inp('guardianRel', '어르신과의 관계', '예: 딸')}
+        ${inp('guardian', '상담 대상 (보호자 등)')}<label class="f">어르신과의 관계<select name="guardianRel"><option value="">고르기</option>${LTC.clientFlow.GUARD_REL.concat(r.guardianRel && !LTC.clientFlow.GUARD_REL.includes(r.guardianRel) ? [r.guardianRel] : []).map((x) => `<option${x === (LTC.clientFlow.relOf(r.guardianRel) || r.guardianRel) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
         ${inp('guardianTel', '연락처', '000-0000-0000')}<label class="f">원하는 급여${select(WANTS.map((w) => [w, w]), r.want || WANTS[0], { name: 'want' })}</label>
         <label class="f">알게 된 경로${select(ROUTES.map((w) => [w, w || '고르기']), r.route || '', { name: 'route' })}</label><label class="f">상태${select(STATES.map(([k, l]) => [k, l]), r.state, { name: 'state' })}</label></div>
       <label class="f" style="margin-top:14px">상담 내용<textarea name="text" rows="5">${esc(r.text || '')}</textarea></label>

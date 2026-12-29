@@ -29,7 +29,7 @@
     const get = cols(rows[d.header], { status: ['수급현황'], birth: ['생년월일'], tel: ['연락처'], addr: ['주소'], cert: ['인정기간'], start: ['급여개시일'], end: ['계약해지일'], guardian: ['보호자명'], rel: ['관계'], gtel: ['휴대폰', '전화번호'] });
     return I.build({ rows, header: d.header, mapping: only(d.mapping, ['name', 'tail', 'grade', 'copay']), defaults: {}, existing }).map((it) => {
       const r = rows[it.line - 1], [certFrom, certTo] = periodOf(get(r, 'cert')), status = get(r, 'status'), end = day(get(r, 'end')), start = day(get(r, 'start'));
-      const extra = { birth: day(get(r, 'birth')), tel: LTC.phone ? LTC.phone(get(r, 'tel')) : get(r, 'tel'), addr: get(r, 'addr'), certFrom, certTo, guardian: get(r, 'guardian'), guardianRel: get(r, 'rel'), guardianTel: LTC.phone ? LTC.phone(get(r, 'gtel')) : get(r, 'gtel') };
+      const extra = { birth: day(get(r, 'birth')), tel: LTC.phone ? LTC.phone(get(r, 'tel')) : get(r, 'tel'), addr: get(r, 'addr'), certFrom, certTo, guardian: get(r, 'guardian'), guardianRel: (LTC.clientFlow && LTC.clientFlow.relOf(get(r, 'rel'))) || get(r, 'rel'), guardianTel: LTC.phone ? LTC.phone(get(r, 'gtel')) : get(r, 'gtel') };
       const flow = {}; if (start) flow.service = { date: start, memo: NOTE }; if (end) flow.end = { date: end, memo: NOTE };
       return { line: it.line, name: it.client.name, item: it, extra, flow, active: !end && !/종결|해지|종료|사망|중단/.test(status), old: it.old || '', notes: it.problems.concat(it.notes) };
     });

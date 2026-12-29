@@ -125,6 +125,33 @@
   const FAM_WHY = [['spouse65', '65세 이상인 요양보호사가 그 배우자에게 제공'], ['behavior', '수급자에게 폭력성향·피해망상·부적절한 성적 행동 같은 문제행동이 있음 (인정조사표 행동변화영역)']];
   const FAM_CHECK = [['told', '수급자와 요양보호사의 가족관계를 공단에 통보함'], ['job', '요양보호사가 다른 직장에서 월 160시간 이상 일하지 않음을 확인함']];
   const FAM_REL = ['배우자', '자녀', '며느리·사위', '부모', '형제·자매', '손자녀', '그 밖의 친족'];
-  LTC.clientFlow = { staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  const GUARD_REL = FAM_REL.concat(['친구·이웃', '기타']);
+  /* 손으로 적은 관계 글자(가족(자녀), 딸, 큰아들, 처 …)를 목록의 항목으로 맞춘다. 못 맞추면 '' */
+  function relOf(text) {
+    const t = String(text || '').replace(/\s/g, ''); if (!t) return '';
+    const hit = GUARD_REL.find((r) => r === t || r.replace(/·/g, '') === t.replace(/[·,\/]/g, '')); if (hit) return hit;
+    if (/며느리|사위|자부/.test(t)) return '며느리·사위';
+    if (/손자|손녀|손주|외손/.test(t)) return '손자녀';
+    if (/배우자|남편|아내|부인|처$|^처|부부/.test(t)) return '배우자';
+    if (/형제|자매|남매|누나|언니|오빠|동생|^형$|형님/.test(t)) return '형제·자매';
+    if (/자녀|아들|딸|장남|차남|장녀|차녀|삼남|삼녀|막내|^자$|^녀$|\(자\)|\(녀\)/.test(t)) return '자녀';
+    if (/부모|아버지|어머니|부친|모친|^부$|^모$/.test(t)) return '부모';
+    if (/친구|이웃|지인/.test(t)) return '친구·이웃';
+    if (/친척|친족|조카|삼촌|이모|고모|숙부|숙모|시누이|올케|동서|처남|처제|매형|제수|형수/.test(t)) return '그 밖의 친족';
+    if (/기타|본인|후견|시설|센터/.test(t)) return '기타';
+    return '';
+  }
+  /* 등록된 수급자 전부: 보호자 관계를 목록 항목으로 맞추고, 가족요양 공통 확인 2개를 체크해 두고(한 번만), 요양보호사와의 관계가 비어 있으면 보호자 관계로 채운다 → 바뀐 수 */
+  function famFill(clients) {
+    let n = 0;
+    (clients || []).forEach((c) => { let hit = false; const r = relOf(c.guardianRel);
+      if (r && r !== c.guardianRel) { c.guardianRel = r; hit = true; }
+      const f = c.fam || {};
+      if (!f.seeded) { c.fam = Object.assign({ type: '', rel: '', why: [] }, f, { check: FAM_CHECK.map((x) => x[0]), seeded: true }); hit = true; }
+      if (!c.fam.rel && FAM_REL.includes(r)) { c.fam.rel = r; hit = true; }
+      if (hit) n += 1; });
+    return n;
+  }
+  LTC.clientFlow = { relOf, famFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

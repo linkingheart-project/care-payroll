@@ -108,3 +108,12 @@ test('공단 서식 입력 틀: 체크·적은 값을 읽는 글로 만들고, �
   const keys = K.rowsOf(SP).filter((r) => r.key).map((r) => r.key); assert.equal(new Set(keys).size, keys.length);
   assert.match(K.render(SP, form), /value="허리 통증"/);
 });
+test('보호자 관계 글자를 목록 항목으로 맞추고 가족요양 확인을 채운다', () => {
+  const F = globalThis.LTC.clientFlow;
+  assert.equal(F.relOf('가족(자녀)'), '자녀'); assert.equal(F.relOf('큰딸'), '자녀'); assert.equal(F.relOf('며느리'), '며느리·사위'); assert.equal(F.relOf('처'), '배우자'); assert.equal(F.relOf('외손녀'), '손자녀'); assert.equal(F.relOf('알 수 없음'), '');
+  const cs = [{ id: 'a', guardianRel: '가족(자녀)' }, { id: 'b', guardianRel: '지인', fam: { type: '90', rel: '배우자', why: ['spouse65'], check: [], seeded: true } }];
+  assert.equal(F.famFill(cs), 2);
+  assert.equal(cs[0].guardianRel, '자녀'); assert.deepEqual(cs[0].fam.check, ['told', 'job']); assert.equal(cs[0].fam.rel, '자녀');
+  assert.equal(cs[1].guardianRel, '친구·이웃'); assert.deepEqual(cs[1].fam.check, []); assert.equal(cs[1].fam.rel, '배우자');
+  assert.equal(F.famFill(cs), 0);
+});

@@ -161,7 +161,7 @@
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}${text('addr', '주소')}
             <label class="f">등급·본인부담 변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"><span class="hint">등급이나 본인부담 구분을 바꿀 때, 바뀐 값이 적용되는 날입니다. 그 전 달은 바뀌기 전 값으로 계산합니다</span></label>
             ${text('certFrom', '인정 유효기간 시작', 'date')}${text('certTo', '인정 유효기간 끝', 'date', `끝나기 ${F.RENEW_DAYS}일 전부터 알려 드립니다`)}
-            ${text('guardian', '보호자 이름')}${text('guardianRel', '보호자 관계')}${text('guardianTel', '보호자 연락처', 'tel')}</div>
+            ${text('guardian', '보호자 이름')}<label class="f">보호자 관계${select([['', '고르기']].concat(F.GUARD_REL.map((r) => [r, r]), c.guardianRel && !F.GUARD_REL.includes(c.guardianRel) ? [[c.guardianRel, `${c.guardianRel} (적어 둔 글자)`]] : []), c.guardianRel || '', { name: 'guardianRel' })}</label>${text('guardianTel', '보호자 연락처', 'tel')}</div>
           <fieldset class="cl-fam"><legend>가족요양 (가족인 요양보호사)</legend>
             <div class="grid"><label class="f">가족요양 구분${select([['', fam && fam.claim ? `청구자료대로 (${fam.claim}분)` : '가족요양 아님'], ['60', '60분 (월 20일까지)'], ['90', '90분 (월 20일 넘게 산정 가능)']], (c.fam || {}).type || '', { name: 'famType' })}</label>
             <label class="f">요양보호사와 수급자의 관계${select([['', '고르기']].concat(F.FAM_REL.map((r) => [r, r])), (c.fam || {}).rel || '', { name: 'famRel' })}</label></div>
@@ -280,7 +280,8 @@
     logged.forEach((k) => F.logTerms(c, k, [{ at: v('termAt'), to: v(k) }], today(), '직접 고침'));
     ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
     { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
-      if (fam.type || fam.rel || fam.why.length || fam.check.length) c.fam = fam; else delete c.fam; }
+      if (!fam.rel && F.FAM_REL.includes(c.guardianRel)) fam.rel = c.guardianRel;
+      fam.seeded = true; c.fam = fam; }
     store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {
@@ -307,6 +308,7 @@
     });
     if (n) store.save();
   })();
+  try { if (F.famFill(store.data.clients)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ }
   try { const n = F.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, today(), LTC.COPAY); if (n) { store.save(); setTimeout(() => toast(`청구자료에서 본인부담 구분이 바뀐 수급자 ${n}명을 찾아 이력에 넣었습니다.`), 300); } } catch (err) { /* 훑지 못해도 화면은 연다 */ }
   start(() => {
     const m = LTC.ui.month();
