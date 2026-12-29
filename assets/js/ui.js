@@ -396,12 +396,33 @@
   const picked = (key) => Array.from(picksOf(key));
   const clearPicks = (key) => picksOf(key).clear();
 
+  /* 압축파일은 안의 파일을 꺼내 함께 넘긴다. accept: 받는 확장자 목록(없으면 모두) */
+  async function unzipAll(files, accept) {
+    const exts = String(accept || '').split(',').map((s) => s.trim().toLowerCase()).filter((s) => s && s !== '.zip'), img = exts.some((s) => s.startsWith('image/'));
+    const ok = (name) => !exts.length || exts.some((x) => x.startsWith('.') && name.toLowerCase().endsWith(x)) || (img && /\.(jpe?g|png|gif|webp|bmp|tiff?)$/i.test(name));
+    const out = [];
+    for (const file of files) {
+      if (!/\.zip$/i.test(file.name) || !LTC.pdfText) { out.push(file); continue; }
+      try { const list = (await LTC.pdfText.zipList(file)).filter((z) => ok(z.name)); for (const z of list) out.push(new File([await z.bytes()], z.name)); if (!list.length) toast(`${file.name} 안에 올릴 수 있는 파일이 없습니다.`); }
+      catch (e) { toast(`${file.name}을 열지 못했습니다.`); }
+    }
+    return out;
+  }
+  /* 파일 고르는 칸 어디서나: 압축파일이 섞여 있으면 풀어서 다시 알린다(스스로 푸는 칸은 data-zip="own") */
+  if (typeof document !== 'undefined') document.addEventListener('change', async (e) => {
+    const t = e.target; if (!t || t.type !== 'file' || t.dataset.zip === 'own' || !t.multiple || t.dataset.unzipped) return;
+    const files = Array.from(t.files || []); if (!files.some((f) => /\.zip$/i.test(f.name))) return;
+    e.stopImmediatePropagation();
+    const all = await unzipAll(files, t.accept), dt = new DataTransfer(); all.forEach((f) => dt.items.add(f));
+    if (!all.length) { t.value = ''; return; }
+    t.files = dt.files; t.dataset.unzipped = '1'; t.dispatchEvent(new Event('change', { bubbles: true })); delete t.dataset.unzipped;
+  }, true);
   // 파일을 끌어다 놓거나 골라서 받는 자리
   function dropzone(el, onFiles) {
     const on = (yes) => (e) => { e.preventDefault(); el.classList.toggle('over', yes); };
     el.addEventListener('dragover', on(true));
     el.addEventListener('dragleave', on(false));
-    el.addEventListener('drop', (e) => { on(false)(e); if (e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files)); });
+    el.addEventListener('drop', (e) => { on(false)(e); const fs = Array.from(e.dataTransfer.files); if (fs.length) unzipAll(fs, ($('input[type=file]', el) || {}).accept).then((all) => { if (all.length) onFiles(all); }); });
     const input = $('input[type=file]', el);
     input.addEventListener('change', () => { if (input.files.length) onFiles(Array.from(input.files)); input.value = ''; });
   }

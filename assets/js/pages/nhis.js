@@ -56,7 +56,7 @@
           <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">RFID 전송내용</td><td class="l">실제 방문과 한 일 기록, 사회복지사 방문상담 날짜</td></tr>
           <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">청구확정내역</td><td class="l">본인부담금의 확정 청구액</td></tr>
           <tr><td class="l">RFID → 단말기 통합관리</td><td class="l">요양요원 재가 단말기 목록</td><td class="l">직원 생년월일, 입사일, 휴대전화</td></tr></tbody></table></div>
-        <div class="actions" style="margin-top:12px"><button type="button" class="btn main" id="nh-pick">공단 파일 고르기</button><input type="file" id="nh-file" accept=".xlsx,.xls" multiple hidden></div>
+        <div class="actions" style="margin-top:12px"><button type="button" class="btn main" id="nh-pick">공단 파일 고르기</button><input type="file" id="nh-file" accept=".xlsx,.xls,.zip" multiple hidden></div>
         <p class="hint">여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다. 청구내역상세는 <a href="${link('claims')}">청구내역 올리기</a>에 올리세요.</p></section>
       ${files.length ? `<ul class="cl-todo plain">${files.map((f) => `<li>${esc(f.name)}: ${esc(f.label)} · ${LTC.fmt(f.rows)}줄${f.who === 'visits' ? '' : `, ${LTC.fmt(f.list.length)}명`}</li>`).join('')}</ul>` : ''}
       ${skipped.length ? `<ul class="cl-todo">${skipped.map((s) => `<li class="warn">${esc(s)}</li>`).join('')}</ul>` : ''}

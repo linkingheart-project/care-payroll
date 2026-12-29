@@ -63,7 +63,7 @@
     app.innerHTML = `${bar('케어포 자료 옮겨 오기', '')}
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
         <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 수급자 상담, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
-        <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
+        <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
         <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 급여계약 금액과 급여 실적·일정은 케어포 파일에 계약 조건과 방문별 내용이 없어 옮기지 못합니다. 급여계약은 급여계약 화면에서, 실적과 일정은 공단 자료 올리기·청구내역 올리기로 넣으세요.</p></section>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.</li></ul>` : ''}

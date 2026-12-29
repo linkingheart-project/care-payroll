@@ -13,7 +13,7 @@
 
   start(() => {
     const clients = pool().filter((c) => all || !gone(c)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const head = bar(`${NOUN} 기록`, (STAFF ? '<button type="button" class="btn" id="nt-cert">수료증·이수증 올리기</button><input type="file" id="nt-certfile" accept=".pdf,.zip,image/*" multiple hidden><button type="button" class="btn" id="nt-many">교육 일괄 작성</button>' : '') + '<button type="button" class="btn" id="nt-blank">빈 양식 받기</button><button type="button" class="btn" id="nt-filled">채운 양식 받기</button><button type="button" class="btn main" id="nt-up">기록 파일 올리기</button><input type="file" id="nt-file" accept=".xlsx,.xls,.csv" multiple hidden>');
+    const head = bar(`${NOUN} 기록`, (STAFF ? '<button type="button" class="btn" id="nt-cert">수료증·이수증 올리기</button><input type="file" id="nt-certfile" data-zip="own" accept=".pdf,.zip,image/*" multiple hidden><button type="button" class="btn" id="nt-many">교육 일괄 작성</button>' : '') + '<button type="button" class="btn" id="nt-blank">빈 양식 받기</button><button type="button" class="btn" id="nt-filled">채운 양식 받기</button><button type="button" class="btn main" id="nt-up">기록 파일 올리기</button><input type="file" id="nt-file" accept=".xlsx,.xls,.csv,.zip" multiple hidden>');
     if (!clients.length) { app.innerHTML = `${head}${empty(`먼저 <a href="${link(STAFF ? 'staff' : 'clients')}">${NOUN}</a>을 등록하세요.`)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`; return; }
     if (!clients.some((c) => c.id === sel)) sel = clients[0].id;
     const cur = clients.find((c) => c.id === sel), list = mine(sel), types = Object.keys(N.TYPES).filter((k) => N.TYPES[k].tab === tab);

@@ -14,7 +14,7 @@
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${o.title}</h2>
       <div class="drop" id="drop">
         <label class="f">엑셀에서 표를 복사해 여기에 붙여 넣으세요<textarea id="paste" rows="4" spellcheck="false" placeholder="${esc(o.example)}"></textarea></label>
-        <div class="actions"><label class="btn">엑셀·CSV 파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.tsv,.txt,.xls,.htm,.html"></label>
+        <div class="actions"><label class="btn">엑셀·CSV 파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.tsv,.txt,.xls,.htm,.html,.zip"></label>
         <button type="button" class="link" id="blank">빈 양식 받기</button>${o.filled ? '<button type="button" class="link" id="filled">채운 양식 받기</button>' : ''}<span class="hint">파일을 끌어다 놓아도 됩니다. 파일은 이 컴퓨터에서만 읽습니다.</span></div>
       </div>
       <p class="notice error" id="problem" role="alert" hidden></p>
