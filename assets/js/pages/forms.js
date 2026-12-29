@@ -39,25 +39,8 @@
         <tr class="fm-h2"><th scope="row">급여제공 관련 유의사항 및 세부계획</th><td></td></tr></tbody></table>
       <div class="fm-sign2"><p>수급자(보호자) 성명:                       (서명)</p><p>급여제공자 성명:                       (서명)</p></div></section>`;
   }
-  /* 사례관리 종결 및 평가 기록지 */
-  function closeSheet(p) {
-    const hml = '<td class="c">상</td><td class="c">중</td><td class="c">하</td>'.repeat(4), blank12 = '<td></td>'.repeat(12);
-    return `<section id="fm-paper" class="fm-wide"><h1>사례관리 종결 및 평가 기록지</h1><table><tbody>
-        <tr><th scope="row">평가일자</th><td></td><th scope="row">회의장소</th><td></td></tr><tr><th scope="row">대상자 성명</th><td>${esc(p ? p.name : '')}</td><th scope="row">작성자명</th><td></td></tr>
-        <tr class="fm-h2"><th scope="row">선정사유</th><td colspan="3"></td></tr>
-        <tr><th scope="row">선정사유 해결여부</th><td>${B('선정사유 해소')}</td><th scope="row">종결유형</th><td>${B('대상자의 기능 변화와 안정화', '대상자의 비협조적 태도 및 서비스 거부', '대상자의 퇴소', '대상자의 사망', '기타(          )')}</td></tr></tbody></table>
-      <table><thead><tr><th scope="col" rowspan="2">사례관리 평가</th><th scope="col" rowspan="2">서비스 종류</th><th scope="col" colspan="3">필요성</th><th scope="col" colspan="3">효과성</th><th scope="col" colspan="3">효율성</th><th scope="col" colspan="3">달성정도</th></tr><tr>${hml.replace(/<td/g, '<th scope="col"').replace(/<\/td>/g, '</th>')}</tr></thead><tbody>
-        ${['복지', '간호', '물리치료', '영양'].map((k) => `<tr><th scope="row">${k} 평가</th><td></td>${blank12}</tr>`).join('')}</tbody></table>
-      <table><tbody><tr><th scope="col" colspan="3" class="c">서비스 모니터링</th></tr>
-        ${TR('대상자', TD('서비스 만족도') + TD(B('매우만족', '만족', '보통', '측정할 수 없음')), 5)}
-        ${[['신체기능유지 및 증진', ['저하', '유지', '향상', '해당없음']], ['인지, 정신 기능의 증진', ['저하', '유지', '향상', '해당없음']], ['문제행동변화양상', ['증가', '유지', '개선', '해당없음']], ['생활수준의 향상', ['저하', '유지', '향상', '해당없음']]].map(([k, o]) => `<tr><td>${k}</td><td>${B(...o)}</td></tr>`).join('')}
-        ${TR('사례관리', TD('서비스 제공자들의 협력정도') + TD(B('상', '중', '하')), 3)}<tr><td>자원활용의 적절성</td><td>${B('상', '중', '하')}</td></tr><tr><td>보호계획의 적절성</td><td>${B('상', '중', '하')}</td></tr></tbody></table>
-      <table><tbody><tr><th scope="col" colspan="2" class="c">조치계획</th></tr>${['복지', '간호', '물리치료', '영양', '비고'].map((k) => TR(k, '<td></td>')).join('')}</tbody></table></section>`;
-  }
   const FORMS = [
     { id: 'c-duty', who: 'client', title: '급여관리 업무수행 일지 (법정 서식)', html: dutySheet },
-    { id: 'c-close', who: 'client', title: '사례관리 종결 및 평가 기록지', html: closeSheet },
-    { id: 'c-link', who: 'client', title: '(전원/퇴소) 연계기록지', own: ['수급자명', '성별', '생년월일', '등급'], blank: ['제공한 급여', '현재 심신기능 상태', '특이사항', '퇴소 후 이용계획 (또는 희망급여)', '종합소견'], tall: [0, 1], sign: ['작성자'], to: '(직인)' },
     { id: 's-phone', who: 'staff', title: '전송단말기 미사용 신청서', own: ['기관명', '신청자', '생년월일'], blank: ['기관기호', '해지요청 전화번호', '신청 사유'], say: '해당기관의 폐업 및 연락두절 등의 사유로 스마트폰 해지 처리가 불가하여 위와 같이 스마트폰 해지를 신청하오니 처리하여 주시기 바랍니다.', sign: ['신청자', '연락처'], foot: '국민건강보험공단 이사장 귀하' },
     { id: 'l-holiday', who: 'list', title: '유급휴일 근무 관리대장' },
     { id: 'c-privacy', who: 'client', title: '개인정보 수집·이용 동의서', lines: ['수집·이용 목적: 장기요양급여 제공, 급여비용 청구, 본인부담금 수납, 상담과 사례관리', '수집 항목: 성명, 생년월일, 주소, 연락처, 장기요양인정번호·등급, 건강 상태, 보호자 성명·연락처', '보유 기간: 급여 제공이 끝난 날부터 5년', '동의를 거부할 수 있으며, 거부하면 급여 제공이 어려울 수 있습니다.'], check: ['개인정보 수집·이용에 동의합니다', '민감정보(건강 상태) 수집·이용에 동의합니다', '공단·지자체 등 법령에 따른 제공에 동의합니다'], sign: ['수급자', '보호자(대리인)'] },
@@ -124,7 +107,7 @@
         <label class="f fm-pick"${who === 'list' ? ' hidden' : ''}>${who === 'client' ? '수급자' : '직원'}${select([['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.name])), pid, { name: 'fm-pid' })}</label></div>
       <div class="chips no-print" role="group" aria-label="서식">${forms.map((x) => `<button type="button" class="btn small" data-fid="${x.id}" aria-pressed="${fid === x.id}">${esc(x.title)}</button>`).join('')}</div>
       ${who === 'list' ? listPaper(f) : paper(f, p)}
-      <p class="hint no-print">사람을 고르면 저장된 정보로 채워집니다. 직원 신청서와 대장은 공단 ‘장기요양기관 운영 관련 서식 모음집’의 칸 구성을 따랐습니다. 대장은 직원 기록에 적은 내용으로 채워지고, 위쪽 달 고르기의 연도를 따릅니다.</p>`;
+      <p class="hint no-print">사람을 고르면 저장된 정보로 채워집니다. 공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다. 대장은 직원 기록에 적은 내용으로 채워지고, 위쪽 달 고르기의 연도를 따릅니다.</p>`;
   });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fwho],[data-fid],#fm-print'); if (!b) return;
