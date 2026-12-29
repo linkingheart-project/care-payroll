@@ -26,7 +26,7 @@
     const chips = [['all', `전체 (${count.all})`], ['left', `미납 (${count.left})`], ['rc', `현금영수증 번호 없음 (${count.rc})`]].map(([k, label]) => `<button type="button" class="btn small" data-cfilt2="${k}" aria-pressed="${filt === k}">${label}</button>`).join('');
     const opts = [['', '수급자 고르기']].concat(rows.map((r) => [r.c.id, `${r.c.name} (남은 금액 ${LTC.fmt(r.left)}원)`]));
     app.innerHTML = `${bar('본인부담금', '<button type="button" class="btn" id="cp-blank">빈 양식 받기</button><button type="button" class="btn" id="cp-filled">채운 양식 받기</button><button type="button" class="btn" id="cp-rc">승인번호 한꺼번에 올리기</button><button type="button" class="btn main" id="cp-bank">은행 입금내역 올리기</button>')}
-      <input type="file" id="cp-file" accept=".xlsx,.csv,.txt,.xls,.htm,.html" hidden>
+      <input type="file" id="cp-file" accept=".xlsx,.csv,.txt,.xls,.htm,.html" multiple hidden>
       ${rows.length ? LTC.ui.kpis([['청구액', won(due), `${rows.length}명`], ['입금액', won(paid), due ? `수납률 ${Math.round(paid / due * 1000) / 10}%` : '', 'teal'], ['미납액', won(left), `${count.left}명`, left ? 'neg' : ''], ['현금영수증 번호 없음', `${noRc}건`, '입금된 것 가운데', noRc ? 'neg' : '']]) : ''}
       ${b.pending.length ? `<section class="dcard cp-pend"><h3>맞추지 못한 입금 ${b.pending.length}건</h3><p class="hint">입금자명이나 금액으로 수급자를 찾지 못한 입금입니다. 수급자를 골라 반영하거나, 본인부담금이 아니면 지우세요.</p>
         <div class="scroll"><table data-nosort><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th><th scope="col">수급자</th><th scope="col"><span class="sr">처리</span></th></tr></thead><tbody>
@@ -44,22 +44,22 @@
   });
 
   /* 은행 입금내역 올리기 */
-  async function readBank(file) {
+  async function readBank(file, say = toast) {
     const ym = LTC.ui.ym, b = box(ym);
     let deps = null;
-    try { const sheets = await LTC.sheet.readSheets(await file.arrayBuffer()); for (const s of sheets) { deps = C.parseDeposits(s.rows); if (deps) break; } } catch (err) { toast(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
-    if (!deps) { toast('거래일, 입금액, 입금자명(적요·내용) 칸을 찾지 못했습니다. ‘빈 양식 받기’의 양식으로 올려 보세요.'); return; }
+    try { const sheets = await LTC.sheet.readSheets(await file.arrayBuffer()); for (const s of sheets) { deps = C.parseDeposits(s.rows); if (deps) break; } } catch (err) { say(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
+    if (!deps) { say('거래일, 입금액, 입금자명(적요·내용) 칸을 찾지 못했습니다. ‘빈 양식 받기’의 양식으로 올려 보세요.'); return; }
     const seen = b.pays.concat(b.pending), fresh = deps.filter((d) => !seen.some((x) => C.sameDep(x, d)));
     const rows = rowsOf(), targets = rows.map((r) => ({ id: r.c.id, names: [r.c.name, r.c.guardian], due: r.left }));
     const out = C.match(targets, fresh);
     out.matched.forEach((x) => b.pays.push({ id: store.id(), clientId: x.clientId, date: x.dep.date, amount: x.dep.amount, name: x.dep.name, src: 'bank' }));
     out.unmatched.forEach((d) => b.pending.push({ id: store.id(), date: d.date, amount: d.amount, name: d.name }));
     store.save(); render();
-    toast(`입금 ${deps.length}건 가운데 ${out.matched.length}건을 수급자에게 맞췄습니다.${out.unmatched.length ? ` 맞추지 못한 ${out.unmatched.length}건은 위에서 수급자를 골라 주세요.` : ''}${deps.length - fresh.length ? ` 이미 올린 ${deps.length - fresh.length}건은 건너뛰었습니다.` : ''}`);
+    say(`입금 ${deps.length}건 가운데 ${out.matched.length}건을 수급자에게 맞췄습니다.${out.unmatched.length ? ` 맞추지 못한 ${out.unmatched.length}건은 위에서 수급자를 골라 주세요.` : ''}${deps.length - fresh.length ? ` 이미 올린 ${deps.length - fresh.length}건은 건너뛰었습니다.` : ''}`);
   }
 
   /* 승인번호 한꺼번에 올리기: 수급자 이름과 승인번호 칸이 있는 표 */
-  async function readReceipts(file) {
+  async function readReceipts(file, say = toast) {
     const b = box(LTC.ui.ym), rows = rowsOf();
     let n = 0, found = false;
     try {
@@ -75,9 +75,9 @@
           if (hit.length === 1 && C.receiptOk(no)) { b.receipts[hit[0].c.id] = { no }; n += 1; }
         });
       });
-    } catch (err) { toast(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
-    if (!found) { toast('수급자 이름과 승인번호 칸을 찾지 못했습니다. ‘채운 양식 받기’로 받은 파일에 번호를 적어 올리세요.'); return; }
-    store.save(); render(); toast(`승인번호 ${n}건을 넣었습니다. 이름이 같은 수급자가 여럿이거나 9자리가 아닌 번호는 건너뜁니다.`);
+    } catch (err) { say(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
+    if (!found) { say('수급자 이름과 승인번호 칸을 찾지 못했습니다. ‘채운 양식 받기’로 받은 파일에 번호를 적어 올리세요.'); return; }
+    store.save(); render(); say(`승인번호 ${n}건을 넣었습니다. 이름이 같은 수급자가 여럿이거나 9자리가 아닌 번호는 건너뜁니다.`);
   }
 
   function sheetOut(filled) {
@@ -133,7 +133,10 @@
   });
   app.addEventListener('change', (e) => {
     const t = e.target, b = box(LTC.ui.ym);
-    if (t.id === 'cp-file' && t.files[0]) { (mode === 'bank' ? readBank : readReceipts)(t.files[0]); return; }
+    if (t.id === 'cp-file' && t.files.length) {   // 여러 파일을 차례로 읽고 결과를 모아 알린다
+      const files = Array.from(t.files), msgs = [];
+      (async () => { for (const f of files) await (mode === 'bank' ? readBank : readReceipts)(f, (m) => msgs.push(files.length > 1 ? `[${f.name}] ${m}` : m)); toast(msgs.join(' ')); })();
+      return; }
     if (t.dataset.rc) {
       const no = t.value.replace(/\D/g, '');
       if (no) b.receipts[t.dataset.rc] = { no }; else delete b.receipts[t.dataset.rc];

@@ -58,6 +58,17 @@
         return out;
       }, []).filter((x) => count(x.text));
   }
+  /* 케어포 기록은 글 머리에 ‘05일(금) :’처럼 작성한 날이 적혀 있다. 그 주 월요일부터 2주 안에서 그 날짜를 찾는다 */
+  function writtenFrom(text, week) {
+    const m = /^\s*(\d{1,2})\s*일\s*\(\s*([월화수목금토일])/.exec(String(text || ''));
+    if (!m || !week) return '';
+    const hits = [];
+    for (let i = 0; i < 14; i += 1) { const d = utc(week); d.setUTCDate(d.getUTCDate() + i); if (d.getUTCDate() === Number(m[1])) hits.push(d); }
+    const best = hits.find((d) => '일월화수목금토'[d.getUTCDay()] === m[2]) || hits[0];
+    return best ? iso(best) : '';
+  }
+  /* 작성일이 빈 기록 가운데 글 머리에 날짜가 있는 것을 채운다. 바뀐 건수를 돌려준다 */
+  function fillWritten(records) { let n = 0; records.forEach((r) => { if (!r.written) { const w = writtenFrom(r.text, r.week); if (w) { r.written = w; n += 1; } } }); return n; }
   /* 케어포 ‘상태변화 기록지’(수급자마다 시트 하나) → [{name, staff, week, raw, text}]. 그런 시트가 하나도 없으면 null */
   function parseCarefor(sheets) {
     const out = []; let hit = false;
@@ -69,7 +80,7 @@
         if (a === '기간') { head = i; r.forEach((v, j) => { if (flat(v) === '상태변화기록내용') cText = j; if (flat(v) === '작성자') cStaff = j; }); } });
       if (!name || head < 0) return;
       hit = true;
-      rows.slice(head + 1).forEach((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t(r[0])), text = t(r[cText]); if (d && count(text)) out.push({ name, staff: cStaff >= 0 ? t(r[cStaff]) : '', week: weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`), raw: '', text }); });
+      rows.slice(head + 1).forEach((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t(r[0])), text = t(r[cText]); if (d && count(text)) { const week = weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`); out.push({ name, staff: cStaff >= 0 ? t(r[cStaff]) : '', week, raw: '', text, written: writtenFrom(text, week) }); } });
     });
     return hit ? out : null;
   }
@@ -100,6 +111,6 @@
     return records.filter((r) => r.clientId === clientId && r.week <= last && shift(r.week, 1) > first && count(r.text)).sort((a, b) => a.week.localeCompare(b.week))
       .map((r) => { const s = utc(r.week); s.setUTCDate(s.getUTCDate() + 6); const sun = s.toISOString().slice(0, 10); return { from: r.week < first ? first : r.week, to: sun > last ? last : sun, record: r }; });
   }
-  LTC.weekly = { resolve, monthRows, parseCarefor, parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
+  LTC.weekly = { writtenFrom, fillWritten, resolve, monthRows, parseCarefor, parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

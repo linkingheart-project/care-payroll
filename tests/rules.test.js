@@ -609,3 +609,14 @@ test('저장 글 줄이기: 줄였다 풀면 원래 글과 같고, 옛 글은 �
   assert.equal(P.dec(P.enc('짧은 글')), '짧은 글');
   assert.equal(P.dec(null), null);
 });
+
+test('주간 기록: 케어포 글 머리의 ‘05일(금) :’에서 작성일을 읽는다', () => {
+  const W = L.weekly;
+  assert.equal(W.writtenFrom('04일(금) : 식사 양호', '2026-11-30'), '2026-12-04');
+  assert.equal(W.writtenFrom('05일(금) : 요일이 틀려도 날짜로', '2026-11-30'), '2026-12-05');
+  assert.equal(W.writtenFrom('2일(토) : x', '2026-12-28'), '2027-01-02');
+  assert.equal(W.writtenFrom('날짜 없이 쓴 글', '2026-12-28'), '');
+  const recs = [{ week: '2026-12-14', text: '18일(금) : 가' }, { week: '2026-12-14', text: '나', written: '' }, { week: '2026-12-14', text: '19일(토) : 다', written: '2026-12-20' }];
+  assert.equal(W.fillWritten(recs), 1);
+  assert.deepEqual(recs.map((r) => r.written || ''), ['2026-12-18', '', '2026-12-20']);
+});

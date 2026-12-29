@@ -9,19 +9,19 @@
   const staffName = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
 
   start(() => {
-    if (!week) week = W.weekOf(today());
+    if (!week) { week = W.weekOf(today()); if (W.fillWritten(recs())) store.save(); }   // 글 머리에 적힌 작성일을 한 번 채운다
     const all = recs(), clients = store.data.clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), s = W.summary(clients, all, week);
     const shown = s.rows.filter((x) => filt === 'all' || x.state === filt);
     const chips = [['all', `전체 (${s.total})`], ['none', `미작성 (${s.none})`], ['in', `받음 (${s.wait})`], ['ok', `확인함 (${s.ok})`]].map(([k, label]) => `<button type="button" class="btn small" data-wfilt="${k}" aria-pressed="${filt === k}">${label}</button>`).join('');
     const c = clients.find((x) => x.id === sel), hist = c ? W.history(all, c.id) : [];
-    app.innerHTML = `${bar('주간 상태변화 기록', '<button type="button" class="btn" id="wk-print">기록지 인쇄</button><button type="button" class="btn main" id="wk-up">기록 파일 올리기</button>')}<input type="file" id="wk-file" accept=".csv,.xlsx,.xls,.txt" hidden>
+    app.innerHTML = `${bar('주간 상태변화 기록', '<button type="button" class="btn" id="wk-print">기록지 인쇄</button><button type="button" class="btn main" id="wk-up">기록 파일 올리기</button>')}<input type="file" id="wk-file" accept=".csv,.xlsx,.xls,.txt" multiple hidden>
       <div class="actions wk-nav"><button type="button" class="btn" data-wshift="-1">이전 주</button><b class="wk-week">${esc(W.label(week))}${week === W.weekOf(today()) ? ' <span class="pill ok">금주</span>' : ''}</b><button type="button" class="btn" data-wshift="1">다음 주</button>${week === W.weekOf(today()) ? '' : '<button type="button" class="btn" data-wshift="0">금주로</button>'}</div>
       ${clients.length ? `${LTC.ui.kpis([['받을 수급자', `${s.total}명`], ['미작성', `${s.none}명`, '', s.none ? 'neg' : ''], ['받음 · 확인 전', `${s.wait}건`], ['확인함', `${s.ok}건`, '', 'teal']])}
       <div data-list><div class="head"><div class="actions"><span class="chips" role="group" aria-label="골라 보기">${chips}</span></div><div class="actions">${finder('weekly', '이름 찾기')}</div></div>
       <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">상태</th><th scope="col">작성자</th><th scope="col">작성일</th><th scope="col">최종 기록</th><th scope="col" class="r">글자 수</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
       <tbody>${shown.map((x) => { const r = x.record, n = r ? W.count(r.text) : 0; return `<tr data-name="${esc(x.client.name)}"><th scope="row" class="nw"><button type="button" class="link" data-wsel="${x.client.id}">${esc(x.client.name)}</button></th><td class="nw"><span class="pill ${ST[x.state][0]}">${ST[x.state][1]}</span>${r && r.checked ? `<span class="sub">${esc(r.checked)}</span>` : ''}</td><td class="nw">${r ? esc(staffName(r.staffId)) || '–' : '–'}</td><td class="nw">${r && r.written ? esc(r.written) : '–'}</td><td class="wk-text">${r ? esc(r.text) : '<span class="hint">아직 받은 기록이 없습니다.</span>'}</td><td class="r${n && (n < W.MIN || n > W.MAX) ? ' neg' : ''}">${n || '–'}</td>
         <td class="r nw"><button type="button" class="link" data-wedit="${x.client.id}">${r ? '고치기' : '기록 넣기'}<span class="sr"> ${esc(x.client.name)}</span></button>${x.state === 'in' ? ` <button type="button" class="btn small" data-wok="${r.id}">확인함</button>` : x.state === 'ok' ? ` <button type="button" class="link" data-wundo="${r.id}">확인 취소</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">해당하는 수급자가 없습니다.</td></tr>'}</tbody></table></div></div>
-      <p class="hint">상태변화 기록지 시스템의 관리자 화면에서 그 주 기록을 파일(CSV)로 내보낸 뒤 ‘기록 파일 올리기’로 올리면 한꺼번에 들어옵니다. ‘기록지 인쇄’는 보고 있는 주가 든 달의 기록을 케어포 상태변화 기록지 양식으로 수급자마다 한 장씩 인쇄합니다(아래에서 이름을 눌러 둔 수급자가 있으면 그 사람만). 케어포에서 받은 ‘상태변화 기록지’ 엑셀(.xls)도 같은 단추로 올리면 수급자·주별로 들어오고, 이미 다른 내용의 기록이 있는 주는 기존 기록과 새 자료를 나란히 보여 주니 건마다 고르면 됩니다. 한 건씩 넣을 때는 ‘복사하기’로 복사한 글을 ‘기록 넣기’에 붙여 넣으세요. 최종 기록은 ${W.MIN}~${W.MAX}자가 알맞습니다. 이용이 끝난 수급자는 목록에서 빠집니다.</p>
+      <p class="hint">상태변화 기록지 시스템의 관리자 화면에서 그 주 기록을 파일(CSV)로 내보낸 뒤 ‘기록 파일 올리기’로 올리면 한꺼번에 들어옵니다. ‘기록지 인쇄’는 보고 있는 주가 든 달의 기록을 케어포 상태변화 기록지 양식으로 수급자마다 한 장씩 인쇄합니다(아래에서 이름을 눌러 둔 수급자가 있으면 그 사람만). 파일은 여러 개를 한꺼번에 골라 올릴 수 있습니다. 케어포에서 받은 ‘상태변화 기록지’ 엑셀(.xls)도 같은 단추로 올리면 수급자·주별로 들어오고, 이미 다른 내용의 기록이 있는 주는 기존 기록과 새 자료를 나란히 보여 주니 건마다 고르면 됩니다. 한 건씩 넣을 때는 ‘복사하기’로 복사한 글을 ‘기록 넣기’에 붙여 넣으세요. 최종 기록은 ${W.MIN}~${W.MAX}자가 알맞습니다. 이용이 끝난 수급자는 목록에서 빠집니다.</p>
       ${c ? `<section class="dcard wk-hist"><h3>${esc(c.name)} · 주차별 기록 ${hist.length}건</h3>${hist.length ? `<ol class="flowlog">${hist.map((r) => `<li><b>${esc(W.label(r.week))}</b> <span class="pill ${ST[W.statusOf(r)][0]}">${ST[W.statusOf(r)][1]}</span> <span class="hint">${esc(staffName(r.staffId))}${r.written ? ` · 작성일 ${esc(r.written)}` : ''}</span><p>${esc(r.text)}</p>${r.raw ? `<p class="hint">요양보호사 입력 원문: ${esc(r.raw)}</p>` : ''}</li>`).join('')}</ol>` : '<p class="hint">받은 기록이 없습니다.</p>'}</section>` : ''}` : empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`)}
       <div class="print-only" id="wk-paper"></div>
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
@@ -74,16 +74,21 @@
     window.addEventListener('afterprint', () => document.body.classList.remove('wk-printing'), { once: true });
     setTimeout(() => window.print(), 50);
   }
-  async function upload(file) {
-    let items = null;
-    try { const buf = await file.arrayBuffer(), sheets = LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
-      items = W.parseCarefor(sheets);
-      if (!items) for (const s of sheets) { items = W.parseExport(s.rows, week); if (items) break; }
-    } catch (err) { toast(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
-    if (!items) { toast('수급자 이름과 기록 칸을 찾지 못했습니다. 케어포 상태변화 기록지나 기록지 시스템에서 내보낸 파일인지 확인하세요.'); return; }
+  async function upload(files) {
+    let items = [], bad = [];
+    for (const file of files) {
+      let got = null;
+      try { const buf = await file.arrayBuffer(), sheets = LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
+        got = W.parseCarefor(sheets);
+        if (!got) for (const s of sheets) { got = W.parseExport(s.rows, week); if (got) break; }
+      } catch (err) { got = null; }
+      if (got) items = items.concat(got); else bad.push(file.name);
+    }
+    const failed = bad.length ? ` 읽지 못한 파일 ${bad.length}개: ${bad.join(', ')}.` : '';
+    if (!items.length) { toast(bad.length ? `수급자 이름과 기록 칸을 찾지 못했습니다. 케어포 상태변화 기록지나 기록지 시스템에서 내보낸 파일인지 확인하세요.${files.length > 1 ? failed : ''}` : '파일에 기록이 없습니다.'); return; }
     const r = W.merge(recs(), items, store.data.clients, store.data.staff, store.id, today());
     store.data.weekly = r.list; store.save();
-    const msg = `새로 ${r.add}건을 넣었습니다. 같은 내용 ${r.same}건${r.dated ? `(작성일 ${r.dated}건 채움)` : ''}.${r.unknown.length ? ` 수급자 명단에서 찾지 못한 이름 ${r.unknown.length}명은 넣지 않았습니다.` : ''}`;
+    const msg = `${files.length > 1 ? `파일 ${files.length - bad.length}개에서 ` : ''}새로 ${r.add}건을 넣었습니다. 같은 내용 ${r.same}건${r.dated ? `(작성일 ${r.dated}건 채움)` : ''}.${r.unknown.length ? ` 수급자 명단에서 찾지 못한 이름 ${r.unknown.length}명은 넣지 않았습니다.` : ''}${failed}`;
     if (r.conflicts.length) compare(r.conflicts, msg); else { render(); toast(msg); }   // 창을 띄울 때는 닫은 뒤에 화면을 다시 그린다
   }
   /* 이미 있는 기록과 내용이 다를 때: 나란히 보여 주고 어느 쪽을 둘지 고르게 한다 */
@@ -111,7 +116,7 @@
     dlg.addEventListener('cancel', () => setTimeout(render), { once: true });
     dlg.showModal();
   }
-  app.addEventListener('change', (e) => { if (e.target.id === 'wk-file' && e.target.files[0]) upload(e.target.files[0]); });
+  app.addEventListener('change', (e) => { if (e.target.id === 'wk-file' && e.target.files.length) upload(Array.from(e.target.files)); });
   app.addEventListener('click', (e) => {
     if (e.target.id === 'wk-print') { paper(); return; }
     if (e.target.id === 'wk-up') { const f = document.getElementById('wk-file'); f.value = ''; f.click(); return; }

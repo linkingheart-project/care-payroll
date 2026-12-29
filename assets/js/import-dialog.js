@@ -14,7 +14,7 @@
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${o.title}</h2>
       <div class="drop" id="drop">
         <label class="f">엑셀에서 표를 복사해 여기에 붙여 넣으세요<textarea id="paste" rows="4" spellcheck="false" placeholder="${esc(o.example)}"></textarea></label>
-        <div class="actions"><label class="btn">엑셀·CSV 파일 고르기<input type="file" class="sr" accept=".xlsx,.csv,.tsv,.txt,.xls,.htm,.html"></label>
+        <div class="actions"><label class="btn">엑셀·CSV 파일 고르기<input type="file" class="sr" multiple accept=".xlsx,.csv,.tsv,.txt,.xls,.htm,.html"></label>
         <button type="button" class="link" id="blank">빈 양식 받기</button>${o.filled ? '<button type="button" class="link" id="filled">채운 양식 받기</button>' : ''}<span class="hint">파일을 끌어다 놓아도 됩니다. 파일은 이 컴퓨터에서만 읽습니다.</span></div>
       </div>
       <p class="notice error" id="problem" role="alert" hidden></p>
@@ -78,9 +78,11 @@
     $('#paste', dlg).addEventListener('input', (e) => {
       try { load(e.target.value.trim() ? [{ name: '', rows: LTC.sheet.parseText(e.target.value) }] : [], ''); } catch (err) { fail(err.friendly ? err.message : '붙여 넣은 내용을 읽지 못했습니다. 표 전체를 다시 복사해 보세요.'); }
     });
-    dropzone($('#drop', dlg), ([file]) => {
+    dropzone($('#drop', dlg), (files) => {
       $('#paste', dlg).value = '';
-      file.arrayBuffer().then(LTC.sheet.readSheets).then((list) => load(list, file.name))
+      const all = Array.from(files);   // 여러 파일을 고르면 시트 목록에 모두 넣는다
+      Promise.all(all.map((file) => file.arrayBuffer().then(LTC.sheet.readSheets).then((list) => (all.length > 1 ? list.map((s) => ({ name: `${file.name}${s.name ? ` · ${s.name}` : ''}`, rows: s.rows })) : list))))
+        .then((lists) => load([].concat(...lists), all.length > 1 ? `파일 ${all.length}개를 읽었습니다. ‘시트’에서 하나씩 골라 추가하세요.` : all[0].name))
         .catch((err) => { result.innerHTML = ''; items = []; count(); fail(err.friendly ? err.message : '파일을 읽지 못했습니다. 엑셀에서 .xlsx로 다시 저장한 뒤 시도하세요.'); });
     });
     dlg.onclick = (e) => {
