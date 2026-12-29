@@ -140,3 +140,12 @@ test('엑셀로 올린 기록이 이미 있는 것과 내용이 다르면 견주
   const again = N.merge(first.list, rows, cl, [], id);
   assert.deepEqual([again.add, again.same, again.dups.length, again.dups[0].rec.text, again.dups[0].old.text.length > 0], [0, 1, 1, '내용을 바꿈', true]);
 });
+
+test('통합 현황: 조회 연도에 이용·근무한 사람만', () => {
+  const B = require('../assets/js/board.js').board || globalThis.LTC.board;
+  const data = { clients: [{ id: 'a', name: '가', flow: { service: { date: '2024-03-01' }, end: { date: '2025-02-10' } } }, { id: 'b', name: '나', flow: { service: { date: '2026-05-01' } } }, { id: 'c', name: '다' }],
+    staff: [{ id: 's1', name: '라', join: '2023-01-02', leave: '2024-12-31' }, { id: 's2', name: '마', join: '2026-02-01' }], months: { '2024-06': { visits: [{ clientId: 'c', staffId: 's2' }] } } };
+  const names = (id, ym) => B.build(id, data, { today: '2026-12-29', ym, byYear: true, weekly: [], copay: () => null }).rows.map((r) => r.name).join('');
+  assert.equal(names('c-basic', '2024-12'), '가다'); assert.equal(names('c-basic', '2025-12'), '가'); assert.equal(names('c-basic', '2026-12'), '나다');
+  assert.equal(names('s-basic', '2024-12'), '라마'); assert.equal(names('s-basic', '2025-12'), ''); assert.equal(names('s-basic', '2026-12'), '마');
+});

@@ -1082,3 +1082,4 @@ b.req { color: #D92D20; font-weight: 700; margin-left: 3px; } b.req.blue { color
 .fm-check span.on::after { content: "✓"; display: block; font-size: 13px; line-height: 13px; text-align: center; font-weight: 700; } #fm-paper [contenteditable]:not(.fm-b):hover { background: #FBF8FD; } #fm-paper [contenteditable]:focus { outline: 2px solid #B79CCB; outline-offset: -2px; background: #fff; }
 @media print { #fm-paper [contenteditable] { outline: 0 !important; background: none !important; } }
 .fm-in { display: inline-block; min-width: 90px; min-height: 1.2em; border-bottom: 1px solid #999; text-decoration: none; vertical-align: bottom; white-space: pre-wrap; } .fm-in.fm-long { min-width: 60%; } em.fm-t { font-style: normal; margin: 0 2px 0 6px; }
+.bd-year { display: inline-flex; align-items: center; gap: 8px; margin: 0 12px 0 auto; } .bd-year select { min-width: 110px; }

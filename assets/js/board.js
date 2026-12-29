@@ -36,7 +36,13 @@
     const today = opts.today, ym = opts.ym, year = ym.slice(0, 4), F = LTC.clientFlow, SF = LTC.staffFlow;
     const staffName = (sid) => ((data.staff || []).find((s) => s.id === sid) || {}).name || '';
     const who = GROUPS.find((g) => g.id === id).who;
-    const people = (who === 'clients' ? data.clients : data.staff).filter((p) => opts.all || !(who === 'clients' ? F.ended(p) : p.leave)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    // 조회 연도 기준: 그 해에 이용한 수급자·근무한 직원만 (그 해 방문 실적이 있으면 날짜가 비어 있어도 넣는다)
+    const Ya = `${year}-01-01`, Yb = `${year}-12-31`, seen = {}, flowDate = (c, k) => { const r = (c.flow || {})[k]; return r && r.date ? r.date : ''; }, nowYear = year >= String(today).slice(0, 4);
+    if (opts.byYear) monthsOf(year).forEach((m) => (((data.months || {})[m] || {}).visits || []).forEach((v) => { seen[v.clientId] = 1; seen[v.staffId] = 1; if (v.staffId2) seen[v.staffId2] = 1; }));
+    const inYear = who === 'clients'
+      ? (c) => { const s = flowDate(c, 'service') || flowDate(c, 'contract'), e = flowDate(c, 'end'); return !!seen[c.id] || (!(e && e < Ya) && (s ? s <= Yb : nowYear)); }
+      : (s) => !!seen[s.id] || (!(s.leave && s.leave < Ya) && (s.join ? s.join <= Yb : nowYear));
+    const people = (who === 'clients' ? data.clients : data.staff).filter((p) => opts.all || (opts.byYear ? inYear(p) : !(who === 'clients' ? F.ended(p) : p.leave))).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     let cols = [], cellsOf = () => [];
     if (id === 'c-basic') {
       cols = ['인정번호', '등급', '본인부담', '생년월일', '인정 만료', '이용 시작', '연락처', '보호자', '기본 일정'];
