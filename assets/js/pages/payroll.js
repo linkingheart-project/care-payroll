@@ -143,7 +143,7 @@
         <h2 id="bank-title">${monthLabel(m.ym)} 급여 이체파일</h2>
         <p class="hint">은행 대량이체 양식으로 만듭니다. 50명마다 파일 하나로 나누고, 실제 이체는 은행 사이트에서 하세요.${svc ? ` 지금 고른 서비스(${LTC.SERVICES[svc].label}) 직원만 들어갑니다.` : ''}</p>
         ${LTC.ui.kpis([['이체 대상 직원', `${ready.length}명`, `실수령액이 있는 직원 ${paid.length}명`], ['총 이체 예정액', LTC.ui.won(sum(ready, (p) => p.net)), '', 'plum'], ['계좌 확인 필요', `${missing}명`, missing ? '은행이나 계좌번호가 없어 파일에서 빠집니다' : '', missing ? 'bad' : '']])}
-        ${paid.length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">성명</th><th scope="col">직종</th><th scope="col">은행</th><th scope="col">계좌번호</th><th scope="col" class="r">이체 금액</th><th scope="col">상태</th></tr></thead>
+        ${paid.length ? `<div class="scroll"><table data-sort-keep><thead><tr><th scope="col">성명</th><th scope="col">직종</th><th scope="col">은행</th><th scope="col">계좌번호</th><th scope="col" class="r">이체 금액</th><th scope="col">상태</th></tr></thead>
           <tbody>${paid.map((p) => `<tr${ok(p) ? '' : ' class="bad"'}><th scope="row" class="nw">${esc(p.staff.name)}</th><td class="c nw">${job(p.staff)}</td><td class="c nw">${esc(bankName(p.staff.bank)) || '<span class="neg">미입력</span>'}</td><td class="c nw">${esc(p.staff.account || '') || '<span class="neg">미입력</span>'}</td><td class="r">${fmt(p.net)}</td>
             <td class="c nw">${ok(p) ? '<span class="pill ok">이체 준비</span>' : `<a class="pill err" href="${edit(p.staff.id)}">계좌 입력</a>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">이달에 지급할 급여가 없습니다.</p>'}</div>
         <div class="foot"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" id="bank-go"${ready.length ? '' : ' disabled'}>이체파일 내려받기 (${ready.length}명)</button></div></div>`;

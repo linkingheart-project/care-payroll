@@ -40,7 +40,7 @@
             <p class="hint"><a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">임금명세서 보기</a></p>` : '<p class="hint">이달에 계산된 급여가 없습니다.</p>'}</section></div>`
       : stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert'])
       : stab === 'care' ? LTC.notesUI.card(s, 'staff', ['edu', 'health', 'talk']) + `<div class="dgrid"><section class="dcard"><h3>상담·교육·검진 기록</h3>
-          <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+          <table class="flowlog" data-sort-keep><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
           <tbody>${st.map((x, i) => (['recruit', 'train', 'consult', 'health', 'change'].includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-sstage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>
           <section class="dcard"><h3>챙길 일</h3>${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
           <p class="hint">분기 상담은 ${SF.CONSULT_DAYS}일, 건강검진은 1년이 지나면 알려 드립니다. 가장 최근에 한 날을 적어 두세요.</p></section></div>`
@@ -52,7 +52,7 @@
           <p>${insText(s, at)}</p>
           <p class="hint">계약은 <a href="${link('contracts')}">급여계약</a>에서, 보험과 계좌는 ‘직원 정보 고치기’에서 고칩니다.</p></section>
         <section class="dcard"><h3>전 과정 기록</h3>
-          <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+          <table class="flowlog" data-sort-keep><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
           <tbody>${st.map((x, i) => `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${x.auto ? '<span class="hint">직원 정보에서 가져옴</span>' : esc(x.memo)}</td><td class="r">${x.auto ? '' : `<button type="button" class="link no-print" data-sstage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button>`}</td></tr>`).join('')}</tbody></table>
           <p class="hint">분기 상담은 ${SF.CONSULT_DAYS}일, 건강검진은 1년이 지나면 알려 드립니다. 교육 이수와 서류 보관은 다음에 더합니다.</p></section></div>`}`;
   }

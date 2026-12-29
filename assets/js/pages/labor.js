@@ -135,7 +135,7 @@
       frame(`<p role="status"><strong>${done ? '발송을 마쳤습니다.' : `보내는 중입니다… ${fin} / ${jobs.length}`}</strong></p>
         <progress max="${jobs.length}" value="${fin}" aria-label="발송 진행">${fin}/${jobs.length}</progress>
         <dl class="sum"><div><dt>접수 성공</dt><dd>${c('ok')}명</dd></div><div><dt>실패</dt><dd>${c('fail')}명</dd></div><div><dt>접수 확인 필요</dt><dd>${c('check')}명</dd></div><div><dt>보내지 않음</dt><dd>${c('stop') + c('wait')}명</dd></div></dl>
-        ${bad.length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">직원명</th><th scope="col">결과</th><th scope="col">까닭</th></tr></thead><tbody>${bad.map((j) => `<tr><th scope="row" class="nw">${esc(j.name)}</th><td class="nw">${LABEL[j.state]}</td><td>${esc(j.note)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${bad.length ? `<div class="scroll"><table data-sort-keep><thead><tr><th scope="col">직원명</th><th scope="col">결과</th><th scope="col">까닭</th></tr></thead><tbody>${bad.map((j) => `<tr><th scope="row" class="nw">${esc(j.name)}</th><td class="nw">${LABEL[j.state]}</td><td>${esc(j.note)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <p class="hint">${done ? '‘접수 성공’은 발송 회사가 접수했다는 뜻입니다. 실제 전달 결과는 솔라피 발송 내역에서 확인하세요.' : '끝날 때까지 이 창을 닫거나 다른 화면으로 가지 마세요.'}</p>`,
         done ? '<button type="button" class="btn main" data-close>닫기</button>' : '<button type="button" class="btn" id="lc-stop">그만 보내기</button>');
       const s = dlg.querySelector('#lc-stop'); if (s) s.onclick = () => { stop = true; s.disabled = true; s.textContent = '멈추는 중…'; };

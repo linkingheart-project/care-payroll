@@ -35,7 +35,7 @@
 
   // 전 과정 기록 가운데 고른 단계만 표로
   const stageCard = (title, st, ids) => `<section class="dcard"><h3>${title}</h3>
-    <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+    <table class="flowlog" data-sort-keep><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
     <tbody>${st.map((x, i) => (ids.includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-stage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>`;
   // 이달 일정과 기록 여부
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'], VISIT = Object.entries(LTC.SERVICES).filter(([, s]) => s.kind === 'visit').map(([k, s]) => [k, s.label]);
@@ -92,7 +92,7 @@
     const n = { done: plans.filter((p) => stOf(p) === 'done').length, miss: plans.filter((p) => stOf(p) === 'miss').length };
     return `${routineCard(c, m)}<section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 일정·기록</h3>
       ${plans.length ? `<p>일정 ${plans.length}회 · 기록함 ${n.done}회${n.miss ? ` · <span class="neg">기록 없음 ${n.miss}회</span>` : ''}</p>
-        <div class="scroll"><table class="flowlog" data-nosort><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">담당 직원</th><th scope="col">서비스</th><th scope="col">기록 상태</th></tr></thead>
+        <div class="scroll"><table class="flowlog" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">담당 직원</th><th scope="col">서비스</th><th scope="col">기록 상태</th></tr></thead>
         <tbody>${plans.map((p) => `<tr><th scope="row" class="nw">${p.date.slice(5).replace('-', '.')}</th><td class="nw">${esc(p.time || '시간 미정')}</td><td>${[p.staffId, p.staffId2].filter(Boolean).map((id) => esc(nameOfStaff(id))).join(', ') || '직원 미정'}</td><td>${esc(svcLabel(p.service))}</td><td><span class="pill ${ST[stOf(p)][0]}">${ST[stOf(p)][1]}</span></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="hint">이달에 넣은 일정이 없습니다.</p>'}
       <p class="hint">일정을 넣고 한 일을 기록하는 곳은 <a href="${LTC.ui.link('schedule')}">일정·기록</a>, 주간 상태변화 기록은 <a href="${LTC.ui.link('weekly')}">주간 상태변화 기록</a>입니다.</p></section>`;
@@ -107,7 +107,7 @@
       ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${bill && bill.fromPay ? `<div><dt>급여에서 공제</dt><dd>${won(bill.fromPay)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
         <div><dt>미납액</dt><dd${left ? ' class="neg"' : ''}>${won(left)}</dd></div><div><dt>현금영수증 승인번호</dt><dd>${esc(rc) || (paid ? '<span class="neg">없음</span>' : '–')}</dd></div></dl>` : '<p class="hint">이달에 청구할 본인부담금이 없습니다.</p>'}
       <p class="hint">입금과 승인번호는 <a href="${LTC.ui.link('copay')}">본인부담금</a>에서 넣고 고칩니다.</p></section>
-      <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-nosort><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
+      <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
         <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
   }
   // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
@@ -158,7 +158,7 @@
             <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.total > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.total / u.limit)}${u.total > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
           <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section>
         <section class="dcard"><h3>전 과정 기록</h3>
-          <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+          <table class="flowlog" data-sort-keep><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
           <tbody>${st.map((x, i) => `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-stage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>`).join('')}</tbody></table>
           <p class="hint">단계 단추나 ‘기록’을 눌러 그 일을 한 날을 적습니다. 서류 보관과 일정·기록 연결은 다음에 더합니다.</p></section></div>`}${sheet(c, t)}`;
   }

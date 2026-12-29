@@ -64,7 +64,7 @@
     const line = (title, path) => `<tr><th scope="row" class="nw">${title}</th>${GRADES.map((g) => rateCell(`${path}.${g.id}`, `${title} ${g.label}`)).join('')}</tr>`;
     return `
       <h3>월 한도액과 하루 단위 수가(원)</h3>
-      <div class="scroll"><table data-nosort><thead><tr><th scope="col">구분</th>${grades}</tr></thead><tbody>
+      <div class="scroll"><table data-sort-keep><thead><tr><th scope="col">구분</th>${grades}</tr></thead><tbody>
         ${line('재가 월 한도액', 'limit')}
         ${SERVICES.day.codes.map((c) => line('주야간 ' + c.label, 'day.' + c.id)).join('')}
         ${line('단기보호 1일', 'short.d')}${line('노인요양시설 1일', 'home.d')}${line('공동생활가정 1일', 'group.d')}
@@ -143,7 +143,7 @@
       <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>
       <button type="button" class="btn danger" id="wipe">모든 자료 지우기</button></div>
       <div class="no-print"><h3>최근 저장 및 백업 이력</h3>
-      ${LTC.ui.eventLog().length ? `<div class="scroll"><table class="narrow" data-nosort><thead><tr><th scope="col">일시</th><th scope="col">작업</th><th scope="col">그때 자료</th></tr></thead>
+      ${LTC.ui.eventLog().length ? `<div class="scroll"><table class="narrow" data-sort-keep><thead><tr><th scope="col">일시</th><th scope="col">작업</th><th scope="col">그때 자료</th></tr></thead>
         <tbody>${LTC.ui.eventLog().slice(0, 10).map((x) => `<tr><td class="nw">${esc(when(x.at))}</td><td class="c nw">${esc(x.kind)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다. 이제부터 서버에 저장하거나 백업 파일을 받으면 여기에 적힙니다.</p>'}
       <p class="hint">이력은 이 기기에서 한 일만, 최근 것부터 10건 보여 줍니다.</p></div>
       <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>`;

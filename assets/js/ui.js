@@ -217,15 +217,16 @@
   };
   const numberOf = (t) => { const s = t.replace(/[,\s원%명회건개월일분주시간]/g, ''); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null; };
   function sortableTables() {
-    return $$('table', app).filter((t) => !t.matches(SKIP) && !t.closest('dialog, .slip, .static') && t.tHead && t.tHead.rows.length === 1
-      && !t.tHead.querySelector('[colspan], [rowspan]') && (t.tBodies.length > 1 || (t.tBodies[0] && t.tBodies[0].rows.length > 1)));
+    return $$('table', app).filter((t) => !t.matches(SKIP) && !t.closest('dialog, .slip, .static') && t.tHead && (t.tHead.rows.length === 1 || t.hasAttribute('data-sort-head'))
+      && !t.tHead.rows[0].querySelector('[colspan], [rowspan]') && (t.tBodies.length > 1 || (t.tBodies[0] && t.tBodies[0].rows.length > 1)));
   }
   function applySort(table, state) {
     // 여러 줄이 한 묶음인 표는 묶음째 옮긴다: tbody가 여럿이면 tbody마다, 아니면 칸을 합친 줄은 윗줄에 붙인다
     const many = table.tBodies.length > 1;
     const units = [];
     if (many) Array.from(table.tBodies).forEach((b) => { if (b.rows.length) units.push({ nodes: [b], row: b.rows[0] }); });
-    else Array.from(table.tBodies[0].rows).forEach((r) => {
+    const fixed = many ? [] : Array.from(table.tBodies[0].rows).filter((r) => r.classList.contains('bd-count'));   // 합계 줄은 늘 맨 아래
+    if (!many) Array.from(table.tBodies[0].rows).filter((r) => !fixed.includes(r)).forEach((r) => {
       if (units.length && r.cells[0] && r.cells[0].colSpan > 1) units[units.length - 1].nodes.push(r); else units.push({ nodes: [r], row: r });
     });
     units.forEach((u) => { u.text = cellValue(u.row.cells[state.col]); u.num = numberOf(u.text); });
@@ -236,6 +237,9 @@
     });
     const parent = many ? table : table.tBodies[0], before = many ? table.tFoot : null;
     units.forEach((u) => u.nodes.forEach((n) => parent.insertBefore(n, before)));
+    fixed.forEach((r) => parent.appendChild(r));
+    // 연번 칸은 정렬한 뒤 다시 1부터 매긴다
+    Array.from(table.tHead.rows[0].cells).forEach((th, i) => { if (th.textContent.replace(/[▲▼\s]/g, '') === '연번') units.forEach((u, k) => { if (u.row.cells[i]) u.row.cells[i].textContent = k + 1; }); });
     Array.from(table.tHead.rows[0].cells).forEach((th, i) => {
       const b = th.querySelector('button.sort');
       if (!b) return;

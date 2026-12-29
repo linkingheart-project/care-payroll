@@ -22,7 +22,7 @@
   function book(rows, y) {
     const list = []; rows.forEach((r) => r.pays.forEach((p) => list.push({ name: r.name, copay: COPAY[r.copay] || '', date: p.date, amount: p.amount }))); list.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'ko'));
     const total = list.reduce((a, p) => a + p.amount, 0);
-    return `<section id="lg-paper"><h2 class="lg-h">본인부담금수납대장</h2><p class="fm-sub">${y}년 · ${list.length}건</p><table data-nosort><thead><tr><th scope="col" rowspan="2">연번</th><th scope="col" rowspan="2">월일</th><th scope="col" rowspan="2">성명</th><th scope="col" rowspan="2">대상자 구분</th><th scope="col" colspan="4">수납금액(원)</th></tr><tr><th scope="col">계</th><th scope="col">급여 본인부담금</th><th scope="col">비급여 금액</th><th scope="col">비급여 항목</th></tr></thead>
+    return `<section id="lg-paper"><h2 class="lg-h">본인부담금수납대장</h2><p class="fm-sub">${y}년 · ${list.length}건</p><table data-sort-keep><thead><tr><th scope="col" rowspan="2">연번</th><th scope="col" rowspan="2">월일</th><th scope="col" rowspan="2">성명</th><th scope="col" rowspan="2">대상자 구분</th><th scope="col" colspan="4">수납금액(원)</th></tr><tr><th scope="col">계</th><th scope="col">급여 본인부담금</th><th scope="col">비급여 금액</th><th scope="col">비급여 항목</th></tr></thead>
       <tbody>${list.length ? list.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.date.slice(5).replace('-', '. '))}</td><td>${esc(p.name)}</td><td>${esc(p.copay)}</td><td class="r">${num(p.amount)}</td><td class="r">${num(p.amount)}</td><td></td><td></td></tr>`).join('') : '<tr><td colspan="8">넣은 입금 기록이 없습니다.</td></tr>'}
       <tr><th scope="row" colspan="4">총계</th><td class="r">${num(total)}</td><td class="r">${num(total)}</td><td></td><td></td></tr></tbody></table></section>`;
   }
@@ -48,7 +48,7 @@
       ${kpis([[`${y}년 청구액`, won(sum('due')), '공단 확정 금액이 있으면 그 금액'], ['입금액', won(sum('paid')), ''], ['미납액', won(sum('left')), `${rows.filter((r) => r.left.some((v) => v)).length}명`]])}
       <div class="chips no-print" role="group" aria-label="대장 종류">${VIEWS.map(([k, label]) => `<button type="button" class="btn" data-lv="${k}" aria-pressed="${view === k}">${label}</button>`).join('')}</div>
       ${view === 'book' ? book(rows, y) : view === 'proof' ? proof(rows, y) : `<h2 class="bd-title">${y}년 ${VIEWS.find(([k]) => k === view)[1]} <small>${rows.length}명 · 단위 원</small></h2>
-      ${rows.length ? `<div class="scroll bd-wrap"><table class="bd lg" data-nosort><thead><tr><th scope="col" class="bd-no">연번</th><th scope="col" class="bd-name">수급자</th>${Array.from({ length: 12 }, (_, i) => `<th scope="col">${i + 1}월</th>`).join('')}<th scope="col">합계</th></tr></thead>
+      ${rows.length ? `<div class="scroll bd-wrap"><table class="bd lg" data-sort-keep><thead><tr><th scope="col" class="bd-no">연번</th><th scope="col" class="bd-name">수급자</th>${Array.from({ length: 12 }, (_, i) => `<th scope="col">${i + 1}월</th>`).join('')}<th scope="col">합계</th></tr></thead>
         <tbody>${rows.map((r, i) => `<tr><td class="bd-no">${i + 1}</td><th scope="row" class="bd-name">${esc(r.name)}</th>${r[view].map((v) => `<td class="r${view === 'left' && v ? ' bd-miss' : ''}">${n(v)}</td>`).join('')}<td class="r"><b>${n(r[view].reduce((a, v) => a + v, 0))}</b></td></tr>`).join('')}
         <tr class="bd-count"><td colspan="2">합계</td>${Array.from({ length: 12 }, (_, i) => `<td class="r">${n(col(view, i))}</td>`).join('')}<td class="r">${n(sum(view))}</td></tr></tbody></table></div>`
       : empty(`${y}년에 넣은 서비스 실적이 없습니다.`)}`}

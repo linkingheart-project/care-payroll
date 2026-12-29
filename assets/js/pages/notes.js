@@ -147,7 +147,7 @@
     dlg.classList.add('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">겹치는 기록 ${pairs.length}건 확인</h2>
       <p class="hint">이미 있는 기록과 새 기록을 견주어 보고 줄마다 고르세요. 내용이 더 많은 쪽을 먼저 골라 두었습니다.</p>
-      <div class="scroll"><table data-nosort><thead><tr><th scope="col">${NOUN}</th><th scope="col">종류</th><th scope="col" class="l">이미 있는 기록</th><th scope="col" class="l">새 기록</th><th scope="col">고르기</th></tr></thead>
+      <div class="scroll"><table data-sort-keep><thead><tr><th scope="col">${NOUN}</th><th scope="col">종류</th><th scope="col" class="l">이미 있는 기록</th><th scope="col" class="l">새 기록</th><th scope="col">고르기</th></tr></thead>
       <tbody>${pairs.map((p, i) => `<tr><td class="nw">${esc(nm(p.old.clientId))}</td><td class="nw">${esc(N.TYPES[p.old.type].label)}</td><td class="l">${esc(say(p.old))}</td><td class="l">${esc(say(p.rec))}</td><td>${select([['old', '기존 것 두기'], ['new', '새것으로 바꾸기'], ['both', '둘 다 두기']], len(p.rec) > len(p.old) ? 'new' : 'old', { name: `c${i}` })}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="foot"><button type="button" class="btn" id="nt-cancel">모두 기존 것 두기</button><button type="submit" class="btn main">고른 대로 정리</button></div></form>`;
     const form = dlg.querySelector('form');

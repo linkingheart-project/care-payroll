@@ -54,7 +54,7 @@
     return `<div class="tcards">${templates().map((t) => `<article class="tcard${need(t) ? ' need' : ''}"><div class="top"><span class="pill ${using[t.id] ? '' : 'gray'}">적용 ${using[t.id] || 0}명</span>${need(t) ? `<span class="pill err">계약 없는 직원 ${need(t)}명</span>` : ''}</div>
         <h3>${esc(t.name)}</h3><p class="pay${hasPay(t) ? '' : ' neg'}">${payText(t)}</p><p class="sub">${esc(note(t))}</p>
         <div class="acts"><button type="button" class="btn small" data-template="${t.id}">수정<span class="sr"> ${esc(t.name)}</span></button><button type="button" class="btn small main" data-apply="${t.id}">직원 적용<span class="sr"> ${esc(t.name)}</span></button></div></article>`).join('')}</div>
-      <div class="scroll print-ledger"><table data-nosort>
+      <div class="scroll print-ledger"><table data-sort-keep>
       <thead><tr><th scope="col" style="min-width:190px">템플릿</th><th scope="col" class="r">금액</th><th scope="col" class="r">쓰는<br>직원</th><th scope="col" class="r">계약이<br>없는 직원</th><th scope="col"><span class="sr">직원 고르기와 고치기</span></th></tr></thead>
       <tbody>${templates().map((t) => `<tr><th scope="row">${esc(t.name)}<span class="sub">${esc(note(t))}</span></th>
         <td class="r nw${hasPay(t) ? '' : ' neg'}">${payText(t)}</td><td class="r">${using[t.id] || 0}명</td><td class="r strong">${need(t) ? `<span class="neg">${need(t)}명</span>` : '–'}</td>

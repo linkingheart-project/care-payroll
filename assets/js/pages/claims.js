@@ -125,7 +125,7 @@
     const rows = stmts.flatMap((f) => f.groups.map((g) => ({ f, g })));
     const use = rows.filter((x) => !closedMonth(x.g.ym));
     return `<h2>읽은 청구명세서</h2>
-      <div class="scroll"><table data-nosort><thead><tr><th scope="col">파일</th><th scope="col">달</th><th scope="col">급여</th><th scope="col" class="r">명세서</th><th scope="col" class="r">급여비용 총액</th><th scope="col" class="r">가산기준금</th><th scope="col" class="r">가산점수</th><th scope="col" class="r">수급자 수</th><th scope="col" class="r">가산금액</th></tr></thead>
+      <div class="scroll"><table data-sort-keep><thead><tr><th scope="col">파일</th><th scope="col">달</th><th scope="col">급여</th><th scope="col" class="r">명세서</th><th scope="col" class="r">급여비용 총액</th><th scope="col" class="r">가산기준금</th><th scope="col" class="r">가산점수</th><th scope="col" class="r">수급자 수</th><th scope="col" class="r">가산금액</th></tr></thead>
         <tbody>${rows.map(({ f, g }) => `<tr class="${closedMonth(g.ym) ? 'dim' : ''}"><td>${esc(f.name)}${closedMonth(g.ym) ? '<span class="sub neg">마감한 달이라 넣지 않습니다.</span>' : ''}</td><th scope="row" class="nw">${monthLabel(g.ym)}</th><td>${KIND(g.kind)}</td><td class="r">${fmt(g.count)}건</td><td class="r">${won(g.total)}</td><td class="r">${won(g.base)}</td><td class="r">${fmt(g.points)}</td><td class="r">${fmt(g.clients)}명</td><td class="r strong">${won(g.amount)}</td></tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row" colspan="8">넣을 가산금 합계</th><td class="r">${won(LTC.sum(use, (x) => x.g.amount))}</td></tr></tfoot></table></div>
       <p class="hint">수급자 구분(일반, 의료급여 등)마다 파일이 따로 있으면 모두 올리세요. 같은 명세서를 다시 올리면 그 명세서만 바뀝니다. 이름과 인정번호는 저장하지 않습니다.</p>

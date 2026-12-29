@@ -93,7 +93,7 @@
     const body = recs.map((r, i) => { const s = sOf(r.clientId), job = (LTC.JOBS.find((j) => j.id === s.job) || {}).label || '';
       return f.id === 'l-edu' ? [i + 1, r.date, r.kind, r.to || '', r.text || '', s.name || '', job, r.file ? '수료증' : ''] : [i + 1, r.date, s.name || '', r.text || '', r.action || '', '', '']; });
     return `<section id="fm-paper" class="fm-list"><h1>${esc(f.title)}</h1><p class="fm-sub">${esc(org.name || '')} · ${y}년 · ${recs.length}건</p>
-      <table data-nosort><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body.length ? body.map((r) => `<tr>${r.map((v) => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">${y}년에 적은 기록이 없습니다.</td></tr>`}</tbody></table>
+      <table data-sort-keep><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body.length ? body.map((r) => `<tr>${r.map((v) => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">${y}년에 적은 기록이 없습니다.</td></tr>`}</tbody></table>
       ${f.id === 'l-edu' ? '<p class="fm-note">‘근거’ 칸은 외부기관의 교육참여요청 문서번호 등을 적거나 이수증 등을 갖춥니다.</p>' : ''}</section>`;
   }
 
