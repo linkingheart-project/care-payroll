@@ -221,3 +221,21 @@ test('급여제공계획·결과평가·사례관리·종결 표', () => {
   assert.deepEqual(e.rows.map((r) => [r.name, r.cells[1].t]), [['나들꽃', '25.01.05 ~ 26.03.01']]);
   assert.equal(B.build('c-end', d, opts({ ym: '2025-12' })).rows.length, 0);
 });
+test('직원 할 일: 단계, 분기 상담, 홀·짝수년생 보수교육, 새 직원 교육 기한', () => {
+  const Q = B.quarters('2026'), care = { id: 'a', name: '가온', job: 'caregiver', join: '2026-05-10', birth: '1970-01' };
+  assert.deepEqual(['2027-01-04', '2026-01-02'].map((j) => B.staffStage({ join: j }, TODAY)), ['입사 준비', '근무 중']);
+  assert.equal(B.staffStage({ join: '2024-01-02', leave: '2026-02-01' }, TODAY), '퇴사');
+  assert.deepEqual(Q.map((q) => B.talkDue(care, q, TODAY)), [false, false, true, true]);        // 입사한 다음 분기부터
+  assert.deepEqual(Q.map((q) => B.talkDue(Object.assign({}, care, { job: 'social' }), q, TODAY)), [false, false, false, false]);
+  assert.deepEqual([B.bosuDue(care, '2026', {}), B.bosuDue(care, '2027', {}), B.bosuDue(care, '2026', { bosu: { 2026: { a: true } } })], [true, false, false]);
+  const w = B.staffWork(data.staff[0], data, opts()), talk = w.by.talk.list;
+  assert.equal(w.stage, '근무 중');
+  assert.deepEqual([talk.length, talk[0].u, talk[3].u], [4, 'over', 'soon']);
+  const N = globalThis.LTC.notes, done = Object.assign({}, data, { snotes: [{ id: 't1', clientId: 's1', type: 'talk', date: '2026-11-03' }] });
+  assert.equal(B.staffWork(data.staff[0], done, opts()).by.talk.list.length, 3);                 // 쓴 분기는 빠진다
+  const fresh = B.staffWork({ id: 'n', name: '새별', job: 'caregiver', join: '2026-12-28', birth: '1971-01' }, data, opts());
+  assert.equal(fresh.by.talk.list.length, 0);
+  assert.ok(fresh.by.edu.list.some((x) => x.text.includes('신규직원 교육') && x.by === '2027-01-03'));  // 입사일부터 7일 안
+  assert.ok(N);
+  ['s-home', 's-docs', 's-health', 's-talk', 's-griev', 's-out'].forEach((g) => { const t = B.build(g, data, opts({ all: true })); assert.equal(t.rows.length, 2, g); t.rows.forEach((r) => assert.equal(r.cells.length, t.cols.length, g)); });
+});
