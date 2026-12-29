@@ -71,6 +71,13 @@
       ${FS().on ? `<label class="f nt-file">붙일 파일 (PDF·사진, 20MB까지)<input type="file" name="nfile" accept=".pdf,image/*">${r.file ? `<span class="hint">지금 붙은 파일: ${esc(r.file.name)} · 새로 고르면 바뀝니다</span>` : ''}</label>` : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}<button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
+    /* 구역이 많은 서식은 구역 이름 탭으로 나눠 한 화면에 한 구역씩 보여 준다 */
+    { const secs = Array.from(form.querySelectorAll('.fk-sec'));
+      if (secs.length > 3) { const nav = document.createElement('div'); nav.className = 'fk-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '구역');
+        nav.innerHTML = secs.map((s, i) => `<button type="button" class="btn small" data-fksec="${i}">${esc(s.querySelector('h3').firstChild.textContent.trim())}</button>`).join('') + '<button type="button" class="btn small" data-fksec="all">전체 보기</button>';
+        secs[0].before(nav);
+        const show = (i) => { form.classList.toggle('fk-part', i !== 'all' && Number(i) !== secs.length - 1); secs.forEach((s, j) => { s.hidden = i !== 'all' && j !== Number(i); }); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fksec === String(i)))); };
+        show(0); nav.addEventListener('click', (e) => { const x = e.target.closest('[data-fksec]'); if (x) show(x.dataset.fksec); }); } }
     if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {

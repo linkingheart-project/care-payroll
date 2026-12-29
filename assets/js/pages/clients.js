@@ -159,7 +159,7 @@
             <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
             <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}${text('addr', '주소')}
-            <label class="f">등급·본인부담 변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"><span class="hint">등급이나 본인부담 구분을 바꿀 때, 바뀐 값이 적용되는 날입니다. 그 전 달은 바뀌기 전 값으로 계산합니다</span></label>
+            <label class="f">등급·본인부담 변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"><span class="hint">바뀐 등급·본인부담이 적용되는 날</span></label>
             ${text('certFrom', '인정 유효기간 시작', 'date')}${text('certTo', '인정 유효기간 끝', 'date', `끝나기 ${F.RENEW_DAYS}일 전부터 알려 드립니다`)}
             ${text('guardian', '보호자 이름')}<label class="f">보호자 관계${select([['', '고르기']].concat(F.GUARD_REL.map((r) => [r, r]), c.guardianRel && !F.GUARD_REL.includes(c.guardianRel) ? [[c.guardianRel, `${c.guardianRel} (적어 둔 글자)`]] : []), c.guardianRel || '', { name: 'guardianRel' })}</label>${text('guardianTel', '보호자 연락처', 'tel')}</div>
           <fieldset class="cl-fam"><legend>가족요양 (가족인 요양보호사)</legend>
@@ -168,7 +168,7 @@
             <p class="cl-famh">90분 사유 <span class="hint">(고시 제23조제6항, 하나 이상)</span></p>${F.FAM_WHY.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famWhy" value="${k}"${((c.fam || {}).why || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
             <p class="cl-famh">60분·90분 공통 확인 <span class="hint">(고시 제23조제2항·제3항)</span></p>${F.FAM_CHECK.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famCheck" value="${k}"${((c.fam || {}).check || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
             ${fw ? `<p class="hint err">${esc(fw)}</p>` : ''}</fieldset>
-          <label class="f" style="margin-top:16px">메모<textarea name="memo" rows="3">${esc(c.memo || '')}</textarea></label>
+          <label class="f" style="margin-top:16px">메모<textarea name="memo" rows="2">${esc(c.memo || '')}</textarea></label>
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p>
           <div class="actions cinfo-foot"><button type="button" class="btn" data-ctab="${back}">닫기</button><button type="submit" class="btn main">저장</button></div>
           ${(c.history || []).length ? `<h3 style="margin-top:18px">바뀐 이력 <span class="hint">(적용일 기준, 달마다 이 이력으로 본인부담금을 계산합니다)</span></h3><ul class="plain">${c.history.map((h, i) => [h, i]).reverse().map(([h, i]) => `<li>${esc(h.at)}부터 · ${esc(h.label)}: ${esc(h.field === 'grade' ? labelOf(gradeList, h.from) : h.field === 'copay' ? (COPAY[h.from] || {}).label || h.from : h.from)} → ${esc(h.field === 'grade' ? labelOf(gradeList, h.to) : h.field === 'copay' ? (COPAY[h.to] || {}).label || h.to : h.to)}${h.src ? ` <span class="hint">(${esc(h.src)})</span>` : ''} <button type="button" class="link no-print" data-hdel="${i}">지우기</button></li>`).join('')}</ul>` : ''}</form>`
