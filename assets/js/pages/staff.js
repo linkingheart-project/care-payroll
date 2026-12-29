@@ -59,11 +59,25 @@
           <p class="hint">분기 상담은 ${SF.CONSULT_DAYS}일, 건강검진은 1년이 지나면 알려 드립니다. 교육 이수와 서류 보관은 다음에 더합니다.</p></section></div>`}`;
   }
 
+
+  // 명단을 서비스 종류로 골라 보기 (아무것도 안 고르면 전체)
+  const svcF = new Set(), SVCF = [['care', '요양'], ['family', '요양(가족)'], ['bath', '목욕']];
+  const svcBoxes = () => `<div class="cl-svc no-print" role="group" aria-label="서비스 종류로 골라 보기"><label${svcF.size ? '' : ' class="on"'}><input type="checkbox" name="svcf" value=""${svcF.size ? '' : ' checked'}>전체</label>${SVCF.map(([k, l]) => `<label${svcF.has(k) ? ' class="on"' : ''}><input type="checkbox" name="svcf" value="${k}"${svcF.has(k) ? ' checked' : ''}>${l}</label>`).join('')}</div>`;
+  document.addEventListener('change', (e) => {
+    if (e.target.name !== 'svcf') return;
+    if (!e.target.value) svcF.clear(); else if (e.target.checked) svcF.add(e.target.value); else svcF.delete(e.target.value);
+    sel = ''; render();
+  });
+
   function staffList(list, ym, at, m) {
     const t = today();
+    const tools = `<div class="cl-tools"><button type="button" class="btn main cl-add no-print" data-edit="">직원 추가</button>${finder('staff', '이름 찾기')}${svcBoxes()}</div>`;
+    const svcHit = (s) => !svcF.size || svcF.has(s.unit || 'care') || ((m && m.visits) || []).some((x) => { const v = x.v || x; return svcF.has(v.service) && (v.staffId === s.id || (v.service === 'bath' && v.staffId2 === s.id)); });
+    list = list.filter(svcHit);
+    if (!list.length) return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단">${tools}<ul></ul></section><section class="cl-detail" aria-label="직원 상세">${LTC.ui.empty('고른 서비스를 맡은 직원이 없습니다.')}</section></div>`;
     if (!list.some((s) => s.id === sel)) sel = list[0].id;
     const cur = list.find((s) => s.id === sel);
-    return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단"><div class="cl-tools"><button type="button" class="btn main cl-add no-print" data-edit="">직원 추가</button>${finder('staff', '이름 찾기')}</div>
+    return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단">${tools}
         <ul>${list.map((s) => { const k = statusOf(s, t); return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${jobLabel(s.job)}</span><span class="tagc">${SERVICES[s.unit || 'care'].label}</span><span class="pill ${PILL[k][0]}">${PILL[k][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="직원 상세">${staffDetail(cur, ym, at[cur.id], m, t)}</section></div>`;
   }

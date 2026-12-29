@@ -165,17 +165,28 @@
           <p class="hint">단계 단추나 ‘기록’을 눌러 그 일을 한 날을 적습니다. 서류 보관과 일정·기록 연결은 다음에 더합니다.</p></section></div>`}${sheet(c, t)}`;
   }
 
+
+  // 명단을 서비스 종류로 골라 보기 (아무것도 안 고르면 전체)
+  const svcF = new Set(), SVCF = [['care', '요양'], ['family', '요양(가족)'], ['bath', '목욕']];
+  const svcBoxes = () => `<div class="cl-svc no-print" role="group" aria-label="서비스 종류로 골라 보기"><label${svcF.size ? '' : ' class="on"'}><input type="checkbox" name="svcf" value=""${svcF.size ? '' : ' checked'}>전체</label>${SVCF.map(([k, l]) => `<label${svcF.has(k) ? ' class="on"' : ''}><input type="checkbox" name="svcf" value="${k}"${svcF.has(k) ? ' checked' : ''}>${l}</label>`).join('')}</div>`;
+  document.addEventListener('change', (e) => {
+    if (e.target.name !== 'svcf') return;
+    if (!e.target.value) svcF.clear(); else if (e.target.checked) svcF.add(e.target.value); else svcF.delete(e.target.value);
+    sel = ''; render();
+  });
+
   function listView(m, list) {
     const t = today(), stOf = (c) => F.status(c, t), isTodo = (c) => ['err', 'warn'].includes(stOf(c));
     const n = { all: list.length, todo: list.filter(isTodo).length, on: list.filter((c) => stOf(c) !== 'end').length, end: list.filter((c) => stOf(c) === 'end').length };
     if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
-    const shown = list.filter((c) => filt === 'all' || (filt === 'todo' ? isTodo(c) : filt === 'end' ? stOf(c) === 'end' : stOf(c) !== 'end'));
+    const svcHit = (c) => !svcF.size || m.visits.some((x) => x.v.clientId === c.id && svcF.has(x.v.service));
+    const shown = list.filter(svcHit).filter((c) => filt === 'all' || (filt === 'todo' ? isTodo(c) : filt === 'end' ? stOf(c) === 'end' : stOf(c) !== 'end'));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
     const svcOf = (id) => Array.from(new Set(m.visits.filter((x) => x.v.clientId === id).map((x) => x.v.service)));
     const chip = (k, label) => `<button type="button" class="btn small" data-cfilt="${k}" aria-pressed="${filt === k}">${label} (${n[k]})</button>`;
     return `<div class="cl2" data-list><section class="cl-list" aria-label="수급자 명단">
-        <div class="cl-tools"><button type="button" class="btn main cl-add no-print" id="add">수급자 추가</button>${finder('clients', '이름 찾기')}<label class="f cl-filt"><span class="sr">골라 보기</span>${select([['on', `이용 중 (${n.on})`], ['todo', `할 일 있음 (${n.todo})`], ['end', `종결 (${n.end})`], ['all', `전체 (${n.all})`]], filt, { name: 'cfilt' })}</label>
+        <div class="cl-tools"><button type="button" class="btn main cl-add no-print" id="add">수급자 추가</button>${finder('clients', '이름 찾기')}<label class="f cl-filt"><span class="sr">골라 보기</span>${select([['on', `이용 중 (${n.on})`], ['todo', `할 일 있음 (${n.todo})`], ['end', `종결 (${n.end})`], ['all', `전체 (${n.all})`]], filt, { name: 'cfilt' })}</label>${svcBoxes()}
           <div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두 고르기</label>${LTC.ui.pickDel('clients', '명')}</div></div>
         <ul>${shown.map((c) => { const s = stOf(c); return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${LTC.ui.pickBox('clients', c.id, c.name)}<button type="button" class="cl-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(labelOf(gradeList, c.grade)) || '등급 확인 필요'}</span>${c.no || c.tail ? `<span class="no">인정번호 ${esc(c.no || '끝 ' + c.tail)}</span>` : ''}${svcOf(c.id).map((k) => `<span class="tagc">${esc(svcLabel(k))}</span>`).join('')}<span class="pill ${PILL[s][0]}">${PILL[s][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="수급자 상세">${cur ? detail(cur, m, t) : empty('왼쪽 명단에서 수급자를 고르세요.')}</section></div>`;

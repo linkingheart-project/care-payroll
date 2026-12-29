@@ -1245,3 +1245,8 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
   #app .card, #app .panel { padding: 12px; }
   #app .tabs:not(.fly) button, #app .dtabs button { padding-left: 12px; padding-right: 12px; }
 }
+/* 명단: 서비스 종류로 골라 보기 */
+.cl-svc { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cl-svc label { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #DDD6E2; border-radius: 4px; background: #fff; font-size: 14px; cursor: pointer; }
+.cl-svc label.on { background: #F3ECF8; border-color: #4A2C5D; color: #331646; font-weight: 600; }
+.cl-svc input { width: 16px; height: 16px; margin: 0; accent-color: #4A2C5D; }
