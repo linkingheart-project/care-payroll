@@ -7,14 +7,19 @@
   store.load();
 
   /* 메뉴: 여섯 묶음. 묶음을 누르면 세부 메뉴가 옆으로 뜬다. also: 같은 메뉴에 묶인 다른 페이지(그 페이지에서도 이 메뉴가 켜지고, 화면 위 탭으로 오간다). soon: 아직 만들지 않은 화면 */
+  /* 왼쪽 메뉴: 케어포와 같은 묶음·순서(1.수급자관리 ~ 8.직원급여). 번호는 그릴 때 붙인다 */
   const PAGES = [
-    { group: '오늘', ic: 'home', items: [['index', '현황', 'home'], ['board', '통합 현황', 'table'], ['calendar', '달력', 'note']] },
-    { group: '사람', ic: 'people', items: [['intake', '상담·접수', 'note'], ['clients', '수급자 관리', 'person', 'notes'], ['staff', '직원 관리', 'people', 'snotes'], ['entry', '자료 입력', 'upload']], },
-    { group: '서비스', ic: 'note', items: [['schedule', '일정·기록', 'note'], ['weekly', '주간 상태변화 기록', 'edit'], ['services', '서비스 실적', 'table'], ['claims', '청구내역 올리기', 'upload'], ['copay', '본인부담금', 'wallet'], ['ledger', '본인부담금 대장', 'table'], ['equip', '복지용구', 'doc']], soon: ['알림 발송'] },
-    { group: '급여·정산', ic: 'pay', items: [['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['contracts', '급여계약 · 근로계약서', 'edit', 'labor']] },
-    { group: '신고·회계', ic: 'shield', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator'], ['budget', '예산·결산', 'table']], soon: ['회계·희망이음'] },
-    { group: '평가·기관', ic: 'rule', items: [['eval', '평가 준비', 'shield'], ['monitor', '모니터링 자가진단', 'shield'], ['meetings', '회의록', 'note'], ['forms', '서식 모음', 'doc'], ['guide', '계산 기준', 'rule'], ['settings', '설정 · 백업', 'tune'], ['nhis', '공단 자료 올리기', 'upload'], ['carefor', '케어포 자료 옮겨 오기', 'upload']], soon: ['기관 전 과정', '공문', '비품·장비 관리'] },
+    { group: '일일현황판', ic: 'home', items: [['index', '오늘 현황', 'home'], ['board', '통합 현황', 'table']] },
+    { group: '수급자관리', no: 1, ic: 'person', items: [['clients', '수급자 정보관리', 'person', 'notes'], ['intake', '상담·접수', 'note'], ['weekly', '상태변화기록', 'edit']] },
+    { group: '직원관리', no: 2, ic: 'people', items: [['staff', '직원 정보관리', 'people', 'snotes'], ['calendar', '연간 일정계획', 'note'], ['meetings', '회의록', 'note']] },
+    { group: '일정관리', no: 3, ic: 'note', items: [['schedule', '일정·기록', 'note']] },
+    { group: '급여제공', no: 4, ic: 'table', items: [['claims', '청구내역상세 올리기', 'upload'], ['services', '서비스 실적', 'table'], ['equip', '복지용구', 'doc']] },
+    { group: '본인부담금', no: 5, ic: 'wallet', items: [['copay', '본인부담금 청구·입금', 'wallet'], ['ledger', '본인부담금 대장', 'table']] },
+    { group: '운영관리', no: 6, ic: 'rule', items: [['settings', '기관정보 설정 · 백업', 'tune'], ['entry', '자료 입력', 'upload'], ['nhis', '공단 자료 올리기', 'upload'], ['carefor', '케어포 자료 옮겨 오기', 'upload'], ['expenses', '운영비', 'wallet'], ['budget', '예산·결산', 'table'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator'], ['guide', '계산 기준', 'rule']], soon: ['회계·희망이음', '기관 전 과정', '공문', '비품·장비 관리'] },
+    { group: '부가서비스', no: 7, ic: 'shield', items: [['eval', '평가 준비', 'shield'], ['monitor', '모니터링 자가진단', 'shield'], ['forms', '서식 모음', 'doc']], soon: ['알림 발송'] },
+    { group: '직원급여', no: 8, ic: 'pay', items: [['payroll', '월별 급여대장', 'table'], ['work', '근무·수당', 'pay'], ['contracts', '직원 급여계약 · 근로계약서', 'edit', 'labor'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc']] },
   ];
+
   // 한 메뉴에 묶인 두 페이지를 오가는 탭
   const PAIRS = { profit: [['profit', '수익률'], ['simulator', '시급 시뮬레이션']], contracts: [['contracts', '급여계약'], ['labor', '근로계약서']] };
   PAIRS.simulator = PAIRS.profit; PAIRS.labor = PAIRS.contracts;
@@ -96,9 +101,9 @@
         ${PAGES.map((g, i) => {
           const ids = g.items.reduce((a, [id, , , also]) => a.concat(also ? [id, also] : [id]), []);
           const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error);
-          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="false" aria-controls="fly${i}"${ids.includes(here) ? ' aria-current="true"' : ''}>${icon(g.ic)}<span>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}${icon('next', 'chev')}</button>
-          <div class="tabs fly" id="fly${i}" hidden><p>${g.group}</p>${g.items.map(([id, label, ic, also]) =>
-            `<a href="${link(id)}"${(id === 'entry' ? here === 'entry' || hereQ !== here : (id === here && hereQ === here) || also === here) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
+          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="false" aria-controls="fly${i}"${ids.includes(here) ? ' aria-current="true"' : ''}>${icon(g.ic)}<span>${g.no ? g.no + '.' : ''}${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}${icon('next', 'chev')}</button>
+          <div class="tabs fly" id="fly${i}" hidden><p>${g.no ? g.no + '.' : ''}${g.group}</p>${g.items.map(([id, label, ic, also], k) =>
+            `<a href="${link(id)}"${(id === 'entry' ? here === 'entry' || hereQ !== here : (id === here && hereQ === here) || also === here) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${g.no ? `${g.no}-${k + 1}.` : ''}${label}</span>${flag(id)}${also ? flag(also) : ''}</a>`).join('')}${g.soon ? `<p class="soonh">준비 중</p>${g.soon.map((s) => `<span class="soon">${s}</span>`).join('')}` : ''}</div></div>`;
         }).join('')}
       </nav>
       <div class="railfoot"><a href="${link('guide')}">${icon('rule')}<span>계산 기준</span></a><a href="${link('settings')}">${icon('tune')}<span>설정 · 백업</span></a><small id="railsave"></small></div>`;

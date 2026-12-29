@@ -119,13 +119,14 @@
           } catch (err) { lost += 1; }
         }
       }
-      parts.push(FS && FS.on ? `원본 파일 ${kept}개 서버 보관${lost ? `, ${lost}개는 올리지 못함` : ''}` : '원본 파일은 보관하지 못함(설정에서 서버 저장에 로그인하면 보관됩니다)');
+      const fileSay = FS && FS.on ? (lost ? `(엑셀 원본 보관: ${kept}개 됨, ${lost}개 안 됨. 기록 내용에는 영향 없음)` : `(엑셀 원본 ${kept}개도 서버에 보관)`) : '';
       const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}${r.filed ? `(그중 ${r.filed}건에 원본 파일 붙임)` : ''}`;
       const cl = forms.filter((x) => x.kind !== 'talk'), st = forms.filter((x) => x.kind === 'talk');
       const pairs = [];
       if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over, true); r.pairs.forEach((p) => pairs.push(Object.assign(p, { key: 'notes' }))); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }
       if (st.length) { const r = F.apply(Array.isArray(store.data.snotes) ? store.data.snotes : [], st, store.data.staff, store.data.staff, store.id, over, true); r.pairs.forEach((p) => pairs.push(Object.assign(p, { key: 'snotes' }))); store.data.snotes = r.list; parts.push(`직원 상담 ${say(r)}`); }
       if (pairs.length) { const n = await compare(pairs); parts.push(`내용이 다른 ${pairs.length}건 가운데 ${n}건을 케어포 것으로 바꿈`); }
+      if (fileSay) parts.push(fileSay);
     }
     store.save();
     more = []; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
