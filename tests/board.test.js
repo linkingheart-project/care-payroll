@@ -149,3 +149,18 @@ test('통합 현황: 조회 연도에 이용·근무한 사람만', () => {
   assert.equal(names('c-basic', '2024-12'), '가다'); assert.equal(names('c-basic', '2025-12'), '가'); assert.equal(names('c-basic', '2026-12'), '나다');
   assert.equal(names('s-basic', '2024-12'), '라마'); assert.equal(names('s-basic', '2025-12'), ''); assert.equal(names('s-basic', '2026-12'), '마');
 });
+
+test('법정 교육: 그 해 말일 전에 퇴사한 직원은 해당 없음', () => {
+  const d = { clients: [], staff: [{ id: 'a', name: '가', join: '2024-01-02', leave: '2026-12-31' }, { id: 'b', name: '나', join: '2024-01-02' }], snotes: [] };
+  const rows = globalThis.LTC.board.build('s-edu', d, { today: '2026-12-29', ym: '2026-12', byYear: true, weekly: [], copay: () => null }).rows;
+  assert.ok(rows[0].cells.every((c) => c.k === 'na')); assert.ok(rows[1].cells.every((c) => c.k === 'miss'));
+});
+test('모니터링 자가진단: 결과 판정', () => {
+  require('../assets/js/selfcheck.js'); const S = globalThis.LTC.selfcheck, all = (v) => Object.fromEntries(S.ITEMS.map((it) => [it.n, v]));
+  assert.equal(S.addMonth('2026-02'), '2025-12');
+  assert.equal(S.judge(all('Y')).ok, true); assert.equal(S.judge({}).done, false);
+  const a = all('Y'); a[4] = 'N'; delete a[5]; assert.deepEqual([S.judge(a).done, S.judge(a).ok], [true, true]);
+  const b = all('Y'); b[7] = 'N'; assert.deepEqual([S.judge(b).ok, S.judge(b).failed], [false, [7]]);
+  const c = all('Y'); [6, 8, 11, 12, 13, 14].forEach((n) => { c[n] = 'N'; }); assert.equal(S.judge(c).ratio, 57); assert.equal(S.judge(c).ok, false);
+  assert.equal(S.statusOf({ ans: all('Y'), reg: '2026-02-10' }), 'ok');
+});

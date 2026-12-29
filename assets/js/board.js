@@ -108,9 +108,10 @@
       const tag = (x, l) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: l.length ? l[0].id : '' }, l.n) }));
       const show = (s, l, sub) => tag(l.length ? cell(md(l[0].date), l[0].result === '유소견' || l[0].result === '재검' ? 'warn' : 'ok', sub ? sub(l[0]) : '') : due(s) ? cell('미작성', 'miss') : NA(), l);
       const EDU = id === 's-edu2' ? N.EVAL_EDU : N.LAW_EDU;
+      const gone = (s) => id === 's-edu' && s.leave && s.leave <= Y2;   // 법정 의무교육은 그 해 말일에 근무 중인 직원만 대상
       cols = id !== 's-notes' ? EDU : ['자격증', `건강검진 (${year}년)`, '직원 상담'];
       const exempt = (data.bosu || {})[year] || {};
-      cellsOf = id !== 's-notes' ? (s) => EDU.map((k) => { const l = pick(s, 'edu', k); return k === '보수교육' && !l.length && exempt[s.id] && due(s) ? tag(cell('면제 가능', 'ok'), l) : show(s, l); }) : (s) => [((l) => tag(l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss'), l))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
+      cellsOf = id !== 's-notes' ? (s) => EDU.map((k) => { if (gone(s)) return NA(); const l = pick(s, 'edu', k); return k === '보수교육' && !l.length && exempt[s.id] && due(s) ? tag(cell('면제 가능', 'ok'), l) : show(s, l); }) : (s) => [((l) => tag(l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss'), l))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
         .concat(show(s, pick(s, 'talk')));
     } else if (id === 's-basic') {
       cols = ['직종', '생년', '입사일', '근속', '휴대폰', '계좌', '퇴사일'];
