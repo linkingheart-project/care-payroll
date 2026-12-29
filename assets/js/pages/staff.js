@@ -132,6 +132,7 @@
     if (view === 'left' && !count.left) view = 'now';
     const list = everyone.filter((s) => view === 'all' || (view === 'left') === !!s.leave);
     const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
+    { const ul0 = app.querySelector('.cl-list ul'), top0 = ul0 ? ul0.scrollTop : 0; if (ul0) setTimeout(() => { const ul1 = app.querySelector('.cl-list ul'); if (ul1) ul1.scrollTop = top0; }, 0); } /* 다시 그려도 명단은 보던 자리에 */
     app.innerHTML = `
       ${bar(mode === 'table' ? '직원 표로 고치기' : '직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many" hidden>여러 명 추가</button>' + (mode === 'list' && list.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
       ${everyone.length ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}

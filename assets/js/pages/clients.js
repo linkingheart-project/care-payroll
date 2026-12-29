@@ -316,6 +316,7 @@
     const todo = (c) => !c.grade || !c.copay;
     const list = store.data.clients.slice().sort((a, b) => todo(b) - todo(a)); // 채울 것이 있는 사람을 위로
     const left = list.filter(todo).length;
+    { const ul0 = app.querySelector('.cl-list ul'), top0 = ul0 ? ul0.scrollTop : 0; if (ul0) setTimeout(() => { const ul1 = app.querySelector('.cl-list ul'); if (ul1) ul1.scrollTop = top0; }, 0); } /* 다시 그려도 명단은 보던 자리에 */
     app.innerHTML = `
       ${bar(view === 'table' ? '수급자 표로 고치기' : '수급자 관리', `<button type="button" class="btn" id="many" hidden>여러 명 추가</button>${view === 'list' && list.length ? '' : '<button type="button" class="btn main" id="add">수급자 추가</button>'}`)}${notices(m)}${list.length ? viewChips() : ''}
       ${view === 'list' && list.length ? listView(m, list) : `<div data-list><div class="head"><p class="lead">등급은 월 한도액에, 본인부담 구분은 청구액과 급여공제에 쓰입니다.${left ? ` <strong class="neg">${left}명의 등급이나 본인부담 구분이 비어 있습니다.</strong> ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채울 수 있습니다.` : ''}</p><div class="actions">${list.length ? LTC.ui.pickDel('clients', '명') : ''}${list.length > 8 ? finder('clients') : ''}</div></div>
