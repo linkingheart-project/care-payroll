@@ -934,3 +934,35 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
 .wk-cmp label:has(input:checked) { border-color: #4A2C5D; background: #F4EEF7; }
 .wk-cmp label p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.55; }
 @media (max-width: 640px) { .wk-cmp fieldset { grid-template-columns: 1fr; } }
+
+/* Stitch 세부 시안 2차: 화면 공통 세부 모양 (기능은 그대로) */
+@media screen {
+  /* 상태 표시는 옅은 바탕에 진한 글씨 */
+  .pill.err { background: #FEE2E2; color: #B91C1C; }
+  /* 보는 방식 바꾸기: 한 덩어리 단추 */
+  .chips[aria-label="보는 방식"], .chips[aria-label="보기"] { display: inline-flex; flex-wrap: nowrap; gap: 0; padding: 3px; background: #EFEBF2; border: 1px solid var(--line); border-radius: 4px; }
+  .chips[aria-label="보는 방식"] .btn, .chips[aria-label="보기"] .btn { border: 0; background: none; color: var(--soft); min-height: 30px; padding: 4px 12px; }
+  .chips[aria-label="보는 방식"] .btn[aria-pressed=true], .chips[aria-label="보기"] .btn[aria-pressed=true] { background: #fff; color: var(--ink, #1F1A24); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+  .chips[aria-label="보는 방식"] + .chips[aria-label="보는 방식"] { margin-left: 8px; }
+  /* 상세 내용 탭: 밑줄 탭 */
+  .chips[aria-label="상세 내용"] { gap: 0; margin: 12px 0 0; padding: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+  .chips[aria-label="상세 내용"] .btn { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--soft); min-height: 42px; padding: 8px 12px; }
+  .chips[aria-label="상세 내용"] .btn[aria-pressed=true] { background: none; color: var(--navy); border-bottom-color: var(--navy); font-weight: 600; }
+  .cl-detail > .chips[aria-label="상세 내용"] { margin: 12px 0 0; }
+  .chips[aria-label="상세 내용"] + .dgrid, .chips[aria-label="상세 내용"] + .dcard, .chips[aria-label="상세 내용"] + form { margin-top: 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 4px 4px; }
+  .chips[aria-label="상세 내용"] + .dgrid > .dcard { margin-bottom: 0; }
+  /* 카드 제목 띠 */
+  .dgrid > .dcard { padding: 0 16px 14px; }
+  .dgrid > .dcard > h3:first-child { margin: 0 -16px 10px; padding: 10px 16px; font-size: 16px; background: #F7F5F8; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+  /* 명단: 이름·등급 한 줄, 급여 종류는 아랫줄, 상태는 오른쪽 가운데 */
+  .cl-row { display: block; position: relative; padding: 9px 96px 9px 0; line-height: 24px; }
+  .cl-row .gr { margin-left: 6px; } .cl-row .gr::after { content: "\A"; white-space: pre; }
+  .cl-row .tagc { display: inline-block; margin: 2px 4px 0 0; background: #F1ECF5; border-color: transparent; color: var(--ink, #1F1A24); }
+  .cl-row .pill { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); margin: 0; font-size: 12px; }
+  /* 알릴 일: 왼쪽 색 띠 */
+  .cl-todo { display: grid; gap: 4px; } .cl-todo li { padding-left: 10px; border-left: 3px solid var(--navy); }
+  .cl-todo li.err { border-left-color: var(--red); } .cl-todo li.warn { border-left-color: #B45309; } .cl-todo li.info { border-left-color: var(--line); }
+  /* 전 과정 기록: 메모는 왼쪽 맞춤 */
+  .dcard .flowlog td:nth-child(3), .dcard .flowlog th:nth-child(3) { text-align: left; }
+  .dcard .flowlog th[scope=row] { text-align: left; white-space: nowrap; }
+}

@@ -20,7 +20,7 @@
     const staff = store.data.staff.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const cn = nameIn(store.data.clients), sn = nameIn(store.data.staff), clash = S.clashes(plans);
     const count = { all: plans.length, done: plans.filter((p) => p.done).length, miss: plans.filter((p) => S.statusOf(p, t) === 'miss').length, clash: clash.size };
-    const chips = (name, list, cur) => `<span class="chips no-print" role="group">${list.map(([k, label]) => `<button type="button" class="btn small" data-${name}="${k}" aria-pressed="${cur === k}">${label}</button>`).join('')}</span>`;
+    const chips = (name, list, cur) => `<span class="chips no-print" role="group" aria-label="보는 방식">${list.map(([k, label]) => `<button type="button" class="btn small" data-${name}="${k}" aria-pressed="${cur === k}">${label}</button>`).join('')}</span>`;
     const entry = (p, who) => { const k = S.statusOf(p, t); return `<button type="button" class="ev ${k}${clash.has(p.id) ? ' clash' : ''}" data-plan="${p.id}"><b>${esc(p.time || '시간 미정')}</b> ${esc(who(p))}<small>${SERVICES[p.service].label} ${esc(codeLabel(p))}${clash.has(p.id) ? ' · 시간 겹침' : ''}</small></button>`; };
 
     let body = '';
