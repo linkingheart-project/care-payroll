@@ -64,7 +64,7 @@
       try { name = new TextDecoder(flag & 0x800 ? 'utf-8' : 'euc-kr', { fatal: true }).decode(raw); } catch (e) { name = new TextDecoder('utf-8').decode(raw); }
       p += 46 + nlen + xlen + clen;
       if (/\/$/.test(name) || (method !== 0 && method !== 8)) continue;
-      out.push({ name: name.split('/').pop(), size: csize, async bytes() {
+      out.push({ name: name.split('/').pop(), path: name, size: csize, async bytes() {
         const h = await buf(off, off + 30), hv = new DataView(h.buffer), from = off + 30 + hv.getUint16(26, true) + hv.getUint16(28, true), body = await buf(from, from + csize);
         if (method === 0) return body;
         const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(body).catch(() => {}); w.close().catch(() => {});

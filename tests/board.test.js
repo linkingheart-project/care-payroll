@@ -82,7 +82,10 @@ test('직원 기록: 교육·건강검진을 넣으면 통합 현황과 직원 �
   const cells = B.build('s-notes', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
   assert.deepEqual(cells.map((c) => c.t), ['요양보호사', '26.05.02', '미작성']);
   const edu = B.build('s-edu', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
-  assert.deepEqual([edu.length, edu[0].t, edu[5].t, edu[0].n.type], [11, '26.03.10', '미작성', 'edu']);
+  assert.deepEqual([edu.length, edu[2].t, edu[5].t, edu[0].n.type], [12, '26.03.10', '미작성', 'edu']);
+  assert.equal(B.build('s-edu2', { clients: [], staff, months: {}, snotes: got.list }, opts()).cols.map((c) => c.label).join(), '운영규정,급여제공지침,신규직원 교육,인지프로그램');
+  assert.equal(N.clean({ clientId: 's1', type: 'edu', date: '2026-01-02', kind: '개인정보 보호' }).kind, '개인정보');
+  assert.equal(N.certOf('', '수료증/장애인학대/나들꽃', staff, TODAY).kind, '장애인학대');
 });
 
 test('회의록: 반기별 건수를 세고, 업무수행일지는 달마다 잡힌다', () => {
@@ -105,8 +108,8 @@ test('수료증: PDF 글자를 읽어 직원·과목·날짜를 찾는다', asyn
   const pdf = `%PDF-1.4\n1 0 obj\n<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n2 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n%%EOF`;
   const text = await L.pdfText.read(Uint8Array.from(pdf, (c) => c.charCodeAt(0)).buffer);
   const staff = [{ id: 's1', name: '나들꽃' }, { id: 's2', name: '윤새봄' }];
-  assert.deepEqual(L.notes.certOf(text, 'scan001', staff, TODAY), { staffId: 's1', kind: '노인인권·학대예방', date: '2026-03-10', by: 'text' });
-  assert.deepEqual(L.notes.certOf('', '윤새봄_성희롱예방_2026-05-02', staff, TODAY), { staffId: 's2', kind: '직장 내 성희롱 예방', date: '2026-05-02', by: 'name' });
+  assert.deepEqual(L.notes.certOf(text, 'scan001', staff, TODAY), { staffId: 's1', kind: '노인인권', date: '2026-03-10', by: 'text' });
+  assert.deepEqual(L.notes.certOf('', '윤새봄_성희롱예방_2026-05-02', staff, TODAY), { staffId: 's2', kind: '직장 내 성희롱', date: '2026-05-02', by: 'name' });
   assert.equal(L.notes.certOf('', 'IMG_0001', staff, TODAY).staffId, '');
 });
 
@@ -118,8 +121,8 @@ test('압축파일 안의 파일을 하나씩 꺼내고, 수료일 옆 날짜를
   const cdBuf = Buffer.concat(cds), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(es.length, 8); end.writeUInt16LE(es.length, 10); end.writeUInt32LE(cdBuf.length, 12); end.writeUInt32LE(off, 16);
   const list = await L.pdfText.zipList(new Blob([Buffer.concat(parts.concat(cdBuf, end))]));
   assert.deepEqual([list.length, list[0].name, Buffer.from(await list[0].bytes()).toString()], [1, '나들꽃_감염예방.pdf', '%PDF-1.4 x']);
-  const got = L.notes.certOf('교육기간 2026.03.01 ~ 2026.03.31 수료일 : 2026년 3월 20일 나 들 꽃 감염 예방', '', [{ id: 's1', name: '나들꽃' }], TODAY);
-  assert.deepEqual([got.date, got.kind, got.staffId], ['2026-03-20', '감염예방', 's1']);
+  const got = L.notes.certOf('교육기간 2026.03.01 ~ 2026.03.31 수료일 : 2026년 3월 20일 나 들 꽃 자살 예방', '수료증/장애인학대/scan1', [{ id: 's1', name: '나들꽃' }], TODAY);
+  assert.deepEqual([got.date, got.kind, got.staffId], ['2026-03-20', '자살예방', 's1']);
 });
 
 test('엑셀로 올린 기록이 이미 있는 것과 내용이 다르면 견주어 고르게 모은다', () => {

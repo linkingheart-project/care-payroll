@@ -82,5 +82,6 @@
     dlg.showModal();
   }
 
+  { const old = N.OLD_EDU, list = store.data.snotes; if (Array.isArray(list) && list.some((r) => r.type === 'edu' && (old[r.kind] || !N.TYPES.edu.kinds.includes(r.kind)))) { list.forEach((r) => { if (r.type !== 'edu') return; if (old[r.kind]) r.kind = old[r.kind]; else if (!N.TYPES.edu.kinds.includes(r.kind)) { r.text = [r.kind, r.text].filter(Boolean).join(' · '); r.kind = '그 밖'; } }); store.save(); } }
   LTC.notesUI = { card, click, open, recsOf, attach };
 })();
