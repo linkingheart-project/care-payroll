@@ -289,6 +289,23 @@
     return Math.max(0, monthIndex(ym) - monthIndex(from) + 1 - full);
   }
 
+  /* 퇴사 후 재입사: 지난 근무 기간은 staff.past [{join, leave}]에, 지금 근무는 join·leave에 둔다 */
+  const pastOf = (staff) => (Array.isArray(staff.past) ? staff.past.filter((p) => p && p.join && p.leave && p.leave >= p.join) : []);
+  // 지난 근무 기간에 채운 개월 수의 합. 센터 근속수당은 이것까지 더해 1년을 따진다
+  function pastMonths(staff) {
+    return pastOf(staff).reduce((n, p) => n + Math.max(0, monthIndex(p.leave) - monthIndex(p.join) + 1 - (p.join.slice(8, 10) !== '01' ? 1 : 0)), 0);
+  }
+  // 그달이 지난 근무 기간에 들면 그때의 입사일·퇴사일로 본다. 그보다 뒤의 근무 기간은 아직 없는 것으로 친다
+  function asOf(staff, ym) {
+    const past = pastOf(staff);
+    if (!past.length || (staff.join && staff.join.slice(0, 7) <= ym)) return staff;
+    const first = ym + '-01', last = ym + '-' + String(lastDay(ym)).padStart(2, '0');
+    const hit = past.filter((p) => p.join <= last && p.leave >= first).sort((a, b) => (a.join < b.join ? 1 : -1))[0];
+    const then = hit || past.filter((p) => p.leave < first).sort((a, b) => (a.join < b.join ? 1 : -1))[0];
+    if (!then) return staff;
+    return Object.assign({}, staff, { join: then.join, leave: then.leave, longevityFrom: '', past: past.filter((p) => p.join < then.join) });
+  }
+
   function ageAt(staff, ym) {
     if (!staff.birth) return null;
     return Math.floor((monthIndex(ym) - monthIndex(staff.birth) - 1) / 12);
@@ -678,7 +695,7 @@
     // 근속수당: 1년 넘게 일한 직원이 일반요양을 한 시간마다 센터가 더 준다
     const tenureRate = v3 ? num(org.tenurePay === undefined ? 500 : org.tenurePay) : 0;
     const careHours = serviceHours.care || 0;
-    if (tenureRate && months >= 12 && careHours) add('tenure', '근속수당', careHours * tenureRate, { calc: `일반요양 ${fmt(careHours)}시간 × ${fmt(tenureRate)}원` });
+    if (tenureRate && months + pastMonths(staff) >= 12 && careHours) add('tenure', '근속수당', careHours * tenureRate, { calc: `일반요양 ${fmt(careHours)}시간 × ${fmt(tenureRate)}원` });
     // 장기근속 장려금은 가족요양 시간을 빼고 월 근무시간을 따진다
     const longHours = workedHours - (v3 ? serviceHours.family || 0 : 0);
     const longJob = job.longevity || (v3 && !!job.longevitySince && ym >= job.longevitySince);
@@ -975,7 +992,7 @@
     const snap = month.closed && month.snapshot;
     return {
       ym, month,
-      staff: snap ? snap.staff : data.staff,
+      staff: snap ? snap.staff : data.staff.map((s) => asOf(s, ym)),
       clients: snap ? snap.clients : data.clients,
       org: snap ? snap.org : data.org,
       rates: snap ? snap.rates : LTC.ratesFor(ym, data.rateOverrides),
@@ -1170,7 +1187,7 @@
 
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
-    employedRatio, serviceMonths, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
+    employedRatio, serviceMonths, pastMonths, asOf, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
     computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, addPaidOf, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

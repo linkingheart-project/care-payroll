@@ -83,8 +83,8 @@
       } else {
         const birth = day(get(r, '생년월일'));
         const [from, to] = kind === 'workers' ? period(get(r, '근무기간')) : [day(get(r, '근무시작일자')), day(get(r, '근무종료일자'))];
-        // 다시 입사한 사람은 가장 늦게 시작한 줄을 쓰되, 전화번호는 있는 쪽 것을 남긴다
-        push(`${name}|${birth}`, { name, birth, at: from, join: from, leave: to && (!today || to < today) ? to : '', phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', merge: (a, b) => { const top = later(a, b); return Object.assign({}, top, { phone: top.phone || a.phone || b.phone }); } });
+        // 다시 입사한 사람은 줄이 여럿이다. 근무 기간을 모두 모으고, 전화번호는 있는 쪽 것을 남긴다
+        push(`${name}|${birth}`, { name, birth, terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', merge: (a, b) => Object.assign({}, a, { terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
       }
     });
     return { kind, label: KINDS[kind].label, who: KINDS[kind].who, rows: body.length, list: [...by.values()] };
@@ -108,10 +108,14 @@
     const out = [];
     files.filter((f) => f.who === 'staff').forEach((f) => f.list.forEach((rec) => {
       const hit = out.find((x) => same(x.name, rec.name) && x.birth === rec.birth);
-      if (!hit) { out.push(Object.assign({}, rec)); return; }
-      const top = rec.at >= hit.at ? rec : hit;
-      Object.assign(hit, { join: top.join, leave: top.leave, at: top.at, phone: hit.phone || rec.phone });
+      if (!hit) { out.push(Object.assign({}, rec, { terms: rec.terms.slice() })); return; }
+      Object.assign(hit, { terms: hit.terms.concat(rec.terms), phone: hit.phone || rec.phone });
     }));
+    // 가장 늦게 시작한 근무가 지금 근무, 그 앞의 끝난 근무는 이전 근무
+    out.forEach((x) => {
+      const terms = x.terms.filter((t, i, all) => all.findIndex((o) => o.join === t.join) === i).sort((a, b) => (a.join < b.join ? -1 : 1)), last = terms[terms.length - 1] || { join: '', leave: '' };
+      Object.assign(x, { join: last.join, leave: last.leave, past: terms.slice(0, -1).filter((t) => t.leave && t.leave < last.join) });
+    });
     return out;
   }
 
@@ -128,7 +132,7 @@
     return list.length === 1 ? { old: list[0] } : list.length ? { many: true } : {};
   }
 
-  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', slipPhone: '휴대전화' };
+  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', leave: '퇴사일', slipPhone: '휴대전화' };
   const uniq = (a) => [...new Set(a)];
 
   /* 미리보기: 무엇이 채워지는지 → {clients: [{rec, old, state, brings, notes}], staff: [...]} */
@@ -146,14 +150,17 @@
     });
     const staff = gatherStaff(files).map((rec) => {
       const f = findStaff(data.staff, rec), old = f.old, notes = [];
-      const want = { birth: rec.birth ? rec.birth.slice(0, 7) : '', join: rec.join, slipPhone: rec.phone };
+      const want = { birth: rec.birth ? rec.birth.slice(0, 7) : '', join: rec.join, leave: rec.leave, slipPhone: rec.phone };
       const keys = old ? Object.keys(want).filter((k) => want[k] && (over ? old[k] !== want[k] : !old[k])) : [];
       if (old && rec.birth && !old.birthDay && !keys.includes('birth') && old.birth === want.birth) keys.push('birthDay');
       if (old && !over && old.join && rec.join && old.join !== rec.join) notes.push(`입사일이 다릅니다 (지금 ${old.join}, 공단 ${rec.join})`);
-      if (old && rec.leave && !old.leave) notes.push(`공단에는 ${rec.leave} 근무 종료로 되어 있습니다`);
+      // 지금 입사일이 공단의 마지막 근무보다 늦으면 퇴사일은 넣지 않는다
+      if (old && keys.includes('leave') && old.join && old.join > rec.leave) keys.splice(keys.indexOf('leave'), 1);
+      const start = old ? (keys.includes('join') ? rec.join : old.join) : '';
+      const past = old ? rec.past.filter((p) => start && p.leave < start && !(old.past || []).some((o) => o.join === p.join)) : [];
       if (f.many) notes.push('같은 이름의 직원이 여럿이라 누구인지 알 수 없습니다');
-      const brings = uniq(keys.map((k) => (k === 'birthDay' ? '생년월일' : k === 'birth' ? '생년월일' : LABELS[k])));
-      return { rec, old, want, keys, brings, notes, state: f.many ? 'many' : !old ? 'none' : brings.length ? 'fill' : 'same' };
+      const brings = uniq(keys.map((k) => (k === 'birthDay' ? '생년월일' : k === 'birth' ? '생년월일' : LABELS[k])).concat(past.length ? [`이전 근무 ${past.length}건`] : []));
+      return { rec, old, want, keys, past, brings, notes, state: f.many ? 'many' : !old ? 'none' : brings.length ? 'fill' : 'same' };
     });
     return { clients, staff };
   }
@@ -174,6 +181,7 @@
       if (x.state !== 'fill') return;
       x.keys.forEach((k) => { if (k === 'birthDay') return; x.old[k] = x.want[k]; });
       if (x.rec.birth && (x.keys.includes('birth') || x.keys.includes('birthDay'))) x.old.birthDay = Number(x.rec.birth.slice(8, 10));
+      if (x.past.length) x.old.past = (x.old.past || []).concat(x.past).sort((a, b) => (a.join < b.join ? -1 : 1));
       staff += 1;
     });
     return { add, fix, staff };

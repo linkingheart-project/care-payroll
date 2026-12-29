@@ -52,5 +52,22 @@ test('공단 자료: 직원은 다시 입사한 줄을 쓰고, 빈 칸만 채우
   assert.deepEqual(v.staff.map((x) => [x.rec.name, x.state]), [['윤새봄', 'fill'], ['한도담', 'none']]);
   assert.deepEqual(N.apply(data, v, {}, newId), { add: 0, fix: 0, staff: 1 });
   assert.deepEqual([data.staff[0].birth, data.staff[0].birthDay, data.staff[0].join, data.staff[0].leave], ['1970-05', 11, '2026-09-01', undefined]);
+  assert.deepEqual(data.staff[0].past, [{ join: '2024-03-02', leave: '2024-09-30' }]);
   assert.equal(data.staff.length, 1);
+  // 공단에서 끝난 근무는 퇴사일로 넣는다
+  const gone = { clients: [], staff: [{ id: 's2', name: '한도담', join: '2026-11-01' }] };
+  const rows = DEVICES.slice(0, 1).concat([['1', '한도담', '1965-01-02', '요양보호사', '1.0', '', 'N', '2026-11-01', '2026-11-30']]);
+  N.apply(gone, N.preview([N.read(rows, TODAY)], gone, false), {}, newId);
+  assert.equal(gone.staff[0].leave, '2026-11-30');
+});
+
+test('재입사: 지난 근무 달은 그때의 입사·퇴사일로 보고, 근속수당은 이전 근무까지 더한다', () => {
+  require(path.join(__dirname, '../assets/js/tax-table.js')); require(path.join(__dirname, '../assets/js/engine.js'));
+  const L = globalThis.LTC, s = { id: 's1', join: '2026-09-01', leave: '', past: [{ join: '2024-03-01', leave: '2025-02-28' }] };
+  assert.equal(L.pastMonths(s), 12);
+  assert.equal(L.serviceMonths(s, '2026-10'), 2);
+  assert.deepEqual([L.asOf(s, '2024-06').join, L.asOf(s, '2024-06').leave, L.pastMonths(L.asOf(s, '2024-06'))], ['2024-03-01', '2025-02-28', 0]);
+  assert.equal(L.employedRatio(L.asOf(s, '2025-06'), '2025-06'), 0);
+  assert.equal(L.employedRatio(L.asOf(s, '2024-06'), '2024-06'), 1);
+  assert.equal(L.asOf(s, '2026-10'), s);
 });
