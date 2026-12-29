@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -398,4 +398,39 @@ test('일정: 지난달 일정을 같은 주·같은 요일로 옮기고 기록�
   assert.deepEqual([out[0].done, out[0].note, out[0].id], [false, '', 'n1']);
   assert.equal(out.length, 1);
   assert.equal(S.prevMonth('2027-01'), '2026-12');
+});
+
+/* ---------- 평가 준비 ---------- */
+
+test('평가 준비: 방문요양 26개·방문목욕 25개 지표, 각 100점', () => {
+  const E = L.evals;
+  assert.deepEqual([E.ITEMS.care.length, E.ITEMS.bath.length], [26, 25]);
+  ['care', 'bath'].forEach((k) => assert.equal(E.ITEMS[k].reduce((a, i) => a + i.pts, 0), 100));
+  assert.deepEqual(E.ITEMS.care.filter((i) => i.isNew).map((i) => i.no), [2, 20, 21, 22, 26]);
+  assert.deepEqual(E.ITEMS.bath.filter((i) => i.isNew).map((i) => i.no), [2, 20, 21, 22, 23, 24, 25]);
+});
+
+test('평가 준비: 쌓인 기록으로 자동 확인하고, 손으로 정한 값이 먼저다', () => {
+  const E = L.evals, T = '2026-12-29';
+  const data = {
+    staff: [{ name: '가', job: 'caregiver', join: '2024-01-02', flow: { consult: { date: '2026-10-05' }, health: { date: '2026-03-01' } } }, { name: '나', job: 'caregiver', join: '2026-03-02', flow: { consult: { date: '2026-09-30' } } },
+      { name: '다', job: 'caregiver', join: '2026-11-03' }, { name: '라', job: 'caregiver', join: '2020-01-01', leave: '2026-06-30' }],
+    clients: [{ name: 'ㄱ', flow: { visit: { date: '2026-12-03' }, assess: { date: '2026-01-10' } } }, { name: 'ㄴ', flow: { visit: { date: '2026-11-28' }, end: { date: '2026-12-01' } } }, { name: 'ㄷ', flow: {} }],
+  };
+  const talk = E.autoOf('care:2:1', data, T); // 이번 분기 입사자(다)와 퇴사자(라)는 빼고 본다
+  assert.deepEqual([talk.total, talk.done, talk.miss], [2, 1, ['나']]);
+  assert.deepEqual(E.autoOf('bath:10:1', data, T).miss, ['나', '다']);
+  const visit = E.autoOf('care:11:1', data, T); // 종결한 수급자(ㄴ)는 뺀다
+  assert.deepEqual([visit.total, visit.miss], [2, ['ㄷ']]);
+  assert.equal(E.autoOf('care:15:1', data, T).done, 1);
+  const career = E.autoOf('care:3:1', data, T); // 6개월 이상 2명(가, 나) 가운데 2년 이상 1명
+  assert.deepEqual([career.total, career.done, career.ok], [2, 1, true]);
+  assert.equal(E.autoOf('care:1:1', data, T), null);
+  const it = E.ITEMS.care[1];
+  assert.equal(E.itemOf(it, {}, data, T).state, 'no');
+  assert.deepEqual(E.itemOf(it, { 'care:2:1': { state: 'ok' }, 'care:2:2': { state: 'ok' } }, data, T), { states: ['ok', 'ok'], state: 'ok', score: 4 });
+  assert.equal(E.itemOf(E.ITEMS.care[0], {}, data, T).state, 'none');
+  const s = E.summary('care', { 'care:1:1': { state: 'ok' } }, data, T);
+  assert.equal(s.ok + s.no + s.none, 26);
+  assert.equal(s.total, 100);
 });

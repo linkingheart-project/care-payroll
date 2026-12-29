@@ -872,3 +872,15 @@ label.check { display: inline-flex; align-items: center; gap: 6px; margin-right:
 @media (max-width: 700px) { .cal-d { min-height: 60px; padding: 2px; } .ev small { display: none; } .ev { font-size: 11.5px; padding: 2px 3px; } }
 label.f[hidden] { display: none; }
 label.f input[type=time] { display: block; width: 100%; margin-top: 6px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; font: inherit; background: #fff; }
+
+/* 평가 준비 */
+.ev-area { padding: 8px 14px; font-size: 13px; font-weight: 600; background: #F1ECF5; border-bottom: 1px solid var(--line); }
+.ev-list { padding: 4px 20px 16px; }
+.ev-c { border: 1px solid var(--line); border-left: 4px solid #B9B0C2; border-radius: 4px; padding: 12px 14px; margin-top: 12px; background: #fff; }
+.ev-c.ok { border-left-color: #0F766E; } .ev-c.no { border-left-color: #B91C1C; }
+.ev-t { margin: 0 0 8px; line-height: 1.55; }
+.ev-auto { background: #F7F5F8; border-radius: 4px; padding: 8px 12px; margin: 0 0 10px; font-size: 14px; }
+.ev-auto p { margin: 2px 0; }
+.ev-c .f { margin-top: 10px; }
+.print-only { display: none; }
+@media print { .print-only { display: block; } body[data-page="eval"] .cl2, body[data-page="eval"] .kpis, body[data-page="eval"] .lead, body[data-page="eval"] .hint { display: none; } .ev-print table { width: 100%; border-collapse: collapse; font-size: 10pt; } .ev-print th, .ev-print td { border: 1px solid #999; padding: 3px 5px; vertical-align: top; text-align: left; } }
