@@ -114,23 +114,26 @@
         count(); toast(`${n}개에 날짜를 넣었습니다.`); } });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      let add = 0, same = 0, skip = 0, filed = 0; const made = [], pairs = [];
+      let add = 0, same = 0, skip = 0, filed = 0, dup = 0; const made = [], pairs = [], refile = [];
       rows.forEach((r, i) => { if (!f(`on${i}`).checked) return;
         const id = f(`s${i}`).value, date = f(`d${i}`).value, kind = f(`k${i}`).value;
         if (!id || !date) { skip += 1; return; }
         const rec = { clientId: id, type: 'edu', date, kind, to: '수료증', text: `수료증 파일: ${r.file}` };
         // 같은 직원이 같은 해에 같은 과목을 이미 받았으면 나란히 보여 주고 고르게 한다
         const old = recs().find((x) => x.clientId === id && x.type === 'edu' && x.kind === kind && x.date.slice(0, 4) === date.slice(0, 4));
+        // 같은 파일을 다시 올린 것이면 묻지 않고 건너뛴다 (파일이 아직 안 붙어 있으면 붙이기만 한다)
+        const twin = recs().find((x) => x.clientId === id && x.type === 'edu' && x.kind === kind && x.date === date && (x.text === rec.text || (x.file && x.file.name === r.file)));
+        if (twin) { dup += 1; if (!twin.file) refile.push([twin, r]); return; }
         if (old) { pairs.push({ old, rec, src: r }); return; }
         const got = N.put(recs(), rec, store.id);
         if (got) { store.data[KEY] = got.list; N.touchFlow(store.data.staff.find((s) => s.id === id), got.rec); add += 1; made.push([got.rec, r]); } });
-      if (skip && !add && !pairs.length) { toast('직원과 교육한 날을 넣어 주세요.'); return; }
+      if (skip && !add && !pairs.length && !dup) { toast('직원과 교육한 날을 넣어 주세요.'); return; }
       store.save(); dlg.close(); tab = 'edu'; if (!pairs.length) render();
       const canFile = LTC.cloud && LTC.cloud.files && LTC.cloud.files.on;
       const finish = async (extra, kept) => {
-        const all2 = made.concat(extra); add += extra.length; same += kept;
+        const all2 = made.concat(extra, canFile ? refile : []); add += extra.length; same += kept;
         if (canFile && all2.length) { toast(`수료증 파일 ${all2.length}개를 서버에 올리는 중입니다. 창을 닫지 마세요.`); for (const [rec, r] of all2) { try { if (await LTC.notesUI.attach('staff', rec, r.file, await r.buffer())) filed += 1; } catch (err) { /* 다음 파일로 */ } } store.save(); render(); }
-        toast([`교육 기록 ${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 그대로 두었습니다`, skip && `직원이나 날짜가 빈 ${skip}건은 건너뛰었습니다`, add && (canFile ? `파일 ${filed}개를 그 직원 기록에 붙여 저장했습니다${all2.length - filed ? ` (${all2.length - filed}개는 올리지 못함)` : ''}` : '파일은 저장하지 않았습니다(설정에서 서버 저장에 로그인하면 저장됩니다)')].filter(Boolean).join(' · ') + '.');
+        toast([`교육 기록 ${add}건을 넣었습니다`, dup && `같은 파일 ${dup}건은 건너뛰었습니다`, same && `이미 있는 ${same}건은 그대로 두었습니다`, skip && `직원이나 날짜가 빈 ${skip}건은 건너뛰었습니다`, (add || refile.length) && (canFile ? `파일 ${filed}개를 그 직원 기록에 붙여 저장했습니다${all2.length - filed ? ` (${all2.length - filed}개는 올리지 못함)` : ''}` : '파일은 저장하지 않았습니다(설정에서 서버 저장에 로그인하면 저장됩니다)')].filter(Boolean).join(' · ') + '.');
       };
       if (pairs.length) resolve(pairs, finish); else finish([], 0);
     });
