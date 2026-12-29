@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'care-notes', 'carefor-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'care-notes', 'form-kit', 'form-specs', 'carefor-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC, F = L.careforForms;
 let n = 0; const id = () => 'f' + (n += 1);
 const CL = [{ id: 'c1', name: '강보리', no: 'L1234567890' }], ST = [{ id: 's1', name: '윤새봄' }, { id: 's2', name: '한도담' }];
@@ -97,4 +97,14 @@ test('본인부담 구분이 바뀐 이력: 적용일로 남기고 달마다 그
   assert.equal(CF.scanCopay(data, () => [{ client: { id: 'c3' }, home: 600000, over: 0 }], '2026-12-29', L.COPAY), 1);
   assert.equal(data.clients[0].copay, 'cut40'); assert.equal(L.clientAsOf(data.clients[0], '2026-09').copay, 'general');
   assert.equal(CF.scanCopay(data, () => { throw new Error('다시 훑지 않는다'); }, '2026-12-29', L.COPAY), 0);
+});
+test('공단 서식 입력 틀: 체크·적은 값을 읽는 글로 만들고, 빨간 별표가 빈 줄을 찾는다', () => {
+  const K = globalThis.LTC.formKit, SP = K.SPECS.need, form = {};
+  assert.equal(K.tick(SP, form, /뇌신경계|내분비/, '당뇨'), true); assert.equal(K.tick(SP, form, /기타 질환/, '기타', '허리 통증'), true); assert.equal(K.tick(SP, form, /부양부담/, '가끔 부담됨'), true); assert.equal(K.tick(SP, form, /동거인/, '없는 보기'), false);
+  form[K.keyOf(SP, /종합의견/)] = '안정적임';
+  const a = K.areasOf(SP, form);
+  assert.match(a['질병'], /내분비·대사: 당뇨/); assert.match(a['질병'], /기타 질환: 기타 \(허리 통증\)/); assert.match(a['가족 및 환경'], /부양부담: 가끔 부담됨/); assert.equal(a['총평'], '안정적임');
+  assert.ok(K.missing(SP, form).length >= 8); assert.ok(!K.missing(SP, form).some((x) => /종합의견/.test(x)));
+  const keys = K.rowsOf(SP).filter((r) => r.key).map((r) => r.key); assert.equal(new Set(keys).size, keys.length);
+  assert.match(K.render(SP, form), /value="허리 통증"/);
 });

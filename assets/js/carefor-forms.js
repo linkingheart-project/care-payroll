@@ -23,8 +23,28 @@
   }
   const AREA = [[/일반상태|영양|구강/, '영양 상태'], [/질병/, '질병'], [/신체상태/, '신체 상태'], [/인지상태/, '인지 상태'], [/의사소통/, '의사소통'], [/가족/, '가족 및 환경'], [/자원/, '자원 이용'], [/주관적욕구/, '주관적 욕구'], [/총평/, '총평']];
 
+  /* 케어포 욕구사정의 체크한 보기를 공단 욕구조사기록지의 같은 칸에 체크한다. 맞는 칸이 없는 것과 판단근거는 그 구역의 '의견 및 판단근거'에 글로 넣는다 */
+  const NEED_MAP = [[/식사형태/, /식사형태|치료식/], [/치아상태/, /구강상태/], [/잇몸상태/, /구강건강/], [/소변상태/, /배뇨기능/], [/대변상태/, /배변기능/], [/기저귀착용/, /배뇨방법/],
+    [/만성질환|순환기계|신경계|근골격계|정신|호흡기계|신장|기타질환/, /보유질환|뇌신경계|호흡·순환기계|내분비|근골격계|비뇨생식기계|감각계|감염|기타 질환/], [/동거인/, /동거인/], [/^관계$/, /주 수발자의 관계/], [/수발부담/, /부양부담/],
+    [/지역사회자원/, /현재 이용 중인 지역사회 자원/], [/문제행동/, /행동증상|심리증상/], [/희망하는복지용구/, /^$/]];
+  const ADL = { '완전자립': 0, '부분도움': 2, '완전도움': 3 }, ADL_AS = { '목욕하기': '몸씻기', '화장실사용하기': '화장실이동변기사용하기' };
+  const TO_SEC = { '영양 상태': '질병', '의사소통': '인지 상태', '자원 이용': '가족 및 환경' };
+  function needForm(items, areas) {
+    const K = LTC.formKit, SP = K && K.SPECS.need; if (!SP) return null;
+    const form = {}, rows = K.rowsOf(SP), f2 = (s) => flat(s).replace(/[·.,()\/]/g, '');
+    items.forEach((it) => {
+      const picks = []; String(it.raw).replace(/([●■])\s*([^●○■□(]*)(?:\(([^●○■□)]*)\))?/g, (_, m, label, memo) => { if (label.trim()) picks.push({ label: label.trim(), memo: (memo || '').replace(/_+/g, '').trim() }); return ''; });
+      if (it.choice) picks.push({ label: it.choice, memo: '' });
+      if (picks.length === 1 && ADL[f2(picks[0].label)] !== undefined) { const want = ADL_AS[f2(it.label)] || f2(it.label), row = rows.find((x) => x.type === 's' && f2(x.label.replace(/^\d+\)/, '')).startsWith(want)); if (row) form[row.key] = ADL[f2(picks[0].label)]; return; }
+      const map = NEED_MAP.find(([re]) => re.test(f2(it.label))); if (!map) return;
+      if (/희망하는복지용구/.test(f2(it.label))) { const k = K.keyOf(SP, /복지용구 희망품목/); if (picks.length) form[k] = picks.map((p) => p.label).join(', '); return; }
+      picks.forEach((p) => { if (/기저귀착용/.test(f2(it.label))) { if (/^착용/.test(p.label)) K.tick(SP, form, map[1], '기저귀'); return; } K.tick(SP, form, map[1], p.label === '기타' ? '기타' : p.label, p.memo); });
+    });
+    Object.keys(areas).forEach((a) => { const row = rows.find((x) => x.type === 'T' && x.area === (TO_SEC[a] || a)); if (row) form[row.key] = form[row.key] ? `${form[row.key]}\n[${a}]\n${areas[a]}` : (TO_SEC[a] ? `[${a}]\n${areas[a]}` : areas[a]); });
+    return form;
+  }
   function readNeed(rows) {
-    const areas = {}; let cur = '', group = '';
+    const areas = {}, items = []; let cur = '', group = '';
     const add = (line) => { if (cur && line) areas[cur] = areas[cur] ? areas[cur] + '\n' + line : line; };
     for (let i = 7; i < rows.length; i += 1) {
       const r = (rows[i] || []).map(txt), c0 = r[0] || '', sec = /^\d+\.\s*(.+)$/.exec(c0);
@@ -32,15 +52,17 @@
       if (!cur || c0 === '구분') continue;
       if (c0 === '인지영역') { const v = (rows[i + 1] || []).map(txt), parts = r.map((h, j) => (j > 0 && h && v[j] ? `${h} ${v[j]}` : '')).filter(Boolean); add(parts.join(', ')); i += 1; continue; }
       const last = r.reduce((a, c, j) => (c ? j : a), -1); if (last < 0) continue;
-      if (/^\d+$/.test(c0) && r[1]) { if (/[■●]/.test(r[last])) add(r[1].replace(/\s*\(.*$/, '')); continue; } // 문제행동 체크
+      if (/^\d+$/.test(c0) && r[1]) { if (/[■●]/.test(r[last])) { add(r[1].replace(/\s*\(.*$/, '')); items.push({ label: '문제행동', raw: '', choice: r[1].replace(/\s*\(.*$/, '') }); } continue; } // 문제행동 체크
       if (last === 0) { add(c0); continue; }
       const li = r.findIndex((c, j) => j > 0 && j < last && c), label = c0 && li > 0 ? (group = c0, r[li]) : c0 || (li > 0 ? r[li] : '');
       if (c0 && li < 0) group = '';
       if (!label) continue;
       const v = picked(r[last]); if (!v) continue;
+      if (/[●■]/.test(r[last])) items.push({ label, raw: r[last] });
       add(/^판단근거/.test(label) ? `판단근거: ${v}` : cur === '총평' || cur === '주관적 욕구' ? v : `${label}: ${v}`);
     }
-    return { areas };
+    const form = needForm(items, areas);
+    return form ? { areas, form } : { areas };
   }
   function scoreTable(rows) { // 낙상·욕창: '구 분' 줄의 '점수' 칸 아래 숫자
     const h = at(rows, '구분'); if (!h) return {};
@@ -67,7 +89,15 @@
       for (let i = th[0] + 1; i < end[0]; i += 1) { const r = (rows[i] || []).map(txt); if (r[ca] && r[ca] !== area) { area = r[ca]; lines.push(`[${area}]`); } if (r[cg] && r[cg] !== aim) { aim = r[cg]; lines.push(`· 세부목표: ${aim}`); }
         if (r[cn] || r[cd]) lines.push(`  - ${[r[cn], r[cd]].filter(Boolean).join(': ')}${r[cf] || r[cm] ? ` (${[r[cf], r[cm] ? r[cm] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); } }
     const re = /재작성/.test(title(rows));
-    return { kind, to: [re ? '결과평가 반영 재작성' : '', span].filter(Boolean).join(' · '), text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '' };
+    const K = LTC.formKit, SP = K && K.SPECS.plan, form = {};
+    if (SP && th) { const head = (rows[th[0]] || []).map(flat), c = (w) => head.findIndex((x) => x.startsWith(w)), cols = ['급여종류', '장기요양필요영역', '장기요양세부목표', '장기요양필요내용', '세부제공내용', '횟수', '시간', '작성자'].map(c), list = [];
+      let keep = []; for (let i = th[0] + 1; i < end[0]; i += 1) { const r = (rows[i] || []).map(txt), row = cols.map((j) => (j >= 0 ? r[j] || '' : '')); if (!row.some(Boolean)) continue; keep = row.map((x, j) => (j < 3 ? x || keep[j] || '' : x)); list.push(row.map((x, j) => (j < 3 && x === (list.length ? list[list.length - 1].k[j] : null) ? '' : x))); list[list.length - 1].k = keep; }
+      if (list.length) form[K.keyOf(SP, /^급여제공계획 내용$/)] = list.map((x) => x.slice());
+      if (goal) { const g = (rows[goal[0]] || []).map(txt).filter(Boolean); if (g.length > 2) form[K.keyOf(SP, /방문목욕/.test(g[1]) ? /^목표 \(방문목욕\)/ : /^목표 \(방문요양\)/)] = g[g.length - 1]; }
+      if (h4) form[K.keyOf(SP, /^급여제공계획 작성$/)] = [['장기요양급여종류', '장기요양급여계약일', '장기요양급여계약기간', '장기요양급여제공계획서적용기간', '작성일', '통보일'].map((w) => vr[col(w)] || '')];
+      const ag = at(rows, '②'); if (ag) { const set = (re2, w) => { const v2 = val(rows, w, ag[0]); if (v2) form[K.keyOf(SP, re2)] = v2; }; set(/^수급자와의 관계$/, '수급자와의관계'); set(/^동의일$/, '동의일'); }
+      const boss = val(rows, '총괄확인자'); if (boss) form[K.keyOf(SP, /^총괄 확인자$/)] = boss; }
+    return { kind, to: [re ? '결과평가 반영 재작성' : '', span].filter(Boolean).join(' · '), text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '', form: Object.keys(form).length ? form : undefined };
   }
   function readTalk(rows, kind) {
     const when = val(rows, '상담일시'), time = (/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/.exec(when) || [''])[0].replace(/\s/g, ''), how = val(rows, '상담방법'), sort = val(rows, '상담구분'), body = val(rows, '상담내용');
@@ -102,6 +132,7 @@
       const old = out.find((x) => x.clientId === m.clientId && x.type === it.kind && x.date === it.rec.date);
       if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) {
         const neu = LTC.notes.clean(Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || old.staffId || '', id: old.id }));
+        if (neu && neu.form && !old.form && bodyOf(neu) === bodyOf(old)) { out = out.map((x) => (x === old ? Object.assign({}, neu, { file: neu.file || old.file }) : x)); fill += 1; return; } // 내용은 같고 서식 칸만 비어 있던 기록: 칸을 채운다
         if (ask && neu && bodyOf(neu) !== bodyOf(old)) { pairs.push({ old, rec: neu }); return; }
         dup += 1; if (it.rec.file && !old.file) { out = out.map((x) => (x === old ? Object.assign({}, x, { file: it.rec.file }) : x)); filed += 1; } return; } // 내용은 두고 원본 파일만 붙인다
       const got = LTC.notes.put(out, Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || (old && old.staffId) || '', id: old ? old.id : '' }), newId);

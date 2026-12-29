@@ -50,19 +50,27 @@
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const r = old || { date: today(), staffId: '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (T.methods || [])[0] };
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
-    dlg.classList.toggle('big', !!T.areas);
+    const K = LTC.formKit, SP = K && K.SPECS[ty];
+    // 서식 값이 없는 옛 기록은 영역별로 적어 둔 글을 그 구역의 '의견 및 판단근거'에 옮겨 보여 준다
+    const form0 = r.form || (SP && ty === 'need' && r.areas ? (() => { const o = {}; K.rowsOf(SP).forEach((x) => { if ((x.type === 'T') && x.area && r.areas[x.area] && !Object.values(o).includes(r.areas[x.area])) o[x.key] = r.areas[x.area]; }); return o; })() : {});
+    const planText = (fm) => { const g = K.keyOf(SP, /^급여제공계획 내용$/), goals = [[K.keyOf(SP, /^목표 \(방문요양\)/), '방문요양'], [K.keyOf(SP, /^목표 \(방문목욕\)/), '방문목욕']].filter(([k]) => fm[k]).map(([k, n]) => `목표(${n}): ${fm[k]}`);
+      let area = '', aim = ''; const lines = []; (fm[g] || []).forEach((row) => { if (row[1] && row[1] !== area) { area = row[1]; lines.push(`[${area}]`); } if (row[2] && row[2] !== aim) { aim = row[2]; lines.push(`· 세부목표: ${aim}`); } if (row[3] || row[4]) lines.push(`  - ${[row[3], row[4]].filter(Boolean).join(': ')}${row[5] || row[6] ? ` (${[row[5], row[6] ? row[6] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); });
+      return goals.concat(lines).join('\n'); };
+    dlg.classList.toggle('big', !!T.areas || !!SP);
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(T.label)} ${old ? '고치기' : '새로 쓰기'}</h2>
       <div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${ty === 'guide' ? '제공한 직원' : '작성자'}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
       ${T.kinds || T.methods || T.to ? `<div class="grid2" style="margin-top:14px">${T.kinds ? `<label class="f">구분${select(T.kinds.map((k) => [k, k]), r.kind, { name: 'kind' })}</label>` : ''}${T.methods ? `<label class="f">방법${select(T.methods.map((k) => [k, k]), r.method, { name: 'method' })}</label>` : ''}${T.to ? `<label class="f">${esc(T.to)}<input type="text" name="to" value="${esc(r.to || '')}"></label>` : ''}${T.results && !T.score ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : ''}</div>` : ''}
       ${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}
-      ${T.areas ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
-      <label class="f" style="margin-top:14px">${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
+      ${SP ? `<p class="fk-title">${esc(SP.title)}${SP.note ? ` <span class="hint">${esc(SP.note)}</span>` : ''}</p>${K.render(SP, form0)}` : ''}
+      ${T.areas && !SP ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
+      <label class="f" style="margin-top:14px"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
       ${T.action ? `<label class="f" style="margin-top:14px">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}
       ${FS().on ? `<label class="f" style="margin-top:14px">붙일 파일 (PDF·사진, 20MB까지)<input type="file" name="nfile" accept=".pdf,image/*">${r.file ? `<span class="hint">지금 붙은 파일: ${esc(r.file.name)} · 새로 고르면 바뀝니다</span>` : ''}</label>` : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}<button type="button" class="btn" id="nt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     form.addEventListener('click', async (e) => {
+      if (SP && K.click(e)) return;
       if (e.target.id === 'nt-cancel') dlg.close();
       if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); if (old.file && !recs().some((x) => x.file && x.file.path === old.file.path)) FS().remove(old.file.path); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
     });
@@ -71,8 +79,9 @@
       const date = f('date').value;
       if (!date) { toast('날짜를 넣어 주세요.'); return; }
       if (T.score && !T.results && f('score').value === '') { toast('점수를 넣어 주세요.'); return; }
-      const areas = {}; (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
-      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: old ? old.file : null, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas }, store.id);
+      const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
+      if (SP && ty === 'plan') f('text').value = planText(fm);
+      const got = N.put(recs(), { id: old ? old.id : '', clientId: sel, type: ty, date, file: old ? old.file : null, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm }, store.id);
       if (!got) { toast('저장하지 못했습니다. 날짜를 확인해 주세요.'); return; }
       store.data[KEY] = got.list; N.touchFlow(pool().find((c) => c.id === sel), got.rec);
       const pickFile = f('nfile') && f('nfile').files[0]; let note = '';

@@ -1,0 +1,103 @@
+/* 공단 서식 그대로 체크하고 적는 입력 틀. 서식 한 장을 '구역 → 줄'로 적어 두면 화면(체크 칸·적는 칸)을 그리고, 적은 값을 모으고, 한 줄 요약을 만든다.
+   줄: ['h', 소제목] · ['c', 이름, [보기]] 여러 개 체크 · ['r', 이름, [보기]] 하나만 · ['s', 이름] 0~3 척도 · ['t', 이름] 한 줄 · ['T', 이름] 여러 줄
+       ['e', 이름] 유지·악화·호전 + 판단근거 · ['g', 이름, [칸 이름]] 줄을 늘리는 표
+   보기 글자 끝의 '_' 는 괄호 안에 적는 칸, '>[가|나]' 는 딸린 체크 칸, 맨 앞 '=' 는 체크 없이 적기만 하는 칸. 줄 끝의 'R'·'B' 는 평가 필수(빨강)·모니터링(파랑) 별표.
+   화면과 무관한 부분(값 모으기 뺀 전부)은 시험할 수 있게 순수 함수로 둔다 */
+(function (root) {
+  const LTC = root.LTC = root.LTC || {};
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const flat = (s) => String(s == null ? '' : s).replace(/[\s·.,()\/]/g, '');
+  const SCALE = ['⓪', '①', '②', '③'], TREND = ['유지', '악화', '호전'];
+  const opt = (o) => { const m = /^(=?)(.*?)(_?)(?:>\[(.*)\])?$/.exec(o); return { only: !!m[1], label: m[2], text: !!m[3], sub: m[4] ? m[4].split('|') : null }; };
+  /* 서식의 모든 줄에 이름표(key)를 붙여 펼친다 → [{sec, secNo, area, sub, type, label, key, opts, cols, star}] */
+  function rowsOf(spec) {
+    const out = [];
+    spec.sections.forEach((s, si) => { let sub = ''; (s.rows || []).forEach((r) => {
+      if (r[0] === 'h') { sub = r[1]; out.push({ sec: s.t, secNo: si, type: 'h', label: r[1], hint: r[2] || '' }); return; }
+      const star = typeof r[r.length - 1] === 'string' && /^[RB]$/.test(r[r.length - 1]) ? r[r.length - 1] : '';
+      out.push({ sec: s.t, secNo: si, area: r.area || s.area || '', sub, type: r[0], label: r[1], key: `${si}|${flat(sub)}|${flat(r[1])}`, opts: r[0] === 'c' || r[0] === 'r' ? r[2].map(opt) : null, cols: r[0] === 'g' ? r[2] : null, star });
+    }); });
+    return out;
+  }
+  const starOf = (s) => (s === 'R' ? ' <b class="req" title="평가 매뉴얼 필수사항">*</b>' : s === 'B' ? ' <b class="req blue" title="모니터링 점검항목">*</b>' : '');
+  /* 화면 그리기. form: 적어 둔 값 */
+  function render(spec, form) {
+    const v = form || {}, rows = rowsOf(spec); let html = '', sec = -1;
+    rows.forEach((r) => {
+      if (r.secNo !== sec) { if (sec >= 0) html += '</section>'; sec = r.secNo; const s = spec.sections[sec]; html += `<section class="fk-sec"><h3>${esc(s.t)}${starOf(s.star)}${s.hint ? ` <span class="hint">${esc(s.hint)}</span>` : ''}</h3>`; }
+      if (r.type === 'h') { html += `<h4>${esc(r.label)}${r.hint ? ` <span class="hint">${esc(r.hint)}</span>` : ''}</h4>`; return; }
+      const k = esc(r.key), lab = `<span class="fk-l">${esc(r.label)}${starOf(r.star)}</span>`;
+      if (r.type === 'c' || r.type === 'r') {
+        const on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(String);
+        html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${r.opts.map((o, i) => {
+          const subs = o.sub ? `<span class="fk-sub">(${o.sub.map((x, j) => `<label><input type="checkbox" name="${k}>${i}" value="${j}"${[].concat(v[`${r.key}>${i}`] || []).map(String).includes(String(j)) ? ' checked' : ''}> ${esc(x)}</label>`).join('')})</span>` : '';
+          const tx = o.text || o.only ? `<input type="text" class="fk-in" name="${k}:${i}" value="${esc(v[`${r.key}:${i}`] || '')}" aria-label="${esc(r.label + ' ' + o.label)}">` : '';
+          return o.only ? `<span class="fk-ck">${esc(o.label)} ${tx}</span>` : `<span class="fk-ck"><label><input type="${r.type === 'r' ? 'radio' : 'checkbox'}" name="${k}" value="${i}"${on.includes(String(i)) ? ' checked' : ''}> ${esc(o.label)}</label>${tx}${subs}</span>`; }).join('')}</div></div>`;
+      } else if (r.type === 's') {
+        html += `<div class="fk-row fk-s" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${SCALE.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}</div></div>`;
+      } else if (r.type === 'e') {
+        html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${TREND.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}<input type="text" class="fk-in wide" name="${k}:why" value="${esc(v[`${r.key}:why`] || '')}" placeholder="판단근거" aria-label="${esc(r.label)} 판단근거"></div></div>`;
+      } else if (r.type === 't') {
+        html += `<label class="fk-row">${lab}<input type="text" class="fk-in wide" name="${k}" value="${esc(v[r.key] || '')}"></label>`;
+      } else if (r.type === 'T') {
+        html += `<label class="fk-row fk-T">${lab}<textarea name="${k}" rows="3">${esc(v[r.key] || '')}</textarea></label>`;
+      } else if (r.type === 'g') {
+        const list = Array.isArray(v[r.key]) && v[r.key].length ? v[r.key] : [r.cols.map(() => '')];
+        html += `<div class="fk-row fk-g">${lab}<div class="scroll"><table class="fk-t" data-fkg="${k}" data-sort-keep><thead><tr>${r.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}<th scope="col"></th></tr></thead><tbody>${list.map((row) => `<tr>${r.cols.map((c, j) => `<td><textarea rows="1" aria-label="${esc(c)}">${esc(row[j] || '')}</textarea></td>`).join('')}<td><button type="button" class="link" data-fkdel>줄 지우기</button></td></tr>`).join('')}</tbody></table></div><button type="button" class="btn small" data-fkadd="${k}">줄 더하기</button></div>`;
+      }
+    });
+    return `<div class="fk">${html}${sec >= 0 ? '</section>' : ''}</div>`;
+  }
+  /* 화면에서 값 모으기 (box: 그린 곳) */
+  function collect(spec, box) {
+    const out = {}, q = (n) => Array.from(box.querySelectorAll(`[name="${n.replace(/"/g, '\\"')}"]`));
+    rowsOf(spec).forEach((r) => {
+      if (r.type === 'c' || r.type === 'r') {
+        const on = q(r.key).filter((x) => x.checked).map((x) => Number(x.value)); if (on.length) out[r.key] = r.type === 'r' ? on[0] : on;
+        r.opts.forEach((o, i) => { if (o.text || o.only) { const t = (q(`${r.key}:${i}`)[0] || {}).value || ''; if (t.trim()) out[`${r.key}:${i}`] = t.trim(); } if (o.sub) { const s = q(`${r.key}>${i}`).filter((x) => x.checked).map((x) => Number(x.value)); if (s.length) out[`${r.key}>${i}`] = s; } });
+      } else if (r.type === 's' || r.type === 'e') { const on = q(r.key).find((x) => x.checked); if (on) out[r.key] = Number(on.value); if (r.type === 'e') { const t = (q(`${r.key}:why`)[0] || {}).value || ''; if (t.trim()) out[`${r.key}:why`] = t.trim(); } }
+      else if (r.type === 't' || r.type === 'T') { const t = (q(r.key)[0] || {}).value || ''; if (t.trim()) out[r.key] = t.trim(); }
+      else if (r.type === 'g') { const tb = box.querySelector(`[data-fkg="${r.key.replace(/"/g, '\\"')}"] tbody`); const list = tb ? Array.from(tb.rows).map((tr) => Array.from(tr.querySelectorAll('textarea')).map((x) => x.value.trim())).filter((row) => row.some(Boolean)) : []; if (list.length) out[r.key] = list; }
+    });
+    return out;
+  }
+  /* 줄 더하기·지우기 단추. 누른 것이 이 틀의 단추였으면 true */
+  function click(e) {
+    const add = e.target.closest('[data-fkadd]'), del = e.target.closest('[data-fkdel]');
+    if (add) { const tb = add.parentNode.querySelector('tbody'), tr = tb.rows[tb.rows.length - 1].cloneNode(true); tr.querySelectorAll('textarea').forEach((x) => { x.value = ''; }); tb.appendChild(tr); return true; }
+    if (del) { const tr = del.closest('tr'), tb = tr.parentNode; if (tb.rows.length > 1) tb.removeChild(tr); else tr.querySelectorAll('textarea').forEach((x) => { x.value = ''; }); return true; }
+    return false;
+  }
+  /* 한 줄의 값 → 읽는 글. 없으면 '' */
+  function say(r, v) {
+    if (r.type === 'c' || r.type === 'r') {
+      const on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(Number);
+      const parts = r.opts.map((o, i) => { const t = v[`${r.key}:${i}`], s = (v[`${r.key}>${i}`] || []).map((j) => o.sub[j]).join('·'); if (o.only) return t ? `${o.label} ${t}` : ''; if (!on.includes(i)) return ''; return o.label + (t || s ? ` (${[t, s].filter(Boolean).join(', ')})` : ''); }).filter(Boolean);
+      return parts.join(', ');
+    }
+    if (r.type === 's') return v[r.key] === undefined ? '' : ['혼자 할 수 있음', '지시(준비) 도움', '직접(부축) 도움', '전혀 못함'][v[r.key]];
+    if (r.type === 'e') return v[r.key] === undefined && !v[`${r.key}:why`] ? '' : [TREND[v[r.key]], v[`${r.key}:why`]].filter(Boolean).join(' · ');
+    if (r.type === 'g') return (v[r.key] || []).map((row) => row.filter(Boolean).join(' / ')).join('\n');
+    return v[r.key] || '';
+  }
+  /* 적은 값 → 구역(area)마다 읽는 글 {area: 글} */
+  function areasOf(spec, form) {
+    const out = {}, v = form || {};
+    rowsOf(spec).forEach((r) => { if (r.type === 'h' || !r.area) return; const t = say(r, v); if (!t) return; const line = /판단근거|종합의견/.test(r.label) ? (/종합의견/.test(r.label) ? t : `판단근거: ${t}`) : `${r.label.replace(/^\d+\)\s*/, '')}: ${t}`; out[r.area] = out[r.area] ? out[r.area] + '\n' + line : line; });
+    return out;
+  }
+  const filled = (spec, form) => rowsOf(spec).filter((r) => r.type !== 'h' && say(r, form || {})).length;
+  /* 별표 붙은 줄 가운데 비어 있는 것의 이름 */
+  const missing = (spec, form) => rowsOf(spec).filter((r) => r.star === 'R' && !say(r, form || {})).map((r) => `${r.sec.replace(/^\d+\.\s*/, '')} ${r.label}`);
+  /* 보기 글자로 체크하기(케어포 자료 맞추기용): 그 줄에 같은 보기가 있으면 체크하고 true */
+  function tick(spec, form, labelRe, choice, memo) {
+    const c = flat(choice); if (!c) return false;
+    const rows = rowsOf(spec).filter((r) => (r.type === 'c' || r.type === 'r') && labelRe.test(r.label)); let hit = false;
+    rows.forEach((r) => { if (hit) return; const i = r.opts.findIndex((o) => !o.only && (flat(o.label) === c || (c.length >= 2 && flat(o.label).startsWith(c)) || (flat(o.label).length >= 2 && c.startsWith(flat(o.label))))); if (i < 0) return; hit = true;
+      if (r.type === 'r') form[r.key] = i; else form[r.key] = Array.from(new Set((form[r.key] || []).concat(i))).sort((a, b) => a - b);
+      if (memo && r.opts[i].text) form[`${r.key}:${i}`] = memo; });
+    return hit;
+  }
+  const keyOf = (spec, labelRe, secNo) => (rowsOf(spec).find((r) => r.type !== 'h' && labelRe.test(r.label) && (secNo === undefined || r.secNo === secNo)) || {}).key;
+  LTC.formKit = { rowsOf, render, collect, click, say, areasOf, filled, missing, tick, keyOf, SPECS: {} };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -45,6 +45,7 @@
     if (T.to) out.to = t(r.to);
     if (T.action) out.action = t(r.action);
     if (r.file && r.file.path) out.file = { path: String(r.file.path), name: t(r.file.name), size: Number(r.file.size) || 0 };
+    if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;
   }
@@ -123,7 +124,7 @@
   }
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
-  const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A.concat('areas', 'text') },
+  const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
     duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] },
     caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {

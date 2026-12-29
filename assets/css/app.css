@@ -1286,3 +1286,22 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 .cl-fam { margin-top: 16px; border: 1px solid #DDD6E2; border-radius: 4px; padding: 12px 14px; } .cl-fam legend { font-weight: 600; padding: 0 6px; }
 .cl-famh { margin: 12px 0 4px; font-weight: 600; font-size: 15px; } .cl-fam .ck { display: block; padding: 4px 0; font-size: 15px; }
 .link.err, .hint.err { color: #B91C1C; font-weight: 600; }
+/* 공단 서식 그대로 체크하고 적는 입력 틀 */
+.fk-title { margin: 16px 0 4px; font-size: 18px; font-weight: 700; color: #4A2C5D; }
+.fk-sec { border: 1px solid #DDD6E2; border-radius: 4px; margin-top: 12px; padding: 0 14px 12px; background: #fff; }
+.fk-sec > h3 { margin: 0 -14px 8px; padding: 9px 14px; background: #F1ECF5; font-size: 16px; font-weight: 700; border-bottom: 1px solid #DDD6E2; }
+.fk-sec h4 { margin: 12px 0 2px; font-size: 15px; font-weight: 700; color: #4A2C5D; } .fk-sec h4:empty { display: none; }
+.fk-row { display: grid; grid-template-columns: 190px 1fr; gap: 4px 12px; align-items: start; padding: 7px 0; border-bottom: 1px solid #EEE9F1; font-size: 15px; }
+.fk-row:last-child { border-bottom: 0; } .fk-l { font-weight: 600; padding-top: 3px; }
+.fk-o { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.fk-ck, .fk-n { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; } .fk-ck label, .fk-sub label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.fk input[type=checkbox], .fk input[type=radio] { width: 18px; height: 18px; accent-color: #4A2C5D; margin: 0; }
+.fk-sub { display: inline-flex; gap: 4px 10px; flex-wrap: wrap; color: #524959; }
+.fk-in { height: 32px; min-width: 120px; width: 160px; padding: 2px 8px; border: 1px solid #C9C0D0; border-radius: 4px; font: inherit; } .fk-in.wide { flex: 1 1 260px; width: 100%; }
+.fk-T textarea, .fk-t textarea { width: 100%; font: inherit; border: 1px solid #C9C0D0; border-radius: 4px; padding: 6px 8px; }
+.fk-g { grid-template-columns: 1fr; } .fk-t { width: 100%; min-width: 900px; border-collapse: collapse; } .fk-t th, .fk-t td { border: 1px solid #DDD6E2; padding: 4px; font-size: 14px; vertical-align: top; } .fk-t th { background: #F7F5F8; } .fk-t textarea { border: 0; min-height: 34px; resize: vertical; }
+.fk-s .fk-o { gap: 6px 22px; } .fk-n { font-size: 16px; }
+@media (max-width: 720px) { .fk-row { grid-template-columns: 1fr; } }
+.fk-ck label, .fk-sub label, .fk-n { flex-direction: row; font-weight: 400; margin: 0; } .fk .fk-ck { flex-wrap: nowrap; } .fk input.fk-in { width: 170px; margin: 0; display: inline-block; flex: 0 1 170px; } .fk input.fk-in.wide { flex: 1 1 260px; width: 100%; }
+dialog.big:has(.fk) { width: min(1080px, 96vw); max-width: 1080px; }
+#dlg.big:has(.fk) { width: min(1080px, 96vw) !important; max-width: 1080px !important; }
