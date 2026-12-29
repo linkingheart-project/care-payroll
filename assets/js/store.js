@@ -28,7 +28,7 @@
   let data;
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = LTC.pack.dec(localStorage.getItem(KEY));   // 줄여 담은 자료를 푼다(옛 자료는 그대로)
       data = normalize(raw ? JSON.parse(raw) : {});
     } catch (e) {
       data = blank();
@@ -40,7 +40,7 @@
   function save() {
     const { loadError, ...plain } = data;
     try {
-      localStorage.setItem(KEY, JSON.stringify(plain));
+      localStorage.setItem(KEY, LTC.pack.enc(JSON.stringify(plain)));   // 저장 공간을 아끼려고 줄여 담는다
       return true;
     } catch (e) {
       alert('저장하지 못했습니다. 브라우저 저장 공간이 가득 찼거나 시크릿 창일 수 있습니다. 설정에서 백업 파일을 내려받아 두세요.');

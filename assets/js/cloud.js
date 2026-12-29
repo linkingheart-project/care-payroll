@@ -82,9 +82,9 @@
 
   // 덮인 쪽 자료는 이 브라우저에 한 벌 남겨 둔다. 남기지 못하면(저장 공간 부족) 덮지 않는다
   function keepBackup(from, data, at) {
-    try { localStorage.setItem(BKEY, JSON.stringify({ from, at: at || new Date().toISOString(), saved: new Date().toISOString(), data })); return true; } catch (e) { return false; }
+    try { localStorage.setItem(BKEY, LTC.pack.enc(JSON.stringify({ from, at: at || new Date().toISOString(), saved: new Date().toISOString(), data }))); return true; } catch (e) { return false; }
   }
-  const readBackup = () => { try { return JSON.parse(localStorage.getItem(BKEY)); } catch (e) { return null; } };
+  const readBackup = () => { try { return JSON.parse(LTC.pack.dec(localStorage.getItem(BKEY))); } catch (e) { return null; } };
   // 창을 열어 고치는 중이거나 글자를 넣는 중이면 화면을 갈아 끼우지 않는다
   function editing() {
     if (document.querySelector('dialog[open]')) return true;

@@ -597,3 +597,15 @@ test('주간 기록: 작성일을 읽어 넣고, 같은 기록에 작성일이 �
   const r = W.merge([{ id: 'o', clientId: 'a', week: '2026-12-14', text: '기록' }], items, cl, [], id, '2026-12-29');
   assert.deepEqual([r.same, r.dated, r.list[0].written], [1, 1, '2026-12-18']);
 });
+
+test('저장 글 줄이기: 줄였다 풀면 원래 글과 같고, 옛 글은 그대로 읽는다', () => {
+  const P = require(path.join(__dirname, '../assets/js/pack.js'));
+  const rec = (i) => JSON.stringify({ id: 'w' + i, clientId: 'c' + (i % 7), week: '2026-12-' + String(1 + (i % 28)).padStart(2, '0'), text: '식사량이 양호하고 보행이 안정됨. 😀 ' + i, raw: '' });
+  const big = '[' + Array.from({ length: 3000 }, (x, i) => rec(i)).join(',') + ']';
+  const small = P.enc(big);
+  assert.equal(P.dec(small), big);
+  assert.ok(small.length < big.length / 2);
+  assert.equal(P.dec('{"a":1}'), '{"a":1}');
+  assert.equal(P.dec(P.enc('짧은 글')), '짧은 글');
+  assert.equal(P.dec(null), null);
+});
