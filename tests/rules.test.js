@@ -545,7 +545,7 @@ test('주간 기록: 기록지 시스템에서 내보낸 파일을 넣는다', (
   const W = L.weekly; let n = 0; const id = () => 'w' + (n += 1);
   const rows = [['week', 'recipient', 'caregiver', 'raw', 'final'], ['2026-12-28', '강보리', '김하나', '식사 잘함', '식사량이 양호함.'], ['2026-12-28', '모르는분', '김하나', '', '기록'], ['2026-12-28', '나들꽃', '', '', '']];
   const items = W.parseExport(rows, '2026-12-21');
-  assert.deepEqual(items, [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.' }, { name: '모르는분', staff: '김하나', week: '2026-12-28', raw: '', text: '기록' }]);
+  assert.deepEqual(items, [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.', written: '2026-12-28' }, { name: '모르는분', staff: '김하나', week: '2026-12-28', raw: '', text: '기록', written: '2026-12-28' }]);
   assert.equal(W.parseExport([['이름', '금액']], '2026-12-21'), null);
   assert.equal(W.parseExport([['수급자', '최종 기록'], ['강보리', '기록']], '2026-12-21')[0].week, '2026-12-21');
   const clients = [{ id: 'a', name: '강보리' }], staff = [{ id: 's', name: '김하나' }];
@@ -563,7 +563,7 @@ test('주간 기록: 기록지 시스템에서 내보낸 파일을 넣는다', (
 test('주간 기록: 구분 칸으로 원문과 최종 기록이 따로 온 파일', () => {
   const W = L.weekly;
   const rows = [['주차 시작', '요양보호사', '수급자', '구분', '작성상태', '기록'], ['2026-12-28', '김하나', '강보리', '요양보호사 입력 원문', '작성완료', '식사 잘함'], ['2026-12-28', '김하나', '강보리', '최종 기록', '작성완료', '식사량이 양호함.'], ['2026-12-28', '김하나', '나들꽃', '', '미작성', ''], ['2026-12-28', '김하나', '도라지', '기록', '작성완료', '보행이 안정됨.']];
-  assert.deepEqual(W.parseExport(rows, '2026-12-21'), [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.' }, { name: '도라지', staff: '김하나', week: '2026-12-28', raw: '', text: '보행이 안정됨.' }]);
+  assert.deepEqual(W.parseExport(rows, '2026-12-21'), [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.', written: '2026-12-28' }, { name: '도라지', staff: '김하나', week: '2026-12-28', raw: '', text: '보행이 안정됨.', written: '2026-12-28' }]);
 });
 
 test('주간 기록: 한 수급자를 한 주에 두 사람이 쓰면 한 건으로 합친다', () => {
@@ -619,4 +619,13 @@ test('주간 기록: 케어포 글 머리의 ‘05일(금) :’에서 작성일�
   const recs = [{ week: '2026-12-14', text: '18일(금) : 가' }, { week: '2026-12-14', text: '나', written: '' }, { week: '2026-12-14', text: '19일(토) : 다', written: '2026-12-20' }];
   assert.equal(W.fillWritten(recs), 1);
   assert.deepEqual(recs.map((r) => r.written || ''), ['2026-12-18', '', '2026-12-20']);
+});
+
+test('주간 기록: 케어포 글 머리 날짜는 떼어 작성일로, 기록지 시스템은 작성 주차를 작성일로', () => {
+  const W = L.weekly;
+  const sheet = { name: 'x', rows: [['수급자', '', '강보리'], ['기간', '상태변화기록 내용', '작성자'], ['2026.12.01\n~\n2026.12.06', '04일(금) : 식사량 양호.', '김하나']] };
+  assert.deepEqual(W.parseCarefor([sheet]).map((x) => [x.text, x.written]), [['식사량 양호.', '2026-12-04']]);
+  assert.equal(W.stripLead('날짜 없는 글'), '날짜 없는 글');
+  assert.equal(W.parseExport([['주차 시작', '수급자', '기록'], ['2026-12-14', '강보리', '기록']], '')[0].written, '2026-12-14');
+  assert.equal(W.parseExport([['주차 시작', '수급자', '작성일', '기록'], ['2026-12-14', '강보리', '2026-12-18', '기록']], '')[0].written, '2026-12-18');
 });

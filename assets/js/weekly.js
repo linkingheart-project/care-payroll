@@ -52,7 +52,7 @@
       .reduce((out, x) => {
         const isRaw = /원문|입력/.test(x.kind), same = out.find((o) => o.name === x.name && o.week === x.week && o.staff === x.staff);
         const item = same || { name: x.name, staff: x.staff, week: x.week, raw: x.raw, text: '' };
-        if (x.written) item.written = x.written;
+        item.written = x.written || item.written || x.week || '';   // 작성일 칸이 없으면 작성 주차(주 시작일)를 작성일로
         if (isRaw) item.raw = x.text; else item.text = x.text;
         if (!same) out.push(item);
         return out;
@@ -67,8 +67,10 @@
     const best = hits.find((d) => '일월화수목금토'[d.getUTCDay()] === m[2]) || hits[0];
     return best ? iso(best) : '';
   }
-  /* 작성일이 빈 기록 가운데 글 머리에 날짜가 있는 것을 채운다. 바뀐 건수를 돌려준다 */
-  function fillWritten(records) { let n = 0; records.forEach((r) => { if (!r.written) { const w = writtenFrom(r.text, r.week); if (w) { r.written = w; n += 1; } } }); return n; }
+  /* 글 머리의 ‘05일(금) :’을 뗀 글 */
+  const stripLead = (text) => String(text || '').replace(/^\s*\d{1,2}\s*일\s*\(\s*[월화수목금토일][^)]*\)\s*[:：]?\s*/, '');
+  /* 작성일이 빈 기록 가운데 글 머리에 날짜가 있는 것을 채우고 그 머리글은 뗀다. 바뀐 건수를 돌려준다 */
+  function fillWritten(records) { let n = 0; records.forEach((r) => { if (!r.written) { const w = writtenFrom(r.text, r.week); if (w) { r.written = w; r.text = stripLead(r.text); n += 1; } } }); return n; }
   /* 케어포 ‘상태변화 기록지’(수급자마다 시트 하나) → [{name, staff, week, raw, text}]. 그런 시트가 하나도 없으면 null */
   function parseCarefor(sheets) {
     const out = []; let hit = false;
@@ -80,7 +82,7 @@
         if (a === '기간') { head = i; r.forEach((v, j) => { if (flat(v) === '상태변화기록내용') cText = j; if (flat(v) === '작성자') cStaff = j; }); } });
       if (!name || head < 0) return;
       hit = true;
-      rows.slice(head + 1).forEach((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t(r[0])), text = t(r[cText]); if (d && count(text)) { const week = weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`); out.push({ name, staff: cStaff >= 0 ? t(r[cStaff]) : '', week, raw: '', text, written: writtenFrom(text, week) }); } });
+      rows.slice(head + 1).forEach((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t(r[0])), text = t(r[cText]); if (d && count(text)) { const week = weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`); out.push({ name, staff: cStaff >= 0 ? t(r[cStaff]) : '', week, raw: '', text: stripLead(text), written: writtenFrom(text, week) }); } });
     });
     return hit ? out : null;
   }
@@ -111,6 +113,6 @@
     return records.filter((r) => r.clientId === clientId && r.week <= last && shift(r.week, 1) > first && count(r.text)).sort((a, b) => a.week.localeCompare(b.week))
       .map((r) => { const s = utc(r.week); s.setUTCDate(s.getUTCDate() + 6); const sun = s.toISOString().slice(0, 10); return { from: r.week < first ? first : r.week, to: sun > last ? last : sun, record: r }; });
   }
-  LTC.weekly = { writtenFrom, fillWritten, resolve, monthRows, parseCarefor, parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
+  LTC.weekly = { stripLead, writtenFrom, fillWritten, resolve, monthRows, parseCarefor, parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
