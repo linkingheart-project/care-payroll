@@ -24,7 +24,7 @@
     const now = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly));
     const meta = [jobLabel(s.job), SERVICES[s.unit || 'care'].label, age === null ? '' : `만 ${age}세`, s.join ? `입사 ${esc(s.join)}` : '입사일 없음', s.join || s.longevityFrom ? `근속 ${LTC.serviceMonths(s, ym)}개월` : '', s.leave ? `${esc(s.leave)} 퇴사` : ''].filter(Boolean).join(' · ');
     return `<header class="cl-head"><div><h2>${esc(s.name)}</h2><p class="sub">${meta}</p></div>
-        <div class="actions no-print"><button type="button" class="btn small" data-detail="${s.id}">상세 보기</button><button type="button" class="btn small" data-edit="${s.id}">직원 정보 고치기</button></div></header>
+        <div class="actions no-print"><button type="button" class="btn small" data-proof="${s.id}">${s.leave ? '경력증명서' : '재직증명서'}</button><button type="button" class="btn small" data-detail="${s.id}">상세 보기</button><button type="button" class="btn small" data-edit="${s.id}">직원 정보 고치기</button></div></header>
       <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-sstage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '다시 할 때' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<div class="cl-todo"></div>'}
       <div class="chips no-print" role="group" aria-label="상세 내용">${[['sum', '한눈에'], ['info', '기본 정보'], ['pay', '급여계약'], ['care', '상담·교육·검진'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-stab="${k}" aria-pressed="${stab === k}">${label}</button>`).join('')}</div>
@@ -533,7 +533,26 @@
     dlg.showModal();
   }
 
+  // 재직(경력)증명서 한 장을 만들어 인쇄한다
+  function proof(sid) {
+    const s = store.data.staff.find((x) => x.id === sid); if (!s) return;
+    const org = store.data.org || {}, d = new Date(), t = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`, end = s.leave || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const span = (a, b) => { if (!a) return ''; const m = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + (Number(b.slice(8, 10)) >= Number(a.slice(8, 10)) ? 0 : -1); return m >= 12 ? `${Math.floor(m / 12)}년 ${m % 12}개월` : `${Math.max(0, m)}개월`; };
+    const row = (k, v) => `<tr><th scope="row">${k}</th><td>${v || ''}</td></tr>`, old = document.getElementById('st-paper');
+    if (old) old.remove();
+    app.insertAdjacentHTML('beforeend', `<section id="st-paper" class="print-only"><h1>${s.leave ? '경 력 증 명 서' : '재 직 증 명 서'}</h1>
+      <table><tbody>${row('성명', esc(s.name))}${row('생년월일', esc(s.birth || ''))}${row('주소', esc(s.address || ''))}${row('소속', esc(org.name || ''))}${row('직종', esc(jobLabel(s.job)))}
+        ${row(s.leave ? '근무 기간' : '재직 기간', s.join ? `${esc(s.join)} ~ ${s.leave ? esc(s.leave) : '현재'} (${span(s.join, end)})` : '')}
+        ${(s.past || []).filter((p) => p && p.join && p.leave).map((p) => row('이전 근무', `${esc(p.join)} ~ ${esc(p.leave)} (${span(p.join, p.leave)})`)).join('')}${row('용도', '')}</tbody></table>
+      <p class="st-say">위 사람은 ${s.leave ? '위와 같이 근무하였음을' : '현재 위와 같이 재직하고 있음을'} 증명합니다.</p><p class="st-day">${t}</p>
+      <div class="st-org"><p>${esc(org.name || '')}</p>${org.address ? `<p>${esc(org.address)}</p>` : ''}<p>대표자 ${esc(org.owner || '')} <span class="st-seal">(인)${org.ownerSeal ? `<img src="${esc(org.ownerSeal)}" alt="">` : ''}</span></p></div></section>`);
+    document.body.classList.add('st-printing');
+    window.addEventListener('afterprint', () => document.body.classList.remove('st-printing'), { once: true });
+    setTimeout(() => window.print(), 50);
+  }
+
   app.addEventListener('click', async (e) => {
+    if (e.target.dataset.proof) { proof(e.target.dataset.proof); return; }
     const b = e.target.closest('[data-edit]');
     if (b) open(b.dataset.edit);
     const d = e.target.closest('[data-detail]');

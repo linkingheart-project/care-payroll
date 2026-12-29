@@ -3,7 +3,7 @@
   const LTC = root.LTC = root.LTC || {};
   const GROUPS = [
     ['c-basic', 'clients', '기본·인정'], ['c-flow', 'clients', '진행 단계'], ['c-docs', 'clients', '서류'], ['c-assess', 'clients', '기초평가'], ['c-consult', 'clients', '상담일지'], ['c-guide', 'clients', '안내사항'], ['c-weekly', 'clients', '주간 기록'], ['c-visit', 'clients', '일정·기록'], ['c-copay', 'clients', '본인부담금'],
-    ['s-basic', 'staff', '기본·근무'], ['s-flow', 'staff', '진행 단계'], ['s-docs', 'staff', '서류'],
+    ['s-basic', 'staff', '기본·근무'], ['s-flow', 'staff', '진행 단계'], ['s-docs', 'staff', '서류'], ['s-notes', 'staff', '교육·검진'],
   ].map(([id, who, label]) => ({ id, who, label }));
   const p2 = (n) => String(n).padStart(2, '0');
   const md = (d) => (d ? `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}` : '');
@@ -91,6 +91,14 @@
         cols = ['수급자 안전관리 자료', `직원인권 보호지침 (${year}년)`];
         cellsOf = (c) => [show(c, pick(c, 'guide', '0000', '9999', N.TYPES.guide.kinds[0]), '0000', '9999'), show(c, pick(c, 'guide', `${year}-01-01`, `${year}-12-31`, N.TYPES.guide.kinds[1]), `${year}-01-01`, `${year}-12-31`)];
       }
+    } else if (id === 's-notes') {
+      const N = LTC.notes, notes = data.snotes || [], Y1 = `${year}-01-01`, Y2 = `${year}-12-31`;
+      const due = (s) => Y1 <= today && !(s.join && s.join > Y2) && !(s.leave && s.leave < Y1);
+      const pick = (s, type, kind, anytime) => notes.filter((r) => r.clientId === s.id && r.type === type && (!kind || r.kind === kind) && (anytime || (r.date >= Y1 && r.date <= Y2))).sort((a, b) => b.date.localeCompare(a.date));
+      const show = (s, l, sub) => (l.length ? cell(md(l[0].date), l[0].result === '유소견' || l[0].result === '재검' ? 'warn' : 'ok', sub ? sub(l[0]) : '') : due(s) ? cell('미작성', 'miss') : NA());
+      cols = ['자격증', `건강검진 (${year}년)`].concat(N.REQUIRED_EDU, '직원 상담');
+      cellsOf = (s) => [((l) => (l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss')))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
+        .concat(N.REQUIRED_EDU.map((k) => show(s, pick(s, 'edu', k))), show(s, pick(s, 'talk')));
     } else if (id === 's-basic') {
       cols = ['직종', '생년', '입사일', '근속', '휴대폰', '계좌', '퇴사일'];
       cellsOf = (s) => { const mon = s.join ? LTC.serviceMonths(s, ym) : 0;

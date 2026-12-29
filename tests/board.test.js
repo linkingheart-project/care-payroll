@@ -72,3 +72,13 @@ test('기본 이용 일정으로 그달 일정을 만들고, 등급이 바뀌면
   assert.equal(L.clientFlow.track(c, { grade: '2', copay: 'general', certTo: '2028-01-01' }, TODAY), 1);
   assert.deepEqual(c.history, [{ at: TODAY, field: 'grade', label: '등급', from: '3', to: '2' }]);
 });
+
+test('직원 기록: 교육·건강검진을 넣으면 통합 현황과 직원 전 과정에 잡힌다', () => {
+  const N = globalThis.LTC.notes; let n = 0; const id = () => 'q' + (++n);
+  const staff = [{ id: 's1', name: '나들꽃', birth: '1970-03', join: '2025-01-02' }];
+  const got = N.merge([], N.template('staff'), [], staff, id, 'staff');
+  assert.deepEqual([got.add, got.unknown.length, got.list.map((r) => r.type).join(), staff[0].flow.train.date, staff[0].flow.health.date], [3, 0, 'edu,health,cert', '2026-03-10', '2026-05-02']);
+  assert.equal(N.merge(got.list, N.rowsOf(got.list, [], staff, 'staff'), [], staff, id, 'staff').same, 3);
+  const cells = B.build('s-notes', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
+  assert.deepEqual(cells.map((c) => c.t), ['요양보호사', '26.05.02', '26.03.10', '미작성', '미작성', '미작성', '미작성', '미작성']);
+});
