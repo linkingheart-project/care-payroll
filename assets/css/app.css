@@ -1174,3 +1174,28 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
   body.no-pay #app > .scroll > table .link { font-weight: 600; text-decoration: none; }
 }
 @media screen { body.no-pay #app > .scroll > table .link[data-reg] { color: #0F766E; margin-left: 8px; } }
+/* 시안 v3: 수급자 기록·직원 기록 상세를 카드 하나로 */
+@media screen {
+  body[data-page="notes"] .cl-detail, body[data-page="snotes"] .cl-detail { background: #fff; border: 1px solid #DDD6E2; border-radius: 4px; padding: 0 12px 12px; }
+  body[data-page="notes"] .cl-detail > .cl-head, body[data-page="snotes"] .cl-detail > .cl-head { margin: 0 -12px 12px; border: 0; border-bottom: 1px solid #DDD6E2; border-radius: 4px 4px 0 0; }
+  .chips[aria-label="기록 종류"] { gap: 6px; margin: 0 0 8px; }
+  .chips[aria-label="기록 종류"] .btn { height: 32px; min-height: 32px; padding: 0 12px; font-size: 14px; font-weight: 400; }
+  .chips[aria-label="기록 종류"] .btn[aria-pressed="true"] { font-weight: 600; background: #F3ECF8; color: #331646; border-color: #4A2C5D; }
+  .nt-new { gap: 6px; margin: 0 0 10px; } .nt-new .btn { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+  .cl-row .pill.gray, .cl-row .pill.ok { min-width: 0; }
+}
+/* 시안 v3: 급여 화면 공통 (위쪽 띠 48px, 제목 줄, 숫자 카드 간격). 글자 크기는 읽기 좋게 키워 둔 값을 유지 */
+@media screen and (min-width: 761px) {
+  .bar { margin: 0 -16px 0; padding: 0 16px; min-height: 48px; gap: 8px; }
+  .bar .btn { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+  .bar .month { height: 32px; padding: 0 8px; background: #fff; }
+  .bar .month button { width: 24px; height: 24px; padding: 0; font-size: 14px; }
+  .bar .month label, .bar .month label span, .bar .month input { font-size: 14px; font-weight: 500; }
+  body:not(.no-pay) .pagehead { padding: 16px 0 10px; margin: 0 0 10px; border-bottom: 1px solid #DDD6E2; gap: 10px 12px; }
+  body:not(.no-pay) .pagehead h1 { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.3px; margin: 0; }
+  body:not(.no-pay) .pagehead .actions { gap: 8px; }
+  body:not(.no-pay) .pagehead .actions .btn { height: 32px; min-height: 32px; padding: 0 10px; font-size: 13px; font-weight: 500; }
+  body:not(.no-pay) .pagehead .actions .btn.main { padding: 0 14px; }
+  body:not(.no-pay) .kpis { margin: 0 0 10px; } body:not(.no-pay) .kpi { padding: 10px 12px; gap: 2px; }
+  #app > .notice { margin: 0 0 10px; padding: 8px 12px; font-size: 14px; }
+}
