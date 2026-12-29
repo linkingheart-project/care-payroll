@@ -1,3 +1,4 @@
+@font-face { font-family: 'Pretendard'; font-weight: 45 920; font-style: normal; font-display: swap; src: url('../fonts/PretendardVariable.woff2') format('woff2-variations'), url('../fonts/PretendardVariable.woff2') format('woff2'); }
 /* 배치는 캔바 시안을 따른다: 왼쪽 남색 메뉴, 위쪽 줄, 남색 머리 표, 아래 요약 줄.
    노란색(--left)은 '남는 돈'에만 쓴다. */
 :root {
@@ -28,7 +29,7 @@ body {
   margin: 0;
   background: var(--sheet);
   color: var(--ink);
-  font: 400 16px/1.6 'IBM Plex Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  font: 400 16px/1.6 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
   font-variant-numeric: tabular-nums;
   word-break: keep-all;
   overflow-wrap: break-word;
@@ -716,7 +717,7 @@ body[data-page="report"] { page: filing; }
   .ledger2 .svc { font-size: 13px; }
   .ledger2 .zero { color: var(--field); }
   .ledger2 .sumcol { font-weight: 700; } .ledger2 tr.b .sumcol:nth-last-child(4) { color: var(--s); }
-  .ledger2 tfoot td, .ledger2 tfoot th { font-weight: 700; border-top: 2px solid var(--line); }
+  .ledger2 tfoot td, .ledger2 tfoot th { font-weight: 700; border-top: 2px solid var(--line); } .ledger2 td.r { letter-spacing: -.4px; } .ledger2 tfoot td.r { font-size: 13px; letter-spacing: -.5px; } .ledger2 td.r:last-child { padding-right: 6px; }
   .legend2 { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
   .legend2 span { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); } .legend2 .lb { background: var(--row); margin-left: 12px; }
 
