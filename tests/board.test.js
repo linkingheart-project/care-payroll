@@ -164,3 +164,9 @@ test('모니터링 자가진단: 결과 판정', () => {
   const c = all('Y'); [6, 8, 11, 12, 13, 14].forEach((n) => { c[n] = 'N'; }); assert.equal(S.judge(c).ratio, 57); assert.equal(S.judge(c).ok, false);
   assert.equal(S.statusOf({ ans: all('Y'), reg: '2026-02-10' }), 'ok');
 });
+
+test('보수교육: 홀수년에는 홀수년생, 짝수년에는 짝수년생만 대상', () => {
+  const d = { clients: [], staff: [{ id: 'a', name: '가', join: '2024-01-02', birth: '1961-03' }, { id: 'b', name: '나', join: '2024-01-02', birth: '1962-05' }], snotes: [] };
+  const at = (ym) => { const t = globalThis.LTC.board.build('s-edu', d, { today: '2027-12-29', ym, byYear: true, weekly: [], copay: () => null }), i = t.cols.findIndex((c) => c.label === '보수교육'); return t.rows.map((r) => r.cells[i].t); };
+  assert.deepEqual(at('2026-12'), ['대상 아님', '미작성']); assert.deepEqual(at('2027-12'), ['미작성', '대상 아님']);
+});
