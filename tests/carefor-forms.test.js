@@ -34,6 +34,11 @@ test('욕구사정 평가지를 영역별로 나눠 읽고, 날짜만 있던 기
   const r = F.apply(old, [it], CL, ST, id, false);
   assert.equal(r.fill, 1); assert.equal(r.list.length, 1); assert.equal(r.list[0].staffId, 's2'); assert.equal(r.list[0].areas['총평'], '전반적으로 안정적임');
   assert.equal(F.apply(r.list, [it], CL, ST, id, false).dup, 1);
+  const diff = Object.assign({}, it, { rec: Object.assign({}, it.rec, { areas: Object.assign({}, it.rec.areas, { '총평': '상태가 나빠짐' }), file: { path: 'carefor/n.xls', name: 'n.xls', size: 1 } }) });
+  const q = F.apply(r.list, [diff], CL, ST, id, false, true);
+  assert.equal(q.pairs.length, 1); assert.equal(q.dup, 0); assert.equal(F.apply(r.list, [it], CL, ST, id, false, true).pairs.length, 0);
+  assert.equal(F.choose(q.list, q.pairs[0], 'new').list[0].areas['총평'], '상태가 나빠짐');
+  const keep = F.choose(q.list, q.pairs[0], 'old').list[0]; assert.equal(keep.areas['총평'], '전반적으로 안정적임'); assert.equal(keep.file.path, 'carefor/n.xls');
   const withFile = Object.assign({}, it, { rec: Object.assign({}, it.rec, { file: { path: 'carefor/abc.xls', name: '욕구사정.xls', size: 10 } }) });
   const k = F.apply(r.list, [withFile], CL, ST, id, false);
   assert.equal(k.filed, 1); assert.equal(k.list[0].file.path, 'carefor/abc.xls'); assert.equal(k.list[0].areas['총평'], '전반적으로 안정적임');

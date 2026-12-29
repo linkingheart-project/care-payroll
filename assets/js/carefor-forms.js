@@ -91,19 +91,29 @@
     return { clientId: c ? c.id : '', staffId: w.length === 1 ? w[0].id : '' };
   }
   const sizeOf = (r) => [r.text, r.to, r.action, Object.values(r.areas || {}).join('')].join('').length;
-  /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 아니면 건너뛴다 → {list, add, fill, dup, miss} */
-  function apply(list, items, clients, staff, newId, over) {
-    let out = (list || []).slice(), add = 0, fill = 0, dup = 0, filed = 0; const miss = [], touched = [];
+  const bodyOf = (r) => JSON.stringify([r.score, r.result, r.kind, r.method, r.to || '', r.text || '', r.action || '', Object.keys(r.areas || {}).sort().map((k) => [k, r.areas[k]])]);
+  /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 내용이 같으면 건너뛰고,
+     내용이 다르면 ask일 때 pairs로 돌려주어 고르게 하고 아니면 건너뛴다 → {list, add, fill, dup, filed, miss, touched, pairs} */
+  function apply(list, items, clients, staff, newId, over, ask) {
+    let out = (list || []).slice(), add = 0, fill = 0, dup = 0, filed = 0; const miss = [], touched = [], pairs = [];
     const blank = (x) => String(x.text || '').startsWith('케어포에서 옮김') && !Object.keys(x.areas || {}).length;
     items.forEach((it) => {
       const m = match(it, clients, staff); if (!m.clientId) { if (!miss.includes(it.name)) miss.push(it.name); return; }
       const old = out.find((x) => x.clientId === m.clientId && x.type === it.kind && x.date === it.rec.date);
-      if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) { dup += 1; if (it.rec.file && !old.file) { out = out.map((x) => (x === old ? Object.assign({}, x, { file: it.rec.file }) : x)); filed += 1; } return; } // 내용은 두고 원본 파일만 붙인다
+      if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) {
+        const neu = LTC.notes.clean(Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || old.staffId || '', id: old.id }));
+        if (ask && neu && bodyOf(neu) !== bodyOf(old)) { pairs.push({ old, rec: neu }); return; }
+        dup += 1; if (it.rec.file && !old.file) { out = out.map((x) => (x === old ? Object.assign({}, x, { file: it.rec.file }) : x)); filed += 1; } return; } // 내용은 두고 원본 파일만 붙인다
       const got = LTC.notes.put(out, Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || (old && old.staffId) || '', id: old ? old.id : '' }), newId);
       if (!got) return; out = got.list; if (old) fill += 1; else add += 1; touched.push(got.rec);
     });
-    return { list: out, add, fill, dup, filed, miss, touched };
+    return { list: out, add, fill, dup, filed, miss, touched, pairs };
   }
-  LTC.careforForms = { kindOf, readSheet, match, apply, picked, LABEL };
+  /* 고른 대로: pick이 'new'면 새 내용으로 바꾸고(원본 파일은 새것, 없으면 기존 것), 'old'면 내용은 두고 파일만 붙인다 → {list, rec} */
+  function choose(list, pair, pick) {
+    const rec = pick === 'new' ? Object.assign({}, pair.rec, { file: pair.rec.file || pair.old.file }) : Object.assign({}, pair.old, { file: pair.old.file || pair.rec.file });
+    return { list: (list || []).map((x) => (x.id === pair.old.id ? rec : x)), rec };
+  }
+  LTC.careforForms = { kindOf, readSheet, match, apply, choose, sizeOf, picked, LABEL };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

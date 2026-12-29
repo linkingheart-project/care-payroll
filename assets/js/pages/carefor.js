@@ -10,7 +10,27 @@
   function formSection() {
     if (!forms.length) return '';
     const kinds = [...new Set(forms.map((x) => x.kind))], miss = forms.filter((x) => !F.match(x, peopleOf(x.kind), store.data.staff).clientId).map((x) => x.name);
-    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 올린 파일은 그 기록에 붙여 서버에 보관합니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 내용이 있는 기록은 건너뜁니다(위의 '덮어쓰기'를 켜면 바꿉니다).${names(miss)}</p></section>`;
+    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 올린 파일은 그 기록에 붙여 서버에 보관합니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 있는 기록과 내용이 같으면 건너뛰고, 다르면 나란히 보여 드려 고르게 합니다(위의 '덮어쓰기'를 켜면 묻지 않고 바꿉니다).${names(miss)}</p></section>`;
+  }
+  /* 이미 내용이 있는 기록과 케어포 기록이 다를 때 나란히 보여 주고 고르게 한다. pairs: [{old, rec, key}] → 새것으로 바꾼 건수 */
+  function compare(pairs) {
+    return new Promise((done) => {
+      let dlg = document.getElementById('dlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlg'; dlg.setAttribute('aria-labelledby', 'dlg-title'); document.body.appendChild(dlg); }
+      const N = LTC.notes, nm = (p) => ((p.key === 'snotes' ? store.data.staff : store.data.clients).find((y) => y.id === p.old.clientId) || {}).name || '';
+      const show = (r) => { const T = N.TYPES[r.type], rows = [[r.score !== undefined ? '점수' : '', r.score !== undefined ? `${r.score}점 ${r.result || ''}` : r.result || ''], ['구분', [r.kind, r.method].filter(Boolean).join(' · ')], [T.to || '', r.to || '']].concat(T.areas ? T.areas.map((a) => [a, (r.areas || {})[a] || '']) : [], [[T.textLabel || '내용', r.text || ''], [T.action || '', r.action || '']]).filter(([k, v]) => k && v);
+        return `<div class="cf-cmp">${rows.map(([k, v]) => `<p><b>${esc(k)}</b>${esc(v)}</p>`).join('') || '<p class="hint">내용 없음</p>'}</div>`; };
+      dlg.className = 'big';
+      dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">내용이 다른 기록 ${pairs.length}건 확인</h2>
+        <p class="hint">이미 적어 둔 기록과 케어포 기록의 내용이 다릅니다. 견주어 보고 줄마다 고르세요. 내용이 더 많은 쪽을 먼저 골라 두었습니다. 어느 쪽을 고르든 원본 파일은 붙습니다.</p>
+        <div class="scroll"><table data-sort-keep class="cf-cmptable"><thead><tr><th scope="col">이름 · 종류 · 날짜</th><th scope="col" class="l">이미 있는 기록</th><th scope="col" class="l">케어포 기록</th><th scope="col">고르기</th></tr></thead>
+        <tbody>${pairs.map((p, i) => `<tr><td class="nw">${esc(nm(p))}<br>${esc(N.TYPES[p.old.type].label)}<br>${esc(p.old.date)}</td><td class="l">${show(p.old)}</td><td class="l">${show(p.rec)}</td><td>${LTC.ui.select([['old', '기존 것 두기'], ['new', '케어포 것으로 바꾸기']], F.sizeOf(p.rec) > F.sizeOf(p.old) ? 'new' : 'old', { name: `c${i}` })}</td></tr>`).join('')}</tbody></table></div></div>
+        <div class="foot"><button type="button" class="btn" id="nt-cancel">모두 기존 것 두기</button><button type="submit" class="btn main">고른 대로 넣기</button></div></form>`;
+      const form = dlg.querySelector('form'), end = (pick) => { let n = 0; pairs.forEach((p, i) => { const v = pick(i); if (v === 'new') n += 1; const got = F.choose(store.data[p.key], p, v); store.data[p.key] = got.list; if (v === 'new' && p.key === 'notes') { const c = store.data.clients.find((y) => y.id === got.rec.clientId); if (c) N.touchFlow(c, got.rec); } }); dlg.close(); done(n); };
+      form.addEventListener('click', (e) => { if (e.target.id === 'nt-cancel') end(() => 'old'); });
+      form.addEventListener('submit', (e) => { e.preventDefault(); end((i) => form.elements.namedItem(`c${i}`).value); });
+      dlg.addEventListener('cancel', (e) => e.preventDefault(), { once: true });
+      dlg.showModal();
+    });
   }
   function moreSection(x) {
     let body = '';
@@ -100,8 +120,10 @@
       parts.push(FS && FS.on ? `원본 파일 ${kept}개 서버 보관${lost ? `, ${lost}개는 올리지 못함` : ''}` : '원본 파일은 보관하지 못함(설정에서 서버 저장에 로그인하면 보관됩니다)');
       const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}${r.filed ? `(그중 ${r.filed}건에 원본 파일 붙임)` : ''}`;
       const cl = forms.filter((x) => x.kind !== 'talk'), st = forms.filter((x) => x.kind === 'talk');
-      if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }
-      if (st.length) { const r = F.apply(Array.isArray(store.data.snotes) ? store.data.snotes : [], st, store.data.staff, store.data.staff, store.id, over); store.data.snotes = r.list; parts.push(`직원 상담 ${say(r)}`); }
+      const pairs = [];
+      if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over, true); r.pairs.forEach((p) => pairs.push(Object.assign(p, { key: 'notes' }))); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }
+      if (st.length) { const r = F.apply(Array.isArray(store.data.snotes) ? store.data.snotes : [], st, store.data.staff, store.data.staff, store.id, over, true); r.pairs.forEach((p) => pairs.push(Object.assign(p, { key: 'snotes' }))); store.data.snotes = r.list; parts.push(`직원 상담 ${say(r)}`); }
+      if (pairs.length) { const n = await compare(pairs); parts.push(`내용이 다른 ${pairs.length}건 가운데 ${n}건을 케어포 것으로 바꿈`); }
     }
     store.save();
     more = []; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');

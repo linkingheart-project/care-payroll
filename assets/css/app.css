@@ -1277,3 +1277,8 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
   .pinfo dd { padding: 8px 12px; font-size: 15px; color: #1F1A24; }
   .cl-row .tagc { padding: 3px 6px; background: #F1ECF4; color: #4A2C5D; }
 }
+/* 케어포 옮겨 오기: 내용이 다른 기록 나란히 보기 */
+.cf-cmptable td { vertical-align: top; } .cf-cmptable td.l { width: 38%; }
+.cf-cmp { max-height: 220px; overflow-y: auto; font-size: 14px; line-height: 1.5; text-align: left; }
+.cf-cmp p { margin: 0 0 6px; white-space: pre-line; } .cf-cmp b { display: block; font-size: 13px; color: #524959; }
+.cf-cmptable td:last-child select { min-width: 170px; } .cf-cmptable td.l { width: 34%; }
