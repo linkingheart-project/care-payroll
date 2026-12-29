@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -456,4 +456,38 @@ test('본인부담금: 입금자명, 보호자 이름, 금액 순으로 수급�
   assert.deepEqual(out.unmatched.map((x) => x.name), ['신현우', '모르는분']); // 같은 금액이 두 명이면 맞추지 않는다
   assert.deepEqual([C.statusOf(100, 100), C.statusOf(100, 40), C.statusOf(100, 0), C.statusOf(0, 0), C.statusOf(100, 120)], ['done', 'part', 'none', 'zero', 'over']);
   assert.deepEqual([C.receiptOk('261204819'), C.receiptOk('2612048'), C.receiptOk('')], [true, false, false]);
+});
+
+/* ---------- 복지용구 ---------- */
+
+test('복지용구: 연 한도액 적용기간은 인정 시작일부터 1년 단위', () => {
+  const Q = L.equip;
+  assert.equal(Q.ITEMS.length, 27);
+  assert.deepEqual(Q.windowOf('2025-03-15', '2026-12-29'), { from: '2026-03-15', to: '2027-03-14', guess: false });
+  assert.deepEqual(Q.windowOf('2025-03-15', '2026-03-14'), { from: '2025-03-15', to: '2026-03-14', guess: false });
+  assert.deepEqual(Q.windowOf('', '2026-12-29'), { from: '2026-01-01', to: '2026-12-31', guess: true });
+  const win = { from: '2026-03-15', to: '2027-03-14' };
+  assert.equal(Q.costIn({ kind: 'buy', date: '2026-05-01', amount: 30000, qty: 2 }, win), 60000);
+  assert.equal(Q.costIn({ kind: 'buy', date: '2026-03-01', amount: 30000 }, win), 0);
+  assert.equal(Q.costIn({ kind: 'rent', date: '2026-01-10', to: '2026-06-20', amount: 50000 }, win), 200000); // 3~6월 네 달
+  assert.equal(Q.costIn({ kind: 'rent', date: '2026-12-01', to: '', amount: 50000 }, win), 200000); // 12~3월 네 달
+});
+
+test('복지용구: 한도액, 품목 한도, 구입·대여 동시, 급여방식을 확인한다', () => {
+  const Q = L.equip, T = '2026-12-29', c = { id: 'c', certFrom: '2026-01-01' };
+  const r = (o) => Object.assign({ clientId: 'c', qty: 1 }, o);
+  const ok = Q.summary([r({ itemId: 'ebed', kind: 'rent', date: '2026-06-01', amount: 60000 }), r({ itemId: 'handle', kind: 'buy', date: '2026-02-01', amount: 20000, qty: 10 }), r({ itemId: 'cane', kind: 'buy', date: '2026-02-01', amount: 15000, clientId: 'x' })], c, T);
+  assert.deepEqual([ok.used, ok.left, ok.renting, ok.warns], [620000, 980000, 1, []]);
+  const bad = Q.summary([r({ itemId: 'ebed', kind: 'rent', date: '2026-01-01', amount: 100000 }), r({ itemId: 'mbed', kind: 'rent', date: '2026-06-01', amount: 80000 }),
+    r({ itemId: 'cane', kind: 'buy', date: '2025-06-01', amount: 15000 }), r({ itemId: 'cane', kind: 'buy', date: '2026-06-01', amount: 15000 }),
+    r({ itemId: 'mattress', kind: 'buy', date: '2026-03-01', amount: 100000 }), r({ itemId: 'mattress', kind: 'rent', date: '2026-10-01', amount: 20000 }),
+    r({ itemId: 'wheel', kind: 'buy', date: '2026-03-01', amount: 100000 }), r({ itemId: 'socks', kind: 'buy', date: '2026-03-01', amount: 3000, qty: 7 })], c, T);
+  const has = (s) => bad.warns.some((w) => w.text.includes(s));
+  assert.ok(has('연 한도액을'));
+  assert.ok(has('전동침대·수동침대: 같은 품목을 2개 대여 중'));
+  assert.ok(has('지팡이: 사용 가능 햇수 2년 안에 2개를 구입'));
+  assert.ok(has('욕창예방매트리스: 구입과 대여를 함께'));
+  assert.ok(has('수동휠체어: 대여만 되는 품목'));
+  assert.ok(has('미끄럼방지양말: 연 한도액 적용기간 안에 7개'));
+  assert.equal(Q.summary([r({ itemId: 'ebed', kind: 'rent', date: '2026-06-01', to: '2027-01-10', amount: 60000 })], c, T).warns[0].level, 'warn');
 });
