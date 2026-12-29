@@ -1199,3 +1199,4 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
   body:not(.no-pay) .kpis { margin: 0 0 10px; } body:not(.no-pay) .kpi { padding: 10px 12px; gap: 2px; }
   #app > .notice { margin: 0 0 10px; padding: 8px 12px; font-size: 14px; }
 }
+@media screen { .pagehead.slim { justify-content: flex-start; } }
