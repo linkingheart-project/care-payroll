@@ -86,6 +86,10 @@ test('직원 기록: 교육·건강검진을 넣으면 통합 현황과 직원 �
   assert.equal(B.build('s-edu2', { clients: [], staff, months: {}, snotes: got.list }, opts()).cols.map((c) => c.label).join(), '운영규정,급여제공지침,신규직원 교육,인지프로그램');
   assert.equal(N.clean({ clientId: 's1', type: 'edu', date: '2026-01-02', kind: '개인정보 보호' }).kind, '개인정보');
   assert.equal(N.certOf('', '수료증/장애인학대/나들꽃', staff, TODAY).kind, '장애인학대');
+  { const sh = [{ rows: [[], ['', '', '', '요양보호사 보수교육 대상자 명단'], [], ['', '순번', '교육연도', '', '이수여부', '이수일', '', '면제가능여부', '', '성명', '', '', '생년월일'], ['', '1', '2026', '', 'Y', '2026-06-20', '', 'N', '', '나들꽃', '', '', ''], ['', '2', '2026', '', 'N', '', '', 'Y', '', '윤새봄', '', '', ''], ['', '3', '2026', '', 'N', '', '', 'N', '', '윤새봄', '', '', ''], ['', '4', '2026', '', 'Y', '2026-07-01', '', 'N', '', '없는사람', '', '', '']] }];
+    const b1 = N.bosu(sh, staff, [], () => 'b' + Math.random()); assert.deepEqual([b1.add, b1.undone, b1.exempt, b1.unknown.length, b1.list[0].kind, b1.list[0].date], [1, 1, 1, 1, '보수교육', '2026-06-20']);
+    assert.equal(N.bosu(sh, staff, b1.list, () => 'x').same, 1); assert.equal(N.bosu([{ rows: [['날짜', '종류']] }], staff, [], () => 'x'), null);
+    assert.equal(N.certOf('요양보호사 보수교육 이수증 성명 나들꽃 개인정보 보호 포함 이수일 2026.06.20', '', staff, TODAY).kind, '보수교육'); }
   assert.equal(N.certOf('수 료 증 이 름: 나들꽃 위 사람은 2024.11.07. - 2024.11.09. 에 실시한 노인인권 교육과정을 수료하였으므로 2024년 11월 01일 한국기관장', '', staff, TODAY).date, '2024-11-01');
   assert.equal(N.certOf('성명 : 나들꽃 학습기간 : 2024년 11월 02일 ~ 2024년 11월 05일 자살 방지 교육 2024년 11월 06일 도지사', '', staff, TODAY).date, '2024-11-06');
   { const P = require('../assets/js/pdftext.js').pdfText, enc = (s) => new TextEncoder().encode(s).buffer; assert.equal(P.madeOn(enc('%PDF-1.4 /CreationDate (D:20260310120000+09)')), '2026-03-10'); assert.equal(P.madeOn(enc('xxExif 2026:05:02 10:11:12')), '2026-05-02'); assert.equal(P.madeOn(enc('nothing')), ''); }

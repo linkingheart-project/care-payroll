@@ -13,7 +13,7 @@
 
   start(() => {
     const clients = pool().filter((c) => all || !gone(c)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const head = bar(`${NOUN} 기록`, (STAFF ? '<button type="button" class="btn" id="nt-cert">수료증 올리기</button><input type="file" id="nt-certfile" accept=".pdf,.zip,image/*" multiple hidden><button type="button" class="btn" id="nt-many">교육 일괄 작성</button>' : '') + '<button type="button" class="btn" id="nt-blank">빈 양식 받기</button><button type="button" class="btn" id="nt-filled">채운 양식 받기</button><button type="button" class="btn main" id="nt-up">기록 파일 올리기</button><input type="file" id="nt-file" accept=".xlsx,.xls,.csv" multiple hidden>');
+    const head = bar(`${NOUN} 기록`, (STAFF ? '<button type="button" class="btn" id="nt-cert">수료증·이수증 올리기</button><input type="file" id="nt-certfile" accept=".pdf,.zip,image/*" multiple hidden><button type="button" class="btn" id="nt-many">교육 일괄 작성</button>' : '') + '<button type="button" class="btn" id="nt-blank">빈 양식 받기</button><button type="button" class="btn" id="nt-filled">채운 양식 받기</button><button type="button" class="btn main" id="nt-up">기록 파일 올리기</button><input type="file" id="nt-file" accept=".xlsx,.xls,.csv" multiple hidden>');
     if (!clients.length) { app.innerHTML = `${head}${empty(`먼저 <a href="${link(STAFF ? 'staff' : 'clients')}">${NOUN}</a>을 등록하세요.`)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`; return; }
     if (!clients.some((c) => c.id === sel)) sel = clients[0].id;
     const cur = clients.find((c) => c.id === sel), list = mine(sel), types = Object.keys(N.TYPES).filter((k) => N.TYPES[k].tab === tab);
@@ -24,7 +24,7 @@
           <div class="actions"><button type="button" class="btn" id="nt-print"${list.length ? '' : ' disabled'}>이 기록 인쇄</button></div></header>
         <div class="chips" role="group" aria-label="기록 종류">${TABS.map(([k, label]) => `<button type="button" class="btn" data-tab="${k}" aria-pressed="${tab === k}">${label} (${recs().filter((r) => r.clientId === sel && N.TYPES[r.type].tab === k).length})</button>`).join('')}</div>
         ${LTC.notesUI.card(cur, WHO, [tab], true)}
-        <p class="hint">${STAFF ? { cert: '자격증 이름, 번호, 발급일을 적어 둡니다.', edu: '법정 교육 12과목과 평가 매뉴얼의 교육(운영규정, 급여제공지침, 신규직원 교육, 인지프로그램)을 적습니다. 수료증은 ‘수료증 올리기’로 한꺼번에 넣을 수 있습니다. 여러 직원이 함께 받았으면 ‘교육 일괄 작성’을 쓰세요.', health: '건강검진은 한 해에 한 번, 입사 전 건강검진은 입사할 때 적습니다.', talk: '직원 상담은 한 해에 한 번 이상, 고충은 접수한 날과 처리 결과를 적습니다.' }[tab] : tab === 'assess' ? '낙상위험도·욕창위험도·인지기능은 반기에 한 번, 욕구사정은 한 해에 한 번 적습니다.' : tab === 'consult' ? '상담일지는 수급자마다 한 달에 한 번 이상 적습니다. 적으면 수급자 전 과정의 방문상담 날짜도 함께 맞춥니다.' : tab === 'due' ? '본인부담금이 밀린 수급자에게 연락하거나 조정한 날과 내용을 적습니다.' : tab === 'duty' ? '사회복지사가 수급자 가정을 방문해 급여 제공을 확인한 날마다 적습니다.' : '안전관리 자료는 이용을 시작할 때, 직원인권 보호지침은 한 해에 한 번 안내합니다.'} 전체 수급자를 한눈에 보려면 <a href="${link('board')}">통합 현황</a>을 여세요.</p>
+        <p class="hint">${STAFF ? { cert: '자격증 이름, 번호, 발급일을 적어 둡니다.', edu: '법정 교육 12과목과 평가 매뉴얼의 교육(운영규정, 급여제공지침, 신규직원 교육, 인지프로그램)을 적습니다. 수료증과 보수교육 이수증은 ‘수료증·이수증 올리기’로 한꺼번에 넣고, 공단의 ‘요양보호사 보수교육 대상자 명단’ 엑셀은 ‘기록 파일 올리기’에 넣으면 이수한 사람이 보수교육으로 들어갑니다. 여러 직원이 함께 받았으면 ‘교육 일괄 작성’을 쓰세요.', health: '건강검진은 한 해에 한 번, 입사 전 건강검진은 입사할 때 적습니다.', talk: '직원 상담은 한 해에 한 번 이상, 고충은 접수한 날과 처리 결과를 적습니다.' }[tab] : tab === 'assess' ? '낙상위험도·욕창위험도·인지기능은 반기에 한 번, 욕구사정은 한 해에 한 번 적습니다.' : tab === 'consult' ? '상담일지는 수급자마다 한 달에 한 번 이상 적습니다. 적으면 수급자 전 과정의 방문상담 날짜도 함께 맞춥니다.' : tab === 'due' ? '본인부담금이 밀린 수급자에게 연락하거나 조정한 날과 내용을 적습니다.' : tab === 'duty' ? '사회복지사가 수급자 가정을 방문해 급여 제공을 확인한 날마다 적습니다.' : '안전관리 자료는 이용을 시작할 때, 직원인권 보호지침은 한 해에 한 번 안내합니다.'} 전체 수급자를 한눈에 보려면 <a href="${link('board')}">통합 현황</a>을 여세요.</p>
       </section></div>
       <section class="print-only nt-print"><h1>${esc(cur.name)} ${esc(TABS.find(([k]) => k === tab)[1])}</h1><p>${(STAFF ? [(LTC.JOBS.find((j) => j.id === cur.job) || {}).label, cur.join && `입사 ${cur.join}`] : [cur.no, cur.grade && `${cur.grade}등급`]).filter(Boolean).map(esc).join(' · ')}</p>
         ${list.slice().reverse().map((r) => `<article><h2>${esc(r.date)} ${esc(N.TYPES[r.type].label)} <small>${esc(N.summaryOf(r))} · 작성 ${esc(sn(r.staffId)) || '–'}</small></h2><table><tbody>${full(r).filter(([, v]) => v).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></article>`).join('')}</section>
@@ -164,11 +164,13 @@
   }
 
   async function upload(files) {
-    let add = 0, same = 0, bad = 0; const unknown = [], fail = [], pairs = [];
+    let add = 0, same = 0, bad = 0; const unknown = [], fail = [], pairs = [], bosu = { n: 0, undone: 0, exempt: 0 };
     const before = JSON.stringify(store.data);
     for (const file of files) {
       try {
         const sheets = await LTC.sheet.readSheets(await file.arrayBuffer());
+        const bo = STAFF ? N.bosu(sheets, store.data.staff, recs(), store.id) : null;
+        if (bo) { store.data[KEY] = bo.list; add += bo.add; same += bo.same; bosu.n += 1; bosu.undone += bo.undone; bosu.exempt += bo.exempt; bo.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); }); continue; }
         const r = N.merge(recs(), (sheets[0] || { rows: [] }).rows, store.data.clients, store.data.staff, store.id, WHO);
         if (r.noHead) { fail.push(file.name); continue; }
         store.data[KEY] = r.list; add += r.add; same += r.same; bad += r.bad; (r.dups || []).forEach((d) => pairs.push(d)); r.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); });
@@ -176,7 +178,7 @@
     }
     if (add && store.save() === false) { store.replaceAll(JSON.parse(before)); toast('저장하지 못했습니다.'); render(); return; }
     if (!pairs.length) render();
-    const tell = (extra, kept) => { add += extra; same += kept; toast([`${add}건을 넣었습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'); };
+    const tell = (extra, kept) => { add += extra; same += kept; toast([`${add}건을 넣었습니다`, bosu.n && `보수교육 명단 ${bosu.n}개: 이수하지 않은 ${bosu.undone}줄, 면제 가능 ${bosu.exempt}줄은 기록하지 않았습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'); };
     if (pairs.length) resolve(pairs, (out, kept) => tell(out.length, kept)); else tell(0, 0);
   }
 

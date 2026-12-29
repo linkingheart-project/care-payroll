@@ -99,9 +99,29 @@
     return res;
   }
 
-  LTC.notes = { certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* 공단 '요양보호사 보수교육 대상자 명단'(엑셀): 이수한 사람은 보수교육 기록으로 넣는다 */
+  function bosu(sheets, staff, list, newId) {
+    const flat = (v) => String(v == null ? '' : v).replace(/\s/g, ''); let seen = false;
+    const out = { list: (list || []).slice(), add: 0, same: 0, undone: 0, exempt: 0, unknown: [], years: [] }; const once = {};
+    (sheets || []).forEach((sh) => { const rows = sh.rows || [];
+      if (rows.slice(0, 6).some((r) => r.some((c) => flat(c).includes('보수교육대상자명단')))) seen = true;
+      const hi = rows.findIndex((r) => r.some((c) => flat(c) === '이수여부') && r.some((c) => flat(c) === '성명')); if (hi < 0) return; seen = true;
+      const H = rows[hi].map(flat), col = (k) => H.indexOf(k), cy = col('교육연도'), cd = col('이수여부'), ct = col('이수일'), cx = col('면제가능여부'), cn = col('성명'), cb = col('생년월일');
+      rows.slice(hi + 1).forEach((r) => { const name = flat(r[cn]), year = flat(r[cy]); if (!name || !/^20\d{2}$/.test(year)) return;
+        if (!out.years.includes(year)) out.years.push(year);
+        const done = flat(r[cd]).toUpperCase() === 'Y', date = flat(r[ct]).slice(0, 10), birth = flat(r[cb]).slice(0, 10);
+        const key = [year, name, birth, done ? date : ''].join('|'); if (once[key]) return; once[key] = 1;
+        if (!done || !isDate(date)) { if (flat(r[cx]).toUpperCase() === 'Y') out.exempt += 1; else out.undone += 1; return; }
+        const hit = staff.filter((s) => flat(s.name) === name), sameBirth = (s) => !!s.birth && !!birth && birth.startsWith(String(s.birth).slice(0, 10)), who = hit.length === 1 && (!hit[0].birth || !birth || sameBirth(hit[0])) ? hit[0] : hit.find(sameBirth);
+        if (!who) { if (!out.unknown.includes(name)) out.unknown.push(name); return; }
+        if (out.list.some((x) => x.clientId === who.id && x.type === 'edu' && x.kind === '보수교육' && x.date.slice(0, 4) === date.slice(0, 4))) { out.same += 1; return; }
+        const got = put(out.list, { clientId: who.id, type: 'edu', kind: '보수교육', date, to: '공단 보수교육 대상자 명단', text: `${year}년 요양보호사 보수교육 이수` }, newId);
+        if (got) { out.list = got.list; out.add += 1; } }); });
+    return seen ? out : null;
+  }
+  LTC.notes = { bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
-  const EDU_WORDS = [[/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
+  const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
   function certOf(text, fileName, staff, today) {
     const flat = (v) => String(v || '').replace(/\s/g, ''), body = flat(text), name = flat(fileName);
