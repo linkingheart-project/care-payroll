@@ -1,0 +1,40 @@
+/* 달력: 한 달의 일정·회의·교육·상담·기한을 모아 보고, 날짜를 눌러 메모를 넣는다 */
+(() => {
+  const LTC = window.LTC, { store } = LTC, C = LTC.calendar, S = LTC.schedule;
+  const { app, bar, esc, start, render, toast } = LTC.ui;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const off = {};
+  start(() => {
+    const ym = LTC.ui.ym, t = today(), all = C.events(store.data, ym, t), shown = all.filter((e) => !off[e.kind]), MAX = 4;
+    const ev = (e) => (e.kind === 'memo' ? `<button type="button" class="ev cl-memo" data-memo="${e.id}">${esc(e.text)}</button>` : `<a class="ev cl-${e.kind}${e.tone ? ' cl-' + e.tone : ''}" href="${e.href}">${esc(e.text)}</a>`);
+    app.innerHTML = `${bar('달력', '<button type="button" class="btn main" id="cl-print">인쇄</button>')}
+      <div class="chips no-print" role="group" aria-label="보일 것">${C.KINDS.map(([k, l]) => `<button type="button" class="btn small" data-kind="${k}" aria-pressed="${!off[k]}">${l} (${all.filter((e) => e.kind === k).length})</button>`).join('')}</div>
+      <div class="cal cl" role="grid" aria-label="${esc(LTC.ui.monthLabel(ym))} 달력"><div class="cal-h" role="row">${['일', '월', '화', '수', '목', '금', '토'].map((d, i) => `<span role="columnheader"${i === 0 ? ' class="sun"' : ''}>${d}</span>`).join('')}</div>
+        ${S.weeks(ym).map((w) => `<div class="cal-w" role="row">${w.map((d, i) => { if (!d) return '<div class="cal-d off" role="gridcell"></div>'; const mine = shown.filter((e) => e.date === d);
+          return `<div class="cal-d${d === t ? ' today' : ''}" role="gridcell"><button type="button" class="cal-n${i === 0 ? ' sun' : ''}" data-day="${d}" aria-label="${Number(d.slice(8))}일에 메모 넣기">${Number(d.slice(8))}${d === t ? '<i>오늘</i>' : ''}</button>${mine.slice(0, MAX).map(ev).join('')}${mine.length > MAX ? `<button type="button" class="link cl-more" data-more="${d}">+${mine.length - MAX}건 더</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>
+      <p class="hint">날짜 숫자를 누르면 메모를 넣습니다. 나머지는 프로그램에 적은 내용에서 저절로 모은 것이라, 누르면 그 화면으로 갑니다. 기한은 주황, 지난 기한은 빨강으로 보입니다.</p>
+      <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
+  });
+  function memo(date, id) {
+    const list = store.data.calendar = store.data.calendar || [], old = list.find((m) => m.id === id), dlg = document.getElementById('dlg');
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">메모 ${old ? '고치기' : '넣기'}</h2>
+      <label class="f">날짜<input type="date" name="date" value="${esc(old ? old.date : date)}"></label><label class="f" style="margin-top:14px">내용<input type="text" name="text" value="${esc(old ? old.text : '')}" maxlength="60" placeholder="예: 공단 현지조사, 직원 회식"></label></div>
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="cl-del">지우기</button>' : ''}<button type="button" class="btn" id="cl-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+    const form = dlg.querySelector('form');
+    form.addEventListener('click', (e) => { if (e.target.id === 'cl-cancel') dlg.close(); if (e.target.id === 'cl-del') { store.data.calendar = list.filter((m) => m.id !== old.id); store.save(); dlg.close(); render(); toast('메모를 지웠습니다.'); } });
+    form.addEventListener('submit', (e) => { e.preventDefault(); const d = form.elements.date.value, text = form.elements.text.value.trim(); if (!d || !text) { toast('날짜와 내용을 넣어 주세요.'); return; }
+      store.data.calendar = list.filter((m) => !old || m.id !== old.id).concat({ id: old ? old.id : store.id(), date: d, text }); store.save(); dlg.close(); render(); toast('저장했습니다.'); });
+    dlg.showModal();
+  }
+  function more(date) {
+    const dlg = document.getElementById('dlg'), mine = C.events(store.data, LTC.ui.ym, today()).filter((e) => e.date === date && !off[e.kind]);
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog"><div class="body"><h2 id="dlg-title">${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일</h2><ul class="cl-list">${mine.map((e) => `<li>${e.href ? `<a href="${e.href}">${esc(e.text)}</a>` : esc(e.text)}</li>`).join('')}</ul></div><div class="foot"><button type="submit" class="btn main">닫기</button></div></form>`;
+    dlg.showModal();
+  }
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day],[data-memo],[data-more],[data-kind],#cl-print'); if (!b) return;
+    if (b.id === 'cl-print') window.print(); else if (b.dataset.day) memo(b.dataset.day, ''); else if (b.dataset.memo) memo('', b.dataset.memo); else if (b.dataset.more) more(b.dataset.more); else { off[b.dataset.kind] = !off[b.dataset.kind]; render(); }
+  });
+})();
