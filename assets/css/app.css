@@ -812,3 +812,9 @@ body[data-page="report"] { page: filing; }
   .kpis.big { gap: 12px; margin-bottom: 16px; }
   .kpis.big .kpi { padding: 16px; min-height: 104px; gap: 4px; } .kpis.big .k { font-size: 14px; line-height: 20px; } .kpis.big .v { font-size: 28px; line-height: 36px; } .kpis.big .s { font-size: 13px; line-height: 20px; }
 }
+@media screen {
+  .head .actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; } .head .actions .find { width: 200px; margin: 0; }
+  main td:has(> input[type=text]), main td:has(> select), main td:has(> input[type=number]) { padding-top: 4px; padding-bottom: 4px; }
+  main table input[type=text], main table input[type=number], main table select { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+  .drop { padding: 24px 16px; }
+}
