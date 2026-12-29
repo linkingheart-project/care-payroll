@@ -44,6 +44,11 @@
     if (F.FAM_CHECK.some(([k]) => !fam.check.includes(k))) out.push('가족요양 확인 사항을 체크해 주세요'); return out.join(' · '); };
 
   // 전 과정 기록 가운데 고른 단계만 표로
+  /* 단계마다 실제로 쓰는 기록 서식. 이 단계들은 '한 날·메모'가 아니라 그 서식 창이 열리고, 한 날은 가장 최근 기록의 날짜다 */
+  const STAGE_REC = { consult: ['consult'], assess: ['need', 'fall', 'sore', 'cog'], plan: ['plan'], visit: ['duty'], review: ['review'] };
+  const stageRecs = (cid, id) => (STAGE_REC[id] ? LTC.notesUI.recsOf('client').filter((r) => r.clientId === cid && STAGE_REC[id].includes(r.type)).sort((a, b) => b.date.localeCompare(a.date)) : []);
+  const withRecs = (c, st) => st.map((x) => { const rs = stageRecs(c.id, x.id); if (!rs.length) return x; const names = Array.from(new Set(rs.map((r) => LTC.notes.TYPES[r.type].label)));
+    return Object.assign({}, x, { date: rs[0].date > (x.date || '') ? rs[0].date : x.date, memo: `${names.join('·')} 기록 ${rs.length}건`, state: x.state === 'now' || x.state === 'todo' ? 'done' : x.state }); });
   const stageCard = (title, st, ids) => `<section class="dcard"><h3>${title}</h3>
     <table class="flowlog" data-sort-keep><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
     <tbody>${st.map((x, i) => (ids.includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-stage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>`;
@@ -131,7 +136,7 @@
     return true;
   }
   function detail(c, m, t) {
-    const st = F.states(c, t), td = F.todos(c, t), u = useOf(c.id, m), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info);
+    const st = withRecs(c, F.states(c, t)), td = F.todos(c, t), u = useOf(c.id, m), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info);
     const text = (name, label, type, hint) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(c[name] || '')}"${type === 'date' ? ' max="2099-12-31"' : ''}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
     const meta = [noText(c), esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
       svcText(c, info).map(esc).join(', '), info && staffText(info) && '담당 ' + staffText(info)].filter(Boolean).join(' · ');
@@ -289,7 +294,9 @@
     else if (b.dataset.cfilt) filt = b.dataset.cfilt;
     else if (b.dataset.ctab) { if (b.dataset.ctab === 'info' && tab !== 'info') back = tab; tab = b.dataset.ctab; }
     else if (b.dataset.cview) view = b.dataset.cview;
-    else { openStage(sel, b.dataset.stage); return; }
+    else { const sid = b.dataset.stage, rs = stageRecs(sel, sid);
+      if (STAGE_REC[sid]) LTC.notesUI.open('client', sel, rs.length ? '' : STAGE_REC[sid][0], rs.length ? rs[0].id : ''); else openStage(sel, sid);
+      return; }
     render();
   });
 
