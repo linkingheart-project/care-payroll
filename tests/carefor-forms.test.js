@@ -34,6 +34,9 @@ test('욕구사정 평가지를 영역별로 나눠 읽고, 날짜만 있던 기
   const r = F.apply(old, [it], CL, ST, id, false);
   assert.equal(r.fill, 1); assert.equal(r.list.length, 1); assert.equal(r.list[0].staffId, 's2'); assert.equal(r.list[0].areas['총평'], '전반적으로 안정적임');
   assert.equal(F.apply(r.list, [it], CL, ST, id, false).dup, 1);
+  const withFile = Object.assign({}, it, { rec: Object.assign({}, it.rec, { file: { path: 'carefor/abc.xls', name: '욕구사정.xls', size: 10 } }) });
+  const k = F.apply(r.list, [withFile], CL, ST, id, false);
+  assert.equal(k.filed, 1); assert.equal(k.list[0].file.path, 'carefor/abc.xls'); assert.equal(k.list[0].areas['총평'], '전반적으로 안정적임');
 });
 
 test('인지선별검사, 결과평가, 급여제공계획을 읽는다', () => {

@@ -10,7 +10,7 @@
   function formSection() {
     if (!forms.length) return '';
     const kinds = [...new Set(forms.map((x) => x.kind))], miss = forms.filter((x) => !F.match(x, peopleOf(x.kind), store.data.staff).clientId).map((x) => x.name);
-    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 내용이 있는 기록은 건너뜁니다(위의 '덮어쓰기'를 켜면 바꿉니다).${names(miss)}</p></section>`;
+    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 올린 파일은 그 기록에 붙여 서버에 보관합니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 내용이 있는 기록은 건너뜁니다(위의 '덮어쓰기'를 켜면 바꿉니다).${names(miss)}</p></section>`;
   }
   function moreSection(x) {
     let body = '';
@@ -59,7 +59,7 @@
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
         const got = sheets.map((s) => F.readSheet(s.rows)).filter(Boolean);
-        if (got.length) { const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
+        if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (extra) { more = more.filter((x) => x.kind !== extra[0]).concat({ kind: extra[0], rows: extra[1] }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
@@ -70,7 +70,7 @@
     render();
   }
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.id === 'cf-pick') { const f = document.getElementById('cf-file'); f.value = ''; f.click(); return; }
     if (t.id === 'cf-clear') { found = { clients: null, staff: null }; more = []; forms = []; skipped = []; render(); return; }
@@ -84,7 +84,21 @@
       else { const key = x.kind === 'talk' ? 'snotes' : 'notes'; const r = M.applyNotes(Array.isArray(store.data[key]) ? store.data[key] : [], M.readNotes(x.kind, x.rows, store.data.clients, store.data.staff), store.id); store.data[key] = r.list; parts.push(`${MORE[x.kind].replace(' 현황', '')} ${r.add}건 추가${r.dup ? `, ${r.dup}건은 이미 있음` : ''}`); }
     });
     if (forms.length) {
-      const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}`;
+      const FS = LTC.cloud && LTC.cloud.files, srcs = [...new Set(forms.map((x) => x.src).filter(Boolean))]; let kept = 0, lost = 0;
+      if (FS && FS.on) {
+        t.disabled = true; toast(`원본 파일 ${srcs.length}개를 서버에 올리는 중입니다…`);
+        for (const f of srcs) {
+          try {
+            const buf = await f.arrayBuffer(); if (buf.byteLength > 20 * 1024 * 1024) { lost += 1; continue; }
+            const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', buf))).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+            const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(f.name) || ['', 'xls'])[1].toLowerCase(), path = `carefor/${hex}.${ext}`; // 같은 파일을 다시 올리면 같은 자리에 덮인다
+            const r = await FS.put(path, new Blob([buf]), 'application/vnd.ms-excel');
+            if (r.ok) { kept += 1; forms.forEach((x) => { if (x.src === f) x.rec.file = { path, name: f.name, size: buf.byteLength }; }); } else lost += 1;
+          } catch (err) { lost += 1; }
+        }
+      }
+      parts.push(FS && FS.on ? `원본 파일 ${kept}개 서버 보관${lost ? `, ${lost}개는 올리지 못함` : ''}` : '원본 파일은 보관하지 못함(설정에서 서버 저장에 로그인하면 보관됩니다)');
+      const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}${r.filed ? `(그중 ${r.filed}건에 원본 파일 붙임)` : ''}`;
       const cl = forms.filter((x) => x.kind !== 'talk'), st = forms.filter((x) => x.kind === 'talk');
       if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }
       if (st.length) { const r = F.apply(Array.isArray(store.data.snotes) ? store.data.snotes : [], st, store.data.staff, store.data.staff, store.id, over); store.data.snotes = r.list; parts.push(`직원 상담 ${say(r)}`); }
