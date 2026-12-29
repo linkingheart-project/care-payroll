@@ -1,0 +1,109 @@
+/* 케어포 자료 옮겨 오기 3: 내용이 든 실제 기록 서식(욕구사정 평가지, 낙상위험도, 욕창위험도, 인지선별검사, 급여제공계획, 급여제공 결과평가).
+   한 파일에 한 수급자의 기록이 시트마다 한 건씩 들어 있다. 화면과 무관한 순수 함수만 둔다 */
+(function (root) {
+  const LTC = root.LTC = root.LTC || {};
+  const flat = (s) => String(s == null ? '' : s).replace(/\s/g, '');
+  const txt = (s) => String(s == null ? '' : s).replace(/[\u200e\u200f]/g, '').replace(/[ \t]+/g, ' ').trim();
+  const p2 = (n) => String(n).padStart(2, '0');
+  const dateOf = (v) => { const m = /(\d{4})\s*[.년-]\s*(\d{1,2})\s*[.월-]\s*(\d{1,2})/.exec(String(v == null ? '' : v)); return m && m[2] >= 1 && m[2] <= 12 && m[3] >= 1 && m[3] <= 31 ? `${m[1]}-${p2(m[2])}-${p2(m[3])}` : ''; };
+  const title = (rows) => rows.slice(0, 2).map((r) => flat((r || []).join(''))).join('|');
+  const KINDS = [['need', /욕구사정평가지/], ['fall', /^낙상위험도/], ['sore', /^욕창위험도/], ['cog', /인지선별검사/], ['plan', /급여제공계획수립|급여제공계획재작성/], ['review', /^급여제공결과평가/], ['talk', /^요양보호사상담일지/], ['consult', /수급자\(보호자\)와상담|^(방문요양|방문목욕)?상담일지/]];
+  const LABEL = { need: '욕구사정 평가지', fall: '낙상위험도', sore: '욕창위험도', cog: '인지선별검사', plan: '급여제공계획', review: '급여제공 결과평가', consult: '수급자 상담일지', talk: '요양보호사 상담일지' };
+  const kindOf = (rows) => { const t = title(rows || []); return (KINDS.find(([, re]) => re.test(t)) || [null])[0]; };
+  // 글자가 word로 시작하는 칸의 자리 [줄, 칸]
+  const at = (rows, word, from) => { for (let i = from || 0; i < rows.length; i += 1) { const j = (rows[i] || []).findIndex((c) => flat(c).startsWith(word)); if (j >= 0) return [i, j]; } return null; };
+  const right = (rows, pos) => { if (!pos) return ''; const r = rows[pos[0]] || []; for (let j = pos[1] + 1; j < r.length; j += 1) if (txt(r[j])) return txt(r[j]); return ''; };
+  const val = (rows, word, from) => right(rows, at(rows, word, from));
+  const num = (v) => { const m = /-?\d+/.exec(String(v == null ? '' : v)); return m ? Number(m[0]) : undefined; };
+  /* '● 양호 ○ 불량 □ 기타 ( )' → 고른 것만 '양호'. 표시가 없으면 글 그대로 */
+  function picked(v) {
+    const s = txt(v); if (!/[●○■□]/.test(s)) return s;
+    const out = []; s.replace(/([●■])([^●○■□]*)/g, (_, m, body) => { const b = body.replace(/\(\s*\)/g, '').replace(/[(\s]+$/, '').replace(/^\s*\)\s*/, '').trim(); if (b) out.push(b.split('(').length > b.split(')').length ? b + ')' : b); return ''; });
+    return out.join(', ');
+  }
+  const AREA = [[/일반상태|영양|구강/, '영양 상태'], [/질병/, '질병'], [/신체상태/, '신체 상태'], [/인지상태/, '인지 상태'], [/의사소통/, '의사소통'], [/가족/, '가족 및 환경'], [/자원/, '자원 이용'], [/주관적욕구/, '주관적 욕구'], [/총평/, '총평']];
+
+  function readNeed(rows) {
+    const areas = {}; let cur = '', group = '';
+    const add = (line) => { if (cur && line) areas[cur] = areas[cur] ? areas[cur] + '\n' + line : line; };
+    for (let i = 7; i < rows.length; i += 1) {
+      const r = (rows[i] || []).map(txt), c0 = r[0] || '', sec = /^\d+\.\s*(.+)$/.exec(c0);
+      if (sec && r.slice(1).every((c) => !c)) { cur = (AREA.find(([re]) => re.test(flat(sec[1]))) || [null, ''])[1]; group = ''; continue; }
+      if (!cur || c0 === '구분') continue;
+      if (c0 === '인지영역') { const v = (rows[i + 1] || []).map(txt), parts = r.map((h, j) => (j > 0 && h && v[j] ? `${h} ${v[j]}` : '')).filter(Boolean); add(parts.join(', ')); i += 1; continue; }
+      const last = r.reduce((a, c, j) => (c ? j : a), -1); if (last < 0) continue;
+      if (/^\d+$/.test(c0) && r[1]) { if (/[■●]/.test(r[last])) add(r[1].replace(/\s*\(.*$/, '')); continue; } // 문제행동 체크
+      if (last === 0) { add(c0); continue; }
+      const li = r.findIndex((c, j) => j > 0 && j < last && c), label = c0 && li > 0 ? (group = c0, r[li]) : c0 || (li > 0 ? r[li] : '');
+      if (c0 && li < 0) group = '';
+      if (!label) continue;
+      const v = picked(r[last]); if (!v) continue;
+      add(/^판단근거/.test(label) ? `판단근거: ${v}` : cur === '총평' || cur === '주관적 욕구' ? v : `${label}: ${v}`);
+    }
+    return { areas };
+  }
+  function scoreTable(rows) { // 낙상·욕창: '구 분' 줄의 '점수' 칸 아래 숫자
+    const h = at(rows, '구분'); if (!h) return {};
+    const sc = (rows[h[0]] || []).findIndex((c) => flat(c) === '점수'), end = at(rows, '합계점수', h[0]); let label = ''; const items = [];
+    for (let i = h[0] + 1; i < (end ? end[0] : rows.length); i += 1) { const r = rows[i] || []; if (txt(r[0])) label = txt(r[0]); const n = sc >= 0 && txt(r[sc]) !== '' ? num(r[sc]) : undefined; if (label && n !== undefined) items.push(`${label} ${n}점`); }
+    return { score: end ? num(right(rows, end)) : undefined, items };
+  }
+  function readScore(rows) { const t = scoreTable(rows), memo = val(rows, '비고'); return { score: t.score, text: [(t.items || []).join(', '), memo].filter(Boolean).join('\n') }; }
+  function readCog(rows) {
+    const sum = at(rows, '결과요약표') || [0, 0], h = at(rows, '인지영역', sum[0]), out = {};
+    if (h) { const head = (rows[h[0]] || []).map(txt), v = (rows[h[0] + 1] || []).map(txt), parts = head.map((x, j) => (j > 0 && x && v[j] ? `${x} ${v[j]}` : '')).filter(Boolean); const tj = head.findIndex((x) => flat(x) === '총점'); out.score = tj >= 0 ? num(v[tj]) : undefined; out.text = parts.join(', '); }
+    const j = at(rows, '판정', sum[0]), on = j ? picked((rows[j[0]] || []).map(txt).filter((c) => /[■●]/.test(c)).join(' ')) : '';
+    out.result = /치매/.test(on) ? '치매진단' : /저하|의심/.test(on) ? '저하의심' : on ? '정상' : undefined;
+    const memo = val(rows, '비고'); if (memo) out.text = [out.text, memo].filter(Boolean).join('\n');
+    return out;
+  }
+  function readPlan(rows) {
+    const h4 = at(rows, '④'), hr = h4 ? (rows[h4[0]] || []).map(flat) : [], vr = h4 ? (rows[h4[0] + 1] || []).map(txt) : [], col = (w) => hr.findIndex((c) => c.startsWith(w));
+    const kind = vr[col('장기요양급여종류')] || '', span = vr[col('장기요양급여제공계획서적용기간')] || '';
+    const th = at(rows, '급여종류', h4 ? h4[0] + 2 : 0), end = at(rows, '종합의견') || [rows.length], lines = [];
+    const goal = at(rows, '목표'); if (goal) { const r = (rows[goal[0]] || []).map(txt).filter(Boolean); if (r.length > 1) lines.push(`목표: ${r[r.length - 1]}`); }
+    if (th) { const head = (rows[th[0]] || []).map(flat), c = (w) => head.findIndex((x) => x.startsWith(w)), ca = c('장기요양필요영역'), cg = c('장기요양세부목표'), cn = c('장기요양필요내용'), cd = c('세부제공내용'), cf = c('횟수'), cm = c('시간');
+      let area = '', aim = '';
+      for (let i = th[0] + 1; i < end[0]; i += 1) { const r = (rows[i] || []).map(txt); if (r[ca] && r[ca] !== area) { area = r[ca]; lines.push(`[${area}]`); } if (r[cg] && r[cg] !== aim) { aim = r[cg]; lines.push(`· 세부목표: ${aim}`); }
+        if (r[cn] || r[cd]) lines.push(`  - ${[r[cn], r[cd]].filter(Boolean).join(': ')}${r[cf] || r[cm] ? ` (${[r[cf], r[cm] ? r[cm] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); } }
+    const re = /재작성/.test(title(rows));
+    return { kind, to: [re ? '결과평가 반영 재작성' : '', span].filter(Boolean).join(' · '), text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '' };
+  }
+  function readTalk(rows, kind) {
+    const when = val(rows, '상담일시'), time = (/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/.exec(when) || [''])[0].replace(/\s/g, ''), how = val(rows, '상담방법'), sort = val(rows, '상담구분'), body = val(rows, '상담내용');
+    if (kind === 'talk') { const need = val(rows, '조치대상'), act = val(rows, '조치내용'); return { date: dateOf(when), method: /전화/.test(how) ? '전화' : '대면', text: body, action: [need, act].filter(Boolean).join(' · ') }; }
+    return { date: dateOf(when), kind: /직원/.test(sort) ? '직원변경 상담' : /목욕/.test(val(rows, '상담종류')) ? '상담(목욕)' : '방문상담(요양)', method: /전화/.test(how) ? '전화' : '방문', to: val(rows, '상담대상자명'),
+      text: [[sort && `상담구분: ${sort}`, time].filter(Boolean).join(' · '), body].filter(Boolean).join('\n'), action: val(rows, '조치내용') };
+  }
+  /* 시트 한 장 → {kind, name, no, writer, rec} 날짜가 없으면 null */
+  function readSheet(rows) {
+    const kind = kindOf(rows); if (!kind) return null;
+    const head = rows.slice(0, 20), name = kind === 'plan' ? val(head, '성명') : kind === 'talk' ? val(head, '상담대상자명').replace(/\s*\(.*$/, '') : val(head, '수급자'), no = (/L\d{10}/.exec(head.map((r) => (r || []).join(' ')).join(' ')) || [''])[0];
+    const body = kind === 'need' ? readNeed(rows) : kind === 'cog' ? readCog(rows) : kind === 'plan' ? readPlan(rows) : kind === 'review' ? { kind: val(rows, '급여구분'), text: val(rows, '총평') } : kind === 'talk' || kind === 'consult' ? readTalk(rows, kind) : readScore(rows);
+    const date = body.date || dateOf(val(head, kind === 'cog' ? '검사일자' : '작성일')); if (!date || !name) return null;
+    const writer = kind === 'plan' ? val(rows, '총괄확인자') : kind === 'talk' || kind === 'consult' ? val(rows, '상담직원') || val(rows, '상담자') : val(rows, '작성자');
+    return { kind, name, no, writer, rec: Object.assign({ type: kind, date }, body, { date }) };
+  }
+  /* 수급자 맞추기: 인정번호가 같으면 그 사람, 없으면 이름이 같은 사람이 한 명일 때만 */
+  function match(item, clients, staff) {
+    const k = flat(item.name), byNo = item.no ? (clients || []).filter((c) => c.no === item.no) : [], byName = (clients || []).filter((c) => flat(c.name) === k && !(c.no && item.no && c.no !== item.no));
+    const c = byNo.length === 1 ? byNo[0] : byName.length === 1 ? byName[0] : null, w = (staff || []).filter((s) => flat(s.name) === flat(item.writer));
+    return { clientId: c ? c.id : '', staffId: w.length === 1 ? w[0].id : '' };
+  }
+  const sizeOf = (r) => [r.text, r.to, r.action, Object.values(r.areas || {}).join('')].join('').length;
+  /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 아니면 건너뛴다 → {list, add, fill, dup, miss} */
+  function apply(list, items, clients, staff, newId, over) {
+    let out = (list || []).slice(), add = 0, fill = 0, dup = 0; const miss = [], touched = [];
+    const blank = (x) => String(x.text || '').startsWith('케어포에서 옮김') && !Object.keys(x.areas || {}).length;
+    items.forEach((it) => {
+      const m = match(it, clients, staff); if (!m.clientId) { if (!miss.includes(it.name)) miss.push(it.name); return; }
+      const old = out.find((x) => x.clientId === m.clientId && x.type === it.kind && x.date === it.rec.date);
+      if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) { dup += 1; return; }
+      const got = LTC.notes.put(out, Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || (old && old.staffId) || '', id: old ? old.id : '' }), newId);
+      if (!got) return; out = got.list; if (old) fill += 1; else add += 1; touched.push(got.rec);
+    });
+    return { list: out, add, fill, dup, miss, touched };
+  }
+  LTC.careforForms = { kindOf, readSheet, match, apply, picked, LABEL };
+  if (typeof module === 'object') module.exports = LTC;
+})(typeof window === 'undefined' ? globalThis : window);

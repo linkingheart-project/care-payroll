@@ -5,6 +5,13 @@
   let more = []; // [{kind, rows}] 사람을 먼저 옮긴 뒤에 이름을 맞춰야 해서 표 그대로 들고 있는다
   const copayBox = (ym) => { const m = store.monthOf(ym); if (!m.copay || typeof m.copay !== 'object') m.copay = {}; m.copay.pays = m.copay.pays || []; m.copay.pending = m.copay.pending || []; m.copay.receipts = m.copay.receipts || {}; return m.copay; };
   const names = (list) => { const u = [...new Set(list)]; return u.length ? ` 등록되지 않은 이름 ${u.length}명(${esc(u.slice(0, 8).join(', '))}${u.length > 8 ? ' 등' : ''})은 넣지 않습니다. 수급자 목록·직원목록을 함께 올리면 먼저 등록한 뒤 넣습니다.` : ''; };
+  let forms = []; // 내용이 든 실제 기록 서식에서 읽은 것 [{kind, name, no, writer, rec}]
+  const F = LTC.careforForms, peopleOf = (k) => (k === 'talk' ? store.data.staff : store.data.clients);
+  function formSection() {
+    if (!forms.length) return '';
+    const kinds = [...new Set(forms.map((x) => x.kind))], miss = forms.filter((x) => !F.match(x, peopleOf(x.kind), store.data.staff).clientId).map((x) => x.name);
+    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 내용이 있는 기록은 건너뜁니다(위의 '덮어쓰기'를 켜면 바꿉니다).${names(miss)}</p></section>`;
+  }
   function moreSection(x) {
     let body = '';
     if (x.kind === 'pays') { const p = M.readPays(x.rows, store.data.clients), ok = p.filter((y) => y.clientId); body = `입금 ${p.length}건 가운데 ${ok.length}건(${LTC.ui.won(ok.reduce((a, y) => a + y.amount, 0))})을 넣습니다. 입금한 달의 전달 본인부담금으로 넣고, 이미 있는 입금은 건너뜁니다.${names(p.filter((y) => !y.clientId).map((y) => y.name))}`; }
@@ -32,18 +39,18 @@
   }
 
   start(() => {
-    const any = found.clients || found.staff || more.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
+    const any = found.clients || found.staff || more.length || forms.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
     app.innerHTML = `${bar('케어포 자료 옮겨 오기', '')}
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
-        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
+        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 수급자 상담, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" accept=".xlsx,.xls,.csv" multiple hidden></div>
         <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 급여계약 금액과 급여 실적·일정은 케어포 파일에 계약 조건과 방문별 내용이 없어 옮기지 못합니다. 급여계약은 급여계약 화면에서, 실적과 일정은 공단 자료 올리기·청구내역 올리기로 넣으세요.</p></section>
-      ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 여덟 가지 파일만 옮길 수 있습니다.</li></ul>` : ''}
+      ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.</li></ul>` : ''}
       ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
         <label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>
-        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">취소</button></div></section>` : ''}
-      ${section('clients')}${section('staff')}${more.map(moreSection).join('')}`;
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">취소</button></div></section>` : ''}
+      ${section('clients')}${section('staff')}${more.map(moreSection).join('')}${formSection()}`;
   });
 
   async function read(files) {
@@ -51,6 +58,8 @@
     for (const file of files) {
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
+        const got = sheets.map((s) => F.readSheet(s.rows)).filter(Boolean);
+        if (got.length) { const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (extra) { more = more.filter((x) => x.kind !== extra[0]).concat({ kind: extra[0], rows: extra[1] }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
@@ -64,7 +73,7 @@
   app.addEventListener('click', (e) => {
     const t = e.target;
     if (t.id === 'cf-pick') { const f = document.getElementById('cf-file'); f.value = ''; f.click(); return; }
-    if (t.id === 'cf-clear') { found = { clients: null, staff: null }; more = []; skipped = []; render(); return; }
+    if (t.id === 'cf-clear') { found = { clients: null, staff: null }; more = []; forms = []; skipped = []; render(); return; }
     if (t.id !== 'cf-go') return;
     const parts = [];
     if (found.clients) { const r = K.applyClients(store.data.clients, pick(found.clients), store.id, over); store.data.clients = r.list; parts.push(`수급자 ${r.add}명 추가, ${r.fix}명 채움`); }
@@ -74,8 +83,14 @@
       else if (x.kind === 'ledger') { const r = M.applyLedger(store.data.staff, M.readLedger(x.rows, store.data.staff), over); store.data.staff = r.list; parts.push(`4대보험·계좌 ${r.fix}명`); }
       else { const key = x.kind === 'talk' ? 'snotes' : 'notes'; const r = M.applyNotes(Array.isArray(store.data[key]) ? store.data[key] : [], M.readNotes(x.kind, x.rows, store.data.clients, store.data.staff), store.id); store.data[key] = r.list; parts.push(`${MORE[x.kind].replace(' 현황', '')} ${r.add}건 추가${r.dup ? `, ${r.dup}건은 이미 있음` : ''}`); }
     });
+    if (forms.length) {
+      const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}`;
+      const cl = forms.filter((x) => x.kind !== 'talk'), st = forms.filter((x) => x.kind === 'talk');
+      if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }
+      if (st.length) { const r = F.apply(Array.isArray(store.data.snotes) ? store.data.snotes : [], st, store.data.staff, store.data.staff, store.id, over); store.data.snotes = r.list; parts.push(`직원 상담 ${say(r)}`); }
+    }
     store.save();
-    more = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
+    more = []; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
   });
   app.addEventListener('change', (e) => {
     const t = e.target;

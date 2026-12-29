@@ -1,0 +1,65 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+['tax-table', 'rates', 'engine', 'care-notes', 'carefor-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+const L = globalThis.LTC, F = L.careforForms;
+let n = 0; const id = () => 'f' + (n += 1);
+const CL = [{ id: 'c1', name: '강보리', no: 'L1234567890' }], ST = [{ id: 's1', name: '윤새봄' }, { id: 's2', name: '한도담' }];
+const HEAD = (t) => [[t], [], ['가상센터'], [], ['수급자', '', '강보리', '', '생년월일(성별)', '1940.01.01 (여)'], ['인정번호', '', 'L1234567890', '', '등급', '3등급']];
+
+test('고른 보기만 남긴다', () => {
+  assert.equal(F.picked('● 양호 ○ 청결불량 ○ 기타 ( )'), '양호');
+  assert.equal(F.picked('■ 당뇨 □ 고혈압 ■ 기타 ( 갑상선 )'), '당뇨, 기타 ( 갑상선 )');
+  assert.equal(F.picked('그냥 글'), '그냥 글');
+});
+
+test('낙상위험도 서식에서 합계와 항목 점수를 읽는다', () => {
+  const rows = HEAD('낙상위험도').concat([['작성일', '', '2026.03.10'], [], ['구 분', '4점', '3점', '2점', '점수'], ['연령', '', '80세 이상', '', '3'], ['배변', '실금', '', '', '4'], ['합계점수', '', '', '', '7'], ['※ 해석'], ['비고', '밤에 화장실 갈 때 주의'], ['작성자명 :', '', '한도담', '(서명)']]);
+  const it = F.readSheet(rows);
+  assert.equal(it.kind, 'fall'); assert.equal(it.rec.date, '2026-03-10'); assert.equal(it.rec.score, 7); assert.equal(it.writer, '한도담');
+  assert.match(it.rec.text, /연령 3점, 배변 4점\n밤에/);
+});
+
+test('욕구사정 평가지를 영역별로 나눠 읽고, 날짜만 있던 기록에 내용을 채운다', () => {
+  const rows = HEAD('욕구사정 평가지(연 1회)').concat([['키/체중', '', '150cm', '', '작성일', '2026.03.12', '작성자', '한도담'], [],
+    ['1. 영양상태'], ['구분', '', '', '', '', '확인'], ['영양', '', '영양상태', '', '', '● 양호 ○ 부족'], ['', '', '식사형태', '', '', '■ 일반식 □ 죽식'], ['판단근거(영양)', '', '', '', '', '잘 드심'],
+    ['4. 신체상태(일상생활 동작 수행능력)'], ['구분', '', '', '', '', '확인'], ['세수하기', '', '', '', '', '○ 완전자립 ● 부분도움 ○ 완전도움'],
+    ['5. 인지상태'], ['인지영역', '지남력', '총점'], ['점수', '3 / 5', '20 / 30'], ['1', '망상 ( 의심 )', '', '', '', '■'], ['2', '환각 ( 헛것 )', '', '', '', '□'],
+    ['10. 총평'], ['구분', '', '', '', '', '확인'], ['총평', '', '', '', '', '전반적으로 안정적임']]);
+  const it = F.readSheet(rows), a = it.rec.areas;
+  assert.equal(it.kind, 'need'); assert.equal(a['영양 상태'], '영양상태: 양호\n식사형태: 일반식\n판단근거: 잘 드심');
+  assert.equal(a['신체 상태'], '세수하기: 부분도움'); assert.equal(a['인지 상태'], '지남력 3 / 5, 총점 20 / 30\n망상'); assert.equal(a['총평'], '전반적으로 안정적임');
+  const old = L.notes.put([], { type: 'need', clientId: 'c1', date: '2026-03-12', text: '케어포에서 옮김 (내용은 케어포 원본)' }, id).list;
+  const r = F.apply(old, [it], CL, ST, id, false);
+  assert.equal(r.fill, 1); assert.equal(r.list.length, 1); assert.equal(r.list[0].staffId, 's2'); assert.equal(r.list[0].areas['총평'], '전반적으로 안정적임');
+  assert.equal(F.apply(r.list, [it], CL, ST, id, false).dup, 1);
+});
+
+test('인지선별검사, 결과평가, 급여제공계획을 읽는다', () => {
+  const cog = F.readSheet(HEAD('인지선별검사 (CIST)').concat([['검사일자', '', '2026년 03월 11일 수요일'], ['결과요약표'], ['인지영역', '지남력', '총점'], ['점수', '3 / 5', '13 / 30'], ['판정', '□ 정상', '■ 인지저하 의심'], ['비고', '재검 필요']]));
+  assert.equal(cog.rec.date, '2026-03-11'); assert.equal(cog.rec.score, 13); assert.equal(cog.rec.result, '저하의심');
+  const rv = F.readSheet(HEAD('급여제공 결과평가').concat([['급여구분', '방문요양'], ['작성일', '2026.05.15', '', '작성자명', '한도담'], ['총평 (종합소견)', '목표를 대체로 이룸']]));
+  assert.equal(rv.kind, 'review'); assert.equal(rv.rec.text, '목표를 대체로 이룸');
+  const plan = F.readSheet([['■ 노인장기요양보험법 시행규칙 [별지 제11호의3서식]'], ['급여제공 계획 수립, 통보, 제공 및 기록 (방문요양,방문목욕,방문간호)'], [],
+    ['①수급자', '성명', '강보리', '생년월일', '1940.01.01'], ['', '장기요양등급', '3등급', '장기요양인정번호', 'L1234567890'],
+    ['④ 급여제공 계획작성', '장기요양 급여종류', '장기요양급여 계약일', '장기요양급여 제공계획서 적용기간', '작성일', '통보일'], ['', '방문요양', '2026.01.01', '2026.01.01~2026.12.31', '2026.01.02'],
+    ['⑤급여제공계획내용'], ['목표', '방문요양', '안전한 일상 유지'], ['급여종류', '장기요양 필요영역', '장기요양 세부목표', '장기요양 필요내용', '세부 제공내용', '횟수', '시간 (분)', '작성자'],
+    ['방문요양', '신체활동지원', '청결 유지', '세면 도움', '세수 돕기', '일 1회', '10', '한도담'], ['', '', '', '몸씻기 도움', '물 뿌리기', '필요시', '30', '한도담'],
+    ['종합의견', '낙상 주의'], ['', '총괄확인자', '한도담']]);
+  assert.equal(plan.kind, 'plan'); assert.equal(plan.rec.date, '2026-01-02'); assert.equal(plan.rec.to, '2026.01.01~2026.12.31'); assert.equal(plan.rec.action, '낙상 주의');
+  assert.equal(plan.rec.text, '목표: 안전한 일상 유지\n[신체활동지원]\n· 세부목표: 청결 유지\n  - 세면 도움: 세수 돕기 (일 1회, 10분)\n  - 몸씻기 도움: 물 뿌리기 (필요시, 30분)');
+  const r = F.apply([], [cog, rv, plan], CL, ST, id, false);
+  assert.equal(r.add, 3); assert.equal(r.list.find((x) => x.type === 'plan').kind, '방문요양');
+  const c = { id: 'c1' }; L.notes.touchFlow(c, r.list.find((x) => x.type === 'plan')); assert.equal(c.flow.plan.date, '2026-01-02');
+});
+
+test('수급자 상담과 요양보호사 상담일지를 읽는다', () => {
+  const cs = F.readSheet(HEAD('급여제공 변경시 14일 이내 수급자(보호자)와 상담실시').concat([['상담종류', '', '방문요양'], ['상담일시', '', '2026.04.02(목)  10:00 ~ 10:20', '상담구분', '기타 (직원 인계인수)'], ['상담대상자명 (관계)', '', '김보호(자녀)', '상담방법', '전화통화'], ['상담직원명', '', '한도담'], ['상담내용', '', '직원 변경 안내'], ['조치내용', '', '일정 조정']]));
+  assert.equal(cs.kind, 'consult'); assert.deepEqual([cs.rec.date, cs.rec.kind, cs.rec.method, cs.rec.to, cs.rec.action], ['2026-04-02', '직원변경 상담', '전화', '김보호(자녀)', '일정 조정']);
+  assert.match(cs.rec.text, /^상담구분: 기타 \(직원 인계인수\) · 10:00~10:20\n직원 변경 안내$/);
+  const tk = F.readSheet([['요양보호사 상담일지'], [], ['가상센터'], [], ['상담일시', '2026.01.14(수) 14:00 ~ 14:30'], ['상담대상자명', '윤새봄', '상담방법', '대면상담'], ['상담내용', '업무 어려움 없음'], ['조치대상 여부', '조치대상 아님']]);
+  assert.equal(tk.kind, 'talk');
+  const r = F.apply([], [tk], ST, ST, id, false);
+  assert.equal(r.add, 1); assert.equal(r.list[0].clientId, 's1'); assert.equal(r.list[0].action, '조치대상 아님');
+});
