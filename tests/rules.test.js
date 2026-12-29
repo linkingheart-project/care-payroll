@@ -554,7 +554,10 @@ test('주간 기록: 기록지 시스템에서 내보낸 파일을 넣는다', (
   assert.equal(W.merge(r1.list, items, clients, staff, id, '2026-12-29').same, 1);
   const checked = [Object.assign({}, r1.list[0], { text: '옛 기록', checked: '2026-12-29' })];
   const r3 = W.merge(checked, items, clients, staff, id, '2026-12-30');
-  assert.deepEqual([r3.kept, r3.list[0].text], [1, '옛 기록']);
+  assert.deepEqual([r3.conflicts.length, r3.conflicts[0].old.checked, r3.conflicts[0].next.text, r3.list[0].text], [1, '2026-12-29', '식사량이 양호함.', '옛 기록']);
+  assert.equal(W.resolve(r3.list, r3.conflicts, [])[0].text, '옛 기록');
+  const done = W.resolve(r3.list, r3.conflicts, [r3.conflicts[0].id])[0];
+  assert.deepEqual([done.text, done.checked], ['식사량이 양호함.', '']);
 });
 
 test('주간 기록: 구분 칸으로 원문과 최종 기록이 따로 온 파일', () => {
@@ -568,4 +571,29 @@ test('주간 기록: 한 수급자를 한 주에 두 사람이 쓰면 한 건으
   const items = W.parseExport([['주차 시작', '요양보호사', '수급자', '입력 원문', '최종 기록'], ['2026-12-14', '김하나', '강보리', '원문1', '오전 기록'], ['2026-12-14', '이두리', '강보리', '원문2', '오후 기록']], '');
   const r = W.merge([], items, [{ id: 'a', name: '강보리' }], [{ id: 's', name: '김하나' }], () => 'w' + (n += 1), '2026-12-29');
   assert.deepEqual([r.add, r.list.length, r.list[0].text, r.list[0].raw, r.list[0].staffId], [1, 1, '[김하나] 오전 기록\n[이두리] 오후 기록', '원문1\n원문2', '']);
+});
+
+test('주간 기록: 한 달치 기록지는 달에 걸친 주를 그 달 날짜로 자른다', () => {
+  const recs = [{ clientId: 'a', week: '2026-11-30', text: '가' }, { clientId: 'a', week: '2026-12-28', text: '나' }, { clientId: 'a', week: '2026-12-14', text: '다' }, { clientId: 'b', week: '2026-12-14', text: '라' }, { clientId: 'a', week: '2026-11-23', text: '마' }];
+  assert.deepEqual(L.weekly.monthRows(recs, 'a', '2026-12').map((x) => [x.from, x.to, x.record.text]), [['2026-12-01', '2026-12-06', '가'], ['2026-12-14', '2026-12-20', '다'], ['2026-12-28', '2026-12-31', '나']]);
+});
+
+test('주간 기록: 케어포 상태변화 기록지 시트를 읽고, 이미 있는 주는 견줘 보게 넘긴다', () => {
+  const W = L.weekly; let n = 0;
+  const sheet = { name: '강보리', rows: [['상태변화 기록지'], ['2027.01.03'], ['예시센터'], [], ['수급자', '', '강보리', '생년월일(성별)', '1940.01.01 (여)'], ['인정번호', '', 'L0000000000'], [], ['수급자 상태변화 기록'], [], ['기간', '상태변화기록 내용', '', '', '', '', '작성자'], ['2026.12.01\n~\n2026.12.06', '식사량 양호.', '', '', '', '', '김하나'], ['2026.12.07\n~\n2026.12.13', '보행 안정.', '', '', '', '', '김하나'], [], ['▶주1회 이상 반드시 작성']] };
+  const items = W.parseCarefor([sheet, { name: '빈', rows: [['다른 표']] }]);
+  assert.deepEqual(items.map((x) => [x.name, x.week, x.text, x.staff]), [['강보리', '2026-11-30', '식사량 양호.', '김하나'], ['강보리', '2026-12-07', '보행 안정.', '김하나']]);
+  assert.equal(W.parseCarefor([{ name: 'x', rows: [['주차 시작', '수급자', '기록']] }]), null);
+  const old = [{ id: 'o', clientId: 'a', week: '2026-12-07', text: '먼저 있던 기록', checked: '' }];
+  const r = W.merge(old, items, [{ id: 'a', name: '강보리' }], [], () => 'w' + (n += 1), '2026-12-29');
+  assert.deepEqual([r.add, r.conflicts.length, r.list[0].text], [1, 1, '먼저 있던 기록']);
+});
+
+test('주간 기록: 작성일을 읽어 넣고, 같은 기록에 작성일이 비어 있으면 채운다', () => {
+  const W = L.weekly; let n = 0; const id = () => 'w' + (n += 1), cl = [{ id: 'a', name: '강보리' }];
+  const items = W.parseExport([['주차 시작', '수급자', '작성일', '최종 기록'], ['2026-12-14', '강보리', '2026.12.18 09:30', '기록']], '');
+  assert.equal(items[0].written, '2026-12-18');
+  assert.equal(W.merge([], items, cl, [], id, '2026-12-29').list[0].written, '2026-12-18');
+  const r = W.merge([{ id: 'o', clientId: 'a', week: '2026-12-14', text: '기록' }], items, cl, [], id, '2026-12-29');
+  assert.deepEqual([r.same, r.dated, r.list[0].written], [1, 1, '2026-12-18']);
 });

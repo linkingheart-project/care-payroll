@@ -35,7 +35,8 @@
      week: 표에 주차 칸이 없을 때 쓸 주 */
   const flat = (s) => String(s == null ? '' : s).replace(/\([^)]*\)/g, '').replace(/[\s·.,*:_/~-]/g, '').toLowerCase();
   const COLS = { name: ['수급자', '수급자명', '수급자이름', '어르신', 'recipient', 'recipientname', 'client'], staff: ['요양보호사', '요양보호사명', '작성자', '담당요양보호사', 'caregiver', 'caregivername'],
-    kind: ['구분'], week: ['주차시작', '주차', '주', '작성주차', '주시작일', '시작일', 'week', 'weekstart'], raw: ['입력원문', '요양보호사입력원문', '원문', '입력', 'raw', 'source', 'input'], text: ['최종기록', '기록', '정리결과', 'ai정리결과', '내용', 'final', 'finaltext', 'result', 'text'] };
+    kind: ['구분'], written: ['작성일', '작성일자', '작성일시', '기록일', '저장일', 'written', 'updated', 'savedat'], week: ['주차시작', '주차', '주', '작성주차', '주시작일', '시작일', 'week', 'weekstart'], raw: ['입력원문', '요양보호사입력원문', '원문', '입력', 'raw', 'source', 'input'], text: ['최종기록', '기록', '정리결과', 'ai정리결과', '내용', 'final', 'finaltext', 'result', 'text'] };
+  const dayOf = (s) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(String(s || '')); return d ? `${d[1]}-${p2(d[2])}-${p2(d[3])}` : ''; };
   function parseExport(rows, week) {
     let at = -1, col = null;
     for (let i = 0; i < Math.min(rows.length, 10) && at < 0; i += 1) {
@@ -45,20 +46,36 @@
     }
     if (at < 0) return null;
     const cell = (r, k) => (col[k] === undefined ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim());
-    return rows.slice(at + 1).map((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(cell(r, 'week')); return { name: cell(r, 'name'), staff: cell(r, 'staff'), week: d ? weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`) : week, raw: cell(r, 'raw'), text: cell(r, 'text'), kind: cell(r, 'kind') }; })
+    return rows.slice(at + 1).map((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(cell(r, 'week')); return { name: cell(r, 'name'), staff: cell(r, 'staff'), week: d ? weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`) : week, raw: cell(r, 'raw'), text: cell(r, 'text'), kind: cell(r, 'kind'), written: dayOf(cell(r, 'written')) }; })
       .filter((x) => x.name && count(x.text))
       // '구분' 칸이 원문이면 같은 수급자·주의 최종 기록에 원문으로 붙인다
       .reduce((out, x) => {
         const isRaw = /원문|입력/.test(x.kind), same = out.find((o) => o.name === x.name && o.week === x.week && o.staff === x.staff);
         const item = same || { name: x.name, staff: x.staff, week: x.week, raw: x.raw, text: '' };
+        if (x.written) item.written = x.written;
         if (isRaw) item.raw = x.text; else item.text = x.text;
         if (!same) out.push(item);
         return out;
       }, []).filter((x) => count(x.text));
   }
+  /* 케어포 ‘상태변화 기록지’(수급자마다 시트 하나) → [{name, staff, week, raw, text}]. 그런 시트가 하나도 없으면 null */
+  function parseCarefor(sheets) {
+    const out = []; let hit = false;
+    sheets.forEach((sh) => {
+      const rows = sh.rows || [], t = (v) => String(v == null ? '' : v).trim();
+      let name = '', head = -1, cText = 1, cStaff = -1;
+      rows.forEach((r, i) => { if (head >= 0) return; const a = flat(r[0]);
+        if (a === '수급자' && !name) name = t(r.slice(1).find((v) => t(v)));
+        if (a === '기간') { head = i; r.forEach((v, j) => { if (flat(v) === '상태변화기록내용') cText = j; if (flat(v) === '작성자') cStaff = j; }); } });
+      if (!name || head < 0) return;
+      hit = true;
+      rows.slice(head + 1).forEach((r) => { const d = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t(r[0])), text = t(r[cText]); if (d && count(text)) out.push({ name, staff: cStaff >= 0 ? t(r[cStaff]) : '', week: weekOf(`${d[1]}-${p2(d[2])}-${p2(d[3])}`), raw: '', text }); });
+    });
+    return hit ? out : null;
+  }
   /* 내보낸 기록을 넣는다. 이름이 꼭 한 명과 맞을 때만 넣고, 이미 확인한 기록은 건드리지 않는다 */
   function merge(records, items, clients, staff, newId, today) {
-    const key = (s) => String(s || '').replace(/\s/g, ''), out = records.slice(), res = { add: 0, fix: 0, same: 0, kept: 0, unknown: [] };
+    const key = (s) => String(s || '').replace(/\s/g, ''), out = records.slice(), res = { add: 0, same: 0, unknown: [], conflicts: [] };
     const joined = [];
     items.forEach((x) => { const s = joined.find((o) => key(o.name) === key(x.name) && o.week === x.week); if (!s) joined.push(Object.assign({}, x)); else if (s.text !== x.text) { s.text = `${s.staff ? `[${s.staff}] ` : ''}${s.text}\n${x.staff ? `[${x.staff}] ` : ''}${x.text}`; s.raw = [s.raw, x.raw].filter(Boolean).join('\n'); s.staff = ''; s.both = true; } });
     joined.forEach((it) => {
@@ -66,13 +83,23 @@
       if (cs.length !== 1) { if (!res.unknown.includes(it.name)) res.unknown.push(it.name); return; }
       const ss = staff.filter((s) => key(s.name) === key(it.staff)), staffId = ss.length === 1 ? ss[0].id : '';
       const i = out.findIndex((r) => r.clientId === cs[0].id && r.week === it.week), old = out[i];
-      if (!old) { out.push({ id: newId(), clientId: cs[0].id, week: it.week, at: today, checked: '', staffId, text: it.text, raw: it.raw, src: 'file' }); res.add += 1; }
-      else if (old.text === it.text) res.same += 1;
-      else if (old.checked) res.kept += 1;
-      else { out[i] = Object.assign({}, old, { text: it.text, raw: it.raw || old.raw, staffId: staffId || old.staffId, src: 'file' }); res.fix += 1; }
+      if (!old) { out.push({ id: newId(), clientId: cs[0].id, week: it.week, at: today, checked: '', staffId, text: it.text, raw: it.raw, written: it.written || '', src: 'file' }); res.add += 1; }
+      else if (old.text === it.text) { res.same += 1; if (it.written && !old.written) { out[i] = Object.assign({}, old, { written: it.written }); res.dated = (res.dated || 0) + 1; } }
+      // 내용이 다른 기록이 이미 있으면 바꾸지 않고, 화면에서 견줘 보고 고르게 넘긴다
+      else res.conflicts.push({ id: old.id, name: cs[0].name, week: it.week, old: { written: old.written || '', text: old.text, staffId: old.staffId || '', checked: old.checked || '' }, next: { written: it.written || '', text: it.text, raw: it.raw || old.raw || '', staffId: staffId || old.staffId || '', staff: it.staff || '' } });
     });
     return Object.assign(res, { list: out });
   }
-  LTC.weekly = { parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
+  /* 견줘 본 뒤 새 자료로 바꾸기로 고른 것만 바꾼다. ids: 바꿀 기록의 id */
+  function resolve(records, conflicts, ids) {
+    return records.map((r) => { const k = conflicts.find((x) => x.id === r.id && ids.includes(x.id)); return k ? Object.assign({}, r, { text: k.next.text, raw: k.next.raw, staffId: k.next.staffId, written: k.next.written || r.written || '', checked: '', src: 'file' }) : r; });
+  }
+  /* 케어포 양식처럼 한 달치 기록을 주별로: [{from, to, record}] (주가 달에 걸치면 그 달 안의 날짜만) */
+  function monthRows(records, clientId, ym) {
+    const first = `${ym}-01`, e = utc(first); e.setUTCMonth(e.getUTCMonth() + 1); e.setUTCDate(0); const last = e.toISOString().slice(0, 10);
+    return records.filter((r) => r.clientId === clientId && r.week <= last && shift(r.week, 1) > first && count(r.text)).sort((a, b) => a.week.localeCompare(b.week))
+      .map((r) => { const s = utc(r.week); s.setUTCDate(s.getUTCDate() + 6); const sun = s.toISOString().slice(0, 10); return { from: r.week < first ? first : r.week, to: sun > last ? last : sun, record: r }; });
+  }
+  LTC.weekly = { resolve, monthRows, parseCarefor, parseExport, merge, weekOf, shift, label, count, statusOf, find, targets, summary, history, split, MIN, MAX };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
