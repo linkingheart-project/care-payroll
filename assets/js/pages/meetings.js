@@ -31,7 +31,7 @@
       <fieldset class="rt-row"><legend>참석한 직원</legend><div class="nt-people">${staff.map((s) => `<label class="check"><input type="checkbox" name="who" value="${s.id}"${m.staffIds.includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>
         <label class="f" style="margin-top:10px">그 밖의 참석자 (쉼표로 나눔)<input type="text" name="others" value="${esc(m.others || '')}" placeholder="예: 보호자 대표, 지역 위원"></label></fieldset>
       ${ta('topic', isCase ? '선정 사유 (문제점)' : '안건', 2)}${ta('text', '회의 내용', 5)}${ta('plan', isCase ? '사례관리 계획' : '결정한 것', 3)}${isCase ? ta('apply', '급여제공 반영', 2) + ta('review', '회의 평가', 2) : ''}</div>
-      <div class="foot">${old ? '<button type="button" class="btn danger" id="mt-del">회의록 지우기</button>' : ''}<button type="button" class="btn" id="mt-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="mt-del">회의록 지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="mt-cancel">닫기</button></div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'mt-cancel') dlg.close();

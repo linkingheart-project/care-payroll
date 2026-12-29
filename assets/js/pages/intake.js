@@ -34,7 +34,7 @@
         <label class="f">알게 된 경로${select(ROUTES.map((w) => [w, w || '고르기']), r.route || '', { name: 'route' })}</label><label class="f">상태${select(STATES.map(([k, l]) => [k, l]), r.state, { name: 'state' })}</label></div>
       <label class="f" style="margin-top:14px">상담 내용<textarea name="text" rows="5">${esc(r.text || '')}</textarea></label>
       <label class="f" style="margin-top:14px">다음에 할 일<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label></div>
-      <div class="foot">${old ? '<button type="button" class="btn danger" id="in-del">지우기</button>' : ''}<button type="button" class="btn" id="in-cancel">취소</button><button type="submit" class="btn main">저장</button></div></form>`;
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="in-del">지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="in-cancel">닫기</button></div></form>`;
     const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim();
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'in-cancel') dlg.close();

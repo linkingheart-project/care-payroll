@@ -10,7 +10,7 @@
   const years = () => { const set = {}; set[uiYear()] = 1; set[today().slice(0, 4)] = 1; Object.keys(store.data.months || {}).forEach((m) => { set[m.slice(0, 4)] = 1; }); (store.data.notes || []).concat(store.data.snotes || []).forEach((r) => { if (r.date) set[r.date.slice(0, 4)] = 1; }); Object.keys(store.data.bosu || {}).forEach((y) => { set[y] = 1; }); store.data.staff.forEach((s) => { if (s.join) set[s.join.slice(0, 4)] = 1; }); store.data.clients.forEach((c) => Object.keys(c.flow || {}).forEach((k) => { const d = (c.flow[k] || {}).date; if (d) set[d.slice(0, 4)] = 1; }));
     const ys = Object.keys(set).filter((y) => /^20\d{2}$/.test(y)).sort(), out = []; for (let y = Number(ys[ys.length - 1]); y >= Math.max(Number(ys[0]), Number(ys[ys.length - 1]) - 9); y--) out.push(String(y)); return out; };
   // 칸을 누르면 그 사람의 화면을 떠 있는 창으로 연다: 묶음 → [쪽, 탭]
-  const FRAME = { 'c-basic': ['clients', 'tab=info'], 'c-flow': ['clients', 'tab=sum'], 'c-docs': ['clients', 'tab=docs'], 'c-weekly': ['weekly', ''], 'c-visit': ['clients', 'tab=sched'], 'c-copay': ['clients', 'tab=pay'], 's-basic': ['staff', 'tab=info'], 's-flow': ['staff', 'tab=sum'], 's-docs': ['staff', 'tab=docs'] };
+  const FRAME = { 'c-basic': ['clients', 'tab=info'], 'c-flow': ['clients', 'tab=base'], 'c-docs': ['clients', 'tab=start'], 'c-weekly': ['weekly', ''], 'c-visit': ['clients', 'tab=record'], 'c-copay': ['clients', 'tab=pay'], 's-basic': ['staff', 'tab=info'], 's-flow': ['staff', 'tab=sum'], 's-docs': ['staff', 'tab=docs'] };
   const KEEP = () => sessionStorage.setItem('bd-keep', JSON.stringify({ gid, f, all, yr }));
   try { const keep = JSON.parse(sessionStorage.getItem('bd-keep') || 'null'); sessionStorage.removeItem('bd-keep'); if (keep) { if (keep.gid) gid = keep.gid; Object.assign(f, keep.f || {}); all = keep.all; yr = keep.yr || ''; } } catch (e) { /* 없으면 처음부터 */ }
   { const g = new URLSearchParams(location.search).get('g'); if (B.GROUPS.some((x) => x.id === g)) gid = g; }
@@ -39,21 +39,7 @@
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const NOTE = { 'c-visit': '칸의 숫자는 기록한 방문 / 잡힌 일정입니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구자료를 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.', 'c-case': '사례관리 회의는 회의록에서 씁니다.', 'c-end': '고른 해에 종결한 분입니다.' };
 
-  // 달마다 수급자별 청구액과 입금액. 청구내역이 없는 달은 null
-  const copayCache = {};
-  function copay(ym) {
-    if (ym in copayCache) return copayCache[ym];
-    const m = (store.data.months || {})[ym];
-    let out = null;
-    if (m && ((m.visits || []).length || (m.stays || []).length)) {
-      try {
-        const box = m.copay || {}, pays = box.pays || [], fixed = box.fixed || {};
-        out = {};
-        LTC.computeMonth(store.data, ym).bills.forEach((b) => { const id = b.client.id, self = fixed[id] !== undefined ? fixed[id] : b.selfPay; out[id] = { due: Math.max(0, self - (b.fromPay || 0)), paid: pays.filter((p) => p.clientId === id).reduce((a, p) => a + p.amount, 0) }; });
-      } catch (e) { out = null; }
-    }
-    return (copayCache[ym] = out);
-  }
+  const copay = B.copayer(store.data);
   let failed = false;
   async function loadWeekly(quiet) {
     if (weekly || loading) return;
