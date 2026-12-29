@@ -1094,3 +1094,6 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 @media (max-width: 900px) { .pinfo { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 560px) { .pinfo { grid-template-columns: 1fr; } }
 .stages.line { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 8px; margin: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-top: 0; } .stages.line li { flex: 1 1 0; min-width: 0; }
 .stages.line .stage { min-height: 0; padding: 4px 6px; font-size: 12.5px; align-items: center; white-space: nowrap; overflow: hidden; } .stages.line .stage span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cl-tools .cl-add { width: 100%; justify-content: center; margin-bottom: 8px; }
+.cl-tools .cl-filt { margin: 8px 0 0; } .cl-tools .cl-filt select { width: 100%; }
+@media (max-width: 1300px) { .stages.line { flex-wrap: wrap; } .stages.line li { flex: 1 1 18%; min-width: 18%; } }

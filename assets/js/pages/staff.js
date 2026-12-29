@@ -63,7 +63,7 @@
     const t = today();
     if (!list.some((s) => s.id === sel)) sel = list[0].id;
     const cur = list.find((s) => s.id === sel);
-    return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단"><div class="cl-tools">${finder('staff', '이름 찾기')}</div>
+    return `<div class="cl2" data-list><section class="cl-list" aria-label="직원 명단"><div class="cl-tools"><button type="button" class="btn main cl-add no-print" data-edit="">직원 추가</button>${finder('staff', '이름 찾기')}</div>
         <ul>${list.map((s) => { const k = statusOf(s, t); return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${jobLabel(s.job)}</span><span class="tagc">${SERVICES[s.unit || 'care'].label}</span><span class="pill ${PILL[k][0]}">${PILL[k][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="직원 상세">${staffDetail(cur, ym, at[cur.id], m, t)}</section></div>`;
   }
@@ -118,7 +118,7 @@
     const list = everyone.filter((s) => view === 'all' || (view === 'left') === !!s.leave);
     const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
     app.innerHTML = `
-      ${bar('직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" data-edit="">직원 추가</button>')}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${bar('직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many">여러 명 추가</button>' + (mode === 'list' && list.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
       ${everyone.length ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}
       ${missing(list, ym)}
       ${everyone.length ? `<div class="actions" style="margin-bottom:14px">${tabs}${modeChips()}</div>` : ''}

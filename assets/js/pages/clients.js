@@ -16,7 +16,7 @@
 
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 정보가 나온다 ---------- */
   const F = LTC.clientFlow;
-  let view = 'list', sel = '', filt = 'all', tab = 'sum';
+  let view = 'list', sel = '', filt = 'on', tab = 'sum';
   { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = q.get('tab'); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const labelOf = (list, v) => (list.find(([k]) => k === v) || ['', ''])[1];
@@ -168,14 +168,14 @@
   function listView(m, list) {
     const t = today(), stOf = (c) => F.status(c, t), isTodo = (c) => ['err', 'warn'].includes(stOf(c));
     const n = { all: list.length, todo: list.filter(isTodo).length, on: list.filter((c) => stOf(c) !== 'end').length, end: list.filter((c) => stOf(c) === 'end').length };
-    if (filt !== 'all' && !n[filt]) filt = 'all';
+    if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const shown = list.filter((c) => filt === 'all' || (filt === 'todo' ? isTodo(c) : filt === 'end' ? stOf(c) === 'end' : stOf(c) !== 'end'));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
     const svcOf = (id) => Array.from(new Set(m.visits.filter((x) => x.v.clientId === id).map((x) => x.v.service)));
     const chip = (k, label) => `<button type="button" class="btn small" data-cfilt="${k}" aria-pressed="${filt === k}">${label} (${n[k]})</button>`;
     return `<div class="cl2" data-list><section class="cl-list" aria-label="수급자 명단">
-        <div class="cl-tools">${finder('clients', '이름 찾기')}<div class="chips" role="group" aria-label="골라 보기">${chip('all', '전체')}${chip('todo', '할 일 있음')}${chip('on', '이용 중')}${chip('end', '종결')}</div>
+        <div class="cl-tools"><button type="button" class="btn main cl-add no-print" id="add">수급자 추가</button>${finder('clients', '이름 찾기')}<label class="f cl-filt"><span class="sr">골라 보기</span>${select([['on', `이용 중 (${n.on})`], ['todo', `할 일 있음 (${n.todo})`], ['end', `종결 (${n.end})`], ['all', `전체 (${n.all})`]], filt, { name: 'cfilt' })}</label>
           <div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두 고르기</label>${LTC.ui.pickDel('clients', '명')}</div></div>
         <ul>${shown.map((c) => { const s = stOf(c); return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${LTC.ui.pickBox('clients', c.id, c.name)}<button type="button" class="cl-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(labelOf(gradeList, c.grade)) || '등급 확인 필요'}</span>${svcOf(c.id).map((k) => `<span class="tagc">${esc(svcLabel(k))}</span>`).join('')}<span class="pill ${PILL[s][0]}">${PILL[s][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="수급자 상세">${cur ? detail(cur, m, t) : empty('왼쪽 명단에서 수급자를 고르세요.')}</section></div>`;
@@ -260,7 +260,7 @@
     const list = store.data.clients.slice().sort((a, b) => todo(b) - todo(a)); // 채울 것이 있는 사람을 위로
     const left = list.filter(todo).length;
     app.innerHTML = `
-      ${bar('수급자 관리', '<button type="button" class="btn" id="many">여러 명 추가</button><button type="button" class="btn main" id="add">수급자 추가</button>')}${notices(m)}${list.length ? viewChips() : ''}
+      ${bar('수급자 관리', `<button type="button" class="btn" id="many">여러 명 추가</button>${view === 'list' && list.length ? '' : '<button type="button" class="btn main" id="add">수급자 추가</button>'}`)}${notices(m)}${list.length ? viewChips() : ''}
       ${view === 'list' && list.length ? listView(m, list) : `<div data-list><div class="head"><p class="lead">등급은 월 한도액에, 본인부담 구분은 청구액과 급여공제에 쓰입니다.${left ? ` <strong class="neg">${left}명의 등급이나 본인부담 구분이 비어 있습니다.</strong> ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채울 수 있습니다.` : ''}</p><div class="actions">${list.length ? LTC.ui.pickDel('clients', '명') : ''}${list.length > 8 ? finder('clients') : ''}</div></div>
       ${list.length ? `<div class="scroll"><table>
         <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('clients', list.map((c) => c.id))}</th><th scope="col">이름</th><th scope="col">등급</th><th scope="col">본인부담 구분</th><th scope="col" class="r">${m.rates.year}년 월 한도액</th><th scope="col"><span class="sr">삭제</span></th></tr></thead>
@@ -368,6 +368,7 @@
   });
 
   app.addEventListener('change', (e) => {
+    if (e.target.name === 'cfilt') { filt = e.target.value; sel = ''; render(); return; }
     const f = e.target.dataset.f;
     if (!f) return;
     const c = store.data.clients.find((x) => x.id === e.target.closest('[data-id]').dataset.id);
