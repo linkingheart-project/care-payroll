@@ -89,8 +89,12 @@
   /* 내보낸 기록을 넣는다. 이름이 꼭 한 명과 맞을 때만 넣고, 이미 확인한 기록은 건드리지 않는다 */
   function merge(records, items, clients, staff, newId, today) {
     const key = (s) => String(s || '').replace(/\s/g, ''), out = records.slice(), res = { add: 0, same: 0, unknown: [], conflicts: [] };
+    // 같은 수급자·같은 주가 여러 번 들어 있으면: 같은 작성자 것은 글자 수가 많은 하나만 남기고, 작성자가 다를 때만 이어 붙인다
+    const groups = new Map();
+    items.forEach((x) => { const k = `${key(x.name)}|${x.week}`; if (!groups.has(k)) groups.set(k, new Map()); const by = groups.get(k), sk = key(x.staff), old = by.get(sk); if (!old || count(x.text) > count(old.text)) by.set(sk, Object.assign({}, x, { written: x.written || (old && old.written) || '' })); else if (!old.written && x.written) old.written = x.written; });
     const joined = [];
-    items.forEach((x) => { const s = joined.find((o) => key(o.name) === key(x.name) && o.week === x.week); if (!s) joined.push(Object.assign({}, x)); else if (s.text !== x.text) { s.text = `${s.staff ? `[${s.staff}] ` : ''}${s.text}\n${x.staff ? `[${x.staff}] ` : ''}${x.text}`; s.raw = [s.raw, x.raw].filter(Boolean).join('\n'); s.staff = ''; s.both = true; } });
+    groups.forEach((by) => { const list = Array.from(by.values()); if (list.length === 1) { joined.push(list[0]); return; }
+      joined.push(Object.assign({}, list[0], { staff: '', both: true, text: list.map((x) => `${x.staff ? `[${x.staff}] ` : ''}${x.text}`).join('\n'), raw: list.map((x) => x.raw).filter(Boolean).join('\n'), written: list.map((x) => x.written).filter(Boolean).sort().pop() || '' })); });
     joined.forEach((it) => {
       const cs = clients.filter((c) => key(c.name) === key(it.name));
       if (cs.length !== 1) { if (!res.unknown.includes(it.name)) res.unknown.push(it.name); return; }

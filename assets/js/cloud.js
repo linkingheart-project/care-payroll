@@ -228,6 +228,14 @@
       if (!r.ok) throw Object.assign(Error(r.body?.error || '로그인 또는 발송 설정을 확인하세요.'), { status: r.status });
       return r.body;
     },
+    // 주간 상태변화 기록지 시스템에서 기록을 읽어 온다 (서버가 대신 읽는다)
+    async weekly(payload) {
+      const t = await token();
+      if (!t || store.data.sample) throw Error('설정에서 로그인한 뒤에 가져올 수 있습니다.');
+      const r = await call('/functions/v1/weekly-pull', { method: 'POST', body: JSON.stringify(payload) }, t);
+      if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '기록지 시스템에서 가져오지 못했습니다.'), { status: r.status });
+      return r.body;
+    },
     signIn: (e, p) => run(() => null).then(() => signIn(e, p)),
     signUp,
     signOut,
