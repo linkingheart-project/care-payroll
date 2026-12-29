@@ -4,7 +4,7 @@
   const { app, bar, esc, won, start, render, select, toast, link } = LTC.ui;
   const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const fmt = (v) => Math.round(Number(v) || 0).toLocaleString('ko-KR');
-  let tab = 'plan', ver = '';
+  let tab = 'now', ver = '';
   const year = () => LTC.ui.ym.slice(0, 4);
   const book = () => { if (!store.data.budget || typeof store.data.budget !== 'object') store.data.budget = {}; const y = year(); if (!store.data.budget[y]) store.data.budget[y] = B.blank(); const b = store.data.budget[y]; b.main = b.main || {}; b.extras = b.extras || []; b.actual = b.actual || {}; return b; };
   const autoOf = (y) => { const ms = Object.keys(store.data.months).filter((k) => k.slice(0, 4) === y).sort().map((k) => LTC.computeMonth(store.data, k)).filter((m) => m.hasData); return { auto: B.autoActual(ms), months: ms.length }; };
@@ -30,8 +30,21 @@
     if (!vs.some((v) => v.id === ver)) ver = vs[vs.length - 1].id;
     const vi = vs.findIndex((v) => v.id === ver), v = vs[vi], prev = vi > 0 ? vs[vi - 1] : null, cur = vs[vs.length - 1];
     const ti = B.total(cur.plan, 'i'), to = B.total(cur.plan, 'o'), si = B.settle(b, auto, 'i'), so = B.settle(b, auto, 'o'), warns = B.checks(b, auto);
-    const chips = [['plan', '예산 편성'], ['settle', '결산']].map(([k, label]) => `<button type="button" class="btn small" data-btab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('');
-    const body = tab === 'plan'
+    const chips = [['now', '현황'], ['plan', '예산 편성'], ['settle', '결산']].map(([k, label]) => `<button type="button" class="btn small" data-btab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('');
+    const useRow = (r, side) => { const over = side === 'o' && r.budget > 0 && r.actual > r.budget, near = side === 'o' && !over && r.budget > 0 && r.actual >= r.budget * 0.9, w = r.budget ? Math.min(100, Math.round(r.actual / r.budget * 100)) : 0;
+      return `<tr${over ? ' class="bad"' : ''}><th scope="row">${r.code} ${esc(r.name)}</th><td class="r">${fmt(r.budget)}</td><td class="r${over ? ' neg' : ''}">${fmt(r.actual)}</td><td class="r nw"><span class="bg-bar2" aria-hidden="true"><i class="${over ? 'over' : near ? 'near' : ''}" style="width:${w}%"></i></span> ${r.pct === null ? '–' : r.pct + '%'}</td><td class="r${over ? ' neg' : ''}">${r.budget ? fmt(r.budget - r.actual) : '–'}</td><td>${!r.budget ? '<span class="pill gray">예산 없음</span>' : over ? '<span class="pill err">예산 초과</span>' : near ? '<span class="pill warn">거의 다 씀</span>' : '<span class="pill ok">여유</span>'}</td></tr>`; };
+    const used = (s) => s.rows.filter((r) => r.budget || r.actual), overs = so.rows.filter((r) => r.budget > 0 && r.actual > r.budget);
+    const body = tab === 'now'
+      ? `<section class="dcard bg-docs"><h3>${y}년 문서</h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">문서</th><th scope="col" class="r">세입 합계</th><th scope="col" class="r">세출 합계</th><th scope="col" class="r">차액</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
+          <tbody>${vs.map((x) => { const i = B.total(x.plan, 'i'), o = B.total(x.plan, 'o'); return `<tr><th scope="row">${esc(x.name)}</th><td class="r">${i ? fmt(i) + '원' : '–'}</td><td class="r">${o ? fmt(o) + '원' : '–'}</td><td class="r${i - o ? ' neg' : ''}">${i || o ? fmt(i - o) + '원' : '–'}</td><td class="r"><button type="button" class="btn small" data-bgo="${x.id}">이어서 작성</button></td></tr>`; }).join('')}
+            <tr><th scope="row">결산 (${months}개 달 실적)</th><td class="r">${fmt(si.actual)}원</td><td class="r">${fmt(so.actual)}원</td><td class="r">${fmt(si.actual - so.actual)}원</td><td class="r"><button type="button" class="btn small" data-btab="settle">결산 보기</button></td></tr></tbody></table></div></section>
+        <div class="bg-now"><section class="dcard"><h3>예산 대비 집행 <small class="hint">${y}년 ${months}개 달 누계</small></h3>
+          ${used(si).length || used(so).length ? `<div class="scroll"><table data-nosort><thead><tr><th scope="col">과목</th><th scope="col" class="r">예산액</th><th scope="col" class="r">집행액</th><th scope="col" class="r">집행률</th><th scope="col" class="r">남은 예산</th><th scope="col">상태</th></tr></thead>
+            <tbody><tr class="bg-sec"><th scope="rowgroup" colspan="6">세입</th></tr>${used(si).map((r) => useRow(r, 'i')).join('')}<tr class="bg-sec"><th scope="rowgroup" colspan="6">세출</th></tr>${used(so).map((r) => useRow(r, 'o')).join('')}</tbody></table></div>` : '<p class="hint">예산과 실적이 아직 없습니다. ‘예산 편성’에서 예산액을 넣으세요.</p>'}</section>
+          <section class="dcard bg-over${overs.length ? ' on' : ''}"><h3>${overs.length ? '추경이 필요할 수 있습니다' : '예산을 넘은 과목이 없습니다'}</h3>
+          ${overs.length ? `<p class="hint">집행액이 예산액을 넘은 세출 과목입니다.</p><dl class="dl2">${overs.map((r) => `<div><dt>${esc(r.name)}</dt><dd class="neg">+${fmt(r.actual - r.budget)}원</dd></div>`).join('')}<div><dt>넘은 금액 합계</dt><dd class="neg"><strong>+${fmt(overs.reduce((a, r) => a + r.actual - r.budget, 0))}원</strong></dd></div></dl>
+            <button type="button" class="btn" data-btab="plan">예산 편성에서 추경 만들기</button>` : '<p class="hint">세출 과목의 집행액이 모두 예산 안에 있습니다.</p>'}</section></div>`
+      : tab === 'plan'
       ? `<div class="actions bg-bar"><label class="f" style="max-width:240px">예산 구분${select(vs.map((x) => [x.id, x.name]), ver, { id: 'bg-ver' })}</label>
           <button type="button" class="btn" id="bg-extra">추경 만들기</button>${prev && vi === vs.length - 1 ? '<button type="button" class="btn danger" id="bg-del">이 추경 지우기</button>' : ''}${!prev && !B.total(b.main, 'i') && !B.total(b.main, 'o') ? '<button type="button" class="btn" id="bg-fill">지난해 실적으로 채우기</button>' : ''}</div>
           ${vi < vs.length - 1 ? '<p class="hint">뒤에 추경이 있는 예산입니다. 여기서 고쳐도 뒤 추경의 금액은 바뀌지 않습니다.</p>' : ''}
@@ -67,6 +80,7 @@
   app.addEventListener('click', async (e) => {
     const t = e.target, b = book();
     if (t.dataset.btab) { tab = t.dataset.btab; render(); return; }
+    if (t.dataset.bgo) { ver = t.dataset.bgo; tab = 'plan'; render(); return; }
     if (t.id === 'bg-xplan') { xlsx('plan'); return; }
     if (t.id === 'bg-xsettle') { xlsx('settle'); return; }
     if (t.id === 'bg-extra') {

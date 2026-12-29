@@ -32,6 +32,34 @@
   const nameOfStaff = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '담당 없음';
   const svcLabel = (k) => (LTC.SERVICES[k] || {}).label || k;
 
+  // 전 과정 기록 가운데 고른 단계만 표로
+  const stageCard = (title, st, ids) => `<section class="dcard"><h3>${title}</h3>
+    <table class="flowlog" data-nosort><thead><tr><th scope="col">단계</th><th scope="col">한 날</th><th scope="col">메모</th><th scope="col"><span class="sr">기록</span></th></tr></thead>
+    <tbody>${st.map((x, i) => (ids.includes(x.id) ? `<tr><th scope="row" class="nw">${i + 1}. ${x.label}</th><td class="nw">${x.date || '<span class="hint">–</span>'}</td><td>${esc(x.memo)}</td><td class="r"><button type="button" class="link no-print" data-stage="${x.id}">${x.date ? '고치기' : '기록'}<span class="sr"> ${x.label}</span></button></td></tr>` : '')).join('')}</tbody></table></section>`;
+  // 이달 일정과 기록 여부
+  function schedCard(c, m, t) {
+    const plans = ((store.data.months[m.ym] || {}).plans || []).filter((p) => p.clientId === c.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    const ST = { done: ['ok', '기록함'], miss: ['err', '기록 없음'], plan: ['gray', '예정'] }, stOf = (p) => (p.done ? 'done' : p.date < t ? 'miss' : 'plan');
+    const n = { done: plans.filter((p) => stOf(p) === 'done').length, miss: plans.filter((p) => stOf(p) === 'miss').length };
+    return `<section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 일정·기록</h3>
+      ${plans.length ? `<p>일정 ${plans.length}회 · 기록함 ${n.done}회${n.miss ? ` · <span class="neg">기록 없음 ${n.miss}회</span>` : ''}</p>
+        <div class="scroll"><table class="flowlog" data-nosort><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">담당 직원</th><th scope="col">서비스</th><th scope="col">기록 상태</th></tr></thead>
+        <tbody>${plans.map((p) => `<tr><th scope="row" class="nw">${p.date.slice(5).replace('-', '.')}</th><td class="nw">${esc(p.time || '시간 미정')}</td><td>${[p.staffId, p.staffId2].filter(Boolean).map((id) => esc(nameOfStaff(id))).join(', ') || '직원 미정'}</td><td>${esc(svcLabel(p.service))}</td><td><span class="pill ${ST[stOf(p)][0]}">${ST[stOf(p)][1]}</span></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="hint">이달에 넣은 일정이 없습니다.</p>'}
+      <p class="hint">일정을 넣고 한 일을 기록하는 곳은 <a href="${LTC.ui.link('schedule')}">일정·기록</a>, 주간 상태변화 기록은 <a href="${LTC.ui.link('weekly')}">주간 상태변화 기록</a>입니다.</p></section>`;
+  }
+  // 이달 본인부담금: 청구·입금·미납·현금영수증
+  function payCard(c, m) {
+    const bill = (m.bills || []).find((b) => b.client.id === c.id), box = (store.data.months[m.ym] || {}).copay || {};
+    const pays = (box.pays || []).filter((p) => p.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), paid = pays.reduce((a, p) => a + p.amount, 0);
+    const due = bill ? Math.max(0, bill.selfPay - (bill.fromPay || 0)) : 0, left = Math.max(0, due - paid), rc = ((box.receipts || {})[c.id] || {}).no || '';
+    return `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 본인부담금</h3>
+      ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${bill && bill.fromPay ? `<div><dt>급여에서 공제</dt><dd>${won(bill.fromPay)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
+        <div><dt>미납액</dt><dd${left ? ' class="neg"' : ''}>${won(left)}</dd></div><div><dt>현금영수증 승인번호</dt><dd>${esc(rc) || (paid ? '<span class="neg">없음</span>' : '–')}</dd></div></dl>` : '<p class="hint">이달에 청구할 본인부담금이 없습니다.</p>'}
+      <p class="hint">입금과 승인번호는 <a href="${LTC.ui.link('copay')}">본인부담금</a>에서 넣고 고칩니다.</p></section>
+      <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-nosort><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
+        <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
+  }
   function detail(c, m, t) {
     const st = F.states(c, t), td = F.todos(c, t), u = useOf(c.id, m);
     const text = (name, label, type, hint) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(c[name] || '')}"${type === 'date' ? ' max="2099-12-31"' : ''}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
@@ -41,8 +69,17 @@
         <div class="actions no-print"><button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
       <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-stage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '기한 임박' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
-      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button></div>
-      ${tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
+      <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
+      ${tab === 'deal' ? `<div class="dgrid">${stageCard('상담·계약 기록', st, ['consult', 'contract', 'renew', 'end'])}<section class="dcard"><h3>보호자</h3>
+          <dl class="dl2"><div><dt>이름</dt><dd>${esc(c.guardian) || '–'}</dd></div><div><dt>관계</dt><dd>${esc(c.guardianRel) || '–'}</dd></div><div><dt>연락처</dt><dd>${esc(c.guardianTel) || '–'}</dd></div>
+          <div><dt>인정 유효기간</dt><dd>${c.certFrom || c.certTo ? `${c.certFrom || '?'} ~ ${c.certTo || '?'}` : '–'}</dd></div></dl>
+          <p class="hint">보호자와 인정 유효기간은 ‘기본·인정·보호자’에서 고칩니다.</p></section></div>`
+      : tab === 'plan' ? `<div class="dgrid">${stageCard('평가·계획 기록', st, ['assess', 'plan', 'visit', 'review'])}<section class="dcard"><h3>챙길 일</h3>
+          ${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
+          <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 서식 작성과 보관은 다음에 더합니다.</p></section></div>`
+      : tab === 'sched' ? schedCard(c, m, t)
+      : tab === 'pay' ? payCard(c, m)
+      : tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
           <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
             <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
             <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>

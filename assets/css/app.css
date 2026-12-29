@@ -995,3 +995,22 @@ body[data-page="weekly"] textarea { white-space: pre-wrap; }
   @media (max-width: 800px) { .cp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 }
 @media print { .cp-steps { display: none; } }
+
+@media screen { .cl-todo.plain { border: 0; padding: 0; margin: 0 0 10px; background: none; }
+  .chips[aria-label="상세 내용"] { flex-wrap: wrap; } .dcard .flowlog td:nth-child(3) { text-align: left; } }
+@media screen { .cl-todo + .chips[aria-label="상세 내용"] { margin-top: 12px; } }
+
+@media screen { .bg-now { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; } .bg-now > .dcard, .bg-docs { padding: 0 16px 14px; }
+  .bg-now > .dcard > h3:first-child, .bg-docs > h3:first-child { margin: 0 -16px 10px; padding: 10px 16px; font-size: 16px; background: #F7F5F8; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+  .bg-over.on { border-color: #F3B4B4; } .bg-over.on > h3:first-child { background: #FEF2F2; color: var(--red); border-bottom-color: #F3B4B4; } .bg-over .btn { width: 100%; margin-top: 10px; }
+  .bg-bar2 { display: inline-block; width: 56px; height: 4px; background: #E7E1EC; border-radius: 2px; vertical-align: middle; overflow: hidden; } .bg-bar2 i { display: block; height: 100%; background: #0F766E; } .bg-bar2 i.near { background: #B45309; } .bg-bar2 i.over { background: var(--red); }
+  tr.bg-sec th { text-align: left; background: #F7F5F8; font-size: 13px; color: var(--navy); }
+  @media (max-width: 1100px) { .bg-now { grid-template-columns: 1fr; } } }
+
+.ev-meet { margin: 0 20px 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.ev-meet header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; } .ev-meet h3 { margin: 0 0 2px; font-size: 17px; } .ev-meet h4 { margin: 14px 0 8px; font-size: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ev-q { margin: 10px 0 0; padding-left: 22px; line-height: 1.7; font-size: 14px; } .ev-q .link { font-weight: 600; margin-right: 4px; }
+.ev-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .ev-p { border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; } .ev-p p { margin: 0 0 4px; }
+@media (max-width: 900px) { .ev-pick { grid-template-columns: 1fr; } }
+@media print { .ev-meet { display: none; } }
+@media screen { ul.cl-todo.plain { display: block; } ul.cl-todo.plain li { margin: 0 0 6px; } }
