@@ -159,6 +159,7 @@
             <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
             <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}${text('addr', '주소')}
+            <label class="f">등급·본인부담 변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"><span class="hint">등급이나 본인부담 구분을 바꿀 때, 바뀐 값이 적용되는 날입니다. 그 전 달은 바뀌기 전 값으로 계산합니다</span></label>
             ${text('certFrom', '인정 유효기간 시작', 'date')}${text('certTo', '인정 유효기간 끝', 'date', `끝나기 ${F.RENEW_DAYS}일 전부터 알려 드립니다`)}
             ${text('guardian', '보호자 이름')}${text('guardianRel', '보호자 관계')}${text('guardianTel', '보호자 연락처', 'tel')}</div>
           <fieldset class="cl-fam"><legend>가족요양 (가족인 요양보호사)</legend>
@@ -170,7 +171,7 @@
           <label class="f" style="margin-top:16px">메모<textarea name="memo" rows="3">${esc(c.memo || '')}</textarea></label>
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p>
           <div class="actions" style="margin-top:12px"><button type="submit" class="btn main">저장</button></div>
-          ${(c.history || []).length ? `<h3 style="margin-top:18px">바뀐 이력</h3><ul class="plain">${c.history.slice().reverse().map((h) => `<li>${esc(h.at)} · ${esc(h.label)}: ${esc(h.field === 'grade' ? labelOf(gradeList, h.from) : h.field === 'copay' ? (COPAY[h.from] || {}).label || h.from : h.from)} → ${esc(h.field === 'grade' ? labelOf(gradeList, h.to) : h.field === 'copay' ? (COPAY[h.to] || {}).label || h.to : h.to)}</li>`).join('')}</ul>` : ''}</form>`
+          ${(c.history || []).length ? `<h3 style="margin-top:18px">바뀐 이력 <span class="hint">(적용일 기준, 달마다 이 이력으로 본인부담금을 계산합니다)</span></h3><ul class="plain">${c.history.map((h, i) => [h, i]).reverse().map(([h, i]) => `<li>${esc(h.at)}부터 · ${esc(h.label)}: ${esc(h.field === 'grade' ? labelOf(gradeList, h.from) : h.field === 'copay' ? (COPAY[h.from] || {}).label || h.from : h.from)} → ${esc(h.field === 'grade' ? labelOf(gradeList, h.to) : h.field === 'copay' ? (COPAY[h.to] || {}).label || h.to : h.to)}${h.src ? ` <span class="hint">(${esc(h.src)})</span>` : ''} <button type="button" class="link no-print" data-hdel="${i}">지우기</button></li>`).join('')}</ul>` : ''}</form>`
       : `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용</h3>
           ${u.used.length || u.stays.length ? `<dl class="dl2">${u.used.map((g) => `<div><dt>${esc(svcLabel(g.service))} · ${esc(nameOfStaff(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${u.stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(u.stays, (x) => x.rev.total))}</dd></div>` : ''}
             <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.total > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.total / u.limit)}${u.total > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
@@ -258,6 +259,13 @@
     dlg.showModal();
   }
 
+  app.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-hdel]'); if (!b) return;
+    const c = store.data.clients.find((x) => x.id === sel), h = c && (c.history || [])[Number(b.dataset.hdel)]; if (!h) return;
+    if (!(await LTC.ui.ask(`${h.at} ${h.label} 변경 이력을 지울까요? 그 뒤의 달은 바뀌기 전 값으로 다시 계산합니다.`))) return;
+    c.history = c.history.filter((x) => x !== h); if (F.TERM[h.field]) { if (!c.history.some((x) => x.field === h.field && x.at > h.at) && h.from) c[h.field] = h.from; F.logTerms(c, h.field, [], today()); }
+    store.save(); render(); toast('이력을 지웠습니다.');
+  });
   app.addEventListener('submit', (e) => {
     if (e.target.id !== 'cinfo') return;
     e.preventDefault();
@@ -266,8 +274,11 @@
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
     if (!setNo(c, v('no'))) return;
-    F.track(c, { grade: v('grade'), copay: v('copay'), certTo: v('certTo') }, today());
-    ['name', 'grade', 'copay', 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo'].forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
+    F.track(c, { certTo: v('certTo') }, today());
+    const logged = ['grade', 'copay'].filter((k) => c[k] && v(k) && c[k] !== v(k));
+    if (logged.length && !v('termAt')) { toast('변경 적용일을 넣어 주세요.'); return; }
+    logged.forEach((k) => F.logTerms(c, k, [{ at: v('termAt'), to: v(k) }], today(), '직접 고침'));
+    ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
     { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
       if (fam.type || fam.rel || fam.why.length || fam.check.length) c.fam = fam; else delete c.fam; }
     store.save(); render(); toast('저장했습니다.');
@@ -296,6 +307,7 @@
     });
     if (n) store.save();
   })();
+  try { const n = F.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, today(), LTC.COPAY); if (n) { store.save(); setTimeout(() => toast(`청구자료에서 본인부담 구분이 바뀐 수급자 ${n}명을 찾아 이력에 넣었습니다.`), 300); } } catch (err) { /* 훑지 못해도 화면은 연다 */ }
   start(() => {
     const m = LTC.ui.month();
     const todo = (c) => !c.grade || !c.copay;

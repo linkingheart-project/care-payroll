@@ -80,3 +80,21 @@ test('청구자료에서 급여 종류와 담당 직원을 찾는다: 고른 달
   assert.equal(globalThis.LTC.clientFlow.svcInfo('c1', months, '2026-10').items[0].code, '60');
   assert.equal(globalThis.LTC.clientFlow.svcInfo('c9', months, '2026-12'), null);
 });
+test('본인부담 구분이 바뀐 이력: 적용일로 남기고 달마다 그달 값으로 계산한다', () => {
+  const CF = globalThis.LTC.clientFlow, L = globalThis.LTC;
+  const c = { id: 'c1', name: '강보리', grade: '3', copay: 'general' };
+  assert.equal(CF.logTerms(c, 'copay', [{ at: '2026-07-01', to: 'cut40' }], '2026-12-29', '직접'), 1);
+  assert.equal(c.copay, 'cut40'); assert.equal(c.history[0].from, 'general');
+  assert.equal(L.clientAsOf(c, '2026-06').copay, 'general'); assert.equal(L.clientAsOf(c, '2026-07').copay, 'cut40'); assert.equal(L.clientAsOf(c, '2026-12'), c);
+  assert.equal(CF.logTerms(c, 'copay', [{ at: '2026-10-01', to: 'cut40' }], '2026-12-29'), 0); // 같은 값은 변경이 아니다
+  CF.logTerms(c, 'copay', [{ at: '2026-11-01', to: 'cut60' }], '2026-12-29');
+  assert.deepEqual(c.history.map((h) => [h.at, h.from, h.to]), [['2026-07-01', 'general', 'cut40'], ['2026-11-01', 'cut40', 'cut60']]);
+  assert.equal(L.clientAsOf(c, '2026-10').copay, 'cut40'); assert.equal(c.copay, 'cut60');
+  const d = { id: 'c2', grade: '', copay: '' }; CF.logTerms(d, 'grade', [{ at: '2025-03-01', to: '4' }, { at: '2026-03-01', to: '3' }], '2026-12-29', '공단 자료', true);
+  assert.equal(d.grade, '3'); assert.equal(L.clientAsOf(d, '2025-12').grade, '4'); assert.equal(L.clientAsOf(d, '2024-12').grade, '4');
+  assert.equal(CF.copayKindOf(54000, 600000, L.COPAY), 'cut40'); assert.equal(CF.copayKindOf(90000, 600000, L.COPAY), 'general'); assert.equal(CF.copayKindOf(70000, 600000, L.COPAY), '');
+  const data = { clients: [{ id: 'c3', grade: '3', copay: 'general' }], months: { '2026-09': { copay: { fixed: { c3: 90000 } } }, '2026-10': { copay: { fixed: { c3: 54000 } } } } };
+  assert.equal(CF.scanCopay(data, () => [{ client: { id: 'c3' }, home: 600000, over: 0 }], '2026-12-29', L.COPAY), 1);
+  assert.equal(data.clients[0].copay, 'cut40'); assert.equal(L.clientAsOf(data.clients[0], '2026-09').copay, 'general');
+  assert.equal(CF.scanCopay(data, () => { throw new Error('다시 훑지 않는다'); }, '2026-12-29', L.COPAY), 0);
+});

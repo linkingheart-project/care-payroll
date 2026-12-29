@@ -987,13 +987,27 @@
 
   const emptyMonth = () => ({ work: {}, visits: [], stays: [], expenses: [], income: [], filed: {}, closed: null });
 
+  /* 수급자의 등급·본인부담 구분은 수시로 바뀐다. 바뀐 이력(history: {at 적용일, field, from, to})에서 그날 적용되던 값을 찾는다 */
+  function clientValueAt(c, field, day) {
+    const h = (c.history || []).filter((x) => x.field === field && x.at).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    if (!h.length) return c[field];
+    const past = h.filter((x) => x.at <= day);
+    return past.length ? past[past.length - 1].to : h[0].from || h[0].to;
+  }
+  /* 그달 말일에 적용되던 등급·본인부담 구분으로 본 수급자 */
+  function clientAsOf(c, ym) {
+    if (!(c.history || []).length) return c;
+    const day = ym + '-31', grade = clientValueAt(c, 'grade', day), copay = clientValueAt(c, 'copay', day);
+    return grade === c.grade && copay === c.copay ? c : Object.assign({}, c, { grade, copay });
+  }
+
   function contextOf(data, ym) {
     const month = Object.assign(emptyMonth(), data.months[ym]);
     const snap = month.closed && month.snapshot;
     return {
       ym, month,
       staff: snap ? snap.staff : data.staff.map((s) => asOf(s, ym)),
-      clients: snap ? snap.clients : data.clients,
+      clients: snap ? snap.clients : data.clients.map((c) => clientAsOf(c, ym)),
       org: snap ? snap.org : data.org,
       rates: snap ? snap.rates : LTC.ratesFor(ym, data.rateOverrides),
       rules: snap ? snap.rules || 1 : RULES,
@@ -1187,7 +1201,7 @@
 
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
-    employedRatio, serviceMonths, pastMonths, asOf, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
+    employedRatio, serviceMonths, pastMonths, asOf, clientAsOf, clientValueAt, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
     computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, addPaidOf, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -71,6 +71,34 @@
     TRACK.forEach(([k, label]) => { const from = c[k] || '', to = next[k] || ''; if (from && to && from !== to) { c.history = (c.history || []).concat({ at: today, field: k, label, from, to }); n += 1; } });
     return n;
   }
+  /* 등급·본인부담 구분이 바뀐 것을 적용일과 함께 이력에 넣는다. entries: [{at, to}] 같은 적용일이 있으면 바꾼다.
+     full이면 이 목록이 처음부터의 이력이라고 보고, 아니면 이력이 없던 수급자의 지금 값을 '바뀌기 전 값'으로 둔다. → 새로 생긴 변경 건수 */
+  const TERM = { grade: '등급', copay: '본인부담 구분' };
+  function logTerms(c, field, entries, today, src, full) {
+    const all = Array.isArray(c.history) ? c.history : [], mine = all.filter((x) => x.field === field && isDate(x.at)), rest = all.filter((x) => !(x.field === field && isDate(x.at)));
+    const before = mine.length, was = mine.length ? '' : (full ? '' : c[field] || '');
+    (entries || []).filter((e) => isDate(e.at) && e.to).forEach((e) => { const old = mine.find((x) => x.at === e.at); if (old) old.to = e.to; else mine.push({ at: e.at, field, label: TERM[field], from: '', to: e.to, src: src || '' }); });
+    mine.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    const out = []; mine.forEach((x) => { const prev = out[out.length - 1]; if (prev ? prev.to === x.to : was && was === x.to) return; out.push(Object.assign({}, x, { from: prev ? prev.to : was || x.from || '' })); });
+    c.history = rest.concat(out).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const now = out.filter((x) => x.at <= today).pop() || (out[0] && !c[field] ? out[0] : null); if (now) c[field] = now.to;
+    return Math.max(0, out.length - before);
+  }
+  /* 공단이 확정한 본인부담금 ÷ 한도 안 급여비용 → 그달의 본인부담 구분 (15·9·6·0%). 섞인 달은 '' */
+  function copayKindOf(self, base, COPAY) {
+    if (!(base > 0)) return '';
+    const pct = self / base * 100, hit = Object.keys(COPAY).map((k) => [k, Math.abs(COPAY[k].home - pct)]).sort((a, b) => a[1] - b[1])[0];
+    return hit && hit[1] <= 0.6 ? hit[0] : '';
+  }
+  /* 이미 넣은 청구자료(달마다 공단 확정 본인부담금)를 훑어 본인부담 구분이 달라진 달을 이력에 넣는다. billOf(ym) → 그달 수급자별 계산서 목록. → 바뀐 수급자 수 */
+  function scanCopay(data, billsOf, today, COPAY) {
+    const seen = {}; let n = 0;
+    Object.keys(data.months || {}).sort().forEach((ym) => { const box = (data.months[ym] || {}).copay, fixed = box && box.fixed; if (!fixed || !Object.keys(fixed).length || box.scanned === Object.keys(fixed).length) return;
+      (billsOf(ym) || []).forEach((b) => { const k = fixed[b.client.id] === undefined ? '' : copayKindOf(fixed[b.client.id], b.home - b.over, COPAY); if (k) (seen[b.client.id] = seen[b.client.id] || []).push({ at: ym + '-01', to: k }); });
+      box.scanned = Object.keys(fixed).length; });
+    Object.keys(seen).forEach((id) => { const c = data.clients.find((x) => x.id === id); if (c && logTerms(c, 'copay', seen[id], today, '청구자료')) n += 1; });
+    return n;
+  }
   /* 청구자료(달마다 넣은 방문)에서 그 수급자의 급여 종류와 담당 직원을 찾는다. 고른 달에 없으면 그 앞의 가장 가까운 달, 그것도 없으면 가장 최근 달.
      → { ym, items: [{ service, code, staffIds, count }] } 또는 null. code는 그달에 가장 많이 한 시간 */
   function svcInfo(clientId, months, ym) {
@@ -87,6 +115,6 @@
   const FAM_WHY = [['spouse65', '65세 이상인 요양보호사가 그 배우자에게 제공'], ['behavior', '수급자에게 폭력성향·피해망상·부적절한 성적 행동 같은 문제행동이 있음 (인정조사표 행동변화영역)']];
   const FAM_CHECK = [['told', '수급자와 요양보호사의 가족관계를 공단에 통보함'], ['job', '요양보호사가 다른 직장에서 월 160시간 이상 일하지 않음을 확인함']];
   const FAM_REL = ['배우자', '자녀', '며느리·사위', '부모', '형제·자매', '손자녀', '그 밖의 친족'];
-  LTC.clientFlow = { svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

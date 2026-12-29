@@ -92,8 +92,9 @@
     const before = JSON.stringify(store.data);
     const r = N.apply(store.data, view(), { addNew }, store.id);
     const vr = N.applyVisits(store.data, N.planVisits(files, store.data, plansOf, store.id), (ym) => store.monthOf(ym));
+    let turned = 0; try { turned = LTC.clientFlow.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, new Date().toISOString().slice(0, 10), LTC.COPAY); } catch (err) { turned = 0; }
     if (!store.save()) { store.replaceAll(JSON.parse(before)); render(); return; }
-    files = []; done = `넣었습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staffAdd}명 추가, ${r.staff}명 채움${vr.add + vr.done + vr.fixed + vr.visits ? ` · 일정 ${LTC.fmt(vr.add)}건 추가, ${LTC.fmt(vr.done)}건 기록함, 확정 본인부담금 ${vr.fixed}명, 방문상담 ${vr.visits}명` : ''}.`; render(); toast('공단 자료를 채웠습니다.');
+    files = []; done = `${turned ? `본인부담 구분이 바뀐 수급자 ${turned}명을 이력에 넣었습니다. ` : ''}넣었습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staffAdd}명 추가, ${r.staff}명 채움${vr.add + vr.done + vr.fixed + vr.visits ? ` · 일정 ${LTC.fmt(vr.add)}건 추가, ${LTC.fmt(vr.done)}건 기록함, 확정 본인부담금 ${vr.fixed}명, 방문상담 ${vr.visits}명` : ''}.`; render(); toast('공단 자료를 채웠습니다.');
   });
   app.addEventListener('change', (e) => {
     const t = e.target;

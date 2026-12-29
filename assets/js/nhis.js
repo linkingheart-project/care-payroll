@@ -73,7 +73,7 @@
     const body = rows.slice(header + 1).filter((r) => r && get(r, nameCol) && flat(get(r, nameCol)) !== nameCol);
     const by = new Map(), push = (key, rec) => { const old = by.get(key); by.set(key, old ? rec.merge(old, rec) : rec); };
     const noOf = LTC.clientImport.noOf;
-    const later = (a, b) => (b.at >= a.at ? b : a);
+    const later = (a, b) => Object.assign({}, b.at >= a.at ? b : a, { log: (a.log || []).concat(b.log || []) });
     // 계약이 여러 줄이면 가장 이른 시작일과 가장 늦은 종료일을 남긴다. 종료일이 없는 계약이 하나라도 있으면 이용 중
     const span = (a, b) => Object.assign({}, later(a, b), { start: [a.start, b.start].filter(Boolean).sort()[0] || '', end: a.end && b.end ? (a.end > b.end ? a.end : b.end) : '' });
 
@@ -96,11 +96,11 @@
       const name = get(r, nameCol).split(/\n/)[0].trim();
       if (kind === 'copay') {
         const from = day(get(r, '적용일자')), to = day(get(r, '종료일자'));
-        if (to && today && to < today) return; // 끝난 자격은 쓰지 않는다
-        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: from, set: { copay: copayOf(get(r, '자격')) }, flow: {}, docs: [], merge: later });
+        const ended = to && today && to < today, kind2 = copayOf(get(r, '자격')); // 끝난 자격은 지금 값으로 쓰지 않고 이력에만 남긴다
+        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: ended ? '' : from, set: ended ? {} : { copay: kind2 }, flow: {}, docs: [], log: from && kind2 ? [{ field: 'copay', at: from, to: kind2 }] : [], merge: later });
       } else if (kind === 'grade') {
         const [certFrom, certTo] = period(get(r, '인정유효기간')), deal = day(get(r, '계약일자'));
-        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: deal, set: { grade: gradeOf(get(r, '인정등급')), birth: day(get(r, '생년월일')), certFrom, certTo, tel: LTC.phone ? LTC.phone(get(r, '핸드폰번호')) : '' }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: [], merge: later });
+        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: deal, set: { grade: gradeOf(get(r, '인정등급')), birth: day(get(r, '생년월일')), certFrom, certTo, tel: LTC.phone ? LTC.phone(get(r, '핸드폰번호')) : '' }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: [], log: certFrom && gradeOf(get(r, '인정등급')) ? [{ field: 'grade', at: certFrom, to: gradeOf(get(r, '인정등급')) }] : [], merge: later });
       } else if (kind === 'plan') {
         const [certFrom, certTo] = period(get(r, '인정유효기간')), wrote = day(get(r, '작성일')), until = period(get(r, '적용기간'))[1], deal = day(get(r, '급여계약일'));
         const flow = {}; if (deal) flow.contract = { date: deal, memo: NOTE }; if (wrote) flow.plan = { date: wrote, memo: NOTE };
@@ -131,7 +131,8 @@
     const out = [];
     files.filter((f) => f.who === 'clients').forEach((f) => f.list.forEach((rec) => {
       const hit = out.find((x) => (rec.no && x.no ? x.no === rec.no : same(x.name, rec.name) && !(x.set.birth && rec.set.birth && x.set.birth !== rec.set.birth)));
-      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice(), open: !rec.flow.end && rec.start !== undefined }); return; }
+      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice(), log: (rec.log || []).slice(), open: !rec.flow.end && rec.start !== undefined }); return; }
+      hit.log = hit.log.concat(rec.log || []);
       if (!hit.no) hit.no = rec.no;
       Object.keys(rec.set).forEach((k) => { if (rec.set[k] && !hit.set[k]) hit.set[k] = rec.set[k]; });
       Object.keys(rec.flow).forEach((k) => { if (!hit.flow[k] || (k === 'service' ? rec.flow[k].date < hit.flow[k].date : rec.flow[k].date > hit.flow[k].date)) hit.flow[k] = rec.flow[k]; });
@@ -174,6 +175,7 @@
   const uniq = (a) => [...new Set(a)];
 
   /* 미리보기: 무엇이 채워지는지 → {clients: [{rec, old, state, brings, notes}], staff: [...]} */
+  const logTerms0 = (c, k, log) => LTC.clientFlow.logTerms(c, k, log, new Date().toISOString().slice(0, 10), '공단 자료', true);
   function preview(files, data, over) {
     const clients = gather(files).map((rec) => {
       const f = findClient(data.clients, rec), old = f.old, notes = [];
@@ -186,6 +188,7 @@
       if (old && !over) Object.keys(want).forEach((k) => { if (want[k] && old[k] && old[k] !== want[k] && k !== 'no') notes.push(`${LABELS[k]}이 다릅니다 (지금 ${k === 'copay' ? (LTC.COPAY[old[k]] || {}).label || old[k] : old[k]})`); });
       if (f.many) notes.push('같은 이름의 수급자가 여럿이라 누구인지 알 수 없습니다');
       const brings = uniq(keys.map((k) => LABELS[k]).concat(flows.map((k) => LABELS[k]), docs.map((d) => d.name)));
+      let logN = 0; if (LTC.clientFlow && (rec.log || []).length) { const sim = Object.assign({}, old || {}, { history: ((old || {}).history || []).map((h) => Object.assign({}, h)) }); ['copay', 'grade'].forEach((k) => { const log = rec.log.filter((e) => e.field === k); if (log.length) { logTerms0(sim, k, log); } }); logN = sim.history.filter((h) => h.from && h.to).length - ((old || {}).history || []).filter((h) => h.from && h.to).length; } if (logN > 0) brings.push(`변경 이력 ${logN}건`);
       return { rec, old, keys, flows, docs, brings, notes: uniq(notes), state: f.many ? 'many' : !old ? 'new' : brings.length ? 'fill' : 'same' };
     });
     const staff = gatherStaff(files).map((rec) => {
@@ -215,6 +218,7 @@
       if (!c) { c = { id: newId(), name: x.rec.name, grade: '', copay: '', tail: '', no: '' }; data.clients.push(c); add += 1; } else fix += 1;
       x.keys.forEach((k) => { c[k] = k === 'no' ? x.rec.no : x.rec.set[k]; });
       if (c.no) c.tail = LTC.clientImport.tailOf(c.no);
+      if (LTC.clientFlow) ['copay', 'grade'].forEach((k) => { const log = (x.rec.log || []).filter((e) => e.field === k); if (log.length) LTC.clientFlow.logTerms(c, k, log, opt.today || new Date().toISOString().slice(0, 10), '공단 자료', true); });
       if (x.flows.length) { c.flow = Object.assign({}, c.flow); x.flows.forEach((k) => { c.flow[k] = x.rec.flow[k]; }); }
       x.docs.forEach((d) => { const had = (c.docs || []).find((o) => o.name === d.name); LTC.docs.put(c, Object.assign({}, d, had ? { id: had.id, where: had.where } : {}), newId); });
     });
