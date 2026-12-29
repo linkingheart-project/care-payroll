@@ -139,7 +139,7 @@
           ${td.length ? `<ul class="cl-todo plain">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : '<p class="hint">지금 챙길 일이 없습니다.</p>'}
           <p class="hint">욕구사정·급여제공계획·방문상담·재사정을 한 날과 메모를 적어 둡니다. 아래에서 기초평가를 바로 씁니다.</p></section></div>${LTC.notesUI.card(c, 'client', ['assess'])}`
       : tab === 'sched' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
-      : tab === 'pay' ? payCard(c, m)
+      : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['due'])
       : tab === 'docs' ? LTC.docsUI.card(c, 'client')
       : tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
           <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>

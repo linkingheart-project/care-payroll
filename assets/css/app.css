@@ -1057,3 +1057,12 @@ table.bd td small { display: block; font-size: 12px; color: #5F5866; }
 td.bd-click { cursor: pointer; } td.bd-click:hover, td.bd-click:focus-visible { outline: 2px solid #4A2C5D; outline-offset: -2px; }
 #bd-frame { width: min(1240px, calc(100vw - 32px)); } #bd-frame .sheet { height: calc(100vh - 48px); } #bd-frame iframe { flex: 1; width: 100%; border: 0; }
 body.embed { display: block; } body.embed #rail, body.embed .skip, body.embed .cl-list, body.embed .pagehead { display: none !important; } body.embed main { padding: 0 20px; min-height: 0; } body.embed .cl2 { display: block; }
+/* 서식 모음, 본인부담금 대장 */
+.fm-pick { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; } .fm-pick select { min-width: 200px; }
+#fm-paper { background: #fff; border: 1px solid #DDD6E2; border-radius: 4px; padding: 36px 44px; max-width: 800px; margin: 12px 0; }
+#fm-paper h1 { text-align: center; font-size: 24px; margin: 0 0 22px; letter-spacing: .08em; } #fm-paper table { width: 100%; border-collapse: collapse; margin: 0 0 14px; } #fm-paper th, #fm-paper td { border: 1px solid #999; padding: 8px 10px; text-align: left; height: 22px; } #fm-paper th { width: 30%; background: #F7F5F8; font-weight: 600; }
+.fm-blank td { height: 44px !important; } .fm-lines { margin: 0 0 14px; padding-left: 20px; line-height: 1.8; } .fm-check { list-style: none; padding: 0; margin: 0 0 14px; line-height: 2; } .fm-check span { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; margin-right: 8px; vertical-align: -2px; }
+.fm-day { text-align: center; margin: 28px 0 18px; } .fm-sign p { text-align: right; margin: 10px 0; } .fm-sign i { display: inline-block; width: 140px; border-bottom: 1px solid #555; } .fm-org { text-align: center; font-size: 18px; font-weight: 600; margin: 26px 0 0; }
+table.lg td.r { text-align: right; font-variant-numeric: tabular-nums; }
+@media print { body[data-page="forms"] #fm-paper { border: 0; padding: 0; max-width: none; } body[data-page="ledger"] table.lg { font-size: 8pt; } @page { margin: 14mm; } }
+table.bd.lg { font-size: 12.5px; } table.bd.lg th, table.bd.lg td { padding: 6px 3px; } table.bd.lg .bd-name { width: 76px; }

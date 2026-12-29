@@ -10,6 +10,7 @@
     need: { label: '욕구사정', tab: 'assess', every: 'year', areas: AREAS },
     consult: { label: '상담일지', tab: 'consult', every: 'month', kinds: ['방문상담(요양)', '상담(목욕)', '직원변경 상담'], methods: ['방문', '전화'], to: '상담 대상', action: '조치·급여반영' },
     duty: { label: '업무수행일지', tab: 'duty', every: 'month', kinds: ['방문요양', '방문목욕'], to: '방문 시각 · 급여 제공 직원', action: '조치한 것', dateLabel: '방문한 날', textLabel: '확인한 내용 (급여 제공, 수급자 상태)' },
+    due: { label: '미납 관리', tab: 'due', every: 'once', kinds: ['전화', '문자', '방문', '우편', '조정 처리'], to: '상대 (보호자 등)', action: '약속·결과', dateLabel: '관리한 날', textLabel: '내용' },
     guide: { label: '안내사항 제공', tab: 'guide', every: 'once', kinds: ['수급자 안전관리 자료', '직원인권 보호지침'], to: '받은 사람' },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
@@ -21,7 +22,7 @@
   const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충']];
   const REQUIRED_EDU = TYPES.edu.kinds.slice(0, 5); // 해마다 받는 교육
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
-  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항']];
+  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['due', '미납 관리']];
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const t = (v) => String(v == null ? '' : v).trim();
   const key = (s) => t(s).replace(/\s/g, '');
@@ -48,7 +49,7 @@
     if (!c.id) c.id = newId();
     return { list: (list || []).filter((x) => x.id !== c.id).concat(c), rec: c };
   }
-  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'duty' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
+  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
   function touchFlow(client, rec) {
     const id = { consult: 'visit', duty: 'visit', edu: 'train', health: 'health', talk: 'consult' }[rec.type] || (TYPES[rec.type].tab === 'assess' ? 'assess' : '');
