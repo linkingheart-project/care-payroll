@@ -228,6 +228,20 @@
       if (!r.ok) throw Object.assign(Error(r.body?.error || '로그인 또는 발송 설정을 확인하세요.'), { status: r.status });
       return r.body;
     },
+    // 주간 상태변화 기록은 급여 자료와 따로, 서버의 weekly 칸에만 둔다
+    weeklyStore: {
+      get on() { return !!s.access && !store.data.sample && !s.expired; },
+      async stamp() { const g = await row('weekly_at'); return g.fail ? { fail: true } : { none: !g.row, at: (g.row && g.row.weekly_at) || '' }; },
+      async load() { const g = await row('weekly,weekly_at'); if (g.fail) throw Error('서버에서 주간 기록을 불러오지 못했습니다.'); return { none: !g.row, list: (g.row && Array.isArray(g.row.weekly) && g.row.weekly) || [], at: (g.row && g.row.weekly_at) || '' }; },
+      // at: 마지막으로 읽은 때. 그사이 다른 기기에서 바뀌었으면 { conflict: true }
+      async save(list, at) {
+        const t = await token();
+        if (!t) return { fail: true };
+        const r = await call(`${TABLE}?user_id=eq.${s.uid}&weekly_at=${at ? 'eq.' + encodeURIComponent(at) : 'is.null'}&select=weekly_at`, { method: 'PATCH', body: JSON.stringify({ weekly: list }), headers: { Prefer: 'return=representation' } }, t);
+        if (!r.ok || !Array.isArray(r.body)) return { fail: true };
+        return r.body.length ? { at: r.body[0].weekly_at || '' } : { conflict: true };
+      },
+    },
     // 주간 상태변화 기록지 시스템에서 기록을 읽어 온다 (서버가 대신 읽는다)
     async weekly(payload) {
       const t = await token();
