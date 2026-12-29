@@ -196,8 +196,8 @@
       `급여적용기간 : <strong>${blank(d.from)}</strong>부터 <strong>${blank(d.to)}</strong>까지`,
       `급여항목 : ${esc(d.form)}${d.wages.length ? d.wages.map((w) => `<table class="lc-pay" data-nosort><caption>${esc(w.label)}</caption>
         <thead><tr><th scope="col">항목</th><th scope="col">금액</th></tr></thead>
-        <tbody>${w.rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${won(v)}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><th scope="row">${esc(w.unit)} 합계</th><td>${won(w.amount)}</td></tr></tfoot></table>`).join('') : '<p class="need-fix">급여계약이 없습니다. 급여계약에서 먼저 정해 주세요.</p>'}
+        <tbody>${w.rows.map(([k, v]) => `<tr><th scope="row">${esc(k)}${/^(식대|식비|중식대|식사대|차량유지비|차량보조금|자가운전보조)/.test(String(k).replace(/\s/g, '')) && !/비과세/.test(k) ? ' (비과세)' : ''}</th><td>${won(v)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th scope="row">${esc(w.unit)} 합계</th><td>${won(w.amount)}</td></tr></tfoot></table>`).join('') + ((d.fixed || []).length ? `<table class="lc-pay" data-nosort><caption>기본급과 따로 매월 지급 (비과세)</caption><thead><tr><th scope="col">항목</th><th scope="col">금액</th></tr></thead><tbody>${d.fixed.map(([k, v]) => `<tr><th scope="row">${esc(k)} (월, 비과세)</th><td>${won(v)}</td></tr>`).join('')}</tbody></table>` : '') : '<p class="need-fix">급여계약이 없습니다. 급여계약에서 먼저 정해 주세요.</p>'}
         <p class="lc-note">식대가 법정 비과세 범위(20만원)를 넘으면 넘는 금액은 기타수당으로 지급한다.</p>`,
       '연장, 야간, 휴일근로를 한 경우에는 해당 시간에 대해 근로기준법 제56조에 따라 가산수당을 지급한다.',
       `임금지급일 : 급여는 매월 1일부터 말일까지 정산하여 <strong>${esc(d.payday)}</strong>에 지급한다. (휴일의 경우는 전일 또는 익일 지급)`,

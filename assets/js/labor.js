@@ -21,7 +21,7 @@
     const s = LTC.splitPay(c, amount, h, minWage);
     const unit = monthly ? '월' : visit ? `1회${minutes ? ` (${minutes}분)` : ''}` : '1시간';
     const rows = [[monthly ? '기본급' : '기본시급', s.wage], ['주휴수당', s.juhyu], ['연차수당', s.annual], [LTC.extraNameOf(c), s.extra]].filter((r) => r[1] > 0);
-    (c.adds || []).filter((a) => num(a.amount)).forEach((a) => rows.push([`${a.name || '수당'} (${{ visit: '1회', hour: '1시간', month: '월' }[a.per] || '월'})`, num(a.amount)]));
+    (c.adds || []).filter((a) => num(a.amount)).forEach((a) => rows.push([`${a.name || '수당'} (${{ visit: '1회', hour: '1시간', month: '월' }[a.per] || '월'}${a.nontax ? ', 비과세' : ''})`, num(a.amount)]));
     return { label: LTC.contractLabel(c), unit, amount, rows, form: PAY_FORM[c.payType] || '시급제' };
   }
 
@@ -29,12 +29,15 @@
   function laborDoc(staff, org, o, minWage, insured) {
     const i = LTC.insuranceOf(staff), job = (LTC.JOBS.find((j) => j.id === staff.job) || LTC.JOBS[0]).label;
     const wages = dealsIn(staff, o.from, o.to).map((c) => wageOf(c, minWage));
+    // 기본급과 따로 매월 주는 식대·차량유지비(비과세). 직원 정보나 급여계약 어디에 적었든 가져온다
+    const monthlyOf = (k) => num(staff[k]) || Math.max(0, ...(staff.contracts || []).map((x) => num(x[k])));
+    const fixed = [['식대', monthlyOf('meal')], ['차량유지비', monthlyOf('car')]].filter((r) => r[1] > 0);
     const birth = staff.birth ? `${staff.birth.replace('-', '.')}.${staff.birthDay ? String(staff.birthDay).padStart(2, '0') + '.' : ''}` : '';
     const missing = [!wages.length && '급여계약', !staff.birth && '생년월일', !(staff.bank && staff.account) && '계좌', !org.owner && '대표자 이름', !org.address && '기관 주소'].filter(Boolean);
     return {
       id: staff.id, name: staff.name, job, org: org.name || '', owner: org.owner || '', address: org.address || '', tel: org.tel || '',
       start: ymd(staff.join) || ymd(o.from), from: ymd(o.from), to: ymd(o.to), signed: ymd(o.signed),
-      form: wages.length ? Array.from(new Set(wages.map((w) => w.form))).join('·') : '시급제', wages,
+      form: wages.length ? Array.from(new Set(wages.map((w) => w.form))).join('·') : '시급제', wages, fixed,
       payday: String(org.payday || '').replace('다음 달', '익월') || '익월 10일',
       bank: ((LTC.BANKS || []).find((b) => b[0] === staff.bank) || [])[1] || staff.bank || '', account: staff.account || '', birth, phone: staff.slipPhone || staff.phone || '', home: staff.address || '',
       ins: { ei: i.ei !== 'none', wc: !!i.wc, np: insured ? !!insured.np : i.np, hi: insured ? !!insured.hi : i.hi },

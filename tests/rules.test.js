@@ -290,3 +290,11 @@ test('근로계약서: 급여 항목을 최저시급 기준으로 나누고, 적
   assert.deepEqual(d.missing, []);
   assert.deepEqual(L.labor.laborDoc(worker([]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).missing, ['급여계약', '계좌', '대표자 이름', '기관 주소']);
 });
+
+test('근로계약서: 기본급과 따로 주는 식대·차량유지비(비과세)를 적는다', () => {
+  const c1 = contract({ target: 'family', code: '90', payType: 'visit', perVisit: 32010, from: '2027-01', to: '2027-12' });
+  const s = worker([c1], { birthDay: 3, bank: '국민은행', account: '123', meal: 100000, car: 50000 });
+  const d = L.labor.laborDoc(s, { name: '센터', owner: '대표', address: '주소' }, { from: '2027-01-01', to: '2027-12-31' }, 10700);
+  assert.deepEqual(d.fixed, [['식대', 100000], ['차량유지비', 50000]]);
+  assert.deepEqual(L.labor.laborDoc(worker([c1]), {}, { from: '2027-01-01', to: '2027-12-31' }, 10700).fixed, []);
+});
