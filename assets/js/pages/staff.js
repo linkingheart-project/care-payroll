@@ -12,6 +12,7 @@
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 이달 근무·급여가 나온다 ---------- */
   const SF = LTC.staffFlow;
   let mode = 'list', sel = '', stab = 'sum';
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) stab = q.get('tab'); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const PILL = { err: ['err', '수정 필요'], warn: ['warn', '확인 필요'], ok: ['ok', '갖춤'], end: ['gray', '퇴사'] };
   const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto"><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;

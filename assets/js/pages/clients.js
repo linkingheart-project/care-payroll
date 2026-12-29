@@ -17,6 +17,7 @@
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 정보가 나온다 ---------- */
   const F = LTC.clientFlow;
   let view = 'list', sel = '', filt = 'all', tab = 'sum';
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = q.get('tab'); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const labelOf = (list, v) => (list.find(([k]) => k === v) || ['', ''])[1];
   const PILL = { err: ['err', '수정 필요'], warn: ['warn', '기한 임박'], ok: ['ok', '갖춤'], end: ['gray', '종결'] };

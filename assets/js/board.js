@@ -78,8 +78,9 @@
       const N = LTC.notes, notes = data.notes || [], startOf = (c) => { const f = c.flow || {}; return (f.service || {}).date || (f.contract || {}).date || ''; }, endOf = (c) => ((c.flow || {}).end || {}).date || '';
       // 그 기간(from~to)에 이용 중이었고 이미 시작된 기간인가
       const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
-      const pick = (c, type, from, to, kind) => notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date));
-      const show = (c, list, from, to) => (list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? cell('미작성', 'miss') : NA());
+      const pick = (c, type, from, to, kind) => { const l = notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
+      const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) }));
+      const show = (c, list, from, to) => tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? cell('미작성', 'miss') : NA(), list);
       if (id === 'c-assess') {
         const H = [[`${year}-01-01`, `${year}-06-30`, '상반기'], [`${year}-07-01`, `${year}-12-31`, '하반기']];
         cols = ['fall', 'sore', 'cog'].flatMap((t) => H.map((h) => `${N.TYPES[t].label} ${h[2]}`)).concat('욕구사정 (연 1회)');
@@ -97,10 +98,11 @@
     } else if (id === 's-notes') {
       const N = LTC.notes, notes = data.snotes || [], Y1 = `${year}-01-01`, Y2 = `${year}-12-31`;
       const due = (s) => Y1 <= today && !(s.join && s.join > Y2) && !(s.leave && s.leave < Y1);
-      const pick = (s, type, kind, anytime) => notes.filter((r) => r.clientId === s.id && r.type === type && (!kind || r.kind === kind) && (anytime || (r.date >= Y1 && r.date <= Y2))).sort((a, b) => b.date.localeCompare(a.date));
-      const show = (s, l, sub) => (l.length ? cell(md(l[0].date), l[0].result === '유소견' || l[0].result === '재검' ? 'warn' : 'ok', sub ? sub(l[0]) : '') : due(s) ? cell('미작성', 'miss') : NA());
+      const pick = (s, type, kind, anytime) => { const l = notes.filter((r) => r.clientId === s.id && r.type === type && (!kind || r.kind === kind) && (anytime || (r.date >= Y1 && r.date <= Y2))).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'staff', pid: s.id, type, kind: kind || '' }; return l; };
+      const tag = (x, l) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: l.length ? l[0].id : '' }, l.n) }));
+      const show = (s, l, sub) => tag(l.length ? cell(md(l[0].date), l[0].result === '유소견' || l[0].result === '재검' ? 'warn' : 'ok', sub ? sub(l[0]) : '') : due(s) ? cell('미작성', 'miss') : NA(), l);
       cols = ['자격증', `건강검진 (${year}년)`].concat(N.REQUIRED_EDU, '직원 상담');
-      cellsOf = (s) => [((l) => (l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss')))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
+      cellsOf = (s) => [((l) => tag(l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss'), l))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
         .concat(N.REQUIRED_EDU.map((k) => show(s, pick(s, 'edu', k))), show(s, pick(s, 'talk')));
     } else if (id === 's-basic') {
       cols = ['직종', '생년', '입사일', '근속', '휴대폰', '계좌', '퇴사일'];

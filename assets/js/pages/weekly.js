@@ -5,6 +5,7 @@
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const ST = { none: ['err', '미작성'], in: ['warn', '받음'], ok: ['ok', '확인함'] };
   let week = '', filt = 'all', sel = '';
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel');  }
   /* 기록을 두는 곳: 로그인했으면 서버(이 컴퓨터에는 받아 둔 사본만), 아니면 이 브라우저 */
   const WS = LTC.cloud && LTC.cloud.weeklyStore, remote = !!(WS && WS.on);
   let mem = null, at = '', ready = !remote, readOnly = false, timer = 0, saving = Promise.resolve(), waiting = false;

@@ -25,10 +25,10 @@
     open(b.dataset.nwho, b.dataset.npid, b.dataset.nnew || '', b.dataset.nedit || '');
     return true;
   }
-  function open(who, sel, type, id) {
+  function open(who, sel, type, id, preset) {
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
-    const r = old || { date: today(), staffId: '', kind: (T.kinds || [])[0], method: (T.methods || [])[0] };
+    const r = old || { date: today(), staffId: '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (T.methods || [])[0] };
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     dlg.classList.toggle('big', !!T.areas);
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(T.label)} ${old ? '고치기' : '새로 쓰기'}</h2>

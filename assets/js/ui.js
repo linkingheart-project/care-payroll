@@ -51,6 +51,7 @@
   const href = (page) => (page === 'index' ? './' : page + '.html');
   const here = document.body.dataset.page;
   const filePage = location.protocol === 'file:';
+  if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
 
   const $ = (sel, el) => (el || document).querySelector(sel);
