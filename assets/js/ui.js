@@ -12,7 +12,7 @@
     { group: '사람', ic: 'people', items: [['clients', '수급자 관리', 'person'], ['staff', '직원 관리', 'people']], soon: ['상담·접수', '종사자 관리 대장'] },
     { group: '서비스', ic: 'note', items: [['schedule', '일정·기록', 'note'], ['services', '서비스 실적', 'table'], ['claims', '청구내역 올리기', 'upload'], ['copay', '본인부담금', 'wallet'], ['equip', '복지용구', 'doc']], soon: ['알림 발송'] },
     { group: '급여·정산', ic: 'pay', items: [['work', '근무·수당', 'pay'], ['payroll', '급여대장', 'table'], ['payslip', '임금명세서 · 직원열람', 'mail'], ['contracts', '급여계약 · 근로계약서', 'edit', 'labor']] },
-    { group: '신고·회계', ic: 'shield', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator']], soon: ['회계·희망이음', '예산·결산'] },
+    { group: '신고·회계', ic: 'shield', items: [['report', '4대보험 신고서', 'shield'], ['tax', '국세청 신고 자료', 'doc'], ['expenses', '운영비', 'wallet'], ['profit', '수익률 · 시급 시뮬레이션', 'pie', 'simulator'], ['budget', '예산·결산', 'table']], soon: ['회계·희망이음'] },
     { group: '평가·기관', ic: 'rule', items: [['eval', '평가 준비', 'shield'], ['guide', '계산 기준', 'rule'], ['settings', '설정 · 백업', 'tune']], soon: ['교육 관리', '회의록', '기관 전 과정', '서식·공문', '비품·장비 관리'] },
   ];
   // 한 메뉴에 묶인 두 페이지를 오가는 탭

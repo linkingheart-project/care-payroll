@@ -889,3 +889,11 @@ label.f input[type=time] { display: block; width: 100%; margin-top: 6px; padding
 input.cp-rc { width: 108px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
 input.cp-rc.bad { border-color: #B91C1C; background: #FDF0F0; }
 .cp-pend { border-left: 4px solid #B91C1C; margin-top: 12px; }
+
+/* 예산·결산 */
+.bg-h { margin: 18px 0 6px; font-size: 17px; }
+.bg-y { font-size: 15px; font-weight: 500; color: #6B5B76; margin-left: 6px; }
+.bg-bar { align-items: flex-end; gap: 8px; margin: 8px 0; }
+.bg-t td, .bg-t th { padding-top: 5px; padding-bottom: 5px; }
+input.bg-in { width: 140px; padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.bg-warn { margin: 8px 0; }
