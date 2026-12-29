@@ -112,17 +112,18 @@ const clientsOf = (text, existing = []) => {
   return L.clientImport.build(Object.assign({ rows, defaults: { copay: '' }, existing }, L.clientImport.detect(rows)));
 };
 
-test('수급자 여러 명: 등급과 본인부담 구분을 읽고 인정번호는 끝 네 자리만 둔다', () => {
+test('수급자 여러 명: 등급과 본인부담 구분을 읽고 인정번호는 전체를 둔다', () => {
   const list = clientsOf('수급자명\t장기요양인정번호\t등급\t본인부담구분\n수하나\tL0000001234\t3등급\t일반\n수둘\tL0000005678-101\t인지지원등급\t감경 40%\n수셋\t\t2\t기초수급');
   assert.deepEqual(list.map((x) => [x.client.name, x.client.tail, x.client.grade, x.client.copay]), [['수하나', '1234', '3', 'general'], ['수둘', '5678', '6', 'cut40'], ['수셋', '', '2', 'none']]);
-  assert.ok(!JSON.stringify(list).includes('L000000'));
+  assert.equal(L.clientImport.noOf('L0012345678-101'), 'L0012345678'); assert.equal(L.clientImport.noOf('1234'), '');
+  assert.deepEqual(list.map((x) => x.client.no), ['L0000001234', 'L0000005678', '']);
 });
 
 test('수급자 여러 명: 청구내역으로 등록된 수급자의 빈 등급을 채운다', () => {
   const old = { id: 'c1', name: '수하나', tail: '1234', grade: '', copay: '' };
   const [a, b] = clientsOf('이름\t인정번호\t등급\t구분\n수하나\tL0000001234\t4등급\t일반\n수하나\tL0000009999\t1등급\t일반', [old]);
   assert.equal(a.old, 'c1');
-  assert.deepEqual(L.clientImport.merge(old, a), { id: 'c1', name: '수하나', tail: '1234', grade: '4', copay: 'general' });
+  assert.deepEqual(L.clientImport.merge(old, a), { id: 'c1', name: '수하나', tail: '1234', no: 'L0000001234', grade: '4', copay: 'general' });
   assert.equal(b.old, undefined, '이름이 같아도 번호가 다르면 다른 사람이다');
 });
 

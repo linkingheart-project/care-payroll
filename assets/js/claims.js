@@ -6,7 +6,7 @@
   const FIELDS = LTC.sheet.toFields([
     ['status', '처리상태', ['상태'], ['처리상태']],
     ['client', '수급자', ['수급자', '성명'], ['수급자성명', '수급자명']],
-    ['no', '인정관리번호(끝 네 자리만 저장)', ['인정번호'], ['인정관리번호', '장기요양인정번호']],
+    ['no', '장기요양인정번호', ['인정번호'], ['인정관리번호', '장기요양인정번호']],
     ['date', '날짜', ['일자', '날짜', '급여일'], ['급여제공일자', '제공일자', '서비스일자']],
     ['start', '시작시간', ['시작'], ['시작시간', '시작시각']],
     ['end', '종료시간', ['종료'], ['종료시간', '종료시각']],
@@ -134,7 +134,7 @@
       const workers = v.workers.filter(Boolean).sort();
       const key = [v.r.client, v.r.no, workers.join('+'), v.kind.service, v.kind.code, v.rejected].join('|');
       const g = groups[key] = groups[key] || {
-        client: { name: v.r.client, tail: LTC.clientImport.tailOf(v.r.no) }, worker: workers[0] || '', worker2: workers[1] || '', service: v.kind.service, code: v.kind.code,
+        client: { name: v.r.client, tail: LTC.clientImport.tailOf(v.r.no), no: LTC.clientImport.noOf(v.r.no) }, worker: workers[0] || '', worker2: workers[1] || '', service: v.kind.service, code: v.kind.code,
         count: 0, sunday: 0, holiday: 0, night: 0, amount: 0, severe: 0, hours: v.hours === null ? null : 0, over: 0, rejected: v.rejected, lost: { amount: 0, severe: 0 },
       };
       g.count += 1;
@@ -160,7 +160,7 @@
     out.total = LTC.sum(out.visits, (v) => v.amount + v.severe);
     out.lost = LTC.sum(out.visits.filter((v) => v.rejected), (v) => v.lost.amount + v.lost.severe);
     const uniq = (list) => Array.from(new Set(list.filter(Boolean)));
-    out.clients = uniq(out.visits.map((v) => v.client.name + '|' + v.client.tail)).map((k) => ({ name: k.split('|')[0], tail: k.split('|')[1] }));
+    out.clients = uniq(out.visits.map((v) => v.client.name + '|' + v.client.tail + '|' + (v.client.no || ''))).map((k) => ({ name: k.split('|')[0], tail: k.split('|')[1], no: k.split('|')[2] }));
     out.workers = uniq(out.visits.flatMap((v) => [v.worker, v.worker2]));
     return out;
   }
@@ -198,7 +198,7 @@
       id: newId(), name, job: 'caregiver', unit: 'care', join: '', leave: '', birth: '', family: 1, children: 0, taxPct: 100, npBase: 0, hiBase: 0,
       ins: { np: true, hi: true, ei: 'full', wc: true, set: true }, severance: true, longevity: 'auto', longevityFrom: '', contracts: [],
     }));
-    added.clients.forEach((c) => data.clients.push({ id: newId(), name: c.name, grade: '', copay: '', tail: c.tail }));
+    added.clients.forEach((c) => data.clients.push({ id: newId(), name: c.name, grade: '', copay: '', tail: c.tail, no: c.no || '' }));
     // 월 60시간 미만이라 국민연금·건강보험을 떼지 않는 새 직원 수를 알린다
     const hours = {};
     month.visits.forEach((v) => {
@@ -211,6 +211,7 @@
     const rows = month.visits.map((v) => {
       const client = findClient(data.clients, v.client);
       if (!client.tail) client.tail = v.client.tail;
+      if (!client.no && v.client.no) client.no = v.client.no;
       const row = {
         id: newId(), src: 'claim', clientId: client.id, staffId: staffId(v.worker), service: v.service, code: v.code,
         count: v.count, sunday: v.sunday, holiday: v.holiday, night: v.night, amount: v.amount, severe: v.severe,

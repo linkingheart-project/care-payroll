@@ -22,7 +22,7 @@ test('케어포: 파일 종류와 인정기간을 읽는다', () => {
   assert.deepEqual(K.periodOf(''), ['', '']);
 });
 
-test('케어포: 수급자 목록을 옮긴다 (인정번호는 끝 네 자리만)', () => {
+test('케어포: 수급자 목록을 옮긴다 (인정번호는 전체)', () => {
   const list = K.readClients(CLIENTS, []);
   assert.deepEqual(list.map((x) => [x.name, x.active]), [['강보리', true], ['나들꽃', false]]);
   const out = K.applyClients([], list.filter((x) => x.active), id, false);
@@ -30,7 +30,7 @@ test('케어포: 수급자 목록을 옮긴다 (인정번호는 끝 네 자리�
   const c = out.list[0];
   assert.deepEqual([c.grade, c.copay, c.tail, c.birth, c.certFrom, c.certTo, c.guardian, c.guardianRel, c.addr], ['4', 'general', '7890', '1940-03-05', '2026-01-01', '2027-12-31', '김보호', '가족(자녀)', '가상시 가상로 1']);
   assert.equal(c.flow.service.date, '2025-02-01');
-  assert.ok(!JSON.stringify(c).includes('L1234567890'));
+  assert.equal(c.no, 'L1234567890');
   assert.equal(K.readClients(CLIENTS, [])[1].flow.end.date, '2026-06-30');
 });
 

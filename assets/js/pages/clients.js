@@ -8,7 +8,7 @@
   const copayList = [['', '구분 확인 필요']].concat(copays);
 
   const row = (c, m) => `<tr data-id="${c.id}" data-name="${esc(c.name)}"><td class="w0">${LTC.ui.pickBox('clients', c.id, c.name)}</td>
-    <td class="w4"><input type="text" data-f="name" data-key="n-${c.id}" aria-label="이름" value="${esc(c.name)}">${c.tail ? `<span class="sub">인정번호 끝 ${esc(c.tail)}</span>` : ''}</td>
+    <td class="w4"><input type="text" data-f="name" data-key="n-${c.id}" aria-label="이름" value="${esc(c.name)}">${noText(c) ? `<span class="sub">${noText(c)}</span>` : ''}</td>
     <td class="w3">${select(gradeList, c.grade, { class: c.grade ? null : 'need', 'data-f': 'grade', 'data-key': 'g-' + c.id, 'aria-label': c.name + ' 등급' })}</td>
     <td class="w4">${select(copayList, c.copay, { class: c.copay ? null : 'need', 'data-f': 'copay', 'data-key': 'c-' + c.id, 'aria-label': c.name + ' 본인부담 구분' })}</td>
     <td class="r">${m.rates.limit[c.grade] ? won(m.rates.limit[c.grade]) : '–'}</td>
@@ -60,10 +60,20 @@
       <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-nosort><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
         <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
   }
+  // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
+  const noText = (c) => (c.no ? `인정번호 ${esc(c.no)}` : c.tail ? `인정번호 끝 ${esc(c.tail)}` : '');
+  // 넣은 인정번호를 살펴 저장한다. 모양이 틀리거나 다른 수급자와 겹치면 false
+  function setNo(c, raw) {
+    const no = LTC.clientImport.noOf(raw);
+    if (String(raw).trim() && !no) { toast('인정번호는 L과 숫자 10자리로 넣어 주세요.'); return false; }
+    if (no && store.data.clients.some((x) => x !== c && x.no === no)) { toast('같은 인정번호의 수급자가 이미 있습니다.'); return false; }
+    c.no = no; if (no) c.tail = LTC.clientImport.tailOf(no);
+    return true;
+  }
   function detail(c, m, t) {
     const st = F.states(c, t), td = F.todos(c, t), u = useOf(c.id, m);
     const text = (name, label, type, hint) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(c[name] || '')}"${type === 'date' ? ' max="2099-12-31"' : ''}>${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
-    const meta = [c.tail && `인정번호 끝 ${esc(c.tail)}`, esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
+    const meta = [noText(c), esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
       u.used.length && '담당 ' + Array.from(new Set(u.used.map((g) => esc(nameOfStaff(g.staffId))))).join(', ')].filter(Boolean).join(' · ');
     return `<header class="cl-head"><div><h2>${esc(c.name || '이름 없는 수급자')}</h2><p class="sub">${meta}</p></div>
         <div class="actions no-print"><button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
@@ -82,6 +92,7 @@
       : tab === 'docs' ? LTC.docsUI.card(c, 'client')
       : tab === 'info' ? `<form id="cinfo" class="dcard" novalidate><h3>기본정보 · 인정 정보 · 보호자</h3>
           <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
+          <label class="f">장기요양인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="15" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
             <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
             <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}${text('addr', '주소')}
@@ -149,6 +160,7 @@
     if (!c) return;
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
+    if (!setNo(c, v('no'))) return;
     ['name', 'grade', 'copay', 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo'].forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
     store.save(); render(); toast('저장했습니다.');
   });
@@ -190,7 +202,7 @@
       read: (form) => ({ copay: form ? form.elements.namedItem('d-copay').value : '' }),
       build: (info) => rules.build(Object.assign({ existing: store.data.clients }, info)),
       columns: [
-        ['이름', (x) => `${esc(x.client.name)}${x.client.tail ? `<span class="sub">인정번호 끝 ${x.client.tail}</span>` : ''}`],
+        ['이름', (x) => `${esc(x.client.name)}${noText(x.client) ? `<span class="sub">${noText(x.client)}</span>` : ''}`],
         ['등급', (x) => label(GRADES.map((g) => [g.id, g.label]), x.client.grade) || '–'],
         ['본인부담 구분', (x) => label(copays, x.client.copay) || '–'],
       ],
@@ -218,9 +230,10 @@
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '이름 없는 수급자')} 수급자 상세정보</h2>
       <div class="dgrid"><section class="dcard"><h3>기본정보 · 인정 정보</h3>
         <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
+          <label class="f">장기요양인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="15" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
           <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade' })}</label>
           <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay' })}</label></div>
-        <dl class="dl2" style="margin-top:14px"><div><dt>인정번호 끝자리</dt><dd>${esc(c.tail || '') || '<span class="hint">없음</span>'}</dd></div><div><dt>${m.rates.year}년 월 한도액</dt><dd>${limit ? won(limit) : '<span class="hint">등급을 고르면 나옵니다</span>'}</dd></div></dl></section>
+        <dl class="dl2" style="margin-top:14px"><div><dt>${m.rates.year}년 월 한도액</dt><dd>${limit ? won(limit) : '<span class="hint">등급을 고르면 나옵니다</span>'}</dd></div></dl></section>
       <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용 서비스 · 담당 직원</h3>
         ${used.length || stays.length ? `<dl class="dl2">${used.map((g) => `<div><dt>${esc((LTC.SERVICES[g.service] || {}).label || g.service)} · ${esc(nameOf(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(stays, (x) => x.rev.total))}</dd></div>` : ''}
           <div><dt>이달 급여비용 합계</dt><dd>${won(total)}</dd></div>${limit ? `<div><dt>월 한도액 대비</dt><dd${total > limit ? ' class="neg"' : ''}>${LTC.ui.pct(total / limit)}${total > limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
@@ -235,6 +248,7 @@
       e.preventDefault();
       const name = form.elements.namedItem('name').value.trim();
       if (!name) { toast('수급자명을 넣어 주세요.'); return; }
+      if (!setNo(c, form.elements.namedItem('no').value)) return;
       c.name = name; c.grade = form.elements.namedItem('grade').value; c.copay = form.elements.namedItem('copay').value;
       store.save(); dlg.close(); render(); toast('저장했습니다.');
     });

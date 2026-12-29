@@ -111,7 +111,7 @@
     if (!list.length) { toast(`${Number(ym.slice(5))}월에 받은 기록이 없습니다.`); return; }
     document.getElementById('wk-paper').innerHTML = list.map(([c, rows]) => `<section class="wk-form"><h2>상태변화 기록지</h2><p class="wk-date">${dot(today())}</p><p class="wk-org">${esc(store.data.org.name || '')}</p>
       <table class="wk-info"><tbody><tr><th>수급자</th><td>${esc(c.name)}</td><th>생년월일</th><td>${esc(dot(c.birth))}</td><th>본인부담률</th><td>${esc(cp(c))}</td></tr>
-      <tr><th>인정번호</th><td>${c.tail ? `끝 ${esc(c.tail)}` : ''}</td><th>급여개시일</th><td>${esc(dot((c.flow || {}).service))}</td><th>등급</th><td>${esc(grade(c))}</td></tr></tbody></table>
+      <tr><th>인정번호</th><td>${c.no ? esc(c.no) : c.tail ? `끝 ${esc(c.tail)}` : ''}</td><th>급여개시일</th><td>${esc(dot((c.flow || {}).service))}</td><th>등급</th><td>${esc(grade(c))}</td></tr></tbody></table>
       <h3>수급자 상태변화 기록</h3>
       <table class="wk-rec"><thead><tr><th>기간</th><th>상태변화기록 내용</th><th>작성일</th><th>작성자</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${dot(x.from)}<br>~<br>${dot(x.to)}</td><td>${esc(x.record.text)}</td><td>${dot(x.record.written)}</td><td>${esc(staffName(x.record.staffId))}</td></tr>`).join('')}</tbody></table>
       <p class="wk-foot">▶주1회 이상 반드시 작성하도록 하며 상태변화를 주로 기술하되 문제점, 사고내용, 앞으로 수발계획 등.<br>급여제공의 변화가 예상되는 모든 부분을 기록하며 사회복지사 또는 지정된 직원이 작성 시설장에게 보고</p></section>`).join('');

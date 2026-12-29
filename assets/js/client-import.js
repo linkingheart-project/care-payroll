@@ -1,18 +1,20 @@
 /* 수급자 일괄 추가: 한 줄을 수급자 한 명으로 바꾼다.
-   인정관리번호는 같은 이름을 가리는 데 쓰는 끝 네 자리만 남긴다. */
+   장기요양인정번호는 전체(L + 숫자 10자리)를 저장하고, 끝 네 자리(tail)는 예전 자료와 맞출 때 쓴다. */
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
 
   const FIELDS = LTC.sheet.toFields([
     ['name', '이름', ['이름', '성명', '수급자', '어르신', '관리번호', '별칭'], ['수급자명', '수급자성명', '수급자이름', '어르신성명']],
-    ['tail', '인정관리번호(끝 네 자리만 저장)', ['인정번호', '장기요양번호'], ['인정관리번호', '장기요양인정번호']],
+    ['tail', '장기요양인정번호', ['인정번호', '장기요양번호'], ['인정관리번호', '장기요양인정번호']],
     ['grade', '등급', ['인정등급', '장기요양등급', '요양등급'], ['등급']],
     ['copay', '본인부담 구분', ['자격', '자격구분', '수급자구분', '구분', '감경', '감경구분'], ['본인부담', '부담률', '부담율']],
     ['status', '이용 상태', ['상태', '현황', '이용여부'], ['이용상태', '수급상태']],
   ]);
-  const TEMPLATE = FIELDS.filter((f) => f.id !== 'status' && f.id !== 'tail').map((f) => f.label);
+  const TEMPLATE = FIELDS.filter((f) => f.id !== 'status').map((f) => f.label);
 
   // L0012345678-101 처럼 뒤에 붙는 번호는 떼고 본번호의 끝 네 자리만 쓴다
+  // 전체 번호: L0012345678 (뒤에 붙는 -101 같은 번호는 뗀다). 모양이 맞지 않으면 빈 값
+  const noOf = (no) => { const m = /L\d{10}/i.exec(String(no).replace(/[\s-]/g, '').replace(/^(\d{10})$/, 'L$1')); return m ? m[0].toUpperCase() : ''; };
   const tailOf = (no) => (/(\d{4})(?:-\d{1,3})?$/.exec(String(no).replace(/\s/g, '')) || ['', ''])[1];
 
   function parseGrade(text) {
@@ -41,7 +43,7 @@
   }
 
   const sameName = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
-  const sameClient = (a, b) => sameName(a.name, b.name) && !(a.tail && b.tail && a.tail !== b.tail);
+  const sameClient = (a, b) => sameName(a.name, b.name) && !(a.no && b.no && a.no !== b.no) && !(a.tail && b.tail && a.tail !== b.tail);
 
   // 제목 줄이 없으면 값의 생김새로 맞춘다
   function mapByValue(rows) {
@@ -89,8 +91,10 @@
         grade: read('grade', '등급', parseGrade),
         copay: read('copay', '본인부담 구분', parseCopay) || (defaults && defaults.copay) || '',
         tail: tailOf(get('tail')),
+        no: noOf(get('tail')),
       };
       if (client.tail) given.add('tail');
+      if (client.no) given.add('no');
       if (!client.grade && !get('grade')) notes.push('등급이 비어 있습니다.');
       if (!client.copay && !get('copay')) notes.push('본인부담 구분이 비어 있습니다.');
       if (/종료|해지|퇴소|사망|중단|상실/.test(get('status'))) problems.push(`이용 상태가 ‘${get('status').slice(0, 10)}’입니다.`);
@@ -109,7 +113,7 @@
   // 이미 있는 수급자: 표에 적힌 항목만 바꾼다
   function merge(old, item) {
     const next = Object.assign({}, old);
-    ['grade', 'copay', 'tail'].forEach((k) => { if (item.given.has(k)) next[k] = item.client[k]; });
+    ['grade', 'copay', 'tail', 'no'].forEach((k) => { if (item.given.has(k)) next[k] = item.client[k]; });
     if (!next.copay) next.copay = item.client.copay;
     return next;
   }
@@ -117,8 +121,8 @@
   /* 지금 등록된 수급자로 채운 양식 */
   const COPAY_TEXT = { general: '일반', cut40: '40% 감경', cut60: '60% 감경', none: '기초수급(면제)' };
   const filled = (clients) => [TEMPLATE].concat(clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-    .map((c) => [c.name, c.grade === '6' ? '인지지원등급' : c.grade ? c.grade + '등급' : '', COPAY_TEXT[c.copay] || '']));
+    .map((c) => [c.name, c.no || '', c.grade === '6' ? '인지지원등급' : c.grade ? c.grade + '등급' : '', COPAY_TEXT[c.copay] || '']));
 
-  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, sameClient };
+  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, noOf, sameClient };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

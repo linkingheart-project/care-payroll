@@ -96,7 +96,7 @@
     return `<section class="panel"><h2>자동으로 맞춘 열</h2>
       <details${bad ? ' open' : ''}><summary>${head.filter((h, i) => f.mapping[i]).length}개 열을 맞췄습니다. 확인하거나 바꾸기</summary>
       <div class="maps one">${head.map((h, i) => `<label class="f"><span>${esc(h || `${i + 1}번째 열`)}</span>${select([['', '사용 안 함']].concat(claims.FIELDS.map((x) => [x.id, x.label])), f.mapping[i], { 'data-col': i, 'data-key': 'col-' + i })}</label>`).join('')}</div></details>
-      <p class="hint">인정관리번호는 같은 이름을 가리는 데 쓰는 끝 네 자리만 저장합니다.</p></section>`;
+      <p class="hint">장기요양인정번호는 전체를 저장합니다.</p></section>`;
   }
 
   function resultHtml(list) {

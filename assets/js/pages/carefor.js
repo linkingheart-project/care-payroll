@@ -26,7 +26,7 @@
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
         <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>과 <b>직원목록</b>을 엑셀(.xlsx)로 내려받습니다.</li><li>아래에서 받은 파일을 고릅니다. 두 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" accept=".xlsx,.xls,.csv" multiple hidden></div>
-        <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 끝 네 자리만, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 급여계약·4대보험·급여 실적은 옮기지 않으니 직원 관리와 급여계약에서 확인하세요.</p></section>
+        <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 급여계약·4대보험·급여 실적은 옮기지 않으니 직원 관리와 급여계약에서 확인하세요.</p></section>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 지금은 수급자 목록과 직원목록만 옮길 수 있습니다.</li></ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.</li></ul>` : ''}
       ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
