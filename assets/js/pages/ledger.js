@@ -52,7 +52,7 @@
       ${line(`${box('view', '대장', VIEWS)}${box('year', '연도', years())}${v === 'book' ? '' : box('mon', '급여 월', [['', '한 해']].concat(Array.from({ length: 12 }, (_, i) => [String(i + 1), `${i + 1}월`])))}${find('수급자')}`, `청구 ${won(sum('due'))}, 입금 ${won(sum('paid'))}, 미납 ${won(sum('left'))}`)}
       ${v === 'book' ? book(rows, y) : gridView(rows, y)}`;
   });
-  K.clicks({ proof: (id) => { pick = id; render(); } }, { 'lg-back': () => { pick = ''; render(); }, 'lg-print': () => window.print(), 'lg-xlsx': () => { const rows = table(), head = ['수급자'].concat(Array.from({ length: 12 }, (_, i) => `${i + 1}월`), '합계'), sheet = (k) => [head].concat(rows.map((r) => [r.name].concat(r[k], r[k].reduce((a, v) => a + v, 0))));
+  K.clicks({ proof: (id) => { pick = id; render(); } }, { 'lg-back': () => { pick = ''; render(); }, 'lg-print': () => (document.getElementById('lg-paper') ? window.print() : LTC.print.table({ title: TAX ? '의료비공제·납부확인 현황' : (VIEWS.find(([k]) => k === f.view) || ['', ''])[1], left: `${year()}년${f.mon && !TAX ? ` ${f.mon}월` : ''}`, skip: TAX ? [5] : [] })), 'lg-xlsx': () => { const rows = table(), head = ['수급자'].concat(Array.from({ length: 12 }, (_, i) => `${i + 1}월`), '합계'), sheet = (k) => [head].concat(rows.map((r) => [r.name].concat(r[k], r[k].reduce((a, v) => a + v, 0))));
     LTC.ui.download(`본인부담금대장_${year()}.xlsx`, LTC.sheet.writeXlsx([['[청구대장]']].concat(sheet('due'), [[''], ['[입금대장]']], sheet('paid'), [[''], ['[미납 현황]']], sheet('left')), '본인부담금 대장')); } });
   app.addEventListener('change', (e) => { if (e.target.name === 'lg-pick') { pick = e.target.value; render(); } });
 })();

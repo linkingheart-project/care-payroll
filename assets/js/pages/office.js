@@ -98,5 +98,5 @@
   start(() => { if (!f.year) f.year = K.today().slice(0, 4); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act)}${view()}${K.DIALOG}`; });
   K.clicks({ doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); }, meet: (id) => { location.href = link(`meetings?open=${encodeURIComponent(id)}`); }, go: (v) => { location.href = link(v); },
     make: (id) => { const s = R.sheets(store.data, opts()).find((x) => x.id === id); xlsx(s.name, s.rows); toast(`${s.name}을 만들었습니다.`); } },
-  { 'of-print': () => window.print(), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
+  { 'of-print': () => LTC.print.table({ title: (VIEWS[VIEW] || [''])[0], left: `${K.today().replace(/-/g, '.')} 기준` }), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
 })();

@@ -67,9 +67,8 @@
       <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">상태</th><th scope="col">작성자</th><th scope="col">작성일</th><th scope="col">최종 기록</th><th scope="col" class="r">글자 수</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
       <tbody>${shown.map((x) => { const r = x.record, n = r ? W.count(r.text) : 0; return `<tr data-name="${esc(x.client.name)}"><th scope="row" class="nw"><button type="button" class="link" data-wsel="${x.client.id}">${esc(x.client.name)}</button></th><td class="nw"><span class="pill ${ST[x.state][0]}">${ST[x.state][1]}</span>${r && r.checked ? `<span class="sub">${esc(r.checked)}</span>` : ''}</td><td class="nw">${r ? esc(staffName(r.staffId)) || '–' : '–'}</td><td class="nw">${r && r.written ? esc(r.written) : '–'}</td><td class="wk-text">${r ? esc(r.text) : '<span class="hint">아직 받은 기록이 없습니다.</span>'}</td><td class="r${n && (n < W.MIN || n > W.MAX) ? ' neg' : ''}">${n || '–'}</td>
         <td class="r nw"><button type="button" class="link" data-wedit="${x.client.id}">${r ? '고치기' : '기록 넣기'}<span class="sr"> ${esc(x.client.name)}</span></button>${x.state === 'in' ? ` <button type="button" class="btn small" data-wok="${r.id}">확인함</button>` : x.state === 'ok' ? ` <button type="button" class="link" data-wundo="${r.id}">확인 취소</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">해당하는 수급자가 없습니다.</td></tr>'}</tbody></table></div></div>
-      <p class="hint">${remote ? '주간 기록은 서버에만 저장합니다. 이 컴퓨터에는 빨리 열려고 받아 둔 사본만 있습니다. ' : '로그인하지 않아 주간 기록을 이 브라우저에만 저장합니다. 설정에서 로그인하면 서버에 저장합니다. '}로그인해 두면 이 화면을 열 때 기록지 시스템에서 이번 주와 지난주 기록을 알아서 가져옵니다. ‘기록지에서 가져오기’는 보고 있는 주까지 함께 가져옵니다. 파일로 올릴 때는 상태변화 기록지 시스템의 관리자 화면에서 그 주 기록을 파일(CSV)로 내보낸 뒤 ‘기록 파일 올리기’로 올리면 한꺼번에 들어옵니다. ‘기록지 인쇄’는 보고 있는 주가 든 달의 기록을 케어포 상태변화 기록지 양식으로 수급자마다 한 장씩 인쇄합니다(아래에서 이름을 눌러 둔 수급자가 있으면 그 사람만). 파일은 여러 개를 한꺼번에 골라 올릴 수 있습니다. 케어포에서 받은 ‘상태변화 기록지’ 엑셀(.xls)도 같은 단추로 올리면 수급자·주별로 들어오고, 이미 다른 내용의 기록이 있는 주는 기존 기록과 새 자료를 나란히 보여 주니 건마다 고르면 됩니다. 한 건씩 넣을 때는 ‘복사하기’로 복사한 글을 ‘기록 넣기’에 붙여 넣으세요. 최종 기록은 ${W.MIN}~${W.MAX}자가 알맞습니다. 이용이 끝난 수급자는 목록에서 빠집니다.</p>
+      <p class="hint">${remote ? '주간 기록은 서버에만 저장합니다. 이 컴퓨터에는 빨리 열려고 받아 둔 사본만 있습니다. ' : '로그인하지 않아 주간 기록을 이 브라우저에만 저장합니다. 설정에서 로그인하면 서버에 저장합니다. '}로그인해 두면 이 화면을 열 때 기록지 시스템에서 이번 주와 지난주 기록을 알아서 가져옵니다. ‘기록지에서 가져오기’는 보고 있는 주까지 함께 가져옵니다. 파일로 올릴 때는 상태변화 기록지 시스템의 관리자 화면에서 그 주 기록을 파일(CSV)로 내보낸 뒤 ‘기록 파일 올리기’로 올리면 한꺼번에 들어옵니다. ‘기록지 인쇄’는 보고 있는 주가 든 달의 기록을 수급자마다 한 장씩 인쇄합니다(아래에서 이름을 눌러 둔 수급자가 있으면 그 사람만). 파일은 여러 개를 한꺼번에 골라 올릴 수 있습니다. 케어포에서 받은 ‘상태변화 기록지’ 엑셀(.xls)도 같은 단추로 올리면 수급자·주별로 들어오고, 이미 다른 내용의 기록이 있는 주는 기존 기록과 새 자료를 나란히 보여 주니 건마다 고르면 됩니다. 한 건씩 넣을 때는 ‘복사하기’로 복사한 글을 ‘기록 넣기’에 붙여 넣으세요. 최종 기록은 ${W.MIN}~${W.MAX}자가 알맞습니다. 이용이 끝난 수급자는 목록에서 빠집니다.</p>
       ${c ? `<section class="dcard wk-hist"><h3>${esc(c.name)} · 주차별 기록 ${hist.length}건</h3>${hist.length ? `<ol class="flowlog">${hist.map((r) => `<li><b>${esc(W.label(r.week))}</b> <span class="pill ${ST[W.statusOf(r)][0]}">${ST[W.statusOf(r)][1]}</span> <span class="hint">${esc(staffName(r.staffId))}${r.written ? ` · 작성일 ${esc(r.written)}` : ''}</span><p>${esc(r.text)}</p>${r.raw ? `<p class="hint">요양보호사 입력 원문: ${esc(r.raw)}</p>` : ''}</li>`).join('')}</ol>` : '<p class="hint">받은 기록이 없습니다.</p>'}</section>` : ''}` : empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`)}
-      <div class="print-only" id="wk-paper"></div>
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
@@ -104,21 +103,13 @@
     cnt(); dlg.showModal();
   }
 
-  /* 케어포 ‘상태변화 기록지’ 양식으로 한 달치를 인쇄한다. 수급자를 골라 두었으면 그 사람만 */
+  /* 상태변화 기록지를 수급자마다 한 장씩 인쇄한다. 수급자를 골라 두었으면 그 사람부터 */
   function paper() {
-    const ym = week.slice(0, 7), dot = (d) => String(d || '').replace(/-/g, '.'), all = recs();
-    const grade = (c) => ((LTC.GRADES || []).find((g) => g.id === c.grade) || {}).label || '', cp = (c) => { const v = (LTC.COPAY || {})[c.copay]; return v ? `${v.label} ${v.home}%` : ''; };
-    const list = store.data.clients.filter((c) => (sel ? c.id === sel : true)).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((c) => [c, W.monthRows(all, c.id, ym)]).filter((x) => x[1].length);
-    if (!list.length) { toast(`${Number(ym.slice(5))}월에 받은 기록이 없습니다.`); return; }
-    document.getElementById('wk-paper').innerHTML = list.map(([c, rows]) => `<section class="wk-form"><h2>상태변화 기록지</h2><p class="wk-date">${dot(today())}</p><p class="wk-org">${esc(store.data.org.name || '')}</p>
-      <table class="wk-info"><tbody><tr><th>수급자</th><td>${esc(c.name)}</td><th>생년월일</th><td>${esc(dot(c.birth))}</td><th>본인부담률</th><td>${esc(cp(c))}</td></tr>
-      <tr><th>인정번호</th><td>${c.no ? esc(c.no) : c.tail ? `끝 ${esc(c.tail)}` : ''}</td><th>급여개시일</th><td>${esc(dot((c.flow || {}).service))}</td><th>등급</th><td>${esc(grade(c))}</td></tr></tbody></table>
-      <h3>수급자 상태변화 기록</h3>
-      <table class="wk-rec"><thead><tr><th>기간</th><th>상태변화기록 내용</th><th>작성일</th><th>작성자</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${dot(x.from)}<br>~<br>${dot(x.to)}</td><td>${esc(x.record.text)}</td><td>${dot(x.record.written)}</td><td>${esc(staffName(x.record.staffId))}</td></tr>`).join('')}</tbody></table>
-      <p class="wk-foot">▶주1회 이상 반드시 작성하도록 하며 상태변화를 주로 기술하되 문제점, 사고내용, 앞으로 수발계획 등.<br>급여제공의 변화가 예상되는 모든 부분을 기록하며 사회복지사 또는 지정된 직원이 작성 시설장에게 보고</p></section>`).join('');
-    document.body.classList.add('wk-printing');
-    window.addEventListener('afterprint', () => document.body.classList.remove('wk-printing'), { once: true });
-    setTimeout(() => window.print(), 50);
+    const all = recs(), had = new Set(all.flatMap((r) => [r.week.slice(0, 7), W.shift(r.week, 1).slice(0, 7)])), months = Array.from(had).filter((m) => store.data.clients.some((c) => W.monthRows(all, c.id, m).length)).sort().reverse(), at = week.slice(0, 7), name = (m) => LTC.ui.monthLabel(m);
+    LTC.print.open({ title: '상태변화 기록지 인쇄', start: { ym: months.includes(at) ? at : months[0], who: sel || '' },
+      fields: (v) => { const l = store.data.clients.filter((c) => W.monthRows(all, c.id, v.ym || at).length).sort((a, b) => a.name.localeCompare(b.name, 'ko')); return [['ym', '달', (months.length ? months : [at]).map((m) => [m, name(m)])], ['who', '수급자', [['', '전체']].concat(l.map((c) => [c.id, c.name]))]]; },
+      jobs: (v) => store.data.clients.filter((c) => !v.who || c.id === v.who).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((c) => [c, W.monthRows(all, c.id, v.ym)]).filter((x) => x[1].length).map(([c, rows]) => () => LTC.papers.weeklySheet(c, rows, store.data)),
+      none: (v) => `${name(v.ym)}에 쓴 기록이 없습니다. 다른 달을 골라 주세요.` });
   }
   async function upload(files) {
     let items = [], bad = [];

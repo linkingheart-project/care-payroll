@@ -21,8 +21,8 @@
     const rows = all.filter((r) => hit(r.client.name) && (!f.state || (f.state === 'due' ? r.self > 0 : grp(r) === f.state)) && (!f.rate || kindOf(r.client) === f.rate) && (!f.who || keep[r.id] === f.who) && (!f.rec || (f.rec === 'no') === (r.paid > 0 && !C.receiptOk(r.receipt)))), s = (k) => won(LTC.sum(rows, (r) => r[k]));
     return `${K.stats([['due', all.filter((r) => r.self > 0).length, '낼 돈 있음', 'consult'], ['paid', n('paid'), '받음', 'record'], ['left', n('left'), late(ym) ? '미납' : '입금 전', 'case'], ['zero', n('zero'), '낼 돈 없음', 'schedule']], f.state)}
       ${line(`${find('수급자')}${box('state', '입금', [['', '전체'], ['due', '낼 돈 있음'], ['paid', '받음'], ['left', late(ym) ? '미납' : '입금 전'], ['zero', '낼 돈 없음']])}${box('rate', '본인부담률', RATE)}${box('rec', '현금영수증', [['', '전체'], ['no', '번호 없음']])}${box('who', '담당', people(keep, all))}`, `${rows.length}명`)}
-      ${K.table(['수급자', '등급', '본인부담률', '급여비용', '본인부담금', '입금', '현금영수증 번호', '담당'], rows.map((r) => `<tr><th scope="row">${K.nameLink(r.id, r.client.name, 'pay')}</th><td>${esc(K.gradeOf(r.client))}</td><td>${K.rateOf(r.client)}</td><td class="r">${won(r.total)}</td><td class="r"><b>${won(r.self)}</b><small>${r.fixed ? '공단 확정' : '계산한 금액'}${r.fromPay && r.due > 0 ? `, ${won(r.fromPay)} 급여에서 공제` : ''}</small></td>${r.self > 0 || r.paid > 0 ? click(`pay=${r.id}`, payCell(r)) : `<td>${payCell(r)}</td>`}${r.paid > 0 ? click(`pay=${r.id}`, r.receipt ? cell(C.receiptOk(r.receipt) ? 'done' : 'over', r.receipt, C.receiptOk(r.receipt) ? '' : '9자리가 아님') : cell('todo', '번호 넣기')) : '<td>–</td>'}<td>${esc(K.staffName(keep[r.id]) || '–')}</td></tr>`),
-      { foot: `<tr><th scope="row" colspan="3">합계 ${rows.length}명</th><td class="r">${s('total')}</td><td class="r">${s('self')}</td><td colspan="3">받은 돈 ${s('paid')}, 남은 돈 ${s('left')}</td></tr>`, hint: `공단 청구확정내역을 올리면 확정 금액으로 바뀝니다. 현금영수증은 홈택스나 발행 서비스에서 발행한 뒤 승인번호를 넣어 두세요.` })}`;
+      ${K.table(['수급자', '등급', '본인부담률', '급여비용', '본인부담금', '입금', '현금영수증 번호', '명세서', '담당'], rows.map((r) => `<tr><th scope="row">${K.nameLink(r.id, r.client.name, 'pay')}</th><td>${esc(K.gradeOf(r.client))}</td><td>${K.rateOf(r.client)}</td><td class="r">${won(r.total)}</td><td class="r"><b>${won(r.self)}</b><small>${r.fixed ? '공단 확정' : '계산한 금액'}${r.fromPay && r.due > 0 ? `, ${won(r.fromPay)} 급여에서 공제` : ''}</small></td>${r.self > 0 || r.paid > 0 ? click(`pay=${r.id}`, payCell(r)) : `<td>${payCell(r)}</td>`}${r.paid > 0 ? click(`pay=${r.id}`, r.receipt ? cell(C.receiptOk(r.receipt) ? 'done' : 'over', r.receipt, C.receiptOk(r.receipt) ? '' : '9자리가 아님') : cell('todo', '번호 넣기')) : '<td>–</td>'}${click(`bill=${r.id}`, cell('plain', '열기'))}<td>${esc(K.staffName(keep[r.id]) || '–')}</td></tr>`),
+      { foot: `<tr><th scope="row" colspan="3">합계 ${rows.length}명</th><td class="r">${s('total')}</td><td class="r">${s('self')}</td><td colspan="4">받은 돈 ${s('paid')}, 남은 돈 ${s('left')}</td></tr>`, hint: `공단 청구확정내역을 올리면 확정 금액으로 바뀝니다. 현금영수증은 홈택스나 발행 서비스에서 발행한 뒤 승인번호를 넣어 두세요.` })}`;
   }
 
   /* ---- 입금 맞추기 ---- */
@@ -54,7 +54,7 @@
   }
 
   const FILE = '<input type="file" id="cp-file" accept=".xlsx,.csv,.txt,.xls,.htm,.html,.zip" multiple hidden>', BANK = '<button type="button" class="btn" id="cp-bank">은행 입금내역 올리기</button>';
-  const TOP = { home: ['본인부담금', `<button type="button" class="btn" id="cp-filled">엑셀로 받기</button><button type="button" class="btn" id="cp-rc">현금영수증 번호 올리기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], match: ['입금 맞추기', `<button type="button" class="btn" id="cp-blank">빈 양식 받기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], unpaid: ['미납 관리', '<button type="button" class="btn" id="cp-print">인쇄</button>'], calc: ['본인부담금 계산', ''] };
+  const TOP = { home: ['본인부담금', `<button type="button" class="btn" id="cp-paper">인쇄</button><button type="button" class="btn" id="cp-filled">엑셀로 받기</button><button type="button" class="btn" id="cp-rc">현금영수증 번호 올리기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], match: ['입금 맞추기', `<button type="button" class="btn" id="cp-blank">빈 양식 받기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], unpaid: ['미납 관리', '<button type="button" class="btn" id="cp-print">인쇄</button>'], calc: ['본인부담금 계산', ''] };
   let first = Q.get('pay') || '';
   start(() => {
     const ym = LTC.ui.ym;
@@ -146,10 +146,19 @@
     LTC.ui.download(`본인부담금_${ym}.xlsx`, LTC.sheet.writeXlsx([head].concat(rows.map((r) => { const last = r.pays[r.pays.length - 1] || {}; return [r.client.name, r.due, last.date || '', last.name || '', r.paid, r.left, r.receipt]; })), '본인부담금'), XLSX);
   }
 
+  /* 인쇄: 명세서(별지 제24호서식), 입금 영수증, 청구대장, 입금대장 */
+  const PAPER = [['bill', '급여비용 명세서'], ['receipt', '입금 영수증'], ['due', '청구대장'], ['paid', '입금대장']];
+  function openPaper(kind, cid) {
+    const P = LTC.papers, got = L.monthsWith(store.data), months = got.slice().reverse().map((m) => [m, monthLabel(m)]), of = (v) => rowsOf(v.ym).filter((r) => r.total > 0 && (!v.who || r.id === v.who));
+    LTC.print.open({ title: '본인부담금 인쇄', start: { kind, ym: got.includes(LTC.ui.ym) ? LTC.ui.ym : got[got.length - 1], who: cid || '' },
+      fields: (v) => [['kind', '종류', PAPER], ['ym', '급여 월', months.length ? months : [[LTC.ui.ym, monthLabel(LTC.ui.ym)]]]].concat(v.kind === 'bill' || v.kind === 'receipt' ? [['who', '수급자', [['', '전체']].concat(rowsOf(v.ym).filter((r) => r.total > 0).map((r) => [r.id, r.client.name]))]] : []),
+      jobs: (v) => { const l = of(v), all = rowsOf(v.ym).filter((r) => r.total > 0); return v.kind === 'bill' ? l.map((r) => () => P.bill(r, store.data, K.today())) : v.kind === 'receipt' ? l.flatMap((r) => r.pays.map((p) => () => P.receipt(r, p, store.data))) : v.kind === 'due' ? (all.length ? [() => P.dueBook(all, v.ym, store.data)] : []) : all.some((r) => r.paid || r.fromPay) ? [() => P.paidBook(all, v.ym, store.data)] : []; },
+      none: (v) => (v.kind === 'receipt' || v.kind === 'paid' ? `${monthLabel(v.ym)}분으로 받은 돈이 없습니다. 다른 달이나 수급자를 골라 주세요.` : `${monthLabel(v.ym)}에 청구한 것이 없습니다. 다른 달을 골라 주세요.`) });
+  }
   let mode = 'bank';
   const pickFile = (m) => { mode = m; const el = document.getElementById('cp-file'); el.value = ''; el.click(); };
-  K.clicks({ pay: (v) => openPay(...v.split('|')), pend: openPend, due: (v) => { const [cid, id] = v.split('|'); LTC.notesUI.open('client', cid, 'due', id); }, stat: (v) => { f.state = f.state === v ? '' : v; render(); } },
-    { 'cp-bank': () => pickFile('bank'), 'cp-rc': () => pickFile('rc'), 'cp-blank': () => sheetOut(false), 'cp-filled': () => sheetOut(true), 'cp-new': () => openPay(''), 'cp-print': () => window.print() });
+  K.clicks({ bill: (id) => openPaper('bill', id), pay: (v) => openPay(...v.split('|')), pend: openPend, due: (v) => { const [cid, id] = v.split('|'); LTC.notesUI.open('client', cid, 'due', id); }, stat: (v) => { f.state = f.state === v ? '' : v; render(); } },
+    { 'cp-bank': () => pickFile('bank'), 'cp-rc': () => pickFile('rc'), 'cp-blank': () => sheetOut(false), 'cp-filled': () => sheetOut(true), 'cp-new': () => openPay(''), 'cp-paper': () => openPaper('bill', ''), 'cp-print': () => LTC.print.table({ title: '미납 현황', left: `${K.today().replace(/-/g, '.')} 기준` }) });
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'cp-file' && t.files.length) {   // 여러 파일을 차례로 읽고 결과를 모아 알린다

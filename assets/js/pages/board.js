@@ -107,6 +107,17 @@
     const el = document.getElementById('bd-n'); if (el) el.textContent = `${n}명`;
   }
 
+  /* 인쇄: 수급자·직원 현황, 화면의 표, 교육 기록지와 서명 목록. 화면에서 거른 사람만 나온다 */
+  function openPaper() {
+    const P = LTC.papers, D = store.data, isC = gid[0] === 'c', g = B.GROUPS.find((x) => x.id === gid), dot = P.dot, org = (D.org || {}).name, q = f.q.replace(/\s/g, ''), t = view(), rows = t.shown.filter((r) => !q || [r.name].concat(isC ? helperOf(r.id) : []).join('').replace(/\s/g, '').includes(q)), base = /-(home|flow|basic)$/.test(gid), left = BYYEAR.includes(gid) ? `${yearNow()}년` : `${dot(today())} 기준`, edu = gid === 's-edu' || gid === 's-edu2';
+    const who = () => P.list({ title: isC ? '수급자 현황' : '직원 현황', left, org, heads: isC ? ['연번', '상태', '이름', '등급', '본인부담률', '인정기간 끝나는 날', '담당 요양보호사'] : ['연번', '상태', '이름', '생년월일', '직종', '입사일', '퇴사일', '자격증 (발급일)'],
+      rows: rows.map((r, i) => (isC ? [i + 1, r.stage, r.name, P.gradeOf(r.p), P.rateOf(r.p), dot(r.p.certTo), helperOf(r.id).join(', ')] : [i + 1, r.stage, r.name, dot(r.p.birth), P.jobOf(r.p), dot(r.p.join), dot(r.p.leave), (D.snotes || []).filter((n) => n.type === 'cert' && n.clientId === r.id).map((n) => `${n.kind || ''} (${dot(n.date)})`).join(', ')])) });
+    const sheet = () => P.list({ title: `${isC ? '수급자' : '직원'} ${g.label}`, left, org, heads: ['연번', isC ? '수급자' : '직원', '상태'].concat(t.cols.map((c) => c.label)), rows: rows.map((r, i) => [i + 1, r.name, r.stage].concat(r.cells.map((c) => (c.s ? `${c.t} (${c.s})` : c.t)))) });
+    const list = edu ? P.sessions(D, `${yearNow()}-01-01`, `${yearNow()}-12-31`).filter((s) => rows.some((r) => s.names.includes(r.name))) : [], KIND = (base ? [['who', isC ? '수급자 현황' : '직원 현황']] : []).concat([['sheet', '지금 보는 표']], edu ? [['edu', '교육 기록지'], ['sign', '교육 서명 목록']] : []);
+    LTC.print.open({ title: `${isC ? '수급자' : '직원'} ${g.label} 인쇄`, start: { kind: KIND[0][0] }, fields: (v) => (KIND.length > 1 ? [['kind', '종이', KIND]] : []).concat(v.kind === 'edu' || v.kind === 'sign' ? [['key', '교육', [['', '전체']].concat(list.map((s) => [s.key, `${dot(s.date)} ${s.kind} (${s.names.length}명)`]))]] : []),
+      jobs: (v) => (v.kind === 'edu' || v.kind === 'sign' ? list.filter((s) => !v.key || s.key === v.key).map((s) => () => P.eduSheet(s, D, v.kind === 'sign')) : rows.length ? [v.kind === 'who' ? who : sheet] : []),
+      none: (v) => (v.kind === 'edu' || v.kind === 'sign' ? `${yearNow()}년에 적은 교육이 없습니다. 화면에서 다른 해를 골라 주세요.` : '화면의 표에 나온 사람이 없습니다. 찾는 말이나 조건을 바꾼 뒤 다시 누르세요.') });
+  }
   app.addEventListener('input', (e) => { if (e.target.id === 'bd-q') { f.q = e.target.value; find(); } });
   app.addEventListener('click', (e) => {
     if (e.target.id === 'bd-close') { document.getElementById('bd-frame').close(); return; }
@@ -114,7 +125,7 @@
     const b = e.target.closest('[data-stage],#bd-print,#bd-xlsx');
     if (!b) return;
     if (b.dataset.stage) { f.stage = f.stage === b.dataset.stage ? '' : b.dataset.stage; render(); }
-    else if (b.id === 'bd-print') window.print();
+    else if (b.id === 'bd-print') openPaper();
     else if (b.id === 'bd-xlsx') {
       const t = view(), g = B.GROUPS.find((x) => x.id === gid), isC = g.who === 'clients';
       const rows = [['연번', isC ? '수급자' : '직원', '상태'].concat(t.cols.map((c) => c.label), gid === 'c-home' || gid === 's-home' ? ['먼저 할 일'] : [])].concat(t.shown.map((r, i) => [i + 1, r.name, r.stage].concat(r.cells.map((c) => (c.s ? `${c.t} (${c.s})` : c.t)), r.cells.work ? [r.cells.work.all.map((x) => x.text).join(', ')] : [])));

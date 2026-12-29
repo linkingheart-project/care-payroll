@@ -102,8 +102,8 @@
       ${K.table(['구분', '항목', '계산하는 방법', '과세', '누구에게'], rows.map((x) => `<tr><td>${x[0]}</td><th scope="row">${x[1]}</th><td class="l">${esc(x[2])}</td><td>${x[3]}</td><td>${x[4]}</td></tr>`), { hint: `${monthLabel(LTC.ui.ym)}에 쓰는 기준입니다. 자세한 계산과 근거 법령은 <a href="${link('guide')}">계산 기준 전체</a>에서 봅니다.` })}`;
   }
 
-  const VIEWS = { retire: ['퇴직적립금', retireView, '<button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 비율', ratioView], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
+  const VIEWS = { retire: ['퇴직적립금', retireView, '<button type="button" class="btn" id="pv-print">인쇄</button><button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 비율', ratioView], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
   start(() => { fresh(); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act || '')}${view()}${K.DIALOG}`; });
   const openRec = (id) => { const y = year(), r = V.eduRows(store.data, y, () => true).find((x) => x.id === id); LTC.notesUI.open('staff', id, 'edu', r && r.rec ? r.rec.id : '', { kind: '보수교육' }); };
-  K.clicks({ mark: openMark, edupay: openEduPay, edurec: openRec, go: (v) => { location.href = link(v); } }, { 'pv-all': () => openMark('') });
+  K.clicks({ mark: openMark, edupay: openEduPay, edurec: openRec, go: (v) => { location.href = link(v); } }, { 'pv-all': () => openMark(''), 'pv-print': () => { const ym = LTC.ui.ym, rows = V.payRows(compute(ym)).filter((r) => r.save && hit(r.name) && (!f.job || r.job === f.job) && (!f.form || r.form === f.form)).map((r) => Object.assign({ join: r.p.staff.join }, r)); LTC.print.open({ title: '퇴직적립금 인쇄', jobs: () => (rows.length ? [() => LTC.papers.retireBook(rows, ym, store.data)] : []), none: () => `${monthLabel(ym)}에 적립할 금액이 없습니다.` }); } });
 })();

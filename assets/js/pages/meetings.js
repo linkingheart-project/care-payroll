@@ -50,18 +50,8 @@
     dlg.showModal();
   }
 
-  function print(id) {
-    const m = list().find((x) => x.id === id); if (!m) return;
-    const org = (store.data.org || {}).name || '', row = (k, v) => (v ? `<tr><th scope="row">${k}</th><td>${esc(v)}</td></tr>` : ''), isCase = m.kind === 'case';
-    const people = m.staffIds.map(sn).filter(Boolean).concat((m.others || '').split(',').map((x) => x.trim()).filter(Boolean)), old = document.getElementById('mt-paper');
-    if (old) old.remove();
-    app.insertAdjacentHTML('beforeend', `<section id="mt-paper" class="print-only"><h1>${esc(M.label(m.kind))} 회의록</h1><p>${esc(org)}</p>
-      <table><tbody>${row('회의한 날', [m.date, m.place].filter(Boolean).join(' · '))}${row('대상 수급자', cn(m.clientId))}${row('작성자', sn(m.by))}${row(isCase ? '선정 사유 (문제점)' : '안건', m.topic)}${row('회의 내용', m.text)}${row(isCase ? '사례관리 계획' : '결정한 것', m.plan)}${row('급여제공 반영', m.apply)}${row('회의 평가', m.review)}</tbody></table>
-      <h2>참석자 확인</h2><table class="mt-sign"><thead><tr><th scope="col">이름</th><th scope="col">서명</th><th scope="col">이름</th><th scope="col">서명</th></tr></thead><tbody>${Array.from({ length: Math.max(1, Math.ceil(people.length / 2)) }, (_, i) => `<tr><td>${esc(people[i * 2] || '')}</td><td></td><td>${esc(people[i * 2 + 1] || '')}</td><td></td></tr>`).join('')}</tbody></table></section>`);
-    document.body.classList.add('mt-printing');
-    window.addEventListener('afterprint', () => document.body.classList.remove('mt-printing'), { once: true });
-    setTimeout(() => window.print(), 50);
-  }
+  const print = (id) => LTC.print.open({ title: '회의록 인쇄', start: { id, kind: 'both' }, fields: () => [['id', '회의', list().slice().sort((a, b) => b.date.localeCompare(a.date)).map((m) => [m.id, `${m.date.replace(/-/g, '.')} ${M.label(m.kind)}${m.clientId ? ` ${cn(m.clientId)}` : ''}`])], ['kind', '종이', [['both', '회의록과 서명 목록'], ['text', '회의록'], ['sign', '서명 목록']]]],
+    jobs: (v) => { const m = list().find((x) => x.id === v.id); return m ? [v.kind !== 'sign' && (() => LTC.papers.meeting(m, store.data)), v.kind !== 'text' && (() => LTC.papers.meeting(m, store.data, 'sign'))] : []; } });
 
   K.clicks({ edit: (id) => open('', id) }, { 'mt-new': () => open(f.kind || 'case'), 'mt-case': () => open('case'),
     'mt-xlsx': () => LTC.ui.download(`회의록_${year()}.xlsx`, LTC.sheet.writeXlsx(M.rowsOf(list().filter((m) => m.date.slice(0, 4) === year()), store.data.clients, store.data.staff), '회의록')) });

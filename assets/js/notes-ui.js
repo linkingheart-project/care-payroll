@@ -72,6 +72,13 @@
     const next = FLOW[ty][1].map((k) => [k, mine.filter((x) => x.type === k && x.date >= date).sort((a, b) => a.date.localeCompare(b.date))[0]]);
     return `<div class="nt-flow no-print"><div><b>앞에서 온 자료</b>${prev.map(btn).join('') || '<span class="hint">없음</span>'}</div><div><b>이어지는 곳</b>${next.map(([k, x]) => (x ? btn(x) : `<button type="button" class="link" data-nlink="" data-ntype="${k}">${esc(N.TYPES[k].label)} 쓰기</button>`)).join('')}</div></div>`;
   }
+  /* 저장된 기록 한 건을 인쇄한다. 급여제공계획은 법정 서식(별지 제11호의3)으로 뽑는다. 교육은 같은 날 같이 받은 사람을 한 장에 모은다 */
+  function paper(r) {
+    const P = LTC.papers, D = store.data, name = ((N.whoOf(r.type) === 'staff' ? D.staff : D.clients).find((p) => p.id === r.clientId) || {}).name || '', same = r.type === 'edu' ? P.sessions(D, r.date, r.date).find((s) => s.kind === r.kind) : null;
+    const KIND = r.type === 'plan' ? [['law', '급여제공계획서'], ['one', '기록지']] : same ? [['edu', '교육 기록지'], ['sign', '서명 목록'], ['one', '이 직원 기록만']] : null;
+    LTC.print.open({ title: `${name} ${N.TYPES[r.type].label} 인쇄`, start: { kind: KIND ? KIND[0][0] : 'one' }, fields: () => (KIND ? [['kind', '종이', KIND]] : []), sign: (v) => v.kind === 'one', back: (v) => v.kind === 'law',
+      jobs: (v) => [() => (v.kind === 'law' ? P.planSheet(r, D) + (v.back ? P.back('plan') : '') : v.kind === 'edu' || v.kind === 'sign' ? P.eduSheet(same, D, v.kind === 'sign') : P.note(r, D, { sign: v.sign }))] });
+  }
   function open(who, sel, type, id, preset) {
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
@@ -96,7 +103,7 @@
       <div class="nt-texts"><label class="f"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
       ${T.action ? `<label class="f">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}</div>
       ${fileIn ? (headN % 4 ? '' : fileBox) : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}${flowBox(who, sel, ty, r.date)}</div>
-      <div class="foot nt-side">${prev ? `<button type="button" class="btn" id="nt-prev" title="${esc(prev.date)}에 쓴 것을 불러옵니다">이전 자료 불러오기</button>` : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
+      <div class="foot nt-side">${prev ? `<button type="button" class="btn" id="nt-prev" title="${esc(prev.date)}에 쓴 것을 불러옵니다">이전 자료 불러오기</button>` : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old && LTC.print ? '<button type="button" class="btn" id="nt-paper">인쇄</button>' : ''}${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     /* 구역이 많은 서식은 구역 이름 탭으로 나눠 한 화면에 한 구역씩 보여 준다 */
     { const secs = Array.from(form.querySelectorAll('.fk-sec'));
@@ -106,6 +113,7 @@
         const show = (i) => { form.classList.toggle('fk-part', i !== 'all' && Number(i) !== secs.length - 1); secs.forEach((s, j) => { s.hidden = i !== 'all' && j !== Number(i); }); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.fksec === String(i)))); };
         show(0); nav.addEventListener('click', (e) => { const x = e.target.closest('[data-fksec]'); if (x) show(x.dataset.fksec); }); } }
     if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
+    form.addEventListener('click', (e) => { if (e.target.id !== 'nt-paper') return; if (dirty) { toast('바꾼 것을 먼저 저장해 주세요.'); return; } paper(old); });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
     let dirty = false; form.addEventListener('input', () => { dirty = true; });
     form.addEventListener('click', async (e) => {
@@ -139,5 +147,5 @@
   }
 
   { const old = N.OLD_EDU, list = store.data.snotes; if (Array.isArray(list) && list.some((r) => r.type === 'edu' && (old[r.kind] || !N.TYPES.edu.kinds.includes(r.kind)))) { list.forEach((r) => { if (r.type !== 'edu') return; if (old[r.kind]) r.kind = old[r.kind]; else if (!N.TYPES.edu.kinds.includes(r.kind)) { r.text = [r.kind, r.text].filter(Boolean).join(' · '); r.kind = '그 밖'; } }); store.save(); } }
-  LTC.notesUI = { card, click, open, recsOf, attach };
+  LTC.notesUI = { paper, card, click, open, recsOf, attach };
 })();

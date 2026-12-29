@@ -44,5 +44,5 @@
     const ym = LTC.ui.ym;
     app.innerHTML = `${bar(VIEW === 'diff' ? '일정·청구 비교' : '청구 전체 현황', `<button type="button" class="btn" id="bl-print">인쇄</button><a class="btn main" href="${link('claims')}">청구자료 올리기</a>`)}${VIEW === 'diff' ? diffView(ym) : homeView(ym)}${K.DIALOG}`;
   });
-  K.clicks({ go: (v) => { location.href = link(v); }, diff: openDiff }, { 'bl-print': () => window.print() });
+  K.clicks({ go: (v) => { location.href = link(v); }, diff: openDiff }, { 'bl-print': () => LTC.print.table({ title: VIEW === 'diff' ? '일정·청구 비교' : '급여 청구 현황', left: LTC.papers.ymText(LTC.ui.ym) }) });
 })();
