@@ -9,6 +9,7 @@
     cog: { label: '인지기능', tab: 'assess', every: 'half', score: [0, 30], results: ['정상', '저하의심', '치매진단'] },
     need: { label: '욕구사정', tab: 'assess', every: 'year', areas: AREAS },
     consult: { label: '상담일지', tab: 'consult', every: 'month', kinds: ['방문상담(요양)', '상담(목욕)', '직원변경 상담'], methods: ['방문', '전화'], to: '상담 대상', action: '조치·급여반영' },
+    duty: { label: '업무수행일지', tab: 'duty', every: 'month', kinds: ['방문요양', '방문목욕'], to: '방문 시각 · 급여 제공 직원', action: '조치한 것', dateLabel: '방문한 날', textLabel: '확인한 내용 (급여 제공, 수급자 상태)' },
     guide: { label: '안내사항 제공', tab: 'guide', every: 'once', kinds: ['수급자 안전관리 자료', '직원인권 보호지침'], to: '받은 사람' },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
@@ -20,7 +21,7 @@
   const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충']];
   const REQUIRED_EDU = TYPES.edu.kinds.slice(0, 5); // 해마다 받는 교육
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
-  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['guide', '안내사항']];
+  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항']];
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const t = (v) => String(v == null ? '' : v).trim();
   const key = (s) => t(s).replace(/\s/g, '');
@@ -46,10 +47,10 @@
     if (!c.id) c.id = newId();
     return { list: (list || []).filter((x) => x.id !== c.id).concat(c), rec: c };
   }
-  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
+  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'duty' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
   function touchFlow(client, rec) {
-    const id = { consult: 'visit', edu: 'train', health: 'health', talk: 'consult' }[rec.type] || (TYPES[rec.type].tab === 'assess' ? 'assess' : '');
+    const id = { consult: 'visit', duty: 'visit', edu: 'train', health: 'health', talk: 'consult' }[rec.type] || (TYPES[rec.type].tab === 'assess' ? 'assess' : '');
     if (!id) return false;
     const old = (client.flow || {})[id];
     if (old && old.date >= rec.date) return false;
@@ -90,5 +91,19 @@
   }
 
   LTC.notes = { STAFF_TABS, REQUIRED_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* ---------- 회의록 ---------- */
+  const KINDS = [['case', '사례관리 회의'], ['staff', '직원 회의'], ['board', '운영위원회']];
+  const meet = {
+    KINDS, label: (k) => (KINDS.find(([id]) => id === k) || ['', k])[1],
+    clean(m) { if (!KINDS.some(([k]) => k === m.kind) || !isDate(m.date)) return null;
+      const out = { id: m.id || '', kind: m.kind, date: m.date, place: t(m.place), by: m.by || '', staffIds: Array.isArray(m.staffIds) ? m.staffIds.filter(Boolean) : [], others: t(m.others), topic: t(m.topic), text: t(m.text), plan: t(m.plan) };
+      if (m.kind === 'case') { out.clientId = m.clientId || ''; out.apply = t(m.apply); out.review = t(m.review); }
+      return out; },
+    summary(list, year) { const y = (list || []).filter((m) => m.date.slice(0, 4) === String(year)), n = (k) => y.filter((m) => m.kind === k);
+      return { case: [n('case').filter((m) => m.date.slice(5, 7) <= '06').length, n('case').filter((m) => m.date.slice(5, 7) > '06').length], staff: n('staff').length, board: n('board').length }; },
+    rowsOf(list, clients, staff) { const cn = (id) => (clients.find((c) => c.id === id) || {}).name || '', sn = (id) => (staff.find((s) => s.id === id) || {}).name || '';
+      return [['날짜', '종류', '시각·장소', '대상 수급자', '작성자', '참석자', '안건·선정 사유', '회의 내용', '결정·계획', '급여제공 반영', '회의 평가']].concat((list || []).slice().sort((a, b) => a.date.localeCompare(b.date)).map((m) => [m.date, meet.label(m.kind), m.place, cn(m.clientId), sn(m.by), m.staffIds.map(sn).concat(m.others ? [m.others] : []).join(', '), m.topic, m.text, m.plan, m.apply || '', m.review || ''])); },
+  };
+  LTC.meet = meet;
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -82,3 +82,13 @@ test('직원 기록: 교육·건강검진을 넣으면 통합 현황과 직원 �
   const cells = B.build('s-notes', { clients: [], staff, months: {}, snotes: got.list }, opts()).rows[0].cells;
   assert.deepEqual(cells.map((c) => c.t), ['요양보호사', '26.05.02', '26.03.10', '미작성', '미작성', '미작성', '미작성', '미작성']);
 });
+
+test('회의록: 반기별 건수를 세고, 업무수행일지는 달마다 잡힌다', () => {
+  const L = globalThis.LTC, M = L.meet;
+  const a = M.clean({ id: 'm1', kind: 'case', date: '2026-03-02', clientId: 'c1', staffIds: ['s1', ''], topic: ' 낙상 ', apply: '반영' });
+  assert.deepEqual([a.staffIds.length, a.topic, a.apply, M.clean({ kind: 'x', date: '2026-01-01' }), M.clean({ kind: 'staff', date: '' })], [1, '낙상', '반영', null, null]);
+  assert.deepEqual(M.summary([a, M.clean({ kind: 'case', date: '2026-09-01' }), M.clean({ kind: 'board', date: '2026-09-01' }), M.clean({ kind: 'staff', date: '2025-09-01' })], 2026), { case: [1, 1], staff: 0, board: 1 });
+  const got = L.notes.put([], { clientId: 'c1', type: 'duty', date: '2026-04-07', kind: '방문목욕', text: '확인' }, () => 'd1');
+  const cells = B.build('c-duty', Object.assign({}, data, { notes: got.list }), opts()).rows[0].cells;
+  assert.deepEqual([cells.length, cells[3].t, cells[2].t], [12, '26.04.07', '미작성']);
+});
