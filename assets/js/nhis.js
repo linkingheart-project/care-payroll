@@ -62,6 +62,8 @@
     const by = new Map(), push = (key, rec) => { const old = by.get(key); by.set(key, old ? rec.merge(old, rec) : rec); };
     const noOf = LTC.clientImport.noOf;
     const later = (a, b) => (b.at >= a.at ? b : a);
+    // 계약이 여러 줄이면 가장 이른 시작일과 가장 늦은 종료일을 남긴다. 종료일이 없는 계약이 하나라도 있으면 이용 중
+    const span = (a, b) => Object.assign({}, later(a, b), { start: [a.start, b.start].filter(Boolean).sort()[0] || '', end: a.end && b.end ? (a.end > b.end ? a.end : b.end) : '' });
 
     body.forEach((r) => {
       const name = get(r, nameCol).split(/\n/)[0].trim();
@@ -76,18 +78,24 @@
         const [certFrom, certTo] = period(get(r, '인정유효기간')), wrote = day(get(r, '작성일')), until = period(get(r, '적용기간'))[1], deal = day(get(r, '급여계약일'));
         const flow = {}; if (deal) flow.contract = { date: deal, memo: NOTE }; if (wrote) flow.plan = { date: wrote, memo: NOTE };
         const docs = wrote ? [{ name: '급여제공계획서', kind: 'plan', date: wrote, until, sign: /^Y/i.test(get(r, '동의여부')) ? 'done' : 'wait', memo: NOTE }] : [];
-        push(noOf(get(r, '장기요양인정번호')) || name, { name, no: noOf(get(r, '장기요양인정번호')), at: wrote || deal, set: { grade: gradeOf(get(r, '등급')), birth: day(get(r, '생년월일')), certFrom, certTo }, flow, docs, merge: later });
+        push(noOf(get(r, '장기요양인정번호')) || name, { name, no: noOf(get(r, '장기요양인정번호')), start: day(get(r, '계약시작일자')), end: day(get(r, '계약종료일자')), at: wrote || deal, set: { grade: gradeOf(get(r, '등급')), birth: day(get(r, '생년월일')), certFrom, certTo }, flow, docs, merge: span });
       } else if (kind === 'deal') {
         const birth = day(get(r, '생년월일')), deal = day(get(r, '계약일자')), until = day(get(r, '계약종료일'));
-        push(`${name}|${birth}`, { name, no: '', at: day(get(r, '계약시작일')) || deal, set: { grade: gradeOf(get(r, '등급')), birth }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: deal ? [{ name: '장기요양급여 이용계약서', kind: 'deal', date: deal, until, sign: '', memo: NOTE }] : [], merge: later });
+        push(`${name}|${birth}`, { name, no: '', start: day(get(r, '계약시작일')), end: until, at: day(get(r, '계약시작일')) || deal, set: { grade: gradeOf(get(r, '등급')), birth }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: deal ? [{ name: '장기요양급여 이용계약서', kind: 'deal', date: deal, until, sign: '', memo: NOTE }] : [], merge: span });
       } else {
         const birth = day(get(r, '생년월일'));
         const [from, to] = kind === 'workers' ? period(get(r, '근무기간')) : [day(get(r, '근무시작일자')), day(get(r, '근무종료일자'))];
         // 다시 입사한 사람은 줄이 여럿이다. 근무 기간을 모두 모으고, 전화번호는 있는 쪽 것을 남긴다
-        push(`${name}|${birth}`, { name, birth, terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', merge: (a, b) => Object.assign({}, a, { terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
+        push(`${name}|${birth}`, { name, birth, job: (LTC.staffImport && LTC.staffImport.parseJob(get(r, kind === 'workers' ? '보유자격증' : '직종').replace(/^\d+\./, '').replace(/\d급$/, ''))) || '', terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', merge: (a, b) => Object.assign({}, a, { terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
       }
     });
-    return { kind, label: KINDS[kind].label, who: KINDS[kind].who, rows: body.length, list: [...by.values()] };
+    const list = [...by.values()];
+    // 계약 기간: 시작일은 서비스 시작, 모든 계약이 오늘보다 앞서 끝났으면 종결
+    list.forEach((x) => {
+      if (x.start) x.flow.service = { date: x.start, memo: NOTE };
+      if (x.end && today && x.end < today) x.flow.end = { date: x.end, memo: NOTE };
+    });
+    return { kind, label: KINDS[kind].label, who: KINDS[kind].who, rows: body.length, list };
   }
   const NOTE = '공단 자료에서 옮김';
 
@@ -96,12 +104,15 @@
     const out = [];
     files.filter((f) => f.who === 'clients').forEach((f) => f.list.forEach((rec) => {
       const hit = out.find((x) => (rec.no && x.no ? x.no === rec.no : same(x.name, rec.name) && !(x.set.birth && rec.set.birth && x.set.birth !== rec.set.birth)));
-      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice() }); return; }
+      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice(), open: !rec.flow.end && rec.start !== undefined }); return; }
       if (!hit.no) hit.no = rec.no;
       Object.keys(rec.set).forEach((k) => { if (rec.set[k] && !hit.set[k]) hit.set[k] = rec.set[k]; });
-      Object.keys(rec.flow).forEach((k) => { if (!hit.flow[k] || rec.flow[k].date > hit.flow[k].date) hit.flow[k] = rec.flow[k]; });
+      Object.keys(rec.flow).forEach((k) => { if (!hit.flow[k] || (k === 'service' ? rec.flow[k].date < hit.flow[k].date : rec.flow[k].date > hit.flow[k].date)) hit.flow[k] = rec.flow[k]; });
+      hit.open = hit.open || !rec.flow.end && (rec.start !== undefined);
       rec.docs.forEach((d) => { if (!hit.docs.some((x) => x.name === d.name)) hit.docs.push(d); });
     }));
+    // 어느 한 파일에서라도 계약이 살아 있으면 종결로 보지 않는다
+    out.forEach((x) => { if (x.open) delete x.flow.end; });
     return out;
   }
   function gatherStaff(files) {
@@ -132,7 +143,7 @@
     return list.length === 1 ? { old: list[0] } : list.length ? { many: true } : {};
   }
 
-  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', leave: '퇴사일', slipPhone: '휴대전화' };
+  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', leave: '퇴사일', slipPhone: '휴대전화', service: '서비스 시작일', end: '종결일' };
   const uniq = (a) => [...new Set(a)];
 
   /* 미리보기: 무엇이 채워지는지 → {clients: [{rec, old, state, brings, notes}], staff: [...]} */
@@ -141,7 +152,9 @@
       const f = findClient(data.clients, rec), old = f.old, notes = [];
       const want = Object.assign({ no: rec.no }, rec.set);
       const keys = Object.keys(want).filter((k) => want[k] && (!old || over ? !old || old[k] !== want[k] : !old[k]));
-      const flows = Object.keys(rec.flow).filter((k) => !old || !(old.flow || {})[k] || (over && old.flow[k].date !== rec.flow[k].date));
+      // 이미 이용 중으로 적힌 수급자에게 종결일은 '바꾸기'를 켰을 때만 넣는다
+      const flows = Object.keys(rec.flow).filter((k) => !old || (k === 'end' && !over ? false : !(old.flow || {})[k]) || (over && (!(old.flow || {})[k] || old.flow[k].date !== rec.flow[k].date)));
+      if (old && !over && rec.flow.end && !(old.flow || {}).end) notes.push(`공단 계약은 ${rec.flow.end.date}에 끝났습니다`);
       const docs = rec.docs.filter((d) => !old || over || !(old.docs || []).some((x) => x.name === d.name));
       if (old && !over) Object.keys(want).forEach((k) => { if (want[k] && old[k] && old[k] !== want[k] && k !== 'no') notes.push(`${LABELS[k]}이 다릅니다 (지금 ${k === 'copay' ? (LTC.COPAY[old[k]] || {}).label || old[k] : old[k]})`); });
       if (f.many) notes.push('같은 이름의 수급자가 여럿이라 누구인지 알 수 없습니다');
@@ -159,15 +172,16 @@
       const start = old ? (keys.includes('join') ? rec.join : old.join) : '';
       const past = old ? rec.past.filter((p) => start && p.leave < start && !(old.past || []).some((o) => o.join === p.join)) : [];
       if (f.many) notes.push('같은 이름의 직원이 여럿이라 누구인지 알 수 없습니다');
-      const brings = uniq(keys.map((k) => (k === 'birthDay' ? '생년월일' : k === 'birth' ? '생년월일' : LABELS[k])).concat(past.length ? [`이전 근무 ${past.length}건`] : []));
-      return { rec, old, want, keys, past, brings, notes, state: f.many ? 'many' : !old ? 'none' : brings.length ? 'fill' : 'same' };
+      const brings = old ? uniq(keys.map((k) => (k === 'birthDay' ? '생년월일' : k === 'birth' ? '생년월일' : LABELS[k])).concat(past.length ? [`이전 근무 ${past.length}건`] : [])) : uniq(['생년월일', rec.join && '입사일', rec.leave && '퇴사일', rec.phone && '휴대전화', rec.past.length && `이전 근무 ${rec.past.length}건`].filter(Boolean));
+      if (!old && !f.many && !rec.leave) notes.push('급여계약을 넣어야 급여가 계산됩니다');
+      return { rec, old, want, keys, past, brings, notes, state: f.many ? 'many' : !old ? 'new' : brings.length ? 'fill' : 'same' };
     });
     return { clients, staff };
   }
 
-  /* 넣기. addNew가 아니면 등록되지 않은 수급자는 건너뛴다. 직원은 새로 만들지 않는다 → {add, fix, staff} */
+  /* 넣기. addNew가 아니면 등록되지 않은 수급자는 건너뛴다. → {add, fix, staff, staffAdd} */
   function apply(data, view, opt, newId) {
-    let add = 0, fix = 0, staff = 0;
+    let add = 0, fix = 0, staff = 0, staffAdd = 0;
     view.clients.forEach((x) => {
       if (x.state === 'many' || x.state === 'same' || (x.state === 'new' && !opt.addNew)) return;
       let c = x.old;
@@ -178,13 +192,19 @@
       x.docs.forEach((d) => { const had = (c.docs || []).find((o) => o.name === d.name); LTC.docs.put(c, Object.assign({}, d, had ? { id: had.id, where: had.where } : {}), newId); });
     });
     view.staff.forEach((x) => {
+      if (x.state === 'new' && opt.addNew) {
+        const r = x.rec;
+        data.staff.push({ id: newId(), name: r.name, job: r.job || 'caregiver', unit: 'care', join: r.join || '', leave: r.leave || '', birth: r.birth ? r.birth.slice(0, 7) : '', birthDay: r.birth ? Number(r.birth.slice(8, 10)) : '', slipPhone: r.phone || '', past: r.past.slice(),
+          family: 1, children: 0, taxPct: 100, npBase: 0, hiBase: 0, ins: { np: true, hi: true, ei: 'full', wc: true, set: true }, severance: true, longevity: 'auto', longevityFrom: '', contracts: [] });
+        staffAdd += 1; return;
+      }
       if (x.state !== 'fill') return;
       x.keys.forEach((k) => { if (k === 'birthDay') return; x.old[k] = x.want[k]; });
       if (x.rec.birth && (x.keys.includes('birth') || x.keys.includes('birthDay'))) x.old.birthDay = Number(x.rec.birth.slice(8, 10));
       if (x.past.length) x.old.past = (x.old.past || []).concat(x.past).sort((a, b) => (a.join < b.join ? -1 : 1));
       staff += 1;
     });
-    return { add, fix, staff };
+    return { add, fix, staff, staffAdd };
   }
 
   LTC.nhis = { KINDS, kindOf, read, preview, apply, day };

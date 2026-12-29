@@ -33,7 +33,7 @@ test('공단 자료: 지금 자격, 가장 최근 계획서로 수급자를 채�
   const v = N.preview(files, data, false);
   assert.deepEqual(v.clients.map((x) => [x.rec.name, x.state]), [['강보리', 'fill'], ['나들꽃', 'same'], ['다솜이', 'new']]);
   assert.match(v.clients[0].notes.join(), /등급이 다릅니다/);
-  assert.deepEqual(N.apply(data, v, { addNew: false }, newId), { add: 0, fix: 1, staff: 0 });
+  assert.deepEqual(N.apply(data, v, { addNew: false }, newId), { add: 0, fix: 1, staff: 0, staffAdd: 0 });
   const c = data.clients[0];
   assert.deepEqual([c.no, c.tail, c.grade, c.copay, c.birth, c.certTo, c.flow.plan.date], ['L0000001234', '1234', '4', 'cut40', '1940-03-05', '2027-12-31', '2026-01-10']);
   assert.deepEqual(c.docs.map((d) => [d.name, d.date, d.until, d.sign]), [['급여제공계획서', '2026-01-10', '2026-12-31', 'done']]);
@@ -49,8 +49,8 @@ test('공단 자료: 직원은 다시 입사한 줄을 쓰고, 빈 칸만 채우
   assert.equal(files[0].list.length, 2);
   const data = { clients: [], staff: [{ id: 's1', name: '윤새봄', birth: '', join: '' }] };
   const v = N.preview(files, data, false);
-  assert.deepEqual(v.staff.map((x) => [x.rec.name, x.state]), [['윤새봄', 'fill'], ['한도담', 'none']]);
-  assert.deepEqual(N.apply(data, v, {}, newId), { add: 0, fix: 0, staff: 1 });
+  assert.deepEqual(v.staff.map((x) => [x.rec.name, x.state]), [['윤새봄', 'fill'], ['한도담', 'new']]);
+  assert.deepEqual(N.apply(data, v, {}, newId), { add: 0, fix: 0, staff: 1, staffAdd: 0 });
   assert.deepEqual([data.staff[0].birth, data.staff[0].birthDay, data.staff[0].join, data.staff[0].leave], ['1970-05', 11, '2026-09-01', undefined]);
   assert.deepEqual(data.staff[0].past, [{ join: '2024-03-02', leave: '2024-09-30' }]);
   assert.equal(data.staff.length, 1);
@@ -59,6 +59,10 @@ test('공단 자료: 직원은 다시 입사한 줄을 쓰고, 빈 칸만 채우
   const rows = DEVICES.slice(0, 1).concat([['1', '한도담', '1965-01-02', '요양보호사', '1.0', '', 'N', '2026-11-01', '2026-11-30']]);
   N.apply(gone, N.preview([N.read(rows, TODAY)], gone, false), {}, newId);
   assert.equal(gone.staff[0].leave, '2026-11-30');
+  // 등록되지 않은 직원은 새로 넣는다. 끝난 근무는 퇴사로
+  const fresh = { clients: [], staff: [] };
+  assert.equal(N.apply(fresh, N.preview(files, fresh, false), { addNew: true }, newId).staffAdd, 2);
+  assert.deepEqual(fresh.staff.map((s) => [s.name, s.birth, s.join, s.leave, s.past.length, s.contracts.length]), [['윤새봄', '1970-05', '2026-09-01', '', 1, 0], ['한도담', '1965-01', '2026-11-01', '', 0, 0]]);
 });
 
 test('재입사: 지난 근무 달은 그때의 입사·퇴사일로 보고, 근속수당은 이전 근무까지 더한다', () => {
@@ -70,4 +74,27 @@ test('재입사: 지난 근무 달은 그때의 입사·퇴사일로 보고, 근
   assert.equal(L.employedRatio(L.asOf(s, '2025-06'), '2025-06'), 0);
   assert.equal(L.employedRatio(L.asOf(s, '2024-06'), '2024-06'), 1);
   assert.equal(L.asOf(s, '2026-10'), s);
+});
+
+test('공단 자료: 계약이 모두 끝난 수급자는 종결로 넣고, 다시 이용 시작하면 이전 이용이 남는다', () => {
+  require(path.join(__dirname, '../assets/js/client-flow.js'));
+  const DEAL = [['급여계약통보서'], ['성명', '등급', '생년월일', '급여종류', '계약일자', '계약\n시작일', '계약\n종료일', '최종급여\n제공일자', '년월', '횟수', '총금액(원)'],
+    ['마루한', '3', '1941-02-03', '방문요양', '2025-01-02', '2025-01-05', '2025-12-31', '', '2025-01', '20.0', '100.0'],
+    ['마루한', '3', '1941-02-03', '방문목욕', '2025-03-02', '2025-03-05', '2026-02-28', '', '2025-03', '4.0', '100.0'],
+    ['바다솔', '4', '1939-09-09', '방문요양', '2026-06-01', '2026-06-01', '2027-05-31', '', '2026-06', '20.0', '100.0']];
+  const data = { clients: [], staff: [] };
+  N.apply(data, N.preview([N.read(DEAL, TODAY)], data, false), { addNew: true }, newId);
+  const [a, b] = data.clients;
+  assert.deepEqual([a.name, a.flow.service.date, a.flow.end.date, b.name, b.flow.service.date, b.flow.end], ['마루한', '2025-01-05', '2026-02-28', '바다솔', '2026-06-01', undefined]);
+  const F = globalThis.LTC.clientFlow;
+  assert.equal(F.status(a, TODAY), 'end');
+  const again = F.reopen(a, '2026-12-01');
+  assert.equal(F.ended(again), false);
+  assert.deepEqual([again.past.length, again.past[0].from, again.past[0].to, again.flow.contract.date], [1, '2025-01-05', '2026-02-28', '2026-12-01']);
+  // 이미 이용 중으로 적힌 수급자에게는 종결일을 저절로 넣지 않는다
+  const live = { clients: [{ id: 'c9', name: '마루한', birth: '1941-02-03', grade: '3', copay: '' }], staff: [] };
+  const v = N.preview([N.read(DEAL, TODAY)], live, false);
+  assert.match(v.clients[0].notes.join(), /공단 계약은 2026-02-28에 끝났습니다/);
+  N.apply(live, v, { addNew: false }, newId);
+  assert.equal((live.clients[0].flow || {}).end, undefined);
 });

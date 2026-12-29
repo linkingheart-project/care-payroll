@@ -76,7 +76,8 @@
     const meta = [noText(c), esc(labelOf(gradeList, c.grade)) || '등급 확인 필요', (COPAY[c.copay] ? esc(COPAY[c.copay].label) : '본인부담 구분 확인 필요'),
       u.used.length && '담당 ' + Array.from(new Set(u.used.map((g) => esc(nameOfStaff(g.staffId))))).join(', ')].filter(Boolean).join(' · ');
     return `<header class="cl-head"><div><h2>${esc(c.name || '이름 없는 수급자')}</h2><p class="sub">${meta}</p></div>
-        <div class="actions no-print"><button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
+        <div class="actions no-print">${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : ''}<button type="button" class="btn danger small" data-del="${c.id}">수급자 삭제</button></div></header>
+      ${(c.past || []).length ? `<p class="hint">이전 이용: ${c.past.map((p) => `${esc(p.from || '?')} ~ ${esc(p.to || '?')}`).join(' · ')}</p>` : ''}
       <ol class="stages" aria-label="전 과정 단계">${st.map((x, i) => `<li><button type="button" class="stage ${x.state}" data-stage="${x.id}" title="${esc(x.hint)}"><span>${i + 1}. ${x.label}</span><small>${x.date || { now: '지금 할 차례', due: '기한 임박' }[x.state] || '기록 없음'}</small></button></li>`).join('')}</ol>
       ${td.length ? `<ul class="cl-todo">${td.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join('')}</ul>` : ''}
       <div class="chips no-print" role="group" aria-label="상세 내용"><button type="button" class="btn small" data-ctab="sum" aria-pressed="${tab === 'sum'}">한눈에</button><button type="button" class="btn small" data-ctab="info" aria-pressed="${tab === 'info'}">기본·인정·보호자</button>${[['deal', '상담·계약'], ['plan', '평가·계획'], ['sched', '일정·기록'], ['pay', '본인부담금'], ['docs', '서류']].map(([k, label]) => `<button type="button" class="btn small" data-ctab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>
@@ -125,6 +126,29 @@
           <div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두 고르기</label>${LTC.ui.pickDel('clients', '명')}</div></div>
         <ul>${shown.map((c) => { const s = stOf(c); return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${LTC.ui.pickBox('clients', c.id, c.name)}<button type="button" class="cl-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(labelOf(gradeList, c.grade)) || '등급 확인 필요'}</span>${svcOf(c.id).map((k) => `<span class="tagc">${esc(svcLabel(k))}</span>`).join('')}<span class="pill ${PILL[s][0]}">${PILL[s][1]}</span></button></li>`; }).join('')}</ul></section>
       <section class="cl-detail" aria-label="수급자 상세">${cur ? detail(cur, m, t) : empty('왼쪽 명단에서 수급자를 고르세요.')}</section></div>`;
+  }
+
+  /* 다시 이용 시작(재입소): 종결한 수급자를 새 계약일로 다시 이용 중으로 만든다 */
+  function openReopen(cid) {
+    const c = store.data.clients.find((x) => x.id === cid), dlg = document.getElementById('dlg');
+    if (!c || !F.ended(c)) return;
+    const end = c.flow.end.date;
+    dlg.classList.remove('big');
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '수급자')} · 다시 이용 시작</h2>
+      <label class="f" style="max-width:240px">새 계약일<input type="date" name="date" value="${today()}" max="2099-12-31" required></label>
+      <ul class="plain" style="margin-top:14px"><li>지난 이용 기간(${esc(end)} 종결)은 ‘이전 이용’으로 남고, 그때의 실적과 서류는 그대로입니다.</li><li>상담부터 급여제공계획까지 단계를 새 계약일부터 다시 챙깁니다.</li><li>등급과 인정 유효기간이 바뀌었으면 ‘기본·인정·보호자’에서 고치세요.</li></ul></div>
+      <div class="foot"><button type="button" class="btn" id="r-cancel">취소</button><button type="submit" class="btn main">다시 이용 시작</button></div></form>`;
+    const form = dlg.querySelector('form');
+    form.querySelector('#r-cancel').addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = form.elements.namedItem('date').value;
+      if (!date) { toast('새 계약일을 넣어 주세요.'); return; }
+      if (date <= end) { toast('새 계약일은 종결한 날보다 뒤여야 합니다.'); return; }
+      store.data.clients = store.data.clients.map((x) => (x === c ? F.reopen(c, date) : x));
+      store.save(); dlg.close(); render(); toast('다시 이용 중으로 바꿨습니다.');
+    });
+    dlg.showModal();
   }
 
   /* 단계 하나를 한 날과 메모를 적는다 */
@@ -257,6 +281,7 @@
 
   app.addEventListener('click', async (e) => {
     if (e.target.id === 'many') openMany();
+    if (e.target.dataset.reopen) { openReopen(e.target.dataset.reopen); return; }
     const det = e.target.closest('[data-detail]');
     if (det) { openDetail(det.dataset.detail); return; }
     if (e.target.id === 'add') {

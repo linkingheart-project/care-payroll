@@ -2,9 +2,9 @@
 (() => {
   const LTC = window.LTC, { store } = LTC, N = LTC.nhis;
   const { app, bar, esc, start, render, toast, link } = LTC.ui;
-  let files = [], skipped = [], over = false, addNew = false, done = null;
+  let files = [], skipped = [], over = false, addNew = true, done = null;
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const STATE = { new: ['등록 안 됨', 'gray'], fill: ['채움', 'warn'], same: ['바뀔 것 없음', 'gray'], many: ['확인 필요', 'err'], none: ['등록 안 됨', 'gray'] };
+  const STATE = { new: ['등록 안 됨', 'gray'], fill: ['채움', 'warn'], same: ['바뀔 것 없음', 'gray'], many: ['확인 필요', 'err'] };
   const view = () => N.preview(files, store.data, over);
 
   function table(title, list, who) {
@@ -13,14 +13,14 @@
     const count = (s) => list.filter((x) => x.state === s).length;
     const rows = list.slice().sort((a, b) => Number(on(b)) - Number(on(a)) || a.rec.name.localeCompare(b.rec.name, 'ko'));
     return `<section class="dcard cf-sec"><h3>${title} · ${list.length}명</h3>
-      <p class="cf-sum">${who === 'clients' && addNew && count('new') ? `<span class="pill ok">새로 추가 ${count('new')}명</span> ` : ''}<span class="pill warn">채움 ${count('fill')}명</span> <span class="pill gray">바뀔 것 없음 ${count('same')}명</span>${!addNew || who === 'staff' ? ` <span class="pill gray">등록 안 됨 ${count('new') + count('none')}명</span>` : ''}${count('many') ? ` <span class="pill err">확인 필요 ${count('many')}명</span>` : ''}</p>
+      <p class="cf-sum">${addNew && count('new') ? `<span class="pill ok">새로 추가 ${count('new')}명</span> ` : ''}<span class="pill warn">채움 ${count('fill')}명</span> <span class="pill gray">바뀔 것 없음 ${count('same')}명</span>${!addNew && count('new') ? ` <span class="pill gray">등록 안 됨 ${count('new')}명</span>` : ''}${count('many') ? ` <span class="pill err">확인 필요 ${count('many')}명</span>` : ''}</p>
       <div class="scroll cf-scroll"><table><thead><tr><th scope="col">이름</th><th scope="col">처리</th><th scope="col">채우는 항목</th><th scope="col">확인할 점</th></tr></thead>
       <tbody>${rows.map((x) => { const st = x.state === 'new' && addNew ? ['새로 추가', 'ok'] : STATE[x.state]; return `<tr${on(x) ? '' : ' class="cf-off"'}><th scope="row" class="nw">${esc(x.rec.name)}${x.rec.no ? `<span class="sub">${esc(x.rec.no)}</span>` : ''}</th><td class="nw"><span class="pill ${st[1]}">${st[0]}</span></td><td class="l">${on(x) ? esc(x.brings.join(', ')) : ''}</td><td class="l">${esc(x.notes.join(' · '))}</td></tr>`; }).join('')}</tbody></table></div></section>`;
   }
 
   start(() => {
     const v = files.length ? view() : { clients: [], staff: [] };
-    const n = v.clients.filter((x) => x.state === 'fill' || (x.state === 'new' && addNew)).length + v.staff.filter((x) => x.state === 'fill').length;
+    const n = v.clients.filter((x) => x.state === 'fill' || (x.state === 'new' && addNew)).length + v.staff.filter((x) => x.state === 'fill' || (x.state === 'new' && addNew)).length;
     app.innerHTML = `${bar('공단 자료 올리기', '')}
       <section class="dcard"><h3>장기요양정보시스템에서 받은 파일을 올립니다</h3>
         <div class="scroll"><table><thead><tr><th scope="col">받는 곳</th><th scope="col">파일</th><th scope="col">채워지는 것</th></tr></thead><tbody>
@@ -36,8 +36,8 @@
       ${skipped.length ? `<ul class="cl-todo">${skipped.map((s) => `<li class="warn">${esc(s)}</li>`).join('')}</ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.</li></ul>` : ''}
       ${files.length ? `<section class="dcard"><label class="check"><input type="checkbox" id="nh-over"${over ? ' checked' : ''}> 이미 적어 둔 내용도 공단 자료로 바꾸기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
-        <label class="check"><input type="checkbox" id="nh-new"${addNew ? ' checked' : ''}> 등록되지 않은 수급자도 새로 추가</label><p class="hint">공단 파일에는 이용이 끝난 수급자도 들어 있습니다. 직원은 새로 추가하지 않습니다.</p>
-        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="nh-go"${n ? '' : ' disabled'}>${n}명 채우기</button><button type="button" class="btn" id="nh-clear">취소</button></div></section>` : ''}
+        <label class="check"><input type="checkbox" id="nh-new"${addNew ? ' checked' : ''}> 등록되지 않은 수급자와 직원도 새로 추가</label><p class="hint">이용이 끝난 수급자는 종결로, 근무가 끝난 직원은 퇴사로 들어갑니다. 다시 오면 ‘다시 이용 시작’과 ‘재입사’로 이어 갑니다.</p>
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="nh-go"${n ? '' : ' disabled'}>${n}명 넣기</button><button type="button" class="btn" id="nh-clear">취소</button></div></section>` : ''}
       ${table('수급자', v.clients, 'clients')}${table('직원', v.staff, 'staff')}`;
   });
 
@@ -66,7 +66,7 @@
     const before = JSON.stringify(store.data);
     const r = N.apply(store.data, view(), { addNew }, store.id);
     if (!store.save()) { store.replaceAll(JSON.parse(before)); render(); return; }
-    files = []; done = `채웠습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staff}명 채움.`; render(); toast('공단 자료를 채웠습니다.');
+    files = []; done = `넣었습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staffAdd}명 추가, ${r.staff}명 채움.`; render(); toast('공단 자료를 채웠습니다.');
   });
   app.addEventListener('change', (e) => {
     const t = e.target;

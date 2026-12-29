@@ -57,6 +57,13 @@
     return t.some((x) => x.level === 'err') ? 'err' : t.some((x) => x.level === 'warn') ? 'warn' : 'ok';
   }
 
-  LTC.clientFlow = { STAGES, RENEW_DAYS, daysTo, states, todos, status, ended };
+  /* 다시 이용 시작(재입소): 지난 이용 기간과 그때의 단계 기록을 past에 남기고, 새 계약일부터 단계를 다시 밟는다 */
+  function reopen(c, date) {
+    const flow = c.flow || {}, from = doneAt(c, 'service') || doneAt(c, 'contract') || doneAt(c, 'consult');
+    const past = (Array.isArray(c.past) ? c.past : []).concat({ from, to: doneAt(c, 'end'), flow });
+    return Object.assign({}, c, { past, flow: isDate(date) ? { contract: { date, memo: '다시 이용 시작' } } : {} });
+  }
+
+  LTC.clientFlow = { STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
