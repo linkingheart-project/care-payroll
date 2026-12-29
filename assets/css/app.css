@@ -1408,3 +1408,5 @@ table.nt-g tbody th { background: #F6F2F9; width: 56px; padding: 4px; font-weigh
 .nt-cell.no { background: #FEF9C3; color: #92400E; } .nt-cell.no:hover { background: #FDE68A; } .nt-cell.na { color: #B8B0C0; cursor: default; }
 details.nt-all { margin-top: 6px; } details.nt-all > summary { cursor: pointer; padding: 6px 2px; font-size: 14px; color: #4A2C5D; }
 table.nt-gm .nt-cell { font-size: 13px; } table.nt-gm .nt-cell.ok b { overflow: visible; text-overflow: clip; }
+/* 안내 글이 화면 중간에서 줄바꿈되지 않게: 글 폭 제한은 긴 읽을거리(계산 기준)에만 */
+p { max-width: none; } .prose p { max-width: 68ch; }
