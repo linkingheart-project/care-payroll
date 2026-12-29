@@ -56,6 +56,7 @@
     { id: 's-trip', who: 'staff', title: '출장 명령서', own: ['부서', '직위', '성명'], blank: ['출장 지역', '출장 목적', '기간', '비용', '비고'], sign: ['신청자', '기관장'] },
     { id: 's-harass', who: 'staff', title: '성희롱 고충 신청서', own: ['소속', '성명'], blank: ['접수일 · 담당자', '대리인 (소속 · 성별) ※ 대리인이 신청하는 경우', '행위자 (소속 · 성별)', '상담(신청) 내용 ※ 6하 원칙에 따라 문제가 되는 행위, 지속성 여부, 목격자·증인 유무 등', '요구사항 (성희롱의 중지 · 공개사과 · 징계 등 인사조치 · 기타)', '처리 결과'], tall: [3], lines: ['※ 관련 자료 첨부'], sign: ['신청인'] },
     { id: 's-grief', who: 'staff', title: '고충 상담 신청서', own: ['소속', '성명'], blank: ['고충 내용', '바라는 조치', '상담을 바라는 날'], tall: [0], sign: ['신청인', '접수자'] },
+    { id: 'l-staff', who: 'list', title: '종사자 관리 대장' },
     { id: 'l-edu', who: 'list', title: '교육시간 관리 대장' },
     { id: 'l-grief', who: 'list', title: '고충 접수 및 처리대장' },
   ];
@@ -88,6 +89,15 @@
         <tbody>${Array.from({ length: 15 }, (_, i) => `<tr><td>${i + 1}</td>${'<td></td>'.repeat(9)}</tr>`).join('')}</tbody></table>
         <p class="fm-note">작성 요령 — 1. 본 서식은 참고용 서식이나 서식에서 제시하고 있는 내용을 포함하여야 합니다. 2. 고시 제20조제1항제4호에 따른 유급휴일에 근무한 종사자 중 해당 월에 월 기준 근무시간을 초과한 근무자에 한하여 작성합니다. 3. 이월 가능 시간은 최대 8시간 범위 내에서 작성합니다. 4. 「근로기준법」 제55조제2항에 따라 근로자대표와 서면 합의한 증빙자료는 본 관리대장과 함께 별도 보관하여야 합니다.</p></section>`; }
     const y = LTC.ui.ym.slice(0, 4), staff = store.data.staff, sOf = (id) => staff.find((s) => s.id === id) || {}, org = store.data.org || {};
+    if (f.id === 'l-staff') {   // 그 해에 근무한 직원 전원 (입사일·퇴사일 기준)
+      const sn = store.data.snotes || [], list = staff.filter((s) => !(s.join && s.join > `${y}-12-31`) && !(s.leave && s.leave < `${y}-01-01`)).sort((a, b) => (a.join || '9').localeCompare(b.join || '9') || a.name.localeCompare(b.name, 'ko'));
+      const head = ['연번', '성명', '생년', '직종', '자격증', '입사일', '퇴사일', '연락처', `건강검진 (${y}년)`, '비고'];
+      const rows = list.map((s, i) => { const mine = sn.filter((r) => r.clientId === s.id), cert = mine.filter((r) => r.type === 'cert').map((r) => r.kind).join(', '), hl = mine.filter((r) => r.type === 'health' && r.date.slice(0, 4) === y).map((r) => r.date).sort().pop() || '';
+        return [i + 1, s.name, s.birth || '', ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || '').split(' · ')[0], cert, s.join || '', s.leave || '', s.slipPhone || s.phone || '', hl, s.leave ? '퇴사' : '']; });
+      return `<section id="fm-paper" class="fm-list"><h1>${esc(f.title)}</h1><p class="fm-sub">${esc(org.name || '')} · ${y}년 · ${rows.length}명</p>
+        <table data-sort-keep><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((v) => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">${y}년에 근무한 직원이 없습니다.</td></tr>`}</tbody></table>
+        <p class="fm-note">${y}년에 근무한 직원을 입사일 순서로 적었습니다. 자격증과 건강검진은 직원 기록에 적은 내용입니다.</p></section>`;
+    }
     const recs = (store.data.snotes || []).filter((r) => r.type === (f.id === 'l-edu' ? 'edu' : 'grief') && r.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date) || (sOf(a.clientId).name || '').localeCompare(sOf(b.clientId).name || '', 'ko'));
     const head = f.id === 'l-edu' ? ['연번', '교육일자' + RQ, '교육명' + RQ, '교육시간 · 주관처' + RQ, '주요내용' + RQ, '종사자 성명' + RQ, '종사자 직종', '근거'] : ['접수번호', '접수일자', '신청인 성명', '고충내용', '처리결과', '회신일자', '확인'];
     const body = recs.map((r, i) => { const s = sOf(r.clientId), job = (LTC.JOBS.find((j) => j.id === s.job) || {}).label || '';
