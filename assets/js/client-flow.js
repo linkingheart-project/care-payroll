@@ -111,10 +111,20 @@
     const ORDER = ['care', 'family', 'bath', 'nurse'];
     return { ym: at, items: Object.values(by).sort((a, b) => ORDER.indexOf(a.service) - ORDER.indexOf(b.service)).map((g) => ({ service: g.service, code: Object.keys(g.codes).sort((a, b) => g.codes[b] - g.codes[a])[0] || '', staffIds: g.staffIds, count: g.count })) };
   }
+  /* 청구자료에서 그 직원이 맡은 수급자와 서비스를 찾는다(목욕 2인 가운데 두 번째 직원도 포함). 달 고르는 법은 svcInfo와 같다
+     → { ym, items: [{ clientId, service, code, count }] } 또는 null */
+  function staffInfo(staffId, months, ym) {
+    const mine = (v) => v.staffId === staffId || v.staffId2 === staffId, has = (k) => ((months[k] || {}).visits || []).some(mine);
+    const keys = Object.keys(months || {}).filter(has).sort(), at = keys.filter((k) => k <= ym).pop() || keys[keys.length - 1];
+    if (!at) return null;
+    const by = {};
+    months[at].visits.filter(mine).forEach((v) => { const k = `${v.clientId}|${v.service}`, g = by[k] = by[k] || { clientId: v.clientId, service: v.service, codes: {}, count: 0 }, n = Number(v.count) || 0; g.codes[v.code] = (g.codes[v.code] || 0) + n; g.count += n; });
+    return { ym: at, items: Object.values(by).map((g) => ({ clientId: g.clientId, service: g.service, code: Object.keys(g.codes).sort((a, b) => g.codes[b] - g.codes[a])[0] || '', count: g.count })) };
+  }
   /* 가족요양 90분을 산정할 수 있는 사유 (고시 제23조제6항) 와 가족요양 공통 확인 사항 (제23조제2항·제3항) */
   const FAM_WHY = [['spouse65', '65세 이상인 요양보호사가 그 배우자에게 제공'], ['behavior', '수급자에게 폭력성향·피해망상·부적절한 성적 행동 같은 문제행동이 있음 (인정조사표 행동변화영역)']];
   const FAM_CHECK = [['told', '수급자와 요양보호사의 가족관계를 공단에 통보함'], ['job', '요양보호사가 다른 직장에서 월 160시간 이상 일하지 않음을 확인함']];
   const FAM_REL = ['배우자', '자녀', '며느리·사위', '부모', '형제·자매', '손자녀', '그 밖의 친족'];
-  LTC.clientFlow = { logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
