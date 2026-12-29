@@ -540,3 +540,25 @@ test('주간 기록: 붙여 넣은 글에서 원문과 최종 기록을 가른�
   assert.deepEqual(W.split('식사량은 양호함.'), { raw: '', text: '식사량은 양호함.' });
   assert.deepEqual(W.split('최종 기록\n보행이 안정됨.'), { raw: '', text: '보행이 안정됨.' });
 });
+
+test('주간 기록: 기록지 시스템에서 내보낸 파일을 넣는다', () => {
+  const W = L.weekly; let n = 0; const id = () => 'w' + (n += 1);
+  const rows = [['week', 'recipient', 'caregiver', 'raw', 'final'], ['2026-12-28', '강보리', '김하나', '식사 잘함', '식사량이 양호함.'], ['2026-12-28', '모르는분', '김하나', '', '기록'], ['2026-12-28', '나들꽃', '', '', '']];
+  const items = W.parseExport(rows, '2026-12-21');
+  assert.deepEqual(items, [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.' }, { name: '모르는분', staff: '김하나', week: '2026-12-28', raw: '', text: '기록' }]);
+  assert.equal(W.parseExport([['이름', '금액']], '2026-12-21'), null);
+  assert.equal(W.parseExport([['수급자', '최종 기록'], ['강보리', '기록']], '2026-12-21')[0].week, '2026-12-21');
+  const clients = [{ id: 'a', name: '강보리' }], staff = [{ id: 's', name: '김하나' }];
+  const r1 = W.merge([], items, clients, staff, id, '2026-12-29');
+  assert.deepEqual([r1.add, r1.unknown, r1.list[0].staffId, r1.list[0].clientId], [1, ['모르는분'], 's', 'a']);
+  assert.equal(W.merge(r1.list, items, clients, staff, id, '2026-12-29').same, 1);
+  const checked = [Object.assign({}, r1.list[0], { text: '옛 기록', checked: '2026-12-29' })];
+  const r3 = W.merge(checked, items, clients, staff, id, '2026-12-30');
+  assert.deepEqual([r3.kept, r3.list[0].text], [1, '옛 기록']);
+});
+
+test('주간 기록: 구분 칸으로 원문과 최종 기록이 따로 온 파일', () => {
+  const W = L.weekly;
+  const rows = [['주차 시작', '요양보호사', '수급자', '구분', '작성상태', '기록'], ['2026-12-28', '김하나', '강보리', '요양보호사 입력 원문', '작성완료', '식사 잘함'], ['2026-12-28', '김하나', '강보리', '최종 기록', '작성완료', '식사량이 양호함.'], ['2026-12-28', '김하나', '나들꽃', '', '미작성', ''], ['2026-12-28', '김하나', '도라지', '기록', '작성완료', '보행이 안정됨.']];
+  assert.deepEqual(W.parseExport(rows, '2026-12-21'), [{ name: '강보리', staff: '김하나', week: '2026-12-28', raw: '식사 잘함', text: '식사량이 양호함.' }, { name: '도라지', staff: '김하나', week: '2026-12-28', raw: '', text: '보행이 안정됨.' }]);
+});
