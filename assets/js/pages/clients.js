@@ -218,7 +218,7 @@
     dlg.classList.remove('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '수급자')} · 다시 이용 시작</h2>
       <label class="f" style="max-width:240px">새 계약일<input type="date" name="date" value="${today()}" max="2099-12-31" required></label>
-      <ul class="plain" style="margin-top:14px"><li>지난 이용 기간(${esc(end)} 종결)은 ‘이전 이용’으로 남고, 그때의 실적과 서류는 그대로입니다.</li><li>상담부터 급여제공계획까지 단계를 새 계약일부터 다시 챙깁니다.</li><li>등급과 인정 유효기간이 바뀌었으면 ‘기본·인정·보호자’에서 고치세요.</li></ul></div>
+      <ul class="plain" style="margin-top:14px"><li>지난 이용 기간(${esc(end)} 종결)은 ‘이전 이용’으로 남고, 그때의 실적과 서류는 그대로입니다.</li><li>상담부터 급여제공계획까지 단계를 새 계약일부터 다시 챙깁니다.</li><li>등급과 인정 유효기간이 바뀌었으면 ‘기본정보 수정’에서 고치세요.</li></ul></div>
       <div class="foot"><button type="button" class="btn" id="r-cancel">취소</button><button type="submit" class="btn main">다시 이용 시작</button></div></form>`;
     const form = dlg.querySelector('form');
     form.querySelector('#r-cancel').addEventListener('click', () => dlg.close());
