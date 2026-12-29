@@ -1306,3 +1306,8 @@ body.no-pay #status { display: none; } .pagehead.slim { display: flex; flex-wrap
 dialog.big:has(.fk) { width: min(1080px, 96vw); max-width: 1080px; }
 #dlg.big:has(.fk) { width: min(1080px, 96vw) !important; max-width: 1080px !important; }
 .pinfo dt, .pwrap .pinfo dt { flex: 0 0 auto; min-width: 96px; white-space: nowrap; } /* 이름 칸이 두 줄로 꺾이지 않게 */
+/* 기본정보를 낮게: 한 줄에 세 칸, 급여 종류와 담당은 반반, 여백 줄임 */
+.pinfo.c6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .pinfo.c6 > div { grid-column: span 2; } .pinfo.c6 > div.s3 { grid-column: span 3; } .pinfo.c6 > div.wide { grid-column: 1 / -1; }
+.pwrap .pinfo.c6 dt, .pwrap .pinfo.c6 dd { padding: 5px 10px; } .pinfo.c6 dd .hint { white-space: nowrap; }
+.cl-head { padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 900px) { .pinfo.c6 > div, .pinfo.c6 > div.s3 { grid-column: span 3; } } @media (max-width: 560px) { .pinfo.c6 > div, .pinfo.c6 > div.s3 { grid-column: 1 / -1; } }
