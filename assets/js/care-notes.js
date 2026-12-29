@@ -102,7 +102,7 @@
   /* 공단 '요양보호사 보수교육 대상자 명단'(엑셀): 이수한 사람은 보수교육 기록으로 넣는다 */
   function bosu(sheets, staff, list, newId) {
     const flat = (v) => String(v == null ? '' : v).replace(/\s/g, ''); let seen = false;
-    const out = { list: (list || []).slice(), add: 0, same: 0, undone: 0, exempt: 0, unknown: [], years: [] }; const once = {};
+    const out = { list: (list || []).slice(), add: 0, same: 0, undone: 0, exempt: 0, unknown: [], years: [], exempts: [], dones: [] }; const once = {};
     (sheets || []).forEach((sh) => { const rows = sh.rows || [];
       if (rows.slice(0, 6).some((r) => r.some((c) => flat(c).includes('보수교육대상자명단')))) seen = true;
       const hi = rows.findIndex((r) => r.some((c) => flat(c) === '이수여부') && r.some((c) => flat(c) === '성명')); if (hi < 0) return; seen = true;
@@ -111,8 +111,8 @@
         if (!out.years.includes(year)) out.years.push(year);
         const done = flat(r[cd]).toUpperCase() === 'Y', date = flat(r[ct]).slice(0, 10), birth = flat(r[cb]).slice(0, 10);
         const key = [year, name, birth, done ? date : ''].join('|'); if (once[key]) return; once[key] = 1;
-        if (!done || !isDate(date)) { if (flat(r[cx]).toUpperCase() === 'Y') out.exempt += 1; else out.undone += 1; return; }
         const hit = staff.filter((s) => flat(s.name) === name), sameBirth = (s) => !!s.birth && !!birth && birth.startsWith(String(s.birth).slice(0, 10)), who = hit.length === 1 && (!hit[0].birth || !birth || sameBirth(hit[0])) ? hit[0] : hit.find(sameBirth);
+        if (!done || !isDate(date)) { if (flat(r[cx]).toUpperCase() === 'Y') { out.exempt += 1; if (who) out.exempts.push([year, who.id]); } else { out.undone += 1; if (who) out.dones.push([year, who.id]); } return; }
         if (!who) { if (!out.unknown.includes(name)) out.unknown.push(name); return; }
         if (out.list.some((x) => x.clientId === who.id && x.type === 'edu' && x.kind === '보수교육' && x.date.slice(0, 4) === date.slice(0, 4))) { out.same += 1; return; }
         const got = put(out.list, { clientId: who.id, type: 'edu', kind: '보수교육', date, to: '공단 보수교육 대상자 명단', text: `${year}년 요양보호사 보수교육 이수` }, newId);

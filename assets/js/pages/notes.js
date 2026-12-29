@@ -170,7 +170,7 @@
       try {
         const sheets = await LTC.sheet.readSheets(await file.arrayBuffer());
         const bo = STAFF ? N.bosu(sheets, store.data.staff, recs(), store.id) : null;
-        if (bo) { store.data[KEY] = bo.list; add += bo.add; same += bo.same; bosu.n += 1; bosu.undone += bo.undone; bosu.exempt += bo.exempt; bo.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); }); continue; }
+        if (bo) { const ex = store.data.bosu = store.data.bosu || {}; bo.dones.forEach(([y, id]) => { if (ex[y]) delete ex[y][id]; }); bo.exempts.forEach(([y, id]) => { (ex[y] = ex[y] || {})[id] = 1; }); store.save(); store.data[KEY] = bo.list; add += bo.add; same += bo.same; bosu.n += 1; bosu.undone += bo.undone; bosu.exempt += bo.exempt; bo.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); }); continue; }
         const r = N.merge(recs(), (sheets[0] || { rows: [] }).rows, store.data.clients, store.data.staff, store.id, WHO);
         if (r.noHead) { fail.push(file.name); continue; }
         store.data[KEY] = r.list; add += r.add; same += r.same; bad += r.bad; (r.dups || []).forEach((d) => pairs.push(d)); r.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); });
@@ -178,7 +178,7 @@
     }
     if (add && store.save() === false) { store.replaceAll(JSON.parse(before)); toast('저장하지 못했습니다.'); render(); return; }
     if (!pairs.length) render();
-    const tell = (extra, kept) => { add += extra; same += kept; toast([`${add}건을 넣었습니다`, bosu.n && `보수교육 명단 ${bosu.n}개: 이수하지 않은 ${bosu.undone}줄, 면제 가능 ${bosu.exempt}줄은 기록하지 않았습니다`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'); };
+    const tell = (extra, kept) => { add += extra; same += kept; toast([`${add}건을 넣었습니다`, bosu.n && `보수교육 명단 ${bosu.n}개: 이수하지 않은 ${bosu.undone}줄, 면제 가능 ${bosu.exempt}줄은 기록하지 않았습니다(면제 가능은 통합 현황에 표시)`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'); };
     if (pairs.length) resolve(pairs, (out, kept) => tell(out.length, kept)); else tell(0, 0);
   }
 
