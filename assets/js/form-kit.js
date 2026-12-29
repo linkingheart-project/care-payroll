@@ -22,7 +22,8 @@
   const starOf = (s) => (s === 'R' ? ' <b class="req" title="평가 매뉴얼 필수사항">*</b>' : s === 'B' ? ' <b class="req blue" title="모니터링 점검항목">*</b>' : '');
   /* 화면 그리기. form: 적어 둔 값 */
   function render(spec, form) {
-    const v = form || {}, rows = rowsOf(spec); let html = '', sec = -1;
+    const v = form || {}, rows = rowsOf(spec); let html = '', sec = -1, headSec = -1;
+    const cols = Array.from(new Set(rows.filter((r) => r.type === 'p').reduce((a, r) => a.concat(r.pts.map((p) => p[1])), []))).sort((a, b) => b - a); // 점수 칸: 높은 점수부터
     rows.forEach((r) => {
       if (r.secNo !== sec) { if (sec >= 0) html += '</section>'; sec = r.secNo; const s = spec.sections[sec]; html += `<section class="fk-sec"><h3>${esc(s.t)}${starOf(s.star)}${s.hint ? ` <span class="hint">${esc(s.hint)}</span>` : ''}</h3>`; }
       if (r.type === 'h') { html += `<h4>${esc(r.label)}${r.hint ? ` <span class="hint">${esc(r.hint)}</span>` : ''}</h4>`; return; }
@@ -38,7 +39,8 @@
       } else if (r.type === 'e') {
         html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${TREND.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}<input type="text" class="fk-in wide" name="${k}:why" value="${esc(v[`${r.key}:why`] || '')}" placeholder="판단근거" aria-label="${esc(r.label)} 판단근거"></div></div>`;
       } else if (r.type === 'p') { // 점수가 붙은 보기 가운데 하나
-        html += `<div class="fk-row fk-p" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${r.pts.map(([t, n, d]) => `<label class="fk-pt"><input type="radio" name="${k}" value="${n}" data-fkpt${String(v[r.key]) === String(n) ? ' checked' : ''}> <b>${n}점</b> ${esc(t)}${d ? `<span class="hint">${esc(d)}</span>` : ''}</label>`).join('')}</div></div>`;
+        if (headSec !== r.secNo) { headSec = r.secNo; html += `<div class="fk-row fk-p fk-ph" aria-hidden="true"><span class="fk-l">구분</span><div class="fk-o" style="--n:${cols.length}">${cols.map((n) => `<b>${n}점</b>`).join('')}</div></div>`; } // 서식 표의 머리 줄
+        html += `<div class="fk-row fk-p" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o" style="--n:${cols.length}">${r.pts.map(([t, n, d]) => `<label class="fk-pt" style="--c:${cols.indexOf(n) + 1}"${d ? ` title="${esc(d)}"` : ''}><input type="radio" name="${k}" value="${n}" data-fkpt aria-label="${n}점 ${esc(t)}"${String(v[r.key]) === String(n) ? ' checked' : ''}> <span>${esc(t)}</span>${d ? `<span class="hint">${esc(d)}</span>` : ''}</label>`).join('')}</div></div>`;
       } else if (r.type === 'n') { // 점수를 숫자로 적기
         html += `<label class="fk-row fk-num">${lab}<span class="fk-o"><input type="number" class="fk-in" name="${k}" data-fkpt min="0"${r.max ? ` max="${r.max}"` : ''} value="${v[r.key] === undefined ? '' : esc(v[r.key])}">${r.max ? `<span class="hint">/ ${r.max}점</span>` : ''}</span></label>`;
       } else if (r.type === 't') {

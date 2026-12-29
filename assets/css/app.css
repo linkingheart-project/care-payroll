@@ -1378,3 +1378,33 @@ dialog#dlg form, dialog#dlg .sheet { max-height: calc(100vh - 50px); }
 .nt-form .nt-files { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
 .nt-form .nt-f1 { display: inline-flex; gap: 6px; align-items: center; } .nt-form .nt-f1 .nt-rm { color: #B42318; font-size: 12px; }
 .nt-form .nt-f1.rm > [data-ndl] { text-decoration: line-through; color: #98A2B3; }
+/* 기록 창(케어포 방식): 단추는 창 오른쪽에 세로로, 점수 서식은 표 모양(항목 줄 × 점수 칸) */
+@media (min-width: 900px) {
+  dialog#dlg form.nt-form { display: grid; grid-template-columns: minmax(0, 1fr) 138px; grid-template-rows: minmax(0, 1fr); }
+  dialog#dlg form.nt-form > .body { overflow: auto; min-height: 0; }
+  dialog#dlg form.nt-form > .foot.nt-side { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; padding: 52px 12px 12px; border-top: 0; border-left: 1px solid #DDD6E2; background: #FAF8FC; }
+  dialog#dlg form.nt-form > .foot.nt-side .btn { width: 100%; height: 44px; min-height: 44px; padding: 0 6px; white-space: normal; line-height: 1.2; }
+  dialog#dlg form.nt-form > .foot.nt-side .btn.danger { margin: auto 0 0; height: 36px; min-height: 36px; font-size: 13px; }
+}
+.nt-form .fk-p { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 0; padding: 0; border-bottom: 1px solid #E4DEEA; align-items: stretch; }
+.nt-form .fk-p > .fk-l { display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px 6px; background: #F6F2F9; font-weight: 600; border-right: 1px solid #E4DEEA; }
+.nt-form .fk-p .fk-o { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; }
+.nt-form .fk-p .fk-o > .fk-pt { grid-row: 1; grid-column: var(--c); display: block; margin: 0; padding: 6px 8px; border: 0; border-right: 1px solid #EEE9F2; border-radius: 0; font-size: 14px; line-height: 1.3; cursor: pointer; }
+.nt-form .fk-p .fk-o > .fk-pt:has(input:checked) { background: #EFE7F5; font-weight: 600; }
+.nt-form .fk-p .fk-o > .fk-pt .hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 0; font-size: 12px; font-weight: 400; line-height: 1.3; }
+.nt-form .fk-ph { border-top: 1px solid #E4DEEA; } .nt-form .fk-ph .fk-o > b { padding: 5px 8px; text-align: center; background: #F6F2F9; border-right: 1px solid #EEE9F2; font-size: 14px; }
+#dlg.big:has(.nt-sore) .fk-sec, #dlg.big:has(.nt-fall) .fk-sec { column-count: 1; }
+.nt-sore .fk-title, .nt-fall .fk-title { display: none; }
+.nt-sore .fk-sec:first-of-type > h3, .nt-fall .fk-sec:first-of-type > h3 { display: none; }
+.nt-sore .fk-sec, .nt-fall .fk-sec { margin-top: 6px; }
+.nt-sore .nt-texts textarea, .nt-fall .nt-texts textarea { height: 46px; min-height: 46px; }
+/* 기록 현황표(케어포 방식): 초록 = 작성, 노랑 = 미작성 */
+table.nt-g { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 8px 0 6px; font-size: 14px; }
+table.nt-g th, table.nt-g td { border: 1px solid #DDD6E2; padding: 0; text-align: center; vertical-align: middle; }
+table.nt-g thead th { background: #F1ECF5; padding: 6px 4px; font-weight: 600; } table.nt-g thead th small { display: block; font-weight: 400; font-size: 12px; color: #6B6272; }
+table.nt-g tbody th { background: #F6F2F9; width: 56px; padding: 4px; font-weight: 600; } table.nt-gm tbody th { width: 96px; } table.nt-g thead th:first-child { width: 56px; } table.nt-gm thead th:first-child { width: 96px; }
+.nt-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 4px 2px; border: 0; background: none; font: inherit; line-height: 1.25; cursor: pointer; color: inherit; }
+.nt-cell.ok { background: #DCF5DF; } .nt-cell.ok:hover { background: #C5EDCB; } .nt-cell.ok b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .nt-cell small { font-size: 12px; color: #4B5563; }
+.nt-cell.no { background: #FEF9C3; color: #92400E; } .nt-cell.no:hover { background: #FDE68A; } .nt-cell.na { color: #B8B0C0; cursor: default; }
+details.nt-all { margin-top: 6px; } details.nt-all > summary { cursor: pointer; padding: 6px 2px; font-size: 14px; color: #4A2C5D; }
+table.nt-gm .nt-cell { font-size: 13px; } table.nt-gm .nt-cell.ok b { overflow: visible; text-overflow: clip; }
