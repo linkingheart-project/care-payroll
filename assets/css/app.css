@@ -2143,3 +2143,20 @@ table.bd.v2.up-now { width: 100%; table-layout: fixed; } table.bd.v2.up-now th:f
   body[data-page="upload"]:not(.embed):not(.solo) { background: #fff; }
 }
 @media screen and (min-width: 1024px) { body:not(.embed):not(.solo) #rail { top: 10px; } }
+/* 왼쪽 메뉴와 오른쪽 칸 사이는 5px, 네모 상자는 모두 모서리를 둥글게 */
+@media screen {
+  body:not(.embed):not(.solo) #rail { border: 1px solid #cdd5e2; border-radius: 8px; overflow: hidden; box-sizing: border-box; }
+  .pv > .cl-list, body.embed .pv > .cl-list { border: 1px solid #dfe4ec; border-radius: 8px; overflow: hidden; box-sizing: border-box; }
+  .wtabs { padding-bottom: 5px; } .wtabs .wtab { border-bottom: 1px solid #dfe4ec; border-radius: 8px; } .wtabs .wtab[aria-pressed="true"] { border-color: #1c62c4; }
+  .rgroup > .rbtn { border-radius: 7px; } .rgroup:has(> .rbtn[aria-expanded="true"]) > .rbtn { border-radius: 6px 6px 0 0; }
+  .rgroup, .rgroup:has(> .rbtn[aria-expanded="true"]) { border-radius: 8px; }
+  #status { border: 1px solid #dfe4ec; border-radius: 8px; padding-top: 8px; padding-bottom: 7px; }
+  #app input[type=time], #app input[type=month], #app input[type=week] { border: 1px solid #b4bfce; border-radius: 4px; }
+  .kpis { overflow: hidden; } .tr-main > .scroll { border-radius: 8px; }
+  body[data-page="notes"] .cl-detail > .cl-head, body[data-page="snotes"] .cl-detail > .cl-head { border-radius: 8px 8px 0 0; }
+}
+@media screen and (min-width: 1024px) {
+  body:not(.embed):not(.solo) { column-gap: 5px; }
+  body:not(.embed):not(.solo) main { padding-left: 0; } body:not(.embed) #app .cl2.pv { margin-left: 0; } body:not(.embed) #status { margin-left: 0; margin-right: 0; }
+}
+@media screen and (max-width: 1023px) { body:not(.embed):not(.solo) main { margin-top: 5px; } #status { margin: 0; } .rgroup:has(> .rbtn[aria-expanded="true"]) > .rbtn, .rgroup > .rbtn { border-radius: 8px; } }
