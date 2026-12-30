@@ -267,6 +267,16 @@
   /* 급여내역 안내 대장: 보낸 날, 방법, 받는 분. 직접 드린 것은 서명을 받는다 */
   const noticeBook = (rows, ym, data) => list({ title: '급여내역 안내 대장', left: `급여 월: ${ymText(ym)}`, org: org(data), heads: ['연번', '수급자', '등급', '보낸 날', '방법', '받는 분', '보낸 내용', '보낸 직원', '확인·서명'], rows: rows.flatMap((r) => r.recs.slice().reverse().map((x) => [r.c.name, gradeOf(r.c), dot(x.date), x.kind, (x.x || {}).to || '', ((x.x || {}).what || []).join(', '), nameOf(data, x.staffId), (x.x || {}).got || ''])).map((l, i) => [i + 1].concat(l)) });
 
-  LTC.papers = { noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
+  /* 출퇴근 근무표: 직원 한 명의 한 달을 한 장에. 서명은 날마다 직원이 한다 */
+  function attendSheet(s, data, ym, today) {
+    const A = LTC.attend, m = A.month(s, data, ym, today), row = (x) => { const wd = dow(x.d), off = ['off', 'before', 'unset'].includes(x.st), why = x.memo || (x.leave ? x.leave.kind : x.st === 'off' ? A.holiday(x.d) : '') || (x.visit && x.n ? `방문 ${x.n}회` : ''); return `<tr><td class="${wd === 0 || A.holiday(x.d) ? 'sun' : ''}">${Number(x.d.slice(8))} (${DAYS[wd]})</td><td>${x.from && !off ? `${x.from} ~ ${x.to}` : ''}</td><td>${x.in}</td><td>${x.out}</td><td>${x.mins ? A.hoursText(x.mins) : ''}</td><td>${esc(why)}</td><td></td></tr>`; };
+    return sheet({ title: '출퇴근 근무표', left: ymText(ym), org: org(data), cls: 'att', body: `${staffLine(s)}<table class="pp-t"><thead><tr>${['날짜', '정한 시간', '출근', '퇴근', '근무시간', '비고', '서명'].map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${m.days.map(row).join('')}<tr class="sum"><td><b>합계</b></td><td>근무 ${m.work}일</td><td colspan="2">휴가 ${m.leave}일</td><td><b>${A.hoursText(m.mins)}</b></td><td colspan="2">${m.base === null ? '' : `월 기준 근무시간 ${m.base}시간`}</td></tr></tbody></table><p class="pp-note">${m.src === 'claim' ? '근무시간 합계는 공단 청구자료의 서비스 시간입니다.' : m.visit ? '출근과 퇴근은 방문을 시작하고 마친 시각이고, 근무시간은 방문한 시간의 합계입니다.' : '근무시간은 휴게시간을 뺀 시간입니다.'}</p>` });
+  }
+  function logBook(s, data, ym) {
+    const l = (data.snotes || []).filter((r) => r.type === 'log' && r.clientId === s.id && r.date.slice(0, 7) === ym).sort((a, b) => a.date.localeCompare(b.date)), br = (t) => esc(t || '').replace(/\n/g, '<br>'); if (!l.length) return '';
+    return sheet({ title: '근무일지', left: ymText(ym), org: org(data), cls: 'logb', body: `${staffLine(s)}<table class="pp-t"><thead><tr><th scope="col">작성일</th><th scope="col">오늘 한 일</th><th scope="col">내일 할 일</th><th scope="col">특이사항</th></tr></thead><tbody>${l.map((r) => `<tr><td>${dot(r.date.slice(5))} (${DAYS[dow(r.date)]})</td><td class="l">${br((r.x || {}).did)}</td><td class="l">${br((r.x || {}).next)}</td><td class="l">${br(r.text)}</td></tr>`).join('')}</tbody></table>` });
+  }
+
+  LTC.papers = { attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

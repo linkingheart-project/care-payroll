@@ -116,6 +116,7 @@
     if (ty === 'transfer') return '<p class="hint">다른 기관이나 시설로 옮길 때 지금 상태와 제공한 급여를 넘겨줍니다. 앞의 서류에서 가져온 글은 고쳐 쓰세요.</p>';
     if (ty === 'close') return `<p class="hint">저장하면 수급자가 종결로 바뀝니다. 지난 실적과 기록은 그대로 남습니다.${old ? ' 이 기록을 지우면 다시 이용 중이 됩니다.' : ''}</p>`;
     if (ty === 'leave') return leaveLine(pid, old);
+    if (ty === 'log') return '<p class="hint">그날 이 직원이 쓴 상담·평가 기록이 있으면 오늘 한 일에 먼저 채워 둡니다. 고쳐서 저장하세요.</p>';
     if (ty === 'notice') return `<p class="hint">기록지는 주마다 한 번, 태그로 전송한 급여는 달마다 한 번 드립니다. 보호자가 공단 앱을 쓰면 방법에서 공단 앱을 고르고 앱을 설치한 날을 적습니다. <a href="${LTC.ui.link(`schedule?v=record&c=${encodeURIComponent(pid)}`)}">급여기록 확인</a></p>`;
     const left = remains(pid);
     return `<p class="nt-facts"><span${left.owe ? ' class="neg"' : ''}>남은 본인부담금 <b>${left.owe ? LTC.fmt(left.owe) + '원' : '없음'}</b></span><span${left.after ? ' class="neg"' : ''}>종결한 뒤로 잡힌 일정 <b>${left.after}건</b></span><span${left.blank ? ' class="neg"' : ''}>기록 없는 방문 <b>${left.blank}건</b></span></p>`;
@@ -158,11 +159,11 @@
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const prev = !old ? recs().filter((x) => x.clientId === sel && x.type === (type) && x.id).sort((a, b) => b.date.localeCompare(a.date))[0] : null; // 이전 자료 불러오기용
     const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null, round: '' }) : null) || { date: preset && preset.date !== undefined ? preset.date : today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
-    if (T.fields && !old && !(preset && preset.from)) { const p = N.prefill(ty, pool().find((x) => x.id === sel) || {}, store.data, today(), preset && preset.kind); r.x = p.x; if (ty === 'notice' && preset && preset.ym) r.x.ym = preset.ym; if (ty === 'settle') r.x.pay = remains(sel).owe ? '미납 있음' : '정산 완료'; if (p.kind) r.kind = p.kind; if (p.date) r.date = p.date; if (p.text) r.text = p.text; }
+    if (T.fields && !old && !(preset && preset.from)) { const p = N.prefill(ty, pool().find((x) => x.id === sel) || {}, store.data, today(), preset && preset.kind); r.x = p.x; if (ty === 'notice' && preset && preset.ym) r.x.ym = preset.ym; if (ty === 'log') { r.staffId = r.staffId || sel; if (LTC.attend) r.x.did = LTC.attend.doneOn(store.data, { id: sel }, r.date); } if (ty === 'settle') r.x.pay = remains(sel).owe ? '미납 있음' : '정산 완료'; if (p.kind) r.kind = p.kind; if (p.date) r.date = p.date; if (p.text) r.text = p.text; }
     if (ty === 'notice' && preset && preset.from) r.x = Object.assign({}, r.x, { ym: preset.ym || N.prefill(ty, {}, { notes: [] }, today()).x.ym, got: '' }); // 지난달 것을 불러와도 급여 월은 그대로
     const xs = r.x || {}, xOpts = (id) => [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === id || ty === 'assign').sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.leave ? `${s.name} (퇴사)` : s.name]));
     const xBox = ([k, label, how, list]) => (how === 'checks' ? `<fieldset class="nt-checks"><legend>${esc(label)}</legend>${list.map((o) => `<label class="check"><input type="checkbox" name="x-${k}" value="${esc(o)}"${(xs[k] || []).includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</fieldset>`
-      : `<label class="f">${esc(label)}${how === 'staff' ? select(xOpts(xs[k]), xs[k] || '', { name: `x-${k}` }) : how === 'select' ? select([['', '고르기']].concat(list.map((o) => [o, o])), xs[k] || '', { name: `x-${k}` }) : how === 'area' ? `<textarea name="x-${k}" rows="${ty === 'transfer' ? 4 : 2}">${esc(xs[k] || '')}</textarea>` : `<input type="${how === 'date' || how === 'month' ? how : 'text'}" name="x-${k}" value="${esc(xs[k] || '')}">`}</label>`);
+      : `<label class="f">${esc(label)}${how === 'staff' ? select(xOpts(xs[k]), xs[k] || '', { name: `x-${k}` }) : how === 'select' ? select([['', '고르기']].concat(list.map((o) => [o, o])), xs[k] || '', { name: `x-${k}` }) : how === 'area' ? `<textarea name="x-${k}" rows="${ty === 'transfer' || ty === 'log' ? 4 : 2}">${esc(xs[k] || '')}</textarea>` : `<input type="${how === 'date' || how === 'month' ? how : 'text'}" name="x-${k}" value="${esc(xs[k] || '')}">`}</label>`);
     const xShort = (T.fields || []).filter((x) => x[2] !== 'area' && x[2] !== 'checks'), xLong = (T.fields || []).filter((x) => x[2] === 'area' || x[2] === 'checks');
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     const K = LTC.formKit, SP = K && K.SPECS[ty];
@@ -231,6 +232,7 @@
       if (ty === 'close' && !f('x-why').value) { toast('종결 사유를 골라 주세요.'); f('x-why').focus(); return; }
       if (ty === 'notice' && !f('x-ym').value) { toast('급여 월을 골라 주세요.'); f('x-ym').focus(); return; }
       if (ty === 'leave' && f('x-to').value && f('x-to').value < date) { toast('마지막 날이 쉬는 날보다 빠릅니다.'); f('x-to').focus(); return; }
+      if (ty === 'log' && !f('x-did').value.trim()) { toast('오늘 한 일을 적어 주세요.'); f('x-did').focus(); return; }
       const xv = {}; (T.fields || []).forEach(([k, , how]) => { xv[k] = how === 'checks' ? Array.from(form.querySelectorAll(`[name="x-${k}"]:checked`)).map((b) => b.value) : f(`x-${k}`).value; });
       const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
       if (SP && ty === 'plan') f('text').value = planText(fm);
@@ -247,6 +249,7 @@
       if (ty === 'leave') coverVisits(got.rec);
     });
     N.star(form, N.REQ[ty]);
+    if (ty === 'log') { form.querySelectorAll('.req-note').forEach((x) => x.remove()); form.querySelectorAll('b.req').forEach((x) => { x.title = '꼭 적는 칸'; }); } // 근무일지는 평가 매뉴얼의 필수 서류가 아니다
     dlg.showModal();
   }
 

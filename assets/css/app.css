@@ -1767,3 +1767,13 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 
 /* 찾기 칸 안내 글자도 또렷하게 */
 @media screen { ::placeholder { color: #566172; opacity: 1; } }
+
+/* 출퇴근·근무일지 */
+@media screen {
+  .at-day { display: inline-flex; align-items: center; height: 34px; border: 1px solid #b4bfce; border-radius: 6px; background: #fff; } .at-day button { width: 30px; height: 32px; border: 0; background: none; font: inherit; font-size: 17px; color: #1f2937; cursor: pointer; } .at-day label { margin: 0; } .at-day input[type=date] { border: 0; min-height: 30px; padding: 0 2px; font-size: 15px; font-weight: 600; background: none; }
+  .at-w { font-size: 15px; white-space: nowrap; } .at-w.sun, .at-m .sun { color: #a2352b; }
+  .at-quick { margin: 10px 0; } .at-quick:empty { display: none; }
+  .lk-win .cp-sum + .grid2 { margin-top: 12px; } .at-m { margin-top: 12px; } .at-m td, .at-m th { text-align: center; padding-top: 4px; padding-bottom: 4px; } .at-m tr[data-day] { cursor: pointer; } .at-m tr[data-day]:hover td, .at-m tr[data-day]:hover th, .at-m tr[data-day]:focus-visible td { background: #eef4fc; } .at-m tr.off td, .at-m tr.off th:not(.sun) { color: #445064; } .at-m .cb { min-height: 26px; }
+}
+.pp.att { font-size: 9.5pt; } .pp.att .pp-t th, .pp.att .pp-t td { padding: .55mm 1.4mm; height: 6.7mm; } .pp.att .pp-t th:nth-child(1) { width: 17mm; } .pp.att .pp-t th:nth-child(2) { width: 31mm; } .pp.att .pp-t th:nth-child(3), .pp.att .pp-t th:nth-child(4) { width: 18mm; } .pp.att .pp-t th:nth-child(5) { width: 27mm; } .pp.att .pp-t th:nth-child(7) { width: 25mm; }
+.pp.logb .pp-t th:nth-child(1) { width: 20mm; } .pp.logb .pp-t th:nth-child(3) { width: 50mm; } .pp.logb .pp-t th:nth-child(4) { width: 32mm; } .pp.logb .pp-t td { vertical-align: top; }

@@ -34,8 +34,9 @@
     grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용' },
     leave: { who: 'staff', label: '휴가', tab: 'leave', every: 'once', kinds: ['연차', '반차', '유급휴일 대체', '병가'], dateLabel: '쉬는 날', byLabel: '확인한 직원', textLabel: '사유', ahead: true, fields: [
       ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff']] },
+    log: { who: 'staff', label: '근무일지', tab: 'log', every: 'once', dateLabel: '작성일', byLabel: '작성자', textLabel: '특이사항', fields: [['did', '오늘 한 일', 'area'], ['next', '내일 할 일', 'area']] },
   };
-  const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충'], ['leave', '휴가']];
+  const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충'], ['leave', '휴가'], ['log', '근무일지']];
   const LAW_EDU = TYPES.edu.kinds.slice(0, 12), EVAL_EDU = TYPES.edu.kinds.slice(12, 16); // 법정·기관 교육 12과목, 평가 매뉴얼의 교육 4가지
   const REQUIRED_EDU = LAW_EDU;
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
@@ -237,7 +238,7 @@
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
-    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] },
+    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] }, log: { red: ['date', 'x-did'] },
     caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {
     if (!form || !req) return; let any = false;

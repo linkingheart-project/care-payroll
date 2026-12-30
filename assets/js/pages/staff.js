@@ -87,7 +87,7 @@
     const terms = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly)), base = terms.find((c) => LTC.contractKey(c) === 'base') || terms[0], mon = s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) : 0;
     const kv = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v || '–'}</dd></div>`, need = '<span class="neg">넣어 주세요</span>', bank = (LTC.BANKS.find((x) => x[0] === s.bank) || [])[1] || s.bank || '';
     const body = stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert']) : stab === 'edu' ? eduCard(s, t) + LTC.notesUI.card(s, 'staff', ['edu', 'health'])
-      : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) : stab === 'talk' ? talkCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
+      : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) + LTC.notesUI.card(s, 'staff', ['log']) : stab === 'talk' ? talkCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
     return `<header class="pv-bar"><h2>${esc(s.name || '이름 없는 직원')}</h2>
         <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => `<li${x === w.stage ? ' class="on" aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}
