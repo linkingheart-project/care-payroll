@@ -34,9 +34,9 @@
     const body = both(d, c).flatMap((rows, i) => { const side = i ? '세출' : '세입', end = (name, cs, list, lead) => [(lead || []).concat([b(name, { cs })], total(list).map((v) => b(v)), [b(''), b('')])]; return groupBy(rows, (r) => r.major).flatMap((m) => groupBy(m, (r) => r.sub).flatMap((s) => s.map((r) => [[side, l(r.major), l(r.sub), l(r.title), r.prev, r.amount, r.diff, { v: pct(r), a: 'r' }, l(r.why)]]).concat([end(`${s[0].sub} 소계`, 2, s, [side, l(s[0].major)])])).concat([end(`${m[0].major} 소계`, 3, m, [side])])).concat([end(`${side} 소계`, 4, rows)]); });
     return Object.assign({ id: 'h1', name: TITLES[1], title: '예산서내역', land: true, widths: [5, 12, 12, 13, 12, 12, 12, 8, 40], head: [['구분', '관', '항', '목', d.kind ? '기정예산액' : '전년도예산액', d.kind ? '경정예산액' : '당해년도예산액', '증감액', '증감비율\n(%)', '산출내역']], body }, lay(d, o));
   }
-  // 여러 명을 묶어 적은 줄은 한 사람씩 나눈다. 500명이 넘거나 인원이 소수면 묶은 채로 둔다
+  // 이름을 적은 줄이 여러 명이면 한 사람씩 나누고, 이름이 없으면 인원수로 묶어 둔다. 500명이 넘거나 인원이 소수면 묶은 채로 둔다
   function people(c) {
-    const many = sum(c.staff, (p) => p.count) > 500; return c.staff.flatMap((p) => { if (many || !Number.isInteger(p.count) || p.count <= 1) return [Object.assign({ who: `${p.nickname || ''}${p.count !== 1 ? `${p.nickname ? ' ' : ''}(${p.count}명)` : ''}` }, p)]; return Array.from({ length: p.count }, (_, i) => Object.assign({}, p, { who: p.nickname ? `${p.nickname} ${i + 1}` : '', values: p.values.map((v) => Math.floor(v / p.count) + (i < v % p.count ? 1 : 0)) })); });
+    const many = sum(c.staff, (p) => p.count) > 500; return c.staff.flatMap((p) => { if (many || !p.nickname || !Number.isInteger(p.count) || p.count <= 1) return [Object.assign({ who: `${p.nickname || ''}${p.count !== 1 ? (p.nickname ? ` (${p.count}명)` : `${p.count}명`) : ''}` }, p)]; return Array.from({ length: p.count }, (_, i) => Object.assign({}, p, { who: p.nickname ? `${p.nickname} ${i + 1}` : '', values: p.values.map((v) => Math.floor(v / p.count) + (i < v % p.count ? 1 : 0)) })); });
   }
   const five = (list) => { const t = [0, 1, 2, 3, 4].map((k) => sum(list, (p) => p.values[k])); return t.concat(sum(t)); };
   function payroll(d, c, o) {

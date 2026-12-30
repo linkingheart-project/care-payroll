@@ -192,7 +192,7 @@
     const t = d.type, out = [], limits = rates(d).limits, say = (on, s) => { if (on) out.push(s); }, S = c.staff;
     say(S.some((p) => p.items.some((r) => r.auto)), '주휴·연차수당 자동 계산은 주 40시간, 쓰지 않은 연차 15일로 어림한 금액입니다. 실제로 줄 대상인지, 두 번 넣지 않았는지 확인하세요.');
     say(S.some((p) => p.basis === '일급' && !p.fix && p.days * p.months > yearDays(d.year)), '일급 직원의 한 해 근무일수가 그해 날수를 넘습니다. 근무일수와 근무 기간을 확인하세요.');
-    say(S.some((p) => p.count > 1 || !String(p.nickname || '').trim()), '임직원 보수 일람표에서 직원마다 성명을 확인하세요. 인원이 소수이거나 모두 500명을 넘으면 묶음으로 표시합니다.');
+    say(S.some((p) => p.count > 1 || !String(p.nickname || '').trim()), '임직원 보수 일람표는 이름을 적지 않은 줄을 인원수로 묶어 표시합니다. 직원마다 성명을 적어 내야 하는지 관할 시·군·구에 확인하세요.');
     say(t === 0 && S.some((p) => ['사회복지사', '간호사', '간호조무사', '팀장급 요양보호사'].includes(p.role)), '방문요양의 사회복지사 등은 고시 제11조의2 제5항의 가산 인정 요건과 인원 한도를 확인하고, 넘는 인원은 간접비로 나누세요.');
     say(t === 6 && S.some((p) => p.role === '사회복지사' && p.direct), '공동생활가정의 사회복지사는 시설장이나 사무국장이 배치되어 있는지 확인하세요.');
     say(t !== 7 && S.some((p) => ROLES.includes(p.role) && roleOf(t, p.role).direct !== p.direct), '직종의 기본 구분과 다르게 적은 인력이 있습니다. 실제 업무와 그해 고시의 직접 인건비 대상을 확인하세요.');
@@ -409,15 +409,31 @@
   }
   /* 급여 자료로 인력을 만든다. 시급 직원은 월평균 시간과 총시급, 월급 직원은 기본급과 수당. raise는 급여 인상률(%) */
   function staffFrom(data, yms, parts, t, raise) {
-    const biz = BIZ[t], all = {}, up = 1 + (Number(raise) || 0) / 100; parts.forEach((p) => Object.values(p.staff).forEach((s) => { const v = s.amounts.map((x) => x[biz] || 0); if (!v.some(Boolean)) return; const a = all[s.id] = all[s.id] || { n: 0, hours: 0, v: [0, 0, 0, 0, 0] }; a.n += 1; a.s = s; a.hours += (s.w || {})[biz] || 0; v.forEach((x, i) => { a.v[i] += x; }); }));
+    const biz = BIZ[t], all = {}, up = 1 + (Number(raise) || 0) / 100; parts.forEach((p) => Object.values(p.staff).forEach((s) => { const v = s.amounts.map((x) => x[biz] || 0); if (!v.some(Boolean)) return; const a = all[s.id] = all[s.id] || { n: 0, hours: 0, v: [0, 0, 0, 0, 0], due: [0, 0, 0, 0, 0, 0] }; a.n += 1; a.s = s; ['np', 'hi', 'ltc', 'ei', 'wc'].forEach((k, i) => { a.due[i] += (s.ins || {})[k] > 0 ? 1 : 0; }); a.due[5] += v[3] > 0 ? 1 : 0; a.hours += (s.w || {})[biz] || 0; v.forEach((x, i) => { a.v[i] += x; }); }));
     const last = yms[yms.length - 1] || '', gone = [], rows = [], ids = new Map();
     Object.keys(all).forEach((id) => {
       const a = all[id], who = (data.staff || []).find((q) => q.id === id) || {}, avg = a.v.map((x) => Math.round(x * up / a.n)), hours = two(a.hours / a.n), hour = who.payType !== 'monthly' && a.s.job === 'caregiver' && hours > 0; if (LTC.employedRatio && who.id && !(LTC.employedRatio(who, last) > 0)) { gone.push(a.s.name); return; }
-      const ins = LTC.insurance ? who.ins || {} : {}, on = (k) => ins[k] !== false, p = Object.assign(newPerson(t), { role: ROLES.includes(a.s.role) ? a.s.role : a.s.role === '시설장 · 센터장' ? '시설장' : a.s.role, customRole: !ROLES.includes(a.s.role), direct: roleOf(t, a.s.role).direct, nickname: a.s.name || '', cover: [on('np'), on('hi'), on('hi'), on('ei'), on('wc'), who.severance !== false] });
+      const p = Object.assign(newPerson(t), { role: ROLES.includes(a.s.role) ? a.s.role : a.s.role === '시설장 · 센터장' ? '시설장' : a.s.role, customRole: !ROLES.includes(a.s.role), direct: roleOf(t, a.s.role).direct, nickname: a.s.name || '', cover: a.due.map((k) => k * 2 >= a.n) });   // 4대보험과 퇴직적립금은 급여대장에서 절반 넘는 달에 낸 사람만. 주 15시간 미만이면 퇴직금이, 월 60시간 미만이면 국민연금·건강보험이 없다
       if (hour) { const gross = Math.ceil((avg[0] + avg[1]) / hours); Object.assign(p, { basis: '시급', hours, targetHourly: gross, allowances: extras({ basis: '시급' }).map((r, i) => (i < 2 ? Object.assign(r, { auto: true }) : r)) }); p.wage = splitWage(gross, p.allowances).base; } else Object.assign(p, { basis: '월급', wage: avg[0], allowances: extras({ basis: '월급' }).slice(0, 2).concat({ name: '각종수당', unit: '월정액', amount: avg[1], customName: true }) });
       rows.push(p); ids.set(p, id);
     });
-    rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone, ids: rows.map((p) => ids.get(p)) };
+    rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone, ids: rows.map((p) => ids.get(p)), deals: rows.map((p) => dealOf(data, yms, biz, (data.staff || []).find((q) => q.id === ids.get(p)), last)) };
+  }
+  // 그 직원이 이 사업에서 쓴 급여계약의 금액. 계약 하나로만 일했으면 그 금액, 여럿이면 빈칸(총시급으로 견준다)
+  const MONEY = ['payType', 'hourly', 'perVisit', 'juhyuIncluded', 'annualIncluded', 'extraName', 'meal', 'car', 'fixed', 'adds'];
+  function dealOf(data, yms, biz, who, last) {
+    if (!who || who.payType === 'monthly') return ''; const now = LTC.termsAt(who, last), used = new Set();
+    yms.forEach((m) => (((data.months || {})[m] || {}).visits || []).forEach((v) => { if (v.staffId !== who.id || (v.service === 'family' ? 'care' : v.service) !== biz) return; const c = LTC.contractFor(now, v.service, v.code, v.clientId); used.add(c ? JSON.stringify([c.payType === 'visit' ? v.code : ''].concat(MONEY.map((k) => c[k] || 0))) : ''); }));
+    return used.size === 1 ? Array.from(used)[0] : '';
+  }
+  /* 급여 조건이 같은 사람을 한 줄로 묶고 이름을 뺀다. 직종·구분·보험·퇴직적립·근무 기간이 같고 계약 금액(없으면 총시급, 월급은 월급과 수당)이 같은 사람끼리다.
+     근무시간은 묶은 사람의 평균, 총시급은 시간으로 무게를 둔 평균이라 합계가 달라지지 않는다 */
+  function bundle(rows, deals) {
+    const by = new Map(); rows.forEach((p, i) => { const hour = p.basis === '시급', deal = (deals || [])[i], k = JSON.stringify([p.role, p.basis, p.direct, p.cover, p.start, p.months, hour ? [deal || p.targetHourly, p.allowances.map((r) => [r.name, r.unit, !!r.auto])] : [p.wage, p.hours, p.allowances]]); by.set(k, (by.get(k) || []).concat(p)); });
+    return Array.from(by.values()).map((l) => {
+      const p = Object.assign({}, l[0], { nickname: '', count: l.length }); if (p.basis !== '시급' || l.length < 2) return p;
+      const all = sum(l, (x) => x.hours); p.hours = two(all / l.length); if (all) { p.targetHourly = Math.round(sum(l, (x) => x.targetHourly * x.hours) / (p.hours * l.length)); p.wage = splitWage(p.targetHourly, p.allowances).base; } return p;
+    }).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || b.count - a.count || (b.targetHourly || b.wage) - (a.targetHourly || a.wage));
   }
   /* 지금 급여계약으로 인력을 만든다. 예산 연도 1월에 쓰는 계약(새 계약이 없으면 지금 계약)의 금액에 최근 달 근무시간을 곱하고, 최저임금과 보험요율은 예산 연도 것을 쓴다.
      그달에만 준 수당과 급여대장에서 직접 고친 금액, 끝난 계약의 금액은 넣지 않는다. 결과: {rows, months, low 최저임금보다 낮은 직원, none 근무시간이나 계약 금액이 없어 넣지 못한 직원} */
@@ -436,17 +452,18 @@
       const s = here.find((x) => x.id === f.ids[i]), base = staff.find((x) => x.id === f.ids[i]).contracts, begin = day(s.join) && s.join.slice(0, 4) === String(year) ? Number(s.join.slice(5, 7)) : 1, end = day(s.leave) && s.leave.slice(0, 4) === String(year) ? Number(s.leave.slice(5, 7)) : 12; p.start = begin; p.months = Math.max(1, end - begin + 1);
       if (p.basis === '시급' && p.hours < 60 && !base.some((c) => c.juhyuIncluded || LTC.annualOn(c))) { p.allowances = p.allowances.map((r, j) => (j < 2 ? Object.assign({}, r, { auto: false, amount: 0 }) : r)); p.wage = splitWage(p.targetHourly, p.allowances).base; }   // 주휴·연차가 없는 짧은 근무
     });
-    return { rows: f.rows, months: yms, low: here.filter((s) => low.has(s.id) && f.ids.includes(s.id)).map((s) => s.name), none: here.filter((s) => !all.has(s.id)).map((s) => s.name), min };
+    return { rows: bundle(f.rows, f.deals), each: f.rows, months: yms, low: here.filter((s) => low.has(s.id) && f.ids.includes(s.id)).map((s) => s.name), none: here.filter((s) => !all.has(s.id)).map((s) => s.name), min };
   }
   const isAutoStaff = (d) => !!d.autoStaff && d.autoStaff.text === JSON.stringify(d.staff);   // 저절로 채운 뒤 아직 손대지 않은 인력
   /* 인력을 아직 적지 않은 예산서에 지금 급여계약을 넣는다. 고치지 않은 동안 연도를 바꾸면 그 연도 기준으로 다시 넣는다 */
   function autoStaff(d, data, today, force) {
-    const fresh = isAutoStaff(d) && d.autoStaff.year !== d.year, p = d.staff[0] || {}, bare = d.staff.length === 1 && !p.fix && !p.wage && !String(p.nickname || '').trim();
+    const fresh = isAutoStaff(d) && (d.autoStaff.year !== d.year || d.autoStaff.v !== 3),   // v: 채우는 셈을 고치면 올려서, 손대지 않은 인력은 새 셈으로 다시 채운다
+      p = d.staff[0] || {}, bare = d.staff.length === 1 && !p.fix && !p.wage && !String(p.nickname || '').trim();
     if (d.type === 7 || (!force && !fresh && (!bare || (d.autoStaff && d.autoStaff.type === d.type)))) return false;
     const r = staffNow(data, today, d.type, d.year); if (!r.rows.length) return false;
-    d.staff = r.rows; d.autoStaff = { type: d.type, year: d.year, text: JSON.stringify(r.rows), months: r.months, low: r.low, none: r.none, min: r.min }; return true;
+    d.staff = r.rows; d.autoStaff = { v: 3, type: d.type, year: d.year, text: JSON.stringify(r.rows), months: r.months, low: r.low, none: r.none, min: r.min }; return true;
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom, staffNow, autoStaff, isAutoStaff });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom, bundle, staffNow, autoStaff, isAutoStaff });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
