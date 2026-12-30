@@ -1,5 +1,6 @@
 /* 업무수행일지 자동작성: 고른 상태와 불러온 기록을 정해 둔 문장 틀에 끼워 글을 만든다. 같은 자료면 언제나 같은 글이 나온다. 화면과 무관한 순수 함수만 둔다
-   - 문장 차례: 이번에 확인한 상태 → 유지·악화·호전(견준 날짜는 글에 쓰지 않고 근거에만 보임) → 필요한 도움이나 확인할 것. 끝맺음은 ~함, ~됨, ~임
+   - 문체는 우리 기관이 쓰던 업무수행일지에 맞춘다: 상태와 변화를 한 문장으로 잇고(~하고 있으며 ~유지되고 있음), 들은 말과 필요한 도움을 붙인다
+   - '지난 방문보다'는 달라진 항목에만, '관찰할 계획임'은 종합의견에 한 번만 쓴다. 급여제공기록에서 센 것은 글에 넣지 않고 참고로만 보여 준다(담당자가 하나하나 확인하고 쓰는 것이 아니다). 견준 날짜와 출처는 근거에만 둔다
    - 확인하지 않은 항목은 글을 만들지 않고 '확인 필요'에 남긴다 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {}, G = LTC.gather, K = LTC.formKit;
@@ -34,7 +35,7 @@
   const cuts = (t) => String(t || '').split(/\n|(?<=[가-힣)])[.!]\s*/).map(cut).filter(Boolean);
   /* 들은 말: '수급자에 따르면 ~고 함'. 끝맺음을 바꿀 수 없으면 말한 그대로 따옴표에 넣는다 */
   function heard(who, t) {
-    return cuts(t).map((s) => { let m; if ((m = /^(.*[가-힣]) ?(주세요|주십시오|주면 좋겠어요|주셨으면 좋겠어요)$/.exec(s))) return `${josa(who, '은/는')} ${m[1]} 달라고 함.`; if (/[?？]$/.test(s)) return `${josa(who, '이/가')} "${s}"라고 물음.`; const p = plain(s); return p ? `${who}에 따르면 ${p}고 함.` : `${josa(who, '이/가')} "${s}"${jong(s.slice(-1)) > 0 ? '이라고' : '라고'} 말함.`; }).join(' ');
+    let told = false; return cuts(t).map((s) => { let m; if ((m = /^(.*[가-힣]) ?(주세요|주십시오|주면 좋겠어요|주셨으면 좋겠어요)$/.exec(s))) return `${josa(who, '은/는')} ${m[1]} 달라고 함.`; if (/[?？]$/.test(s)) return `${josa(who, '이/가')} "${s}"라고 물음.`; const p = plain(s); if (p) { const first = !told; told = true; return `${first ? `${who}에 따르면 ` : ''}${p}고 함.`; } told = false; return `${josa(who, '이/가')} "${s}"${jong(s.slice(-1)) > 0 ? '이라고' : '라고'} 말함.`; }).join(' ');
   }
   const seen = (t) => cuts(t).map(tidy).join(' ');
   /* ---------- 항목 ---------- */
@@ -50,21 +51,37 @@
     { id: 'act', name: '행동증상', e: /^마\. 행동증상/, q: [/행동증상/], look: '행동증상이 나타나는지' },
     { id: 'home', name: '가족 및 생활환경', e: /가족 및 생활환경/, q: [/동거인/], look: '가족과 생활환경의 변화' },
   ];
-  const rowsFor = (it) => it.q.map((re) => row(re, 1)), eKey = (it) => row(it.e, 2).key, LV = ['혼자 할 수 있음', '지시(준비) 도움이 필요함', '직접(부축) 도움이 필요함', '전혀 할 수 없음'];
+  const rowsFor = (it) => it.q.map((re) => row(re, 1)), eKey = (it) => row(it.e, 2).key;
   const has = (v, r) => v && v[r.key] !== undefined && !(Array.isArray(v[r.key]) && !v[r.key].length), arr = (v, r) => [].concat(v[r.key]).map(Number);
   const subs = (v, r) => arr(v, r).filter((i) => r.opts[i]).map((i) => { const o = r.opts[i], t = v[`${r.key}:${i}`], s = (v[`${r.key}>${i}`] || []).map((j) => o.sub[j]).join('·'), l = o.label.replace(/\(.*\)$/, ''); return o.label === '기타' && t ? t : l + (s ? `(${s})` : '') + (t && o.label !== '기타' && o.label !== '있음' ? `(${t})` : ''); });
-  const levels = (list) => { const by = {}; list.forEach(([n, x]) => { (by[x] = by[x] || []).push(n); }); return Object.keys(by).sort().map((x) => { const l = by[x], w = l.length > 1 ? `${l.slice(0, -1).map((n) => josa(n, '과/와')).join(' ')} ${l[l.length - 1]}` : l[0]; return `${josa(w, '은/는')} ${LV[x]}.`; }); };
-  /* 고른 상태 → 문장들 */
+  /* 상태 토막 [이어지는 꼴, 맺는 꼴]. 도움 수준은 네 가지로만 적는다 */
+  const LEVEL = [['스스로 하고 있으며', '스스로 하고 있음'], ['지시나 준비 도움을 받아 하고 있으며', '지시나 준비 도움을 받아 하고 있음'], ['직접 도움을 받아 하고 있으며', '직접 도움을 받아 하고 있음'], ['스스로 하기 어려워 전적인 도움을 받고 있으며', '스스로 하기 어려워 전적인 도움을 받고 있음']];
+  const levels = (list) => { const by = {}; list.forEach(([n, x]) => { (by[x] = by[x] || []).push(n); }); return Object.keys(by).sort().map((x) => { const l = by[x], w = l.length > 1 ? `${l.slice(0, -1).map((n) => josa(n, '과/와')).join(' ')} ${l[l.length - 1]}` : l[0]; return LEVEL[x].map((e) => `${josa(w, '은/는')} ${e}`); }); };
+  const pair = (t, mid, end) => [t + mid, t + end];
+  /* 고른 상태 → 상태 토막들 */
   const SAY = {
-    eat: (v, [a, b]) => (has(v, b) ? levels([['식사하기', v[b.key]]]) : []).concat(has(v, a) ? (Number(v[a.key]) === 0 ? '영양상태는 양호함.' : (() => { const s = (v[`${a.key}>1`] || []).map((j) => a.opts[1].sub[j]).filter((x) => x !== '기타').join(', '); return `영양상태는 ${s ? `${josa(s, '으로/로')} ` : ''}불량함.`; })()) : []),
-    walk: (v, [a]) => (has(v, a) ? [['자립보행이 가능함.', '보장구를 사용하여 자립보행이 가능함.', '부축해 주면 보행이 가능함.', '보장구를 사용하고 부축을 받아 보행이 가능함.', '보행이 불가함.'][v[a.key]]] : []),
-    body: (v, [a, b]) => levels([[a, '바닥에 앉은 상태에서 일어서기'], [b, '누운 상태에서 일어나 앉기']].filter(([r]) => has(v, r)).map(([r, n]) => [n, v[r.key]])),
-    wc: (v, [a, b, c]) => { const one = (r, n) => { if (!has(v, r)) return []; const l = arr(v, r); return l.includes(0) ? [n] : [`${n}에 ${josa(subs(v, r).map((x) => (x === '변의 느끼지 못함' ? '변의를 느끼지 못함' : x === '요의 느끼지 못함' ? '요의를 느끼지 못함' : x)).join(', '), '이/가')} 있음.`]; }, u = one(a, '배뇨기능'), d = one(b, '배변기능'), fine = u.concat(d).filter((x) => !/\.$/.test(x)); return (fine.length ? [`${josa(fine.length > 1 ? '배뇨기능과 배변기능' : fine[0], '은/는')} 양호함.`] : []).concat(u.concat(d).filter((x) => /\.$/.test(x)), has(v, c) ? levels([['화장실 사용하기', v[c.key]]]) : []); },
-    wash: (v, [a, b]) => levels([[a, '세수하기'], [b, '양치질하기']].filter(([r]) => has(v, r)).map(([r, n]) => [n, v[r.key]])),
+    eat: (v, [a, b]) => (has(v, b) ? levels([['식사', v[b.key]]]) : []).concat(has(v, a) ? [Number(v[a.key]) === 0 ? pair('영양상태는 양호', '하며', '함') : (() => { const s = (v[`${a.key}>1`] || []).map((j) => a.opts[1].sub[j]).filter((x) => x !== '기타').join(', '); return pair(`${s ? `${josa(s, '으로/로')} ` : ''}영양상태가 불량`, '하며', '함'); })()] : []),
+    walk: (v, [a]) => (has(v, a) ? [[['스스로 보행이 가능', '하며', '함'], ['보장구를 사용하여 스스로 보행하고 있', '으며', '음'], ['부축을 받아 보행하고 있', '으며', '음'], ['보장구를 사용하고 부축을 받아 보행하고 있', '으며', '음'], ['보행이 불가능한 상태', '이며', '임']][v[a.key]]].map((x) => pair(...x)) : []),
+    body: (v, [a, b]) => levels([[a, '바닥에서 일어서기'], [b, '누운 상태에서 일어나 앉기']].filter(([r]) => has(v, r)).map(([r, n]) => [n, v[r.key]])),
+    wc: (v, [a, b, c]) => { const one = (r, n) => { if (!has(v, r)) return []; const l = arr(v, r); return l.includes(0) ? [n] : [[n, josa(subs(v, r).map((x) => (x === '변의 느끼지 못함' ? '변의를 느끼지 못함' : x === '요의 느끼지 못함' ? '요의를 느끼지 못함' : x)).join(', '), '이/가')]]; }, all = one(a, '배뇨기능').concat(one(b, '배변기능')), fine = all.filter((x) => typeof x === 'string'), bad = all.filter((x) => typeof x !== 'string');
+      return bad.map(([n, t]) => pair(`${n}에 ${t} 있`, '으며', '음')).concat(fine.length ? [pair(`${josa(fine.length > 1 ? '배뇨·배변기능' : fine[0], '은/는')} 양호`, '하며', '함')] : [], has(v, c) ? levels([['화장실 이용', v[c.key]]]) : []); },
+    wash: (v, [a, b]) => levels([[a, '세수'], [b, '양치']].filter(([r]) => has(v, r)).map(([r, n]) => [n, v[r.key]])),
     life: () => [],
-    mind: (v, [a]) => (has(v, a) ? (arr(v, a).includes(0) ? ['인지기능은 양호함.'] : [`${josa(subs(v, a).join(', '), '이/가')} 확인됨.`]) : []),
-    act: (v, [a]) => (has(v, a) ? (Number(v[a.key]) === 0 ? ['행동증상은 없음.'] : [v[`${a.key}:1`] ? `행동증상으로 ${josa(cut(v[`${a.key}:1`]), '이/가')} 있음.` : '행동증상이 있음.']) : []),
-    home: (v, [a]) => { if (!has(v, a)) return []; const l = arr(v, a); return l.includes(0) ? ['혼자 거주함.'] : [`${josa(subs(v, a).join(', '), '과/와')} 함께 거주함.`]; },
+    mind: (v, [a]) => (has(v, a) ? [arr(v, a).includes(0) ? pair('인지기능은 양호', '하며', '함') : pair(`${josa(subs(v, a).join(', '), '이/가')} 관찰되`, '며', '').map((x, i) => (i ? x.replace(/되$/, '됨') : x))] : []),
+    act: (v, [a]) => (has(v, a) ? [Number(v[a.key]) === 0 ? pair('행동증상은 관찰되지 않', '으며', '음') : pair(v[`${a.key}:1`] ? `행동증상으로 ${josa(cut(v[`${a.key}:1`]), '이/가')} 있` : '행동증상이 있', '으며', '음')] : []),
+    home: (v, [a]) => { if (!has(v, a)) return []; const l = arr(v, a); return [pair(l.includes(0) ? '혼자 생활하고 있' : `${josa(subs(v, a).join(', '), '과/와')} 함께 생활하고 있`, '으며', '음')]; },
+  };
+  /* 변화를 적는 말: [유지, 악화, 호전]. 항목마다 하나씩 정해 두어 한 장 안에서 같은 말이 되풀이되지 않게 한다 */
+  const MOVE = {
+    eat: ['전반적인 식사 상태는 평소와 비슷함', '식사 및 영양상태가 저하된 모습이 확인됨', '식사 및 영양상태가 나아진 모습이 확인됨'],
+    walk: ['기존 보행 수준을 유지하고 있음', '보행이 불편해진 모습이 관찰됨', '보행이 안정된 모습이 관찰됨'],
+    body: ['전반적인 신체기능은 비슷한 수준임', '일어서고 앉는 동작이 어려워진 상태임', '일어서고 앉는 동작이 수월해진 모습이 관찰됨'],
+    wc: ['배뇨·배변 양상에 특별한 변화는 없음', '배뇨·배변 상태가 나빠진 것으로 확인됨', '배뇨·배변 상태가 호전된 것으로 확인됨'],
+    wash: ['위생관리는 기존과 같이 이루어지고 있음', '위생관리에 필요한 도움이 늘어남', '스스로 하는 위생관리가 늘어남'],
+    life: ['일상생활 수행능력은 기존 수준을 유지하고 있음', '일상생활 수행에 필요한 도움이 늘어남', '스스로 하는 일상생활이 늘어남'],
+    mind: ['큰 변화 없이 유지되고 있음', '인지기능이 저하된 상태임', '인지기능이 호전된 모습이 관찰됨'],
+    act: ['평소와 비슷하게 지내고 있음', '행동증상이 심해진 모습이 관찰됨', '행동증상이 줄어든 모습이 관찰됨'],
+    home: ['돌봄 환경에 새로운 변화는 없음', '가족 및 생활환경에 어려움이 늘어남', '가족 및 생활환경이 나아짐'],
   };
   /* 견주기: 0 유지 · 1 악화 · 2 호전 · null 견줄 것이 없음. 여러 줄이면 하나라도 나빠지면 악화 */
   function compare(it, now, was) {
@@ -83,27 +100,28 @@
   }
   /* 견줄 바탕: 직전 업무수행일지, 없으면 욕구사정 → {form, date, name} */
   const baseOf = (g) => { const ok = (f) => f && ITEMS.some((it) => rowsFor(it).some((r) => has(f, r))); if (g.last && ok(g.last.form)) return { form: g.last.form, date: g.last.date, name: '직전 업무수행일지', id: g.last.id }; if (g.need && g.need.form) { const f = fromNeed(g.need.form); if (ok(f)) return { form: f, date: g.need.date, name: '욕구사정', id: g.need.id }; } return null; };
-  const TREND = ['유지됨', '악화됨', '호전됨'];
-  /* 필요한 도움: 고른 상태의 정도에 따라 정해진 문장 */
+  /* 필요한 도움: 고른 상태의 정도에 따라 정해진 문장. 도움이 필요 없는 상태면 쓰지 않는다 */
   function aid(it, v) {
     const R = rowsFor(it), max = (l) => Math.max(...l.map((r) => (has(v, r) ? Number([].concat(v[r.key])[0]) : 0)), 0), bad = (r) => r && has(v, r) && !arr(v, r).includes(0);
-    if (it.id === 'eat') return max([R[1]]) >= 2 ? '식사 도움과 섭취량 확인이 필요함.' : max([R[1]]) || bad(R[0]) ? '식사 준비와 섭취량 확인이 필요함.' : ''; if (it.id === 'walk') return max(R) >= 4 ? '체위 변경과 피부 상태 확인이 필요함.' : max(R) >= 2 ? '이동 시 부축과 낙상 예방이 필요함.' : max(R) ? '이동 시 낙상 예방을 위한 관찰이 필요함.' : '';
-    if (it.id === 'body') return max(R) >= 2 ? '일어서고 앉을 때 부축이 필요함.' : max(R) ? '일어서고 앉을 때 곁에서 지켜보는 지원이 필요함.' : ''; if (it.id === 'wc') return bad(R[0]) || bad(R[1]) ? '청결 유지와 피부 상태 확인이 필요함.' : max([R[2]]) ? '화장실 이용 시 도움이 필요함.' : '';
-    if (it.id === 'wash') return max(R) ? '세면과 구강 청결 지원이 필요함.' : ''; if (it.id === 'mind') return bad(R[0]) ? '의사소통과 반복 안내 지원이 필요함.' : ''; if (it.id === 'act') return bad(R[0]) ? '증상이 나타나는 때와 정도를 지켜볼 필요가 있음.' : ''; if (it.id === 'home') return has(v, R[0]) && arr(v, R[0]).includes(0) ? '안전 확인과 정서지원이 필요함.' : ''; return '';
+    if (it.id === 'eat') return max([R[1]]) >= 2 ? '식사 시 가까이에서 도우며 섭취량을 살필 필요가 있음.' : max([R[1]]) || bad(R[0]) ? '식사 준비를 돕고 섭취량을 살필 필요가 있음.' : ''; if (it.id === 'walk') return max(R) >= 4 ? '체위 변경과 피부 관리에 지속적인 도움이 필요한 상태임.' : max(R) >= 2 ? '이동 시 부축이 필요하며 낙상 예방에 유의해야 함.' : max(R) ? '이동 시 낙상 예방에 유의해야 함.' : '';
+    if (it.id === 'body') return max(R) >= 2 ? '자세를 바꿀 때 부축이 필요한 상태임.' : max(R) ? '자세를 바꿀 때 곁에서 지켜보는 도움이 필요한 상태임.' : ''; if (it.id === 'wc') return bad(R[0]) || bad(R[1]) ? '배설 후 청결 유지와 피부 관리가 필요함.' : max([R[2]]) ? '화장실 이용 시 안전한 이동을 위한 도움이 필요함.' : '';
+    if (it.id === 'wash') return max(R) ? '스스로 할 수 있는 부분은 직접 하고 어려운 부분은 도움이 필요한 상태임.' : ''; if (it.id === 'mind') return bad(R[0]) ? '이해하기 쉬운 표현으로 반복하여 안내할 필요가 있음.' : ''; if (it.id === 'act') return bad(R[0]) ? '안정된 환경과 정서적 지지가 필요함.' : ''; if (it.id === 'home') return has(v, R[0]) && arr(v, R[0]).includes(0) ? '정기적인 안부 확인과 정서적 지지가 필요함.' : ''; return '';
   }
-  /* 급여제공기록에서 확인한 것 */
+  /* 급여를 제공할 때 할 일 */
+  const CARE = { eat: '식사량과 수분 섭취를 확인하고 끼니를 거르지 않도록 지원함.', walk: '이동할 때 가까이에서 살피고 다니는 길을 정돈하여 낙상을 예방하도록 함.', body: '일어서고 앉을 때 무리한 움직임을 피하고 천천히 움직이도록 함.', wc: '배설 후 바로 씻고 말려 피부 발적과 손상을 예방하도록 함.', wash: '세면과 구강 청결은 스스로 할 수 있는 부분까지 직접 하도록 격려함.', life: '남아 있는 기능을 활용하여 할 수 있는 활동을 함께 하도록 함.', mind: '일상적인 대화와 말벗으로 인지 자극을 이어 가도록 함.', act: '증상이 나타나면 때와 정도를 기록하고 차분하게 대하도록 함.', home: '안부와 생활환경을 살피고 불편한 점이 있으면 알리도록 함.' };
+  /* 급여제공기록에서 센 것(참고로만 보여 주고 글과 근거에 넣지 않는다) */
   function fromVisits(it, V) {
     if (!V || !V.noted) return ''; const s = it.state && V.state[it.state], n = s ? s.유지 + s.호전 + s.악화 : 0;
-    if (n) { const part = [['악화', s.악화], ['호전', s.호전]].filter((x) => x[1]).map(([k, c]) => `${c}회는 ${josa(k, '으로/로')}`); return part.length ? `급여제공기록 ${n}회 중 ${part.join(', ')} 기록됨.` : `급여제공기록 ${n}회에서 ${josa(it.state, '은/는')} 모두 유지로 기록됨.`; }
-    if (it.id === 'wc') { const l = [['소변 실수', V.wet], ['대변 실수', V.soil]].filter((x) => x[1]).map(([k, c]) => `${k} ${c}회`); return l.length ? `급여제공기록에 ${josa(l.join(', '), '이/가')} 기록됨.` : ''; }
-    if (it.did && V.did[it.did]) return `급여제공기록 ${V.noted}회 중 ${V.did[it.did]}회 ${it.did} 지원이 제공됨.`; return '';
+    if (n) { const part = [['악화', s.악화], ['호전', s.호전]].filter((x) => x[1]).map(([k, c]) => `${c}회는 ${josa(k, '으로/로')}`); return part.length ? `${josa(it.state, '은/는')} ${n}회 중 ${part.join(', ')} 기록됨` : `${josa(it.state, '은/는')} ${n}회 모두 유지`; }
+    if (it.id === 'wc') { const l = [['소변 실수', V.wet], ['대변 실수', V.soil]].filter((x) => x[1]).map(([k, c]) => `${k} ${c}회`); return l.length ? l.join(', ') : ''; }
+    if (it.did && V.did[it.did]) return `${it.did} 지원 ${V.did[it.did]}회`; return '';
   }
   const alike = (a, b) => { const f = (s) => String(s || '').replace(/[\d.\s,'"]/g, ''); return !!f(a) && f(a) === f(b); };
   /* 계획의 필요내용 → 급여제공기록의 갈래 */
   const partOf = (t) => (/인지\s*자극|인지활동/.test(t) ? '인지자극활동' : /함께\s*하기/.test(t) ? '일상생활 함께하기' : /인지행동|행동변화|인지관리/.test(t) ? '인지행동변화 관리' : /정서|말벗|의사소통/.test(t) ? '정서지원' : /가사|취사|청소|세탁|빨래|주변\s*정돈|식사\s*준비|장보기|외출|개인활동|일상생활\s*지원/.test(t) ? '가사 및 일상생활' : /신체|세면|구강|머리|몸\s*씻|목욕|식사|체위|이동|화장실|배설|기저귀|옷/.test(t) ? '신체활동' : '');
   function planRows(plan, V, kind) {
     if (!plan || !plan.form) return []; const k = K.keyOf(K.SPECS.plan, /^급여제공계획 내용$/), out = [], seenKey = new Set(); let a = ['', '', ''];
-    (plan.form[k] || []).forEach((r) => { a = [r[0] || a[0], r[1] || a[1], r[3] || (r[1] ? '' : a[2])]; const svc = a[0] || kind; if (a[0] && G.isBath(a[0]) !== G.isBath(kind)) return; const what = a[2] || r[4] || '', key = `${a[1]}|${what}`; if (!what || seenKey.has(key)) return; seenKey.add(key); const p = G.isBath(kind) ? '' : partOf(`${what} ${r[4] || ''}`) || partOf(a[1]), n = p && V ? V.did[p] || 0 : 0; out.push([svc, a[1], what, n ? '제공' : '', n ? `급여제공기록 ${V.noted}회 중 ${n}회 ${p} 제공 확인` : '', '']); });
+    (plan.form[k] || []).forEach((r) => { a = [r[0] || a[0], r[1] || a[1], r[3] || (r[1] ? '' : a[2])]; const svc = a[0] || kind; if (a[0] && G.isBath(a[0]) !== G.isBath(kind)) return; const what = a[2] || r[4] || '', key = `${a[1]}|${what}`; if (!what || seenKey.has(key)) return; seenKey.add(key); const p = G.isBath(kind) ? '' : partOf(`${what} ${r[4] || ''}`) || partOf(a[1]), n = p && V ? V.did[p] || 0 : 0; out.push([svc, a[1], what, n ? '제공' : '', n ? what : '', '']); });
     return out;
   }
   /* 자동작성. g: gather 결과, x: {now 2번 구역의 값, trend {항목: 0·1·2}, memo {항목: {by: '본 것'·'수급자'·'보호자', t}}, talk {client, keeper, told}, want 새로 바라는 급여, replan 0·1, off: ['visits'·'last'·'plan']}
@@ -111,27 +129,33 @@
   function write(g, x, o) {
     const off = x.off || [], base = off.includes('last') ? baseOf(Object.assign({}, g, { last: null })) : baseOf(g), V = off.includes('visits') ? null : g.visits, now = x.now || {}, rows = [], ask = [], tr = {}, kind = (o && o.kind) || '방문요양';
     ITEMS.forEach((it) => {
-      const R = rowsFor(it), said = SAY[it.id](now, R), m = (x.memo || {})[it.id] || {}, memo = !cut(m.t) ? '' : m.by === '수급자' || m.by === '보호자' ? heard(m.by, m.t) : seen(m.t), auto = base ? compare(it, now, base.form) : null, pick = (x.trend || {})[it.id], t = pick === undefined || pick === '' || pick === null ? auto : Number(pick), rec = fromVisits(it, V), refs = (x.refs || []).filter((r) => r.to === it.id && cut(r.t)), cite = refs.map((r) => `${r.src}(${md(r.date)})에 "${cut(r.t)}"${jong(cut(r.t).slice(-1)) > 0 ? '이라고' : '라고'} 기록됨.`);
-      if (!said.length && !memo && !cite.length && !(t !== null && t !== undefined && rec)) { ask.push(`${it.name}: 이번 방문에서 확인한 것이 없어 글을 만들지 않았습니다.`); return; }
+      const R = rowsFor(it), said = SAY[it.id](now, R), m = (x.memo || {})[it.id] || {}, memo = !cut(m.t) ? '' : m.by === '수급자' || m.by === '보호자' ? heard(m.by, m.t) : seen(m.t), auto = base ? compare(it, now, base.form) : null, pick = (x.trend || {})[it.id], t = pick === undefined || pick === '' || pick === null ? auto : Number(pick), rec = fromVisits(it, V), refs = (x.refs || []).filter((r) => r.to === it.id && cut(r.t)), cite = refs.map((r) => seen(r.t));
+      if (!said.length && !memo && !cite.length && (t === null || t === undefined)) { ask.push(`${it.name}: 이번 방문에서 확인한 것이 없어 글을 만들지 않았습니다.`); return; }
       const was = base && R.length ? R.filter((r) => has(base.form, r)).map((r) => K.say(r, base.form)).filter(Boolean).join(', ') : '', why = [];
-      const cmp = t === null || t === undefined ? '' : !base || t === 0 || t !== auto || !was ? `상태 ${TREND[t]}.` : `'${was}'에서 ${TREND[t]}.`; tr[it.id] = t === undefined ? null : t;
+      const move = t === null || t === undefined ? '' : t === 0 ? MOVE[it.id][0] : `${base && base.name === '욕구사정' ? '욕구사정 때보다' : '지난 방문보다'} ${MOVE[it.id][t]}`, n = said.length; tr[it.id] = t === undefined ? null : t;
       if (t === null || t === undefined) ask.push(`${it.name}: 견줄 지난 기록이 없습니다. 유지·악화·호전을 직접 골라 주세요.`);
-      const need = aid(it, now), next = t === 1 || t === 2 || !need ? `다음 방문 시 ${josa(it.look, '을/를')} ${t ? '다시' : '이어서'} 확인할 예정임.` : '', text = said.concat(memo || [], cmp || [], rec || [], cite, need || [], next || []).filter(Boolean).join(' ').replace(/나타나는지를/, '나타나는지');
-      if (said.length) why.push(`이번 방문에서 고른 상태${R.length ? `: ${R.filter((r) => has(now, r)).map((r) => K.say(r, now)).join(', ')}` : ''}`); if (memo) why.push(`메모(${m.by || '본 것'}): ${cut(m.t)}`); if (cmp && base) why.push(`${base.name} ${base.date.replace(/-/g, '.')}${was ? `: ${was}` : ''}`); if (rec) why.push(`급여제공기록 ${V.from.replace(/-/g, '.')} ~ ${V.to.replace(/-/g, '.')}, ${V.n}회`); refs.forEach((r) => why.push(`${r.src} ${r.date.replace(/-/g, '.')}: ${cut(r.t)}`));
-      rows.push({ id: it.id, key: eKey(it), kind: 'e', name: it.name, value: text, trend: tr[it.id], why, same: !!(g.last && g.last.form && alike(g.last.form[`${eKey(it)}:why`], text)) });
+      // 토막이 하나이고 그대로면 변화까지 한 문장으로, 아니면 상태 문장과 변화 문장으로 나눈다
+      const one = n === 1 && t === 0, state = !n ? '' : one ? `${said[0][0]} ${move}.` : said.map((x, i) => (i % 2 === 0 && i < n - 1 ? x[0] : `${x[1]}.`)).join(' ') , text = [state, one || !move ? '' : `${move}.`, memo].concat(cite, aid(it, now)).filter(Boolean).join(' ');
+      if (said.length) why.push(`이번 방문에서 고른 상태${R.length ? `: ${R.filter((r) => has(now, r)).map((r) => K.say(r, now)).join(', ')}` : ''}`); if (memo) why.push(`메모(${m.by || '본 것'}): ${cut(m.t)}`); if (move && base) why.push(`${base.name} ${base.date.replace(/-/g, '.')}${was ? `: ${was}` : ''}`); refs.forEach((r) => why.push(`${r.src} ${r.date.replace(/-/g, '.')}: ${cut(r.t)}`));
+      rows.push({ id: it.id, key: eKey(it), kind: 'e', name: it.name, value: text, trend: tr[it.id], why, tip: rec ? `급여제공기록 ${V.from.slice(5).replace('-', '.')} ~ ${V.to.slice(5).replace('-', '.')}: ${rec}` : '', same: !!(g.last && g.last.form && alike(g.last.form[`${eKey(it)}:why`], text)) });
     });
     const done = rows.map((r) => r.id), of = (n) => ITEMS.filter((it) => done.includes(it.id) && tr[it.id] === n).map((it) => it.name), bad = of(1), up = of(2), keep = of(0), T = (re) => K.keyOf(SP(), re), etc = seen(x.etc);
     if (done.length) { const all = keep.length === done.length, s = [];
-      if (all) s.push(`확인한 ${done.length}개 항목이 모두 유지됨.`); else { if (bad.length) s.push(`${josa(bad.join(', '), '은/는')} 악화됨.`); if (up.length) s.push(`${josa(up.join(', '), '은/는')} 호전됨.`); if (keep.length) s.push(`${josa(keep.join(', '), '은/는')} 유지됨.`); } if (etc) s.push(etc);
-      if (Number(x.replan) === 1) s.push('욕구조사를 다시 실시하고 급여제공계획서를 재작성할 예정임.'); else if (bad.length) s.push(`다음 방문 시 ${josa(ITEMS.filter((it) => bad.includes(it.name)).map((it) => it.look).join(', '), '을/를')} 먼저 확인할 예정임.`.replace(/나타나는지를/, '나타나는지')); else s.push('현재 급여제공계획에 따라 지원하며 다음 방문 시 상태를 이어서 확인할 예정임.');
+      const looks = ITEMS.filter((it) => bad.includes(it.name)).map((it) => it.look), rest = keep.length ? (done.length >= 7 ? '그 외 전반적인 상태는 기존 수준으로 유지되고 있음.' : '그 외 확인한 항목은 유지되고 있음.') : '';
+      if (all) s.push(done.length >= 7 ? '전반적인 건강상태와 일상생활은 큰 변화 없이 유지되고 있음.' : `${josa(keep.join(', '), '은/는')} 큰 변화 없이 유지되고 있음.`);
+      else if (bad.length || up.length) s.push(`${bad.length ? `${josa(bad.join(', '), '이/가')} 악화${up.length ? '되고 ' : rest ? '되었으나 ' : '됨.'}` : ''}${up.length ? `${josa(up.join(', '), '이/가')} 호전${rest ? '되었으며 ' : '됨.'}` : ''}${rest}`);
+      if (etc) s.push(etc);
+      if (Number(x.replan) === 1) s.push('욕구조사를 다시 실시하고 급여제공계획서를 재작성할 예정임.'); else if (looks.length) s.push(`${josa(looks.join(', '), '을/를')} 지속적으로 관찰하며 필요한 도움을 제공할 계획임.`); else s.push('현재 급여제공계획에 따라 지원하며 상태 변화를 지속적으로 관찰할 계획임.');
       rows.push({ id: 'sum', key: T(/기타 및 종합의견/), kind: 'T', name: '기타 및 종합의견', value: s.join(' '), why: ['위 항목의 유지·악화·호전'].concat(etc ? `메모: ${cut(x.etc)}` : []), same: !!(g.last && g.last.form && alike(g.last.form[T(/기타 및 종합의견/)], s.join(' '))) }); }
-    const pr = off.includes('plan') ? [] : planRows(g.plan, V, kind); if (pr.length) { rows.push({ id: 'give', key: T(/^급여종류별 확인$/), kind: 'g', name: '급여종류별 확인', value: pr, why: [`급여제공계획 ${g.plan.date.replace(/-/g, '.')}`].concat(V && V.noted ? `급여제공기록 ${V.noted}회` : []) }); const no = pr.filter((r) => !r[3]).length; if (no) ask.push(`급여종류별 확인: 급여제공기록에서 확인하지 못한 ${no}줄은 제공여부를 직접 적어 주세요.`); }
-    if (pr.some((r) => r[3])) ask.push('급여종류별 확인: 급여제공기록에는 신체활동·가사처럼 갈래만 적혀 있습니다. 필요내용마다 실제로 제공했는지 살펴보세요.');
+    const pr = off.includes('plan') ? [] : planRows(g.plan, V, kind); if (pr.length) { rows.push({ id: 'give', key: T(/^급여종류별 확인$/), kind: 'g', name: '급여종류별 확인', value: pr, why: [`급여제공계획 ${g.plan.date.replace(/-/g, '.')}`] }); const no = pr.filter((r) => !r[3]).length; if (no) ask.push(`급여종류별 확인: ${no}줄은 제공여부를 직접 적어 주세요.`); }
+    if (pr.some((r) => r[3])) ask.push('급여종류별 확인: 제공으로 채운 줄이 맞는지 살펴보세요.');
     const tk = x.talk || {}, talk = [cut(tk.client) && heard('수급자', tk.client), cut(tk.keeper) && heard('보호자', tk.keeper), cut(tk.told) && seen(tk.told)].filter(Boolean).join(' ');
     if (talk) rows.push({ id: 'talk', key: T(/^상담 내용$/), kind: 'T', name: '상담 내용', value: talk, why: [tk.client && '수급자가 한 말', tk.keeper && '보호자가 한 말', tk.told && '안내하고 조치한 것'].filter(Boolean) }); else ask.push('상담 내용: 상담한 말을 적지 않아 비워 두었습니다.');
     if (done.length) { const ch = [x.want ? 0 : '', bad.length || up.length ? 2 : ''].filter((v) => v !== ''); rows.push({ id: 'want', key: T(/^수급자 욕구 확인$/), kind: 'c', name: '수급자 욕구 확인', value: ch.length ? ch : [1], why: [ch.length ? [x.want && '새로 바라는 급여가 있음', (bad.length || up.length) && `달라진 항목: ${bad.concat(up).join(', ')}`].filter(Boolean).join(', ') : '달라진 항목이 없음'] }); }
     if (x.replan === 0 || x.replan === 1 || x.replan === '0' || x.replan === '1') rows.push({ id: 'again', key: T(/^급여제공계획 재작성 여부$/), kind: 'r', name: '급여제공계획 재작성 여부', value: Number(x.replan), why: ['직접 고름'] }); else ask.push('급여제공계획 재작성 여부: 직접 골라 주세요.');
-    if (bad.length || x.want) { const CARE = { eat: '식사량을 급여제공기록에 적', walk: '이동할 때 부축하', body: '일어서고 앉을 때 부축하', wc: '청결과 피부 상태를 살피', wash: '세면과 구강 청결을 돕', life: '일상생활 수행 정도를 살피', mind: '같은 안내를 반복하', act: '증상이 나타난 때와 정도를 기록하', home: '생활환경의 변화를 살피' }, b = ITEMS.filter((it) => bad.includes(it.name)), s = b.length ? [`${josa(b.map((it) => it.name).join(', '), '이/가')} 악화되어 급여제공 시 주의가 필요함.`].concat(b.map((it) => `요양보호사가 ${CARE[it.id]}도록 안내할 예정임.`)) : []; if (x.want) s.push(`새로 바라는 급여(${cut(x.wantText) || '내용 확인 필요'})를 다음 급여제공계획에 반영할지 검토할 예정임.`); rows.push({ id: 'care', key: T(/^급여제공 관련 유의사항/), kind: 'T', name: '유의사항 및 세부계획', value: s.join(' '), why: ['악화된 항목과 새로 바라는 급여'] }); }
+    if (done.length) {
+      const l = ITEMS.filter((it) => done.includes(it.id) && (bad.includes(it.name) || aid(it, now))).sort((p, q) => bad.includes(q.name) - bad.includes(p.name)).slice(0, 4), s = l.map((it) => CARE[it.id]); if (bad.length) s.push('상태가 계속 나빠지면 보호자와 상의하여 진료를 권하도록 함.'); if (!l.length) s.push('현재 급여제공계획을 유지하며 스스로 할 수 있는 활동을 이어 가도록 지원함.');
+      if (x.want) s.push(`새로 바라는 급여(${cut(x.wantText) || '내용 확인 필요'})를 급여제공계획에 반영할지 검토하기로 함.`); rows.push({ id: 'care', key: T(/^급여제공 관련 유의사항/), kind: 'T', name: '유의사항 및 세부계획', value: s.join(' '), why: [l.length ? `악화되었거나 도움이 필요한 항목: ${l.map((it) => it.name).join(', ')}` : '도움이 필요한 항목이 없음'].concat(x.want ? '새로 바라는 급여' : []) }); }
     rows.forEach((r) => { if (typeof r.value === 'string' && r.value.length > 300) r.long = true; }); return { rows, ask, base };
   }
   /* 참고할 기록을 문장으로 나누고, 어느 항목 이야기인지 낱말로 짐작한다(넣을지는 사람이 고른다) */
