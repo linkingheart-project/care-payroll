@@ -117,6 +117,6 @@
     const b = new Set(units(theirs)), up = new Set(); b.forEach((u) => { const a = u.split('/'); for (let i = 1; i < a.length; i += 1) up.add(a.slice(0, i).join('/')); });
     return units(mine).filter((u) => { const a = u.split('/'); return up.has(u) || a.some((x, i) => b.has(a.slice(0, i + 1).join('/'))); }).length;
   }
-  LTC.sync = { digest, diff, piece, advance, merge, units, clash, text, clean };
+  LTC.sync = { hash, digest, diff, piece, advance, merge, units, clash, text, clean };
   if (typeof module !== 'undefined') module.exports = LTC.sync;
 })(typeof window !== 'undefined' ? window : globalThis);

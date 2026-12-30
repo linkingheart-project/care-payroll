@@ -20,6 +20,8 @@
     return d.sign === 'wait' ? 'sign' : 'ok';
   }
   /* 한 사람의 서류 줄: 적어 둔 서류 + 아직 없는 기본 서류(miss). 해당 없음으로 뺀 것은 skip에 */
+  // 수급자 서류는 일하는 순서대로 놓는다: 인정서·이용계획서·복지용구 급여확인서(늘 이 차례) → 그 밖에 받은 문서 → 계약 → 평가 → 기록
+  const place = (name, kind) => { const i = BASE.client.findIndex(([n]) => n === name), k = i >= 0 ? BASE.client[i][1] : name === EQUIP ? 'in' : kind, n = KINDS.client.findIndex(([x]) => x === k); return (n < 0 ? KINDS.client.length : n) * 100 + (name === EQUIP ? 2 : i > 1 ? i + 1 : i >= 0 ? i : 50); };
   function rows(person, type, today, auto) {
     const docs = Array.isArray(person.docs) ? person.docs : [], skip = Array.isArray(person.docsSkip) ? person.docsSkip : [];
     // 대장에 적지 않았어도 프로그램의 다른 기록으로 확인되는 서류는 갖춘 것으로 본다(auto)
@@ -28,7 +30,7 @@
     const base = BASE[type].concat((auto || {}).need || []);
     const miss = base.filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name) && !linked.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
     const order = { miss: 0, over: 1, soon: 2, sign: 3, ok: 4 };
-    return { list: miss.concat(have).sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'ko')), skipped: base.filter(([name]) => skip.includes(name)).map(([name]) => name) };
+    return { list: miss.concat(have).sort(type === 'client' ? (a, b) => place(a.name, a.kind) - place(b.name, b.kind) || a.name.localeCompare(b.name, 'ko') || String((b.doc || {}).date || '').localeCompare((a.doc || {}).date || '') : (a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'ko')), skipped: base.filter(([name]) => skip.includes(name)).map(([name]) => name) };
   }
   /* 요약: 전체·빠짐·기한(임박+지남)·서명 대기 건수와 가장 급한 수준 */
   function summary(person, type, today, auto) {

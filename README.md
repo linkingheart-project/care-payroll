@@ -45,7 +45,7 @@ node --test
 
 ## 서버 저장
 
-설정·백업에서 로그인하면 자료를 Supabase에도 저장합니다(`assets/js/cloud.js`). 로그인하지 않으면 자료는 브라우저에만 있습니다. 코드에 있는 주소와 키는 공개용이고, 서버의 `care_payroll_data` 표는 로그인한 본인 줄만 읽고 쓰게 잠겨 있습니다.
+설정·백업에서 로그인하면 자료를 Supabase에도 저장합니다(`assets/js/cloud.js`). 로그인하지 않으면 자료는 브라우저에만 있습니다. 코드에 있는 주소와 키는 공개용이고, 상담·평가·일지 기록은 `care_payroll_recs` 표에 한 건씩, 나머지는 `care_payroll_data` 표에 담습니다. 서버의 `care_payroll_data` 표는 로그인한 본인 줄만 읽고 쓰게 잠겨 있습니다.
 
 ## 임금명세서 발송 안내
 

@@ -64,6 +64,48 @@
     if (!r.ok || !Array.isArray(r.body)) return { fail: true, r };
     return { row: r.body[0] || null };
   }
+  /* ---------- 나눠 담기 ----------
+     상담·평가·일지 기록(notes, snotes)은 서버의 care_payroll_recs 표에 한 건씩, 나머지는 main 칸에 둔다. 기록 하나를 고치면 그 한 줄만 바뀐다.
+     아직 옮기지 않은 자료는 예전처럼 data 칸을 쓴다(s.split이 없을 때). 옮겼는지는 main_at이 있는지로 안다 */
+  const KEPT = ['notes', 'snotes'], RECS = 'care_payroll_recs', PAGE = 500;
+  const col = () => (s.split ? { at: 'main_at', patch: 'mpatch', data: 'main' } : { at: 'updated_at', patch: 'patch', data: 'data' });
+  // 옮긴 뒤인지 본다. 아직이면 새 길이 열려 있는지까지 함께 두드려 본다
+  async function where() {
+    if (s.split || !s.access) return;
+    const got = await row(`main_at,ids,${RECS}(box,id)&${RECS}.at=gt.2000-01-01&${RECS}.order=box,id&${RECS}.limit=1&${RECS}.offset=0`);
+    if (!got.fail && (!got.row || got.row.main_at)) { s.split = true; write(); }
+  }
+  async function stamp() { await where(); const c = col(), got = await row(c.at); return got.fail || !got.row ? got : { row: { updated_at: got.row[c.at] } }; }
+  /* 서버 자료 한 벌. 나눠 담은 것은 차례(ids)와 마지막으로 맞춘 뒤 바뀐 기록만 받고, 나머지는 이 컴퓨터에 있는 같은 기록을 쓴다.
+     읽는 사이에 다른 기기가 저장해 빠진 것이 있으면 처음부터 다시 읽는다 */
+  async function whole() {
+    await where();
+    if (!s.split) return row('data,updated_at');
+    for (let turn = 0; turn < 3; turn += 1) {
+      const got = await row('main,main_at,ids'); if (got.fail || !got.row) return got;
+      const head = got.row, data = head.main, at = head.main_at, base = baseOf(s.at), have = {}; let known = 0, total = 0;
+      if (!data || !at) return { fail: true };
+      KEPT.forEach((b) => {
+        const ids = (head.ids || {})[b], m = have[b] = new Map(); if (!ids) return; total += ids.length;
+        const was = base && base[b] && base[b].t === 'l' ? new Map(base[b].v) : null, mine = store.data[b];
+        if (was && Array.isArray(mine)) { S.clean(mine).forEach((x) => { if (x && was.has(x.id) && was.get(x.id) === S.hash(x)) m.set(x.id, x); }); known += m.size; }
+      });
+      const upto = `${RECS}.at=lte.${encodeURIComponent(at)}`, take = (l) => l.forEach((x) => { if (have[x.box]) have[x.box].set(x.id, x.rec); });
+      for (let n = 0; total; n += PAGE) {
+        const g = await row(`${RECS}(box,id,rec)&${upto}${known ? `&${RECS}.at=gt.${encodeURIComponent(s.at)}` : ''}&${RECS}.order=box,id&${RECS}.limit=${PAGE}&${RECS}.offset=${n}`);
+        if (g.fail || !g.row || !Array.isArray(g.row[RECS])) return { fail: true, r: g.r }; take(g.row[RECS]); if (g.row[RECS].length < PAGE) break;
+      }
+      const lack = () => KEPT.flatMap((b) => ((head.ids || {})[b] || []).filter((id) => !have[b].has(id)).map((id) => [b, id]));
+      for (let left = known ? lack() : [], i = 0; i < left.length; i += 60) {
+        const g = await row(`${RECS}(box,id,rec)&${upto}&${RECS}.id=in.(${left.slice(i, i + 60).map((x) => encodeURIComponent(JSON.stringify(x[1]))).join(',')})`);
+        if (g.fail || !g.row || !Array.isArray(g.row[RECS])) return { fail: true, r: g.r }; take(g.row[RECS]);
+      }
+      if (lack().length) continue;
+      KEPT.forEach((b) => { const ids = (head.ids || {})[b]; if (ids && ids.length) data[b] = ids.map((id) => have[b].get(id)); });
+      return { row: { data, updated_at: at } };
+    }
+    return { fail: true };
+  }
   // 서버 자료의 지문. 무엇을 고쳤는지 가리는 데 쓴다. 남기지 못하면 다음에 서버에서 다시 읽는다
   // 빈 칸을 기본값으로 저절로 채운 것은 고친 것으로 세지 않는다
   const PIECE = 600000; // 한 번에 올리는 글자 수
@@ -104,15 +146,16 @@
     if (!t) return s.access ? fail('서버 로그인을 확인하지 못했습니다. 1분마다 다시 해 봅니다.') : false;
     busyNow = true; tell();
     try {
-      const doc = S.clean(plain()), when = s.changedAt;
+      await where();
+      const doc = S.clean(plain()), when = s.changedAt, c = col(), saved = (x) => x.body[0][c.at];
       let at = s.at, base = force ? null : baseOf(at), r;
       if (!base) {
-        const got = await row('data,updated_at');
+        const got = await whole();
         if (got.fail) return fail(got.r ? message(got.r) : DOWN);
         if (!got.row) {
-          r = await call(`${TABLE}?on_conflict=user_id&select=updated_at`, { method: 'POST', body: JSON.stringify({ data: doc }), headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, t);
+          r = await call(`${TABLE}?on_conflict=user_id&select=${c.at}`, { method: 'POST', body: JSON.stringify({ [c.data]: doc }), headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, t);
           if (!r.ok || !Array.isArray(r.body) || !r.body[0]) return refuse(r);
-          return done(r.body[0].updated_at, doc, when);
+          return done(saved(r), doc, when);
         }
         if (!force && at && got.row.updated_at !== at) { await settle(); return false; }
         at = got.row.updated_at; base = keepBase(at, got.row.data);
@@ -124,18 +167,18 @@
       const at_ = (n) => { step = { n, of: n + Math.max(0, Math.ceil(JSON.stringify(patch).length / PIECE) - 1) }; tell(); }; let turn = 1; at_(turn);
       // 한꺼번에 많이 넣었을 때는 서버가 버겁지 않게 나눠 올린다. 중간에 끊겨도 올린 데까지는 남고 다음에 이어서 올린다
       for (let part = S.piece(patch, PIECE); part; part = S.piece(patch, PIECE)) {
-        r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
+        r = await call(`${TABLE}?user_id=eq.${s.uid}&${c.at}=eq.${encodeURIComponent(at)}&select=${c.at}`, { method: 'PATCH', body: JSON.stringify({ [c.patch]: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
         if (!r.ok || !Array.isArray(r.body)) return refuse(r);
         if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
-        at = r.body[0].updated_at; base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
+        at = saved(r); base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
         patch = S.diff(base, doc); if (!patch) return done(at, null, when);
         turn += 1; at_(turn);
         await new Promise((ok) => setTimeout(ok, 400));
       }
-      r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch }), headers: { Prefer: 'return=representation' } }, t);
+      r = await call(`${TABLE}?user_id=eq.${s.uid}&${c.at}=eq.${encodeURIComponent(at)}&select=${c.at}`, { method: 'PATCH', body: JSON.stringify({ [c.patch]: patch }), headers: { Prefer: 'return=representation' } }, t);
       if (!r.ok || !Array.isArray(r.body)) return refuse(r);
       if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
-      return done(r.body[0].updated_at, doc, when);
+      return done(saved(r), doc, when);
     } finally { busyNow = false; step = null; tell(); }
   }
   // 올리는 사이에 또 고쳤으면 아직 다 올린 것이 아니다
@@ -143,7 +186,7 @@
   // 다른 기기가 먼저 저장했을 때: 서버 자료에 이 기기에서 고친 것만 얹는다. 같은 것을 서로 다르게 고쳤으면 더 나중에 고친 쪽을 쓰고 다른 쪽은 보관한다
   let turns = 0;
   async function join() {
-    const got = await row('data,updated_at');
+    const got = await whole();
     if (got.fail) return fail(got.r ? message(got.r) : DOWN);
     const base = baseOf(s.at);
     if (!got.row || !base) return settle();
@@ -199,7 +242,7 @@
   /* 서버와 이 기기의 자료가 둘 다 바뀌었을 때: 더 나중에 고친 쪽으로 맞추고, 덮인 쪽은 보관한다.
      고친 때를 모르는 예전 상태에서는 올리지 못한 변경이 있는 이 기기를 쓴다 */
   async function settle() {
-    const got = await row('data,updated_at');
+    const got = await whole();
     if (got.fail) return false;
     if (!got.row) { s.at = null; s.pending = false; write(); return hasData(store.data) ? push(true) : true; }
     const found = got.row;
@@ -235,7 +278,7 @@
   const dropBackup = () => { try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); return box.drop(); };
 
   async function pull(auto) {
-    const got = await row('data,updated_at');
+    const got = await whole();
     if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return false; }
     if (!got.row) { say('서버에 저장된 자료가 없습니다.'); return false; }
     // 내려받는 사이에 고친 것이 있으면 덮지 않고 합친다
@@ -245,7 +288,7 @@
   }
   // 로그인한 바로 뒤: 한쪽에만 자료가 있으면 그쪽을 쓰고, 둘 다 있고 서로 다르면 고르게 한다
   async function firstSync() {
-    const got = await row('data,updated_at');
+    const got = await whole();
     if (got.fail) return;
     const mine = hasData(store.data);
     if (!got.row) { s.at = null; write(); if (mine) await push(true); return; }
@@ -257,7 +300,7 @@
   async function check() {
     if (!s.access) return;
     if (s.pending) { await settle(); return; } // 예전에 고르기를 기다리던 상태도 알아서 맞춘다
-    const got = await row('updated_at');
+    const got = await stamp();
     if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return; }
     if (!got.row) { if (hasData(store.data)) await push(true); return; }
     if (got.row.updated_at !== s.at) {

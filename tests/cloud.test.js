@@ -1,21 +1,49 @@
 /* 서버 저장: 가상 서버 하나에 컴퓨터 두 대를 붙여, 고친 부분만 올라가고 서로의 것이 남는지 본다 */
-const test = require('node:test'), assert = require('node:assert'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const T = require('node:test'), assert = require('node:assert'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const S = require('../assets/js/sync.js');
 const src = ['tax-table', 'rates', 'engine', 'pack', 'store', 'sync', 'cloud'].map((f) => [f, fs.readFileSync(path.join(__dirname, `../assets/js/${f}.js`), 'utf8')]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let NEW = false; // 켜면 기록을 나눠 담는 서버
 function server(data) {
+  if (NEW) return split(data);
   const sv = { row: data ? { data, updated_at: 't0' } : null, n: 0, sizes: [], broken: 0, calls: [], slow: 0 };
   sv.fetch = async (url, o) => {
     const res = (status, body) => ({ ok: status < 300, status, json: async () => JSON.parse(JSON.stringify(body)) }), q = new URL(url).searchParams, m = (o && o.method) || 'GET';
     sv.calls.push(m); if (sv.slow) await wait(sv.slow);
     if (sv.broken === 'net') throw Error('net');
     if (url.includes('/auth/')) return res(200, { access_token: 'x', refresh_token: 'y', expires_in: 3600, user: { id: 'u' } });
+    if ((q.get('select') || '').startsWith('main')) return res(400, { message: 'column does not exist' });
     if (m === 'GET') return res(200, sv.row ? [q.get('select') === 'updated_at' ? { updated_at: sv.row.updated_at } : sv.row] : []);
     if (sv.broken) return res(500, { message: 'canceling statement due to statement timeout' });
     const b = JSON.parse(o.body); sv.sizes.push(o.body.length); sv.last = b;
     if (m === 'PATCH' && (!sv.row || q.get('updated_at') !== 'eq.' + sv.row.updated_at)) return res(200, []);
     sv.n += 1; sv.row = { data: b.patch ? S.merge(sv.row.data, b.patch) : b.data, updated_at: new Date(Date.now() + sv.n).toISOString() };
     return res(200, [{ updated_at: sv.row.updated_at }]);
+  };
+  return sv;
+}
+/* 기록을 나눠 담는 서버: 서버의 care_payroll_main_touch와 같은 일을 한다. row.data는 다시 모은 자료 */
+function split(data) {
+  const sv = { main: null, at: '', ids: {}, recs: [], n: 0, sizes: [], broken: 0, calls: [], asks: [], slow: 0, got: 0, get row() { if (!sv.at) return null; const d = JSON.parse(JSON.stringify(sv.main)); Object.keys(sv.ids).forEach((b) => { d[b] = sv.ids[b].map((id) => sv.recs.find((r) => r.box === b && r.id === id).rec); }); return { data: d, updated_at: sv.at }; } };
+  sv.put = (d) => { sv.n += 1; const at = new Date(Date.now() + sv.n).toISOString(), was = new Map(sv.recs.map((r) => [r.box + r.id, r])); sv.recs = []; sv.ids = {}; sv.main = JSON.parse(JSON.stringify(d));
+    ['notes', 'snotes'].forEach((b) => { const l = sv.main[b]; if (!Array.isArray(l) || !l.length || !l.every((x) => x && typeof x.id === 'string')) return; sv.ids[b] = l.map((x) => x.id); l.forEach((x) => { const o = was.get(b + x.id); sv.recs.push(o && S.text(o.rec) === S.text(x) ? o : { box: b, id: x.id, rec: x, at }); }); sv.main[b] = []; }); sv.at = at; };
+  if (data) sv.put(data);
+  sv.fetch = async (url, o) => {
+    const res = (status, body) => ({ ok: status < 300, status, json: async () => JSON.parse(JSON.stringify(body)) }), q = new URL(url).searchParams, m = (o && o.method) || 'GET', sel = q.get('select') || '';
+    sv.calls.push(m); if (sv.slow) await wait(sv.slow);
+    if (sv.broken === 'net') throw Error('net');
+    if (url.includes('/auth/')) return res(200, { access_token: 'x', refresh_token: 'y', expires_in: 3600, user: { id: 'u' } });
+    if (/updated_at|(^|,)data|patch/.test(sel)) return res(403, { code: '42501', message: 'permission denied for table care_payroll_data' });
+    if (m === 'GET') {
+      if (!sv.at) return res(200, []); const r = { main_at: sv.at }; sv.asks.push(sel); if (/(^|,)main(,|$)/.test(sel)) r.main = sv.main; if (/(^|,)ids(,|$)/.test(sel)) r.ids = sv.ids;
+      if (sel.includes('care_payroll_recs(')) { const at = q.getAll('care_payroll_recs.at'), id = q.get('care_payroll_recs.id'), n = Number(q.get('care_payroll_recs.offset') || 0), lim = Number(q.get('care_payroll_recs.limit') || 1e9);
+        const l = sv.recs.filter((x) => at.every((a) => (a.startsWith('gt.') ? x.at > a.slice(3) : x.at <= a.slice(4))) && (!id || JSON.parse(`[${id.slice(4, -1)}]`).includes(x.id))).sort((a, b) => (a.box + a.id < b.box + b.id ? -1 : 1)).slice(n, n + lim); r.care_payroll_recs = l.map(({ box, id: i, rec }) => ({ box, id: i, rec })); if (sel.includes('rec)')) sv.got += l.length; if (sv.hook) sv.hook(); }
+      return res(200, [r]);
+    }
+    if (sv.broken) return res(500, { message: 'canceling statement due to statement timeout' });
+    const b = JSON.parse(o.body); sv.sizes.push(o.body.length); sv.last = b; assert.ok(!('data' in b) && !('patch' in b), '옛 칸에 쓰지 않는다');
+    if (m === 'PATCH' && (!sv.at || q.get('main_at') !== 'eq.' + sv.at)) return res(200, []);
+    sv.put(b.mpatch ? S.merge(sv.row.data, b.mpatch) : b.main); return res(200, [{ main_at: sv.at }]);
   };
   return sv;
 }
@@ -32,6 +60,8 @@ const DATA = () => { const l = (k, n) => Array.from({ length: n }, (_, i) => ({ 
 const login = async (w) => { assert.equal(await w.LTC.cloud.signIn('a@example.invalid', 'x'), ''); await w.sync(); };
 const both = async () => { const sv = server(DATA()), a = pc(sv), b = pc(sv); await login(a); await login(b); return [sv, a, b]; };
 
+[false, true].forEach((mode) => {
+const test = (name, job) => T(`${name}${mode ? ' (기록을 나눠 담은 서버)' : ''}`, () => { NEW = mode; return job(); });
 test('고친 한 건만 올라가고, 다른 컴퓨터에 보인다', async () => {
   const [sv, a, b] = await both(); a.edit((d) => { d.notes[3].text = '고침'; }); assert.equal(a.st().dirty, true); await a.sync();
   assert.equal(a.st().dirty, false); assert.ok(sv.sizes.at(-1) < 5000, String(sv.sizes)); assert.equal(sv.row.data.notes[3].text, '고침'); assert.equal(sv.row.data.notes.length, 400);
@@ -98,4 +128,17 @@ test('서버 크기 한도를 넘으면 까닭을 알리고, 되풀이해 올리
 });
 test('올리지 못한 채 로그아웃했다가 다시 로그인해도 이 컴퓨터에서 고친 것이 남는다', async () => {
   const [sv, a] = await both(); sv.broken = 500; a.edit((d) => { d.org.fax = '남음'; }); await a.sync(); sv.broken = 0; await a.LTC.cloud.signOut(); await wait(10); await login(a); assert.equal(a.d().org.fax, '남음'); assert.equal(sv.row.data.org.fax, '남음');
+});
+});
+
+T('예전 방식으로 쓰다가 서버가 옮겨져도 고치던 것까지 이어지고, 바뀐 기록만 받는다', async () => {
+  NEW = false; const old = server(DATA()), a = pc(old), b = pc(old); await login(a); await login(b); a.edit((d) => { d.notes[5].text = '옮기기 전'; }); await a.sync(); await b.sync(); const at = old.row.updated_at;
+  const sv = split(old.row.data); sv.at = at; sv.recs.forEach((r) => { r.at = at; }); a.fetch = b.fetch = sv.fetch; b.edit((d) => { d.notes[6].text = '옮기는 사이 고침'; d.org.tel = '02'; });
+  await b.sync(); assert.equal(b.st().error, ''); assert.equal(sv.row.data.notes[6].text, '옮기는 사이 고침'); assert.equal(sv.row.data.notes[5].text, '옮기기 전'); assert.ok(sv.sizes.at(-1) < 5000); sv.got = 0; await a.sync(); assert.equal(a.d().notes[6].text, '옮기는 사이 고침'); assert.equal(a.d().notes.length, 400); assert.equal(sv.got, 1, '바뀐 한 건만 받는다');
+  b.edit((d) => { d.notes.splice(0, 2); d.notes.reverse(); }); await b.sync(); await a.sync(); assert.deepEqual(a.d().notes.map((x) => x.id), b.d().notes.map((x) => x.id)); assert.deepEqual(JSON.parse(JSON.stringify(a.d())), JSON.parse(JSON.stringify(b.d())));
+});
+T('기록을 받는 사이에 다른 기기가 저장해도 빠진 기록이 없다', async () => {
+  NEW = true; const [sv, a, b] = await both(); a.edit((d) => { for (let i = 0; i < 30; i += 1) d.notes[i].text = `가${i}`; }); await a.sync(); let once = true;
+  sv.hook = () => { if (!once) return; once = false; const d = sv.row.data; d.notes[1].text = '사이에'; d.notes.splice(10, 1); d.notes.push({ id: 'late', text: '새것' }); sv.put(d); }; await b.sync(); sv.hook = null; await b.sync(); assert.equal(b.d().notes[1].text, '사이에'); assert.equal(b.d().notes.length, 400); assert.ok(b.d().notes.some((x) => x.id === 'late')); assert.equal(b.d().notes[0].text, '가0');
+  const c = pc(sv); sv.got = 0; await login(c); assert.equal(c.d().notes.length, 400); assert.equal(sv.got, 400, '처음 여는 컴퓨터는 모두 받는다');
 });
