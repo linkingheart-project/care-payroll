@@ -213,7 +213,6 @@
   function bar(given, actions) {
     const title = !hereItem || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
-    const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
@@ -232,8 +231,7 @@
     if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<div class="pagehead slim pay"><h1>${title}</h1>${tabs}${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
-      ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
-      <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll)$/.test(here) ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
+      <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll|work)$/.test(here) ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${/^(payroll|payslip|labor|contracts)$/.test(here) ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
@@ -844,6 +842,16 @@
   }
 
   /* 화면 위 숫자 카드. list: [이름, 값, 설명, 모양(teal·plum·bad·surplus)] */
+  // 긴 안내는 표 옆에 늘어놓지 않고 '도움말'을 눌러 본다
+  const help = (html) => `<details class="helpd"><summary class="btn small">도움말</summary><div>${html}</div></details>`;
+  document.addEventListener('click', (e) => { document.querySelectorAll('details.helpd[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('details.helpd[open]').forEach((d) => { d.open = false; }); });
+  /* 파일을 올린 이력. 무엇을 언제 올려 어떻게 채웠는지만 적는다(파일 이름·사람 이름은 적지 않는다) */
+  const upLog = {
+    add(page, what, rows, note) { const l = Array.isArray(store.data.upLog) ? store.data.upLog : [], d = new Date(); store.data.upLog = [{ id: store.id(), at: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, page, what, rows, note }].concat(l).slice(0, 120); },
+    html(page, guide) { const l = (Array.isArray(store.data.upLog) ? store.data.upLog : []).filter((x) => x.page === page), day = (d) => `${d.slice(2, 4)}.${d.slice(5).replace('-', '.')}`;
+      return `<div class="two-pn"><section class="pn"><header><h2>어떤 파일을 올리면 무엇이 채워지나</h2></header><div class="scroll">${guide}</div></section><section class="pn"><header><h2>올린 이력</h2><small>${l.length}건</small></header><div class="scroll"><table class="bd v2 lk" data-sort-keep><thead><tr><th scope="col">올린 날</th><th scope="col">자료</th><th scope="col">줄 수</th><th scope="col">채운 결과</th></tr></thead><tbody>${l.map((x) => `<tr><td>${day(x.at)}</td><td class="l">${esc(x.what)}</td><td>${LTC.fmt(x.rows)}</td><td class="l">${esc(x.note)}</td></tr>`).join('') || '<tr class="bd-none"><td colspan="4">아직 올린 자료가 없습니다.</td></tr>'}</tbody></table></div></section></div>`; },
+  };
   const kpis = (list, big) => `<div class="kpis${big ? ' big' : ''}">${list.filter(Boolean).map(([k, v, s, c]) => `<div class="kpi${c ? ' ' + c : ''}"><span class="k">${k}</span><span class="v">${v}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`).join('')}</div>`;
 
   /* ---------- 공통 알림 ---------- */
@@ -944,7 +952,7 @@
   LTC.ui = {
     pages: PAGES,
     sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
-    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: () => LTC.computeMonth(store.data, ym),

@@ -87,16 +87,15 @@
 
   start(() => {
     const any = found.clients || found.staff || more.length || forms.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
-    app.innerHTML = `${bar('시스템 옮겨 오기', '')}
-      <section class="dcard"><h3>이렇게 옮깁니다</h3>
-        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 방문상담일지, 직원변경 상담일지, 업무수행일지, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
-        <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
-        <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 방문 일정과 청구 실적은 케어포 파일에 없으니 <a href="${link('nhis')}">공단 자료 올리기</a>에서 넣으세요. 본인부담금 입금내역은 통장내역과 견주어 확인한 뒤에만 저장합니다.</p></section>
+    const LISTS = [['수급자 목록', '이름, 등급, 생년월일, 보호자, 급여개시일'], ['직원목록', '직종, 입사일, 자격증, 건강검진일'], ['급여대장', '달마다 지급·공제 합계'], ['본인부담금 입금내역', '통장내역과 견줄 입금 자료']], PAPERS = [['욕구사정 평가지', '기초평가 내용'], ['낙상위험도, 욕창위험도, 인지기능평가', '점수와 결과'], ['급여제공계획', '계획 내용과 작성일, 인정 유효기간'], ['급여제공 결과평가', '평가 내용'], ['방문상담일지, 직원변경 상담일지', '상담 내용'], ['업무수행일지', '업무수행일지 내용'], ['요양보호사 상담일지', '직원상담 내용']];
+    const guide = `<table class="bd v2 lk" data-sort-keep><thead><tr><th scope="col">파일</th><th scope="col">받는 방법</th><th scope="col">채워지는 것</th></tr></thead><tbody>${LISTS.map((x) => [x[0], '목록 화면에서 엑셀 내려받기', x[1]]).concat(PAPERS.map((x) => [x[0], '인쇄 단추에서 엑셀', x[1]])).map((x) => `<tr><th scope="row">${x[0]}</th><td>${x[1]}</td><td class="l">${x[2]}</td></tr>`).join('')}</tbody></table>`;
+    const HELP = `<ul><li>케어포에서 엑셀로 받은 파일을 그대로 올립니다. 미리보기를 확인하고 ‘옮겨 오기’를 누르면 저장됩니다.</li><li>인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다.</li><li>방문 일정과 청구 실적은 케어포 파일에 없으니 <a href="${link('nhis')}">공단 자료 올리기</a>에서 넣으세요.</li><li>본인부담금 입금내역은 통장내역과 견주어 확인한 뒤에만 저장합니다.</li><li>‘덮어쓰기’를 끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</li></ul>`;
+    app.innerHTML = `${bar('시스템 옮겨 오기', `<a class="btn" href="${link('nhis')}">공단 자료 올리기</a>`)}
+      <div class="drop big line1"><p class="strong">예전 프로그램에서 받은 엑셀 파일을 여기에 끌어다 놓으세요</p><p class="hint">여러 파일이나 압축파일을 한꺼번에 올려도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다.</p><button type="button" class="btn main" id="cf-pick">파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
+      <div class="up-opt"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 이 자료로 덮어쓰기</label><label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>${LTC.ui.help(HELP)}</div>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.${proof ? ` <a class="btn" href="${link('copay?v=proof')}">케어포 입금 확인 ${LTC.fmt(proof)}건</a>` : ''}${wageIn ? ` <a class="btn" href="${link('pays?v=deal')}">지난 근로계약 정리</a>` : ''}</li></ul>` : ''}
-      ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
-        <label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>
-        <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">닫기</button></div></section>` : ''}
+      ${any ? `<section class="dcard"><div class="actions"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">닫기</button></div></section>` : LTC.ui.upLog.html('carefor', guide)}
       ${section('clients')}${gone()}${section('staff')}${more.map(moreSection).join('')}${formSection()}`;
   });
 
@@ -169,6 +168,7 @@
       if (fileSay) parts.push(fileSay);
     }
     if (saves.length) { t.disabled = true; toast('급여대장을 보관하는 중입니다…'); await Promise.all(saves); }
+    LTC.ui.upLog.add('carefor', [found.clients && '수급자 목록', found.staff && '직원목록', more.length && '급여·입금 자료', forms.some((x) => x.kind !== 'talk') && '수급자 기록', forms.some((x) => x.kind === 'talk') && '직원 상담'].filter(Boolean).join(', '), (found.clients || []).length + (found.staff || []).length + forms.length, parts.join(' · ') || '새로 채운 것 없음');
     if (!store.save() && forms.length) { full = true; store.data.notes = was.notes; store.data.snotes = was.snotes; store.save(); } // 브라우저에 다 담지 못하면 기록은 넣기 전으로 되돌린다
     if (full) { t.disabled = false; toast('저장 공간이 모자라 기록은 넣지 않았습니다. 설정에서 저장 공간을 확인하세요.'); render(); return; }
     more = []; choice = {}; forms = []; found = { clients: null, staff: null }; lists = []; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast(proof ? '옮겨 왔습니다. 입금내역은 ‘케어포 입금 확인’에서 확인하고 저장하세요.' : '케어포 자료를 옮겨 왔습니다.');

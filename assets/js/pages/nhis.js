@@ -54,26 +54,16 @@
     const { v, pv } = look();
     const n = v.clients.filter((x) => x.state === 'fill' || (x.state === 'new' && addNew)).length + v.staff.filter((x) => x.state === 'fill' || (x.state === 'new' && addNew)).length;
     const vn = pv ? Object.values(pv.months).reduce((a, m) => a + m.add.length + m.done.length, 0) + newVisits(pv) + Object.keys(pv.fixed).reduce((a, ym) => a + newMoney(pv, ym), 0) : 0;
-    app.innerHTML = `${bar('공단 자료 올리기', '')}
-      <section class="dcard"><h3>장기요양정보시스템에서 받은 파일을 올립니다</h3>
-        <div class="scroll"><table><thead><tr><th scope="col">받는 곳</th><th scope="col">파일</th><th scope="col">채워지는 것</th></tr></thead><tbody>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">수급자구분변경이력</td><td class="l">수급자 인정번호, 본인부담 구분</td></tr>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">수급자 인정등급이력</td><td class="l">인정번호, 등급, 생년월일, 인정 유효기간, 연락처, 계약일</td></tr>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">요양보호사정보</td><td class="l">직원 생년월일, 입사일</td></tr>
-          <tr><td class="l">급여계약통보서 → 급여제공계획서</td><td class="l">급여제공계획서 내역</td><td class="l">인정번호, 등급, 생년월일, 인정 유효기간, 계약일, 급여제공계획 작성일, 서류 대장의 급여제공계획서</td></tr>
-          <tr><td class="l">급여계약통보서 → 급여계약내용 등록변경해지 → 전체목록</td><td class="l">급여계약통보서</td><td class="l">등급, 생년월일, 계약일, 서류 대장의 이용계약서</td></tr>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">일정계획</td><td class="l">일정·기록의 방문 일정</td></tr>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">RFID 전송내용</td><td class="l">실제 방문과 한 일 기록, 사회복지사 방문상담 날짜</td></tr>
-          <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">청구확정내역</td><td class="l">본인부담금의 확정 청구액</td></tr>
-          <tr><td class="l">RFID → 단말기 통합관리</td><td class="l">요양요원 재가 단말기 목록</td><td class="l">직원 생년월일, 입사일, 휴대전화</td></tr></tbody></table></div>
-        <div class="actions" style="margin-top:12px"><button type="button" class="btn main" id="nh-pick">공단 파일 고르기</button><input type="file" id="nh-file" accept=".xlsx,.xls,.zip" multiple hidden></div>
-        <p class="hint">달마다 나눠 받은 파일을 모두 한꺼번에 고르거나, 파일이나 폴더를 이 화면에 끌어다 놓아도 됩니다. 몇 년 치를 한 번에 올려도 됩니다. 지난 달 일정과 기록은 달마다 따로 보관하고, 그달을 열면 불러옵니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다. 청구내역상세는 <a href="${link('claims')}">청구내역 올리기</a>에 올리세요.</p></section>
+    const G = [['급여계약통보서', '급여계약통보서 → 급여계약내용 등록변경해지 → 전체목록', '등급, 생년월일, 계약일, 서류 대장의 이용계약서'], ['급여제공계획서 내역', '급여계약통보서 → 급여제공계획서', '인정번호, 등급, 생년월일, 인정 유효기간, 계약일, 계획 작성일, 서류 대장의 급여제공계획서'], ['수급자구분변경이력', '기타 → 엑셀다운로드', '인정번호, 본인부담 구분'], ['수급자 인정등급이력', '기타 → 엑셀다운로드', '인정번호, 등급, 생년월일, 인정 유효기간, 연락처, 계약일'], ['요양보호사정보', '기타 → 엑셀다운로드', '직원 생년월일, 입사일'], ['일정계획', '기타 → 엑셀다운로드', '일정·기록의 방문 일정'], ['RFID 전송내용', '기타 → 엑셀다운로드', '실제 방문과 한 일 기록, 사회복지사 방문상담 날짜'], ['청구확정내역', '기타 → 엑셀다운로드', '본인부담금의 확정 청구액'], ['요양요원 재가 단말기 목록', 'RFID → 단말기 통합관리', '직원 생년월일, 입사일, 휴대전화']];
+    const guide = `<table class="bd v2 lk" data-sort-keep><thead><tr><th scope="col">파일</th><th scope="col">받는 곳</th><th scope="col">채워지는 것</th></tr></thead><tbody>${G.map((x) => `<tr><th scope="row">${x[0]}</th><td class="l">${x[1]}</td><td class="l">${x[2]}</td></tr>`).join('')}</tbody></table>`;
+    const HELP = '<ul><li>달마다 나눠 받은 파일을 모두 한꺼번에 고르거나, 파일이나 폴더를 이 화면에 끌어다 놓아도 됩니다. 몇 년 치를 한 번에 올려도 됩니다.</li><li>지난 달 일정과 기록은 달마다 따로 보관하고, 그달을 열면 불러옵니다.</li><li>‘이미 적어 둔 내용도 바꾸기’를 끄면 빈 칸만 채웁니다.</li><li>이용이 끝난 수급자는 종결로, 근무가 끝난 직원은 퇴사로 들어갑니다. 다시 오면 ‘다시 이용 시작’과 ‘재입사’로 이어 갑니다.</li></ul>';
+    app.innerHTML = `${bar('공단 자료 올리기', `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`)}
+      <div class="drop big line1"><p class="strong">장기요양정보시스템에서 받은 파일이나 폴더를 여기에 끌어다 놓으세요</p><p class="hint">여러 파일, 여러 달을 한꺼번에 올려도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다.</p><button type="button" class="btn main" id="nh-pick">파일 고르기</button><input type="file" id="nh-file" accept=".xlsx,.xls,.zip" multiple hidden></div>
+      <div class="up-opt"><label class="check"><input type="checkbox" id="nh-over"${over ? ' checked' : ''}> 이미 적어 둔 내용도 공단 자료로 바꾸기</label><label class="check"><input type="checkbox" id="nh-new"${addNew ? ' checked' : ''}> 등록되지 않은 수급자와 직원도 새로 추가</label>${LTC.ui.help(HELP)}</div>
       ${files.length ? `<ul class="cl-todo plain">${files.map((f) => `<li>${f.names.length > 1 ? `파일 ${f.names.length}개` : esc(f.names[0])}: ${esc(f.label)} · ${LTC.fmt(f.rows)}줄${f.who === 'visits' ? '' : `, ${LTC.fmt(f.list.length)}명`}</li>`).join('')}</ul>` : ''}
       ${skipped.length ? `<ul class="cl-todo">${skipped.map((s) => `<li class="warn">${esc(s)}</li>`).join('')}</ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a> · <a href="${link('schedule')}">일정·기록</a>에서 확인하세요.</li></ul>` : ''}
-      ${files.length ? `<section class="dcard"><label class="check"><input type="checkbox" id="nh-over"${over ? ' checked' : ''}> 이미 적어 둔 내용도 공단 자료로 바꾸기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
-        <label class="check"><input type="checkbox" id="nh-new"${addNew ? ' checked' : ''}> 등록되지 않은 수급자와 직원도 새로 추가</label><p class="hint">이용이 끝난 수급자는 종결로, 근무가 끝난 직원은 퇴사로 들어갑니다. 다시 오면 ‘다시 이용 시작’과 ‘재입사’로 이어 갑니다.</p>
-        ${stop ? `<p class="notice error">${esc(stop)}</p>` : ''}<div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="nh-go"${(n || vn) && !stop ? '' : ' disabled'}>${[n && `${n}명`, vn && `방문·금액 ${LTC.fmt(vn)}건`].filter(Boolean).join(' · ') || '0명'} 넣기</button><button type="button" class="btn" id="nh-clear">닫기</button></div></section>` : ''}
+      ${files.length ? `<section class="dcard">${stop ? `<p class="notice error">${esc(stop)}</p>` : ''}<div class="actions"><button type="button" class="btn main" id="nh-go"${(n || vn) && !stop ? '' : ' disabled'}>${[n && `${n}명`, vn && `방문·금액 ${LTC.fmt(vn)}건`].filter(Boolean).join(' · ') || '0명'} 넣기</button><button type="button" class="btn" id="nh-clear">닫기</button></div></section>` : LTC.ui.upLog.html('nhis', guide)}
       ${visitCard(pv)}${table('수급자', v.clients, 'clients')}${table('직원', v.staff, 'staff')}`;
   });
 
@@ -106,6 +96,7 @@
     const before = JSON.stringify(store.data), r = N.apply(store.data, N.preview(files, store.data, over), { addNew }, store.id);
     const vr = N.applyVisits(store.data, N.planVisits(files, store.data, plansOf, store.id), (ym) => store.monthOf(ym), (ym, m) => { if (old.includes(ym)) { const rows = m.plans; jobs.push(A.keepVisits(ym, rows)); } });
     let turned = 0; try { turned = LTC.clientFlow.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, today(), LTC.COPAY); } catch (err) { turned = 0; }
+    { const w = Object.keys(vr).length ? vr : {}; LTC.ui.upLog.add('nhis', Array.from(new Set(files.map((f) => f.label))).join(', '), files.reduce((a, f) => a + f.rows, 0), [r.add && `수급자 ${r.add}명 추가`, r.fix && `수급자 ${r.fix}명 채움`, r.staffAdd && `직원 ${r.staffAdd}명 추가`, r.staff && `직원 ${r.staff}명 채움`, w.add && `일정 ${LTC.fmt(w.add)}건`, w.done && `기록 ${LTC.fmt(w.done)}건`, w.fixed && `확정 본인부담금 ${w.fixed}명`, w.visits && `방문상담 ${w.visits}명`].filter(Boolean).join(', ') || '새로 채운 것 없음'); }
     if (!store.save()) { await Promise.all(jobs); store.replaceAll(JSON.parse(before)); cache = null; busy = ''; render(); return; }
     let k = 0; if (jobs.length) { await say(`지난 달 기록을 보관하는 중입니다 (0/${jobs.length})`); await Promise.all(jobs.map((j) => j.then(() => { k += 1; say(`지난 달 기록을 보관하는 중입니다 (${k}/${jobs.length})`); }))); await A.flush(); store.save(); }
     const wait = A.left().length, sw = Object.keys(vr).length ? vr : {}; files = []; picked = []; cache = null; busy = ''; A.rest([LTC.ui.ym]);

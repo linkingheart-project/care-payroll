@@ -22,7 +22,7 @@
     [['clients', 'clients.html'], ['staff', 'staff.html']].forEach(([key, href]) => (data[key] || []).forEach((p) => (p.docs || []).forEach((d) => { if (inM(d.until)) add(d.until, 'due', `서류 기한: ${p.name} ${d.name}`, href, d.until < today ? 'err' : 'warn'); })));
     if (LTC.budget && LTC.budget.schedule) [Number(ym.slice(0, 4)), Number(ym.slice(0, 4)) + 1].forEach((y) => LTC.budget.schedule(y, data.budgetSched, today).forEach((r) => { if (inM(r.due) && !r.at && !out.some((e) => e.id === r.key)) add(r.due, 'due', r.name, 'budget.html', r.state === 'err' ? 'err' : 'warn', r.key); }));
     const pd = /(\d{1,2})\s*일/.exec(String((data.org || {}).payday || '')); if (pd) { const d = `${ym}-${String(Math.min(Number(pd[1]), Number(last.slice(8)))).padStart(2, '0')}`; add(d, 'due', '급여일', 'payroll.html'); }
-    const sc = (data.selfcheck || {})[ym]; if (!sc || !sc.reg) add(last, 'due', '모니터링 자가진단 등록 (이번 달)', 'monitor.html', last < today ? 'err' : 'warn');
+    const sc = (data.selfcheck || {})[ym]; if (!sc || !sc.reg) add(last, 'due', '모니터링 자가진단 등록', 'monitor.html', last < today ? 'err' : 'warn');
     (data.staff || []).forEach((s) => { if (inM(s.join)) add(s.join, 'staff', `입사: ${s.name}`, 'staff.html'); if (inM(s.leave)) add(s.leave, 'staff', `퇴사: ${s.name}`, 'staff.html'); });
     (data.calendar || []).forEach((m) => { if (inM(m.date)) add(m.date, 'memo', m.text, '', '', m.id); });
     const order = KINDS.map(([k]) => k);

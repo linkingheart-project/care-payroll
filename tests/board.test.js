@@ -188,7 +188,7 @@ test('달력: 한 달의 일 모으기', () => {
   require('../assets/js/calendar.js'); const d = { org: { payday: '다음 달 10일' }, clients: [{ id: 'c', name: '가', certTo: '2027-01-20' }], staff: [{ id: 's', name: '나', join: '2027-01-04' }], meetings: [{ kind: 'staff', date: '2027-01-15' }],
     snotes: [{ clientId: 's', type: 'edu', kind: '노인인권', date: '2027-01-08' }, { clientId: 's', type: 'edu', kind: '노인인권', date: '2027-01-08' }], calendar: [{ id: 'm', date: '2027-01-08', text: '메모' }, { id: 'x', date: '2027-02-01', text: '다른 달' }] };
   const ev = globalThis.LTC.calendar.events(d, '2027-01', '2027-01-05').map((e) => `${e.date.slice(8)} ${e.text}`);
-  ['04 입사: 나', '08 교육: 노인인권 (2명)', '08 메모', '10 급여일', '15 직원 회의', '16 2027년 예산 공고', '20 인정 만료: 가', '31 모니터링 자가진단 등록 (이번 달)'].forEach((x) => assert.ok(ev.includes(x), x));
+  ['04 입사: 나', '08 교육: 노인인권 (2명)', '08 메모', '10 급여일', '15 직원 회의', '16 2027년 예산 공고', '20 인정 만료: 가', '31 모니터링 자가진단 등록'].forEach((x) => assert.ok(ev.includes(x), x));
   assert.ok(!ev.some((x) => x.includes('다른 달')));
 });
 

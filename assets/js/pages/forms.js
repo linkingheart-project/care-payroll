@@ -127,27 +127,24 @@
       put('when', `${y}년 ${Number(m)}월 ${Number(d)}일 ${r.to ? `(${r.to})` : ''}`); put('by', by ? `${by} (서명)` : ''); put(`ok-${r.kind || '방문요양'}`, r.text); put('note', r.action);
       const row = paper.querySelector(`[data-k="ok-${r.kind || '방문요양'}"]`); if (row && r.text) { const g = row.parentNode.querySelector('.fm-b'); if (g) flip(g, true); } }
   }
+  const WHO = [['client', '수급자'], ['staff', '직원'], ['list', '대장']], KIND = { client: '수급자 서식', staff: '직원 서식', list: '대장' }; let only = '';
   start(() => {
+    who = (FORMS.find((x) => x.id === fid) || {}).who || who;
     const people = who === 'list' ? [] : (who === 'client' ? store.data.clients : store.data.staff.filter((s) => !s.leave)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    const forms = FORMS.filter((f) => f.who === who);
-    if (!forms.some((f) => f.id === fid)) fid = forms[0].id;
+    if (!FORMS.some((f) => f.id === fid)) fid = FORMS.find((f) => f.who === who).id;
     if (!people.some((p) => p.id === pid)) pid = '';
-    const f = forms.find((x) => x.id === fid), p = people.find((x) => x.id === pid);
-    app.innerHTML = `${bar('서식 모음', '<button type="button" class="btn main" id="fm-print">인쇄 · PDF 저장</button>')}
-      <div class="chips no-print" role="group" aria-label="대상"><button type="button" class="btn" data-fwho="client" aria-pressed="${who === 'client'}">수급자 서식</button><button type="button" class="btn" data-fwho="staff" aria-pressed="${who === 'staff'}">직원 서식</button><button type="button" class="btn" data-fwho="list" aria-pressed="${who === 'list'}">대장</button>
-        <label class="f fm-pick"${who === 'list' ? ' hidden' : ''}>${who === 'client' ? '수급자' : '직원'}${select([['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.name])), pid, { name: 'fm-pid' })}</label></div>
-      <div class="chips no-print" role="group" aria-label="서식">${forms.map((x) => `<button type="button" class="btn small" data-fid="${x.id}" aria-pressed="${fid === x.id}">${esc(x.title)}</button>`).join('')}</div>
-      ${who === 'list' ? '' : `<div class="chips no-print fm-tools"><label class="f">저장한 서식${select([['', '새로 쓰기']].concat(docs().map((d) => [d.id, d.at])), doc, { name: 'fm-doc' })}</label>
-        ${fid === 'c-duty' && pid ? `<label class="f">업무수행일지 기록에서 채우기${select([['', '채우지 않음']].concat(duties().map((r) => [r.id, `${r.date} ${r.kind || ''}`])), fromId(), { name: 'fm-from' })}</label>` : ''}
-        <button type="button" class="btn" id="fm-save">저장</button>${doc ? '<button type="button" class="btn danger" id="fm-del">지우기</button>' : ''}<span class="hint">네모 칸은 눌러서 체크하고, 빈칸은 눌러서 바로 적습니다.</span></div>`}
-      ${who === 'list' ? listPaper(f) : paper(f, p)}
-      <p class="hint no-print">사람을 고르면 저장된 정보로 채워집니다. 공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다. 대장은 직원 기록에 적은 내용으로 채워지고, 위쪽 달 고르기의 연도를 따릅니다.</p>`;
-    enhance();
+    const f = FORMS.find((x) => x.id === fid), p = people.find((x) => x.id === pid), box = (l, o, cur, name) => `<label class="fsel${cur ? ' on' : ''}"><span>${l}</span>${select(o, cur, { name })}</label>`;
+    app.innerHTML = `${bar('서식 모음', `${who === 'list' ? '' : `${doc ? '<button type="button" class="btn danger" id="fm-del">지우기</button>' : ''}<button type="button" class="btn" id="fm-save">저장</button>`}<button type="button" class="btn main" id="fm-print">인쇄 · PDF 저장</button>`)}
+      <div class="fm-two"><aside class="fm-side no-print" data-list><div>${LTC.ui.finder('forms', '서식 이름')}<div class="vmode" role="group" aria-label="대상">${[['', '전체']].concat(WHO).map(([k, l]) => `<button type="button" data-fwho="${k}" aria-pressed="${only === k}">${l}</button>`).join('')}</div></div>
+        <nav class="fm-l" aria-label="서식">${WHO.filter(([k]) => !only || only === k).map(([k]) => `<h3>${KIND[k]}</h3>${FORMS.filter((x) => x.who === k).map((x) => `<button type="button" data-fid="${x.id}" data-name="${esc(x.title)}" aria-pressed="${fid === x.id}">${esc(x.title)}</button>`).join('')}`).join('')}</nav></aside>
+        <section class="fm-view"><div class="bd-bar no-print">${who === 'list' ? `<span class="hint">직원 기록에 적은 내용으로 ${LTC.ui.ym.slice(0, 4)}년 대장이 채워집니다.</span>` : `${box(who === 'client' ? '수급자' : '직원', [['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.name])), pid, 'fm-pid')}${box('저장한 서식', [['', '새로 쓰기']].concat(docs().map((d) => [d.id, d.at])), doc, 'fm-doc')}${fid === 'c-duty' && pid ? box('기록에서 채우기', [['', '채우지 않음']].concat(duties().map((r) => [r.id, `${r.date} ${r.kind || ''}`])), fromId(), 'fm-from') : ''}`}${LTC.ui.help('<ul><li>네모 칸은 눌러서 체크하고, 빈칸은 눌러서 바로 적습니다.</li><li>사람을 고르면 저장된 정보로 채워집니다.</li><li>공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다.</li></ul>')}</div>
+          <div class="fm-sheet">${who === 'list' ? listPaper(f) : paper(f, p)}</div></section></div>`;
+    enhance(); document.querySelectorAll('.fm-side [data-find]').forEach((x) => { if (x.value) x.dispatchEvent(new Event('input', { bubbles: true })); });
   });
   app.addEventListener('click', async (e) => {
     const t = e.target.closest('.fm-b,.fm-t,.fm-check span'); if (t && t.closest('#fm-paper')) { flip(t, !isOn(t)); return; }
     const b = e.target.closest('[data-fwho],[data-fid],#fm-print,#fm-save,#fm-del'); if (!b) return;
-    if (b.dataset.fwho) { who = b.dataset.fwho; pid = ''; doc = ''; from = null; render(); } else if (b.dataset.fid) { fid = b.dataset.fid; doc = ''; from = null; render(); }
+    if (b.dataset.fwho !== undefined) { only = b.dataset.fwho; render(); } else if (b.dataset.fid) { const w0 = who; fid = b.dataset.fid; who = FORMS.find((x) => x.id === fid).who; if (who !== w0) pid = ''; doc = ''; from = null; render(); }
     else if (b.id === 'fm-save') { const list = store.data.formDocs = store.data.formDocs || [], now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, st = grab();
       const old = list.find((d) => d.id === doc); if (old) Object.assign(old, st, { at }); else { doc = store.id(); list.push(Object.assign({ id: doc, fid, pid, at }, st)); }
       store.save(); render(); LTC.ui.toast('서식을 저장했습니다.'); }

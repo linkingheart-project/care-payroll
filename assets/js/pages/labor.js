@@ -3,7 +3,8 @@
   const LTC = window.LTC, { store } = LTC;
   const { app, bar, esc, start, render, toast, empty, notices, link } = LTC.ui;
   const { laborDoc } = LTC.labor;
-  const picked = new Set();
+  const picked = new Set(), K = LTC.kit, f = { q: '', job: '', sign: '', lack: '' }, F = K.filters(f);
+  let openOpt = false;
   let showing = []; // 아래에 펼쳐 보이는(인쇄할) 직원 id
 
   /* 계약서 공통 값. 연도는 화면에서 고르고, 나머지는 기관 설정에 함께 저장한다 */
@@ -229,30 +230,29 @@
     const ids = new Set(list.map((d) => d.id));
     showing = showing.filter((id) => ids.has(id));
     const field = (k, label, type) => `<label>${label}<input type="${type || 'text'}" data-opt="${k}" data-key="lc-${k}" value="${esc(o[k])}"></label>`;
+    const bad = (d) => !!(log[d.id] && !sgs[d.id] && resOf(log[d.id]) && resOf(log[d.id]).s === 'fail'), waitS = (d) => !!(log[d.id] && !sgs[d.id]), signOf = (d) => (sgs[d.id] ? 'ok' : bad(d) ? 'fail' : waitS(d) ? 'wait' : 'none');
+    const shown = list.filter((d) => (!f.job || d.job === f.job) && (!f.sign || signOf(d) === f.sign) && (!f.lack || (d.missing.length ? 'y' : 'n') === f.lack) && F.hit(d.name)), md = (x) => esc(x.slice(5).replace('-', '.'));
+    const HELP = `<ul><li>직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</li><li>계약기간은 회계연도(1월 1일~12월 31일) 기준입니다. ${o.year}년에 입사한 직원은 입사일부터 12월 31일까지로 적습니다.</li><li>출력을 누르면 인쇄 창이 열립니다. ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다.</li><li>발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어간 계약서를 출력할 수 있습니다.</li><li>근로계약일과 서명 아래의 서명일은 모두 근로 시작일로 적고, 실제로 서명한 날짜는 이 표에만 보입니다.</li><li>서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</li></ul>`;
     app.innerHTML = `${bar(`${o.year}년 근로계약서`, list.length ? `
-        <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
-        <button type="button" class="btn" id="lc-picked">선택한 직원 출력</button>
-        <button type="button" class="btn" id="lc-result">전달 결과 확인</button>
         <button type="button" class="btn" id="lc-signed">서명 확인</button>
-        <button type="button" class="btn main" id="lc-send">선택한 직원 알림톡 발송</button>` : '')}${notices(m)}
-      <div class="no-print">
-      <p class="lead">직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</p>
-      <fieldset class="lc-opts"><legend>계약서에 공통으로 적을 내용</legend>
-        <div class="grid"><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 근로 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}</div>
-        <p class="hint">계약기간은 회계연도(1월 1일~12월 31일) 기준입니다. ${o.year}년에 입사한 직원은 입사일부터 12월 31일까지로 적습니다.</p>
-        <div style="margin-top:14px">${field('workdays', '근무일')}</div>
-      </fieldset>
-      ${list.length ? `${LTC.ui.kpis([['계약 대상 직원', `${list.length}명`], ['전자서명 완료', `${list.filter((d) => sgs[d.id]).length}명`, '', 'teal'], ['서명 대기 중', `${list.filter((d) => log[d.id] && !sgs[d.id]).length}명`, '', 'plum'], ((n) => ['전달 실패 · 빠진 정보', `${n}명`, '', n ? 'bad' : ''])(list.filter((d) => d.missing.length || (log[d.id] && !sgs[d.id] && resOf(log[d.id]) && resOf(log[d.id]).s === 'fail')).length)])}<div class="scroll"><table>
-        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${list.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">계약기간</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col"></th></tr></thead>
-        <tbody>${list.map((d) => { const t = targetOf(d, log); return `<tr>
+        <button type="button" class="btn" id="lc-result">전달 결과 확인</button>
+        <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
+        <button type="button" class="btn" id="lc-picked"${picked.size ? '' : ' disabled'}>선택한 직원 출력</button>
+        <button type="button" class="btn main" id="lc-send"${picked.size ? '' : ' disabled'}>선택한 직원 알림톡 발송${picked.size ? ` (${picked.size}명)` : ''}</button>` : '')}${notices(m)}
+      ${list.length ? LTC.ui.kpis([['계약 대상 직원', `${list.length}명`], ['전자서명 완료', `${list.filter((d) => sgs[d.id]).length}명`, '', 'teal'], ['서명 대기 중', `${list.filter(waitS).length}명`], ((n) => ['전달 실패 · 빠진 정보', `${n}명`, '', n ? 'bad' : ''])(list.filter((d) => d.missing.length || bad(d)).length)]) : ''}
+      <details class="lc-opts no-print"${openOpt ? ' open' : ''}><summary><b>계약서에 공통으로 적을 내용</b><span>${o.year}년 · 근로계약일은 ${o.signed || '근로 시작일'} · ${esc(o.retire)}</span></summary>
+        <div><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 근로 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}${field('workdays', '근무일')}</div></details>
+      ${list.length ? `${F.line(`${F.find('직원')}${F.box('job', '직종', [['', '전체']].concat(Array.from(new Set(list.map((d) => d.job))).map((j) => [j, j])))}${F.box('sign', '서명', [['', '전체'], ['ok', '서명 완료'], ['wait', '서명 대기'], ['fail', '전달 실패'], ['none', '보내기 전']])}${F.box('lack', '빠진 정보', [['', '전체'], ['y', '있음'], ['n', '없음']])}${LTC.ui.help(HELP)}`, `${shown.length}명`)}<div class="scroll bd-wrap"><table class="bd v2 lk lcl">
+        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${shown.length && shown.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">계약기간</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col">서명</th><th scope="col">처리</th></tr></thead>
+        <tbody>${shown.map((d) => { const t = targetOf(d, log), r = resOf(log[d.id]); return `<tr>
           <td class="w0"><input type="checkbox" data-pick="${esc(d.id)}" aria-label="${esc(d.name)} 고르기"${picked.has(d.id) ? ' checked' : ''}></td>
-          <th scope="row" class="nw">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${esc(d.span[0].slice(5).replace('-', '.'))}~${esc(d.span[1].slice(5).replace('-', '.'))}${d.span[0].slice(5) !== '01-01' ? '<span class="sub">연중 입사</span>' : ''}</td>
-          <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join('<br>') || '–'}</td>
-          <td>${d.missing.length ? `<span class="need-fix">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
-          <td>${t.reason ? `<span class="need-fix">${esc(t.reason)}</span>` : sgs[d.id] ? `<strong class="pill ok">서명 완료</strong><span class="sub">${dayOf(sgs[d.id].at)}</span>` : t.state === 'ok' ? `${resOf(log[d.id]) && resOf(log[d.id]).s === 'fail' ? `<strong class="need-fix">${esc(LTC.resultLabel(resOf(log[d.id])))}</strong>` : `보냄 · 서명 전${resOf(log[d.id]) ? ` · ${esc(LTC.resultLabel(resOf(log[d.id])))}` : ''}`}<span class="sub">${when(t.at)}</span>` : t.state === 'check' ? '<strong class="pill err">접수 확인 필요</strong>' : '<span class="pill gray">보내기 전</span>'}</td>
-          <td class="nw"><button type="button" class="btn small" data-show="${esc(d.id)}">보기</button> <button type="button" class="btn small" data-print="${esc(d.id)}">출력</button>${t.reason ? '' : ` <button type="button" class="btn small" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('')}</tbody></table></div>
-        <p class="hint">출력을 누르면 인쇄 창이 열립니다. 인쇄 창에서 ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다. 발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어오면 ‘서명 완료’로 바뀌고, 서명이 들어간 계약서를 출력할 수 있습니다. 근로계약일과 서명 아래의 서명일은 모두 근로 시작일(급여적용 시작일)로 적고, 실제로 서명한 날짜는 이 표에만 보입니다. 서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</p>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
-      <dialog id="delivery"></dialog></div>
+          <th scope="row">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${md(d.span[0])}~${md(d.span[1])}${d.span[0].slice(5) !== '01-01' ? '<small>연중 입사</small>' : ''}</td>
+          <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join(', ') || '–'}</td>
+          <td>${d.missing.length ? `<span class="tagu over">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
+          <td>${t.reason ? `<span class="tagu over">${esc(t.reason)}</span>` : t.state === 'check' ? '<span class="tagu over">접수 확인 필요</span>' : t.state || log[d.id] ? `${r && r.s === 'fail' ? `<span class="tagu over">${esc(LTC.resultLabel(r))}</span>` : `<span class="tagu${r && r.s === 'ok' ? ' ok' : ''}">${r ? esc(LTC.resultLabel(r)) : '보냄'}</span>`}<small>${when(t.at || log[d.id].at)}</small>` : '<span class="mut">보내기 전</span>'}</td>
+          <td>${sgs[d.id] ? `<span class="tagu ok">서명 완료</span><small>${dayOf(sgs[d.id].at)}</small>` : waitS(d) && !bad(d) ? '<span class="tagu soon">서명 대기</span>' : '–'}</td>
+          <td class="nw"><button type="button" class="link" data-show="${esc(d.id)}">보기</button> <button type="button" class="link" data-print="${esc(d.id)}">출력</button>${t.reason || sgs[d.id] && !t.state ? '' : ` <button type="button" class="link" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('') || '<tr class="bd-none"><td colspan="9">조건에 맞는 직원이 없습니다.</td></tr>'}</tbody></table></div>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+      <dialog id="delivery"></dialog>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });
 
@@ -285,6 +285,7 @@
     if (b.id === 'lc-send') { if (picked.size) openSend(Array.from(picked), false); else toast('보낼 직원을 먼저 고르세요.'); }
     if (b.id === 'lc-all') printOf(Array.from(app.querySelectorAll('[data-pick]')).map((x) => x.dataset.pick));
   });
+  app.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('.lc-opts')) openOpt = e.target.open; }, true);
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.pick) { if (t.checked) picked.add(t.dataset.pick); else picked.delete(t.dataset.pick); render(); }

@@ -1,7 +1,8 @@
 /* 서비스 실적: 방문과 이용일수. 여기서 매출과 요양보호사 근무시간이 함께 나온다 */
 (() => {
   const LTC = window.LTC, { store, SERVICES, GRADES, num } = LTC;
-  const { app, bar, finder, lazySelect, esc, won, pct, start, render, select, number, toast, empty, notices, link } = LTC.ui;
+  const K = LTC.kit, f = { q: '', svc: '', staff: '' }, F = K.filters(f); let view = 'visits';
+  const { app, bar, lazySelect, esc, won, pct, start, render, select, number, toast, empty, notices, link } = LTC.ui;
   const grade = (id) => (GRADES.find((g) => g.id === id) || {}).label || '';
   const kinds = (kind) => Object.entries(SERVICES).filter(([, s]) => s.kind === kind).map(([k, s]) => [k, s.label]);
   const codes = (service) => SERVICES[service].codes.map((c) => [c.id, c.label]);
@@ -17,7 +18,7 @@
     const k = cell(v.id);
     const addable = v.service === 'care' || v.service === 'nurse';
     return `<tr data-kind="visits" data-id="${v.id}" data-name="${esc(names([v.clientId, v.staffId, v.staffId2]))}">
-      <td class="w0">${LTC.ui.pickBox('visits', v.id, '방문 실적')}</td><td class="w3">${lazySelect('client', clientOpts, v.clientId, k('clientId', '수급자'))}</td>
+      <td class="w0">${LTC.ui.pickBox('visits', v.id, '방문 실적')}</td><td>${lazySelect('client', clientOpts, v.clientId, k('clientId', '수급자'))}</td>
       <td class="w3">${select(kinds('visit'), v.service, k('service', '서비스'))}</td>
       <td class="w4">${select(codes(v.service), v.code, k('code', '제공시간'))}</td>
       <td class="w3">${lazySelect('staff', staffOpts, v.staffId, k('staffId', '담당 직원'))}${v.service === 'bath' ? `<div style="margin-top:4px">${lazySelect('staff', staffOpts, v.staffId2, k('staffId2', '두 번째 직원'))}</div>` : ''}</td>
@@ -25,8 +26,8 @@
       <td class="w1">${addable ? number(v.sunday, k('sunday', '그중 일요일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.holiday, k('holiday', '그중 유급휴일 횟수')) : ''}</td>
       <td class="w1">${addable ? number(v.night, k('night', '그중 22~06시 횟수')) : ''}</td>
-      <td class="r strong">${won(rev.total)}${v.rejected ? `<span class="sub neg">심사불능, 매출 ${rev.total ? '포함' : '제외'}</span>` : rev.claimed ? '<span class="sub">공단 청구 금액</span>' : ''}${rev.severe + rev.nurse ? `<span class="sub">가산금 ${won(rev.severe + rev.nurse)} 포함</span>` : ''}</td>
-      <td class="r"><button type="button" class="link del" data-del="visits">지우기</button></td></tr>`;
+      <td class="r strong">${won(rev.total)}${v.rejected ? `<small class="neg">심사불능, 매출 ${rev.total ? '포함' : '제외'}</small>` : rev.claimed ? '<small>공단 청구 금액</small>' : ''}${rev.severe + rev.nurse ? `<small>가산금 ${won(rev.severe + rev.nurse)} 포함</small>` : ''}</td>
+      <td><button type="button" class="link del" data-del="visits">지우기</button></td></tr>`;
   }
 
   function stayRow({ s, rev }, clientOpts) {
@@ -41,7 +42,7 @@
       <td class="w1">${day ? number(s.evening, k('evening', '그중 18시 이후')) : ''}</td>
       <td class="w1">${day || facility ? number(s.absent, k('absent', facility ? '외박일수' : '미이용일수')) : ''}</td>
       <td class="r strong">${won(rev.total)}</td>
-      <td class="r"><button type="button" class="link del" data-del="stays">지우기</button></td></tr>`;
+      <td><button type="button" class="link del" data-del="stays">지우기</button></td></tr>`;
   }
 
   function billRow(b) {
@@ -63,32 +64,31 @@
     const canCopy = prev && !month.closed && (prev.visits.length || prev.stays.length) && !month.visits.length && !month.stays.length;
 
     app.innerHTML = `
-      ${bar('서비스 실적', `${canCopy ? '<button type="button" class="btn" id="copy">지난달 실적 복사</button>' : ''}<a class="btn" href="${link('claims')}">청구내역 올리기</a>`)}${notices(m)}
-      ${m.hasData ? LTC.ui.kpis([['이달 매출', LTC.ui.won(m.revenue.total)], ['공단 수가', LTC.ui.won(m.revenue.benefit)], ['지원·가산금', LTC.ui.won(m.revenue.grants)], ['방문 서비스', `${m.visits.length + m.stays.length}건`, '', 'plum']]) : ''}
-      <p class="lead">한 줄에 수급자 한 명, 서비스 하나, 담당 직원 한 명을 넣습니다. 방문시간은 직원 급여에 바로 반영됩니다.${m.visits.some((x) => x.rev.claimed) ? ' 청구내역에서 가져온 줄은 공단 금액을 쓰고, 횟수나 시간을 고치면 수가표로 다시 계산합니다.' : ''}</p>
-      ${clients.length ? '' : empty('먼저 수급자를 등록해야 실적을 넣을 수 있습니다.', `<a class="btn main" href="${link('clients')}">수급자 등록하기</a>`)}
-      ${clients.length ? `<fieldset data-list${month.closed ? ' disabled' : ''}>
-      <div class="head"><h2>방문 서비스</h2>${m.visits.length + m.stays.length > 8 ? finder('services', '수급자·직원 이름 찾기') : ''}</div>
-      ${m.visits.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('visits', m.visits.map((x) => x.v.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1회 제공</th><th scope="col">담당 직원</th><th scope="col" class="r">횟수</th><th scope="col" class="r">그중<br>일요일</th><th scope="col" class="r">그중<br>유급휴일</th><th scope="col" class="r">그중<br>22~06시</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
-        <tbody>${m.visits.map((x) => visitRow(x, clientOpts, staffOpts)).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="9">방문 서비스 합계</th><td class="r">${won(total(m.visits))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">방문요양, 가족요양, 방문목욕, 방문간호 실적을 넣습니다.</p>'}
-      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="visits">방문 실적 추가</button>${m.visits.length ? LTC.ui.pickDel('visits', '줄') : ''}</div>
-      <h2>주야간보호, 단기보호, 입소</h2>
-      ${m.stays.length ? `<div class="scroll"><table>
-        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('stays', m.stays.map((x) => x.s.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1일 이용</th><th scope="col" class="r">이용일</th><th scope="col" class="r">그중<br>공휴일</th><th scope="col" class="r">그중<br>18시 이후</th><th scope="col" class="r">미이용·<br>외박일</th><th scope="col" class="r">매출</th><th scope="col"><span class="sr">지우기</span></th></tr></thead>
-        <tbody>${m.stays.map((x) => stayRow(x, clientOpts)).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="8">이용일수 합계</th><td class="r">${won(total(m.stays))}</td><td></td></tr></tfoot></table></div>` : '<p class="hint">하루 단위로 청구하는 서비스의 이용일수를 넣습니다.</p>'}
-      <div class="actions" style="margin-top:14px"><button type="button" class="btn" data-add="stays">이용일수 추가</button>${m.stays.length ? LTC.ui.pickDel('stays', '줄') : ''}</div>
-      </fieldset>` : ''}
-      ${m.bills.length ? `<h2>수급자별 청구액</h2>
-      <div class="scroll"><table><thead><tr><th scope="col">수급자</th><th scope="col">월 한도액 사용</th><th scope="col" class="r">수가 합계</th><th scope="col" class="r">공단 청구</th><th scope="col" class="r">본인부담</th></tr></thead>
-        <tbody>${m.bills.map(billRow).join('')}</tbody>
-        <tfoot><tr><th scope="row" colspan="2">합계</th><td class="r">${won(LTC.sum(m.bills, (b) => b.total))}</td><td class="r">${won(m.revenue.nhis)}</td><td class="r">${won(m.revenue.selfPay)}</td></tr></tfoot></table></div>
-      <p class="hint" style="margin-top:10px">본인부담이 없는 중증 가산금과 장기근속 장려금은 이 표에서 뺐습니다.</p>` : ''}`;
+      ${bar('서비스 실적', `${canCopy ? '<button type="button" class="btn" id="copy">지난달 실적 복사</button>' : ''}<a class="btn" href="${link('claims')}">청구자료 올리기</a>${clients.length && !month.closed && view !== 'bills' ? `<button type="button" class="btn" data-add="${view}">${view === 'stays' ? '이용일수 추가' : '한 줄 추가'}</button>` : ''}`)}${notices(m)}
+      ${m.hasData ? LTC.ui.kpis([['이달 매출', won(m.revenue.total)], ['공단 수가', won(m.revenue.benefit)], ['지원·가산금', won(m.revenue.grants)], ['방문 서비스', `${m.visits.length + m.stays.length}건`]]) : ''}
+      ${clients.length ? body() : empty('먼저 수급자를 등록해야 실적을 넣을 수 있습니다.', `<a class="btn main" href="${link('clients')}">수급자 등록하기</a>`)}`;
+
+    function body() {
+      const seg = `<div class="vmode" role="group" aria-label="보기">${[['visits', `방문 ${m.visits.length}`], ['stays', `하루 단위 ${m.stays.length}`], ['bills', `수급자별 청구액 ${m.bills.length}`]].map(([k, l]) => `<button type="button" data-view="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>`;
+      const HELP = `<ul><li>한 줄에 수급자 한 명, 서비스 하나, 담당 직원 한 명을 넣습니다. 방문시간은 직원 급여에 바로 반영됩니다.</li><li>청구내역에서 가져온 줄은 공단 금액을 쓰고, 횟수나 시간을 고치면 수가표로 다시 계산합니다.</li><li>‘하루 단위’에는 주야간보호, 단기보호, 입소의 이용일수를 넣습니다.</li><li>‘수급자별 청구액’에는 본인부담이 없는 중증 가산금과 장기근속 장려금을 넣지 않았습니다.</li></ul>`;
+      const line = (inner, n) => F.line(`${seg}${inner}${LTC.ui.help(HELP)}`, n), dis = month.closed ? ' data-off' : '';
+      if (view === 'bills') { const l = m.bills.filter((b) => F.hit(b.client.name)); return `${line(F.find('수급자'), `${l.length}명`)}<div class="scroll bd-wrap"><table class="bd v2 lk sv"><thead><tr><th scope="col">수급자</th><th scope="col">월 한도액 사용</th><th scope="col">수가 합계</th><th scope="col">공단 청구</th><th scope="col">본인부담</th></tr></thead>
+        <tbody>${l.map(billRow).join('') || '<tr class="bd-none"><td colspan="5">이달 청구액이 없습니다.</td></tr>'}</tbody>${l.length && l.length === m.bills.length ? `<tfoot><tr><th scope="row">합계</th><td></td><td class="r">${won(LTC.sum(m.bills, (b) => b.total))}</td><td class="r">${won(m.revenue.nhis)}</td><td class="r">${won(m.revenue.selfPay)}</td></tr></tfoot>` : ''}</table></div>`; }
+      if (view === 'stays') { const l = m.stays.filter((x) => F.hit(names([x.s.clientId]))); return `${line(`${F.find('수급자')}${m.stays.length ? LTC.ui.pickDel('stays', '줄') : ''}`, `${l.length}건`)}<div class="scroll bd-wrap"${dis}><table class="bd v2 lk sv">
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('stays', l.map((x) => x.s.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1일 이용</th><th scope="col">이용일</th><th scope="col">공휴일</th><th scope="col">18시 이후</th><th scope="col">미이용·외박일</th><th scope="col">매출</th><th scope="col">지우기</th></tr></thead>
+        <tbody>${l.map((x) => stayRow(x, clientOpts)).join('') || '<tr class="bd-none"><td colspan="10">주야간보호, 단기보호, 입소처럼 하루 단위로 청구하는 서비스가 있으면 여기에 이용일수를 넣습니다.</td></tr>'}</tbody>
+        ${l.length ? `<tfoot><tr><th scope="row" colspan="8">합계</th><td class="r">${won(total(l))}</td><td></td></tr></tfoot>` : ''}</table></div>`; }
+      const l = m.visits.filter(({ v }) => (!f.svc || v.service === f.svc) && (!f.staff || v.staffId === f.staff || v.staffId2 === f.staff) && F.hit(names([v.clientId, v.staffId, v.staffId2])));
+      return `${line(`${F.find('수급자, 직원')}${F.box('svc', '서비스', [['', '전체']].concat(kinds('visit')))}${F.box('staff', '담당 직원', [['', '전체']].concat(staffOpts.slice(1).filter(([id]) => m.visits.some(({ v }) => v.staffId === id || v.staffId2 === id))))}${m.visits.length ? LTC.ui.pickDel('visits', '줄') : ''}`, `${l.length}건`)}<div class="scroll bd-wrap"${dis}><table class="bd v2 lk sv">
+        <thead><tr><th scope="col" class="w0">${LTC.ui.pickAll('visits', l.map((x) => x.v.id))}</th><th scope="col">수급자</th><th scope="col">서비스</th><th scope="col">1회 제공</th><th scope="col">담당 직원</th><th scope="col">횟수</th><th scope="col">그중<br>일요일</th><th scope="col">그중<br>유급휴일</th><th scope="col">그중<br>22~06시</th><th scope="col">매출</th><th scope="col">지우기</th></tr></thead>
+        <tbody>${l.map((x) => visitRow(x, clientOpts, staffOpts)).join('') || `<tr class="bd-none"><td colspan="11">${m.visits.length ? '조건에 맞는 실적이 없습니다.' : '아직 실적이 없습니다. 청구자료를 올리면 저절로 채워지고, 한 줄 추가로 직접 넣을 수도 있습니다.'}</td></tr>`}</tbody>
+        ${l.length ? `<tfoot><tr><th scope="row" colspan="9">합계</th><td class="r">${won(total(l))}</td><td></td></tr></tfoot>` : ''}</table></div>`;
+    }
+    if (month.closed) app.querySelectorAll('[data-off] input, [data-off] select, [data-off] button').forEach((x) => { x.disabled = true; });
   });
 
   app.addEventListener('click', async (e) => {
+    const seg = e.target.closest('[data-view]'); if (seg) { view = seg.dataset.view; f.q = ''; render(); return; }
     const month = store.monthOf(LTC.ui.ym);
     if (month.closed) return;
     const add = e.target.closest('[data-add]');
@@ -97,7 +97,7 @@
       const row = kind === 'visits'
         ? { id: store.id(), clientId: '', staffId: last ? last.staffId : '', service: 'care', code: '180', count: 0, sunday: 0, holiday: 0, night: 0 }
         : { id: store.id(), clientId: '', service: last ? last.service : 'day', code: last ? last.code : '8', days: 0, hol: 0, evening: 0, absent: 0 };
-      month[kind].push(row); store.save(); render();
+      month[kind].push(row); Object.assign(f, { q: '', svc: '', staff: '' }); store.save(); render();
       setTimeout(() => { const el = document.querySelector(`[data-key="clientId-${row.id}"]`); if (el) el.focus(); }, 30);
     }
     const kind = e.target.dataset.pickDel;

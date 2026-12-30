@@ -80,6 +80,11 @@
   }
 
   let openPrices = false;
+  const PARTS = [['org', '기관', '이름, 지급일, 직인'], ['pay', '급여 기준', '가산, 수당'], ['rate', '연도별 기준값', '요율, 수가, 한도액'], ['filing', '4대보험 신고', '신고서에 넣을 정보'], ['login', '로그인', '서버 저장'], ['data', '백업', '백업 파일, 이력']];
+  const partOf = () => { const h = location.hash.slice(1); return h === 'cloud' ? 'login' : PARTS.some((x) => x[0] === h) ? h : ''; };
+  let part = partOf() || 'org';
+  window.addEventListener('hashchange', () => { const h = partOf(); if (h && h !== part) { part = h; render(); } });
+  app.addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (!b) return; part = b.dataset.goto; try { history.replaceState(null, '', `#${part}`); } catch (err) { /* 주소를 못 바꿔도 화면은 바뀐다 */ } render(); const m = document.querySelector('.st-main'); if (m) m.scrollTop = 0; });
   start(() => {
     const { org } = store.data;
     if (!year) year = String(LTC.ratesFor(LTC.ui.ym, {}).year);
@@ -98,16 +103,21 @@
     const Y = YEARS[year];
     app.innerHTML = `
       ${bar('설정·백업')}
-      <p class="lead">마감한 달은 여기서 값을 바꿔도 금액이 변하지 않습니다.</p>
-
+      <div class="st-two"><nav class="st-nav no-print" aria-label="설정 묶음">${PARTS.map(([k, l, d]) => `<button type="button" data-goto="${k}" aria-pressed="${part === k}">${l}<small>${d}</small></button>`).join('')}</nav><div class="st-main">
+      <section data-part="org"${part === 'org' ? '' : ' hidden'}>
       <h2>기관</h2>
       <div class="grid narrow">
         <label class="f">기관 이름<input type="text" data-org="name" data-key="o-name" value="${esc(org.name)}"></label>
         <label class="f">급여 지급일<input type="text" data-org="payday" data-key="o-payday" value="${esc(org.payday)}"><span class="hint">예: 다음 달 10일</span></label>
       </div>
+      <h2 style="margin-top:22px">직인과 인장</h2>
       ${sealBox('stamp', '직인', '임금명세서 아래에 기관 이름과 함께 찍힙니다.')}
       ${sealBox('ownerSeal', '대표자 인장', '근로계약서의 사업주 대표자 (서명 또는 인) 자리에 찍힙니다.')}
-      <div style="margin-top:14px">
+      </section>
+      <section data-part="pay"${part === 'pay' ? '' : ' hidden'}>
+      <p class="hint">마감한 달은 여기서 값을 바꿔도 금액이 변하지 않습니다.</p>
+      <h2>급여 기준</h2>
+      <div class="st-chk">
         ${check('five', '상시근로자 5인 이상 사업장', '연장·야간·휴일근로에 50% 가산수당을 줍니다. 끄면 가산 없이 계산합니다.')}
         ${check('sundayPremium', '일요일 방문을 휴일근로로 계산', '주휴일이 일요일인 기관에 맞습니다. 다른 요일을 주휴일로 정했다면 끄세요.')}
         ${check('holidayPay', '공휴일에 일한 시급제 직원에게 유급휴일수당도 지급', '공휴일은 쉬어도 유급이라, 일한 몫 1.5배에 유급휴일분 1배를 더해 2.5배가 됩니다. 근로계약에서 공휴일을 근무일이 아닌 날로 정했다면 끄세요.')}
@@ -117,13 +127,8 @@
         <label class="f">1년 이상 일반요양 근속수당 (1시간에)<input type="text" inputmode="numeric" data-org="tenurePay" data-key="o-tenurePay" value="${esc(org.tenurePay === undefined ? 500 : org.tenurePay)}"><span class="hint">입사한 지 1년이 지난 직원이 일반요양을 한 시간마다 자동으로 더합니다. 0을 넣으면 주지 않습니다.</span></label>
       </div>
 
-      <h2 id="filing">4대보험 신고서에 넣을 기관 정보</h2>
-      <p class="hint">한 번 적어 두면 <a href="${LTC.ui.link('report')}">4대보험 신고서</a>에 자동으로 들어갑니다.</p>
-      <div class="grid">
-        ${text('bizNo', '사업장관리번호')}${text('owner', '대표자 이름')}${text('tel', '전화번호')}${text('fax', '팩스번호')}${text('zip', '우편번호')}
-      </div>
-      <div style="max-width:720px;margin-top:16px">${text('address', '소재지')}</div>
-
+      </section>
+      <section data-part="rate"${part === 'rate' ? '' : ' hidden'}>
       <h2>연도별 기준값</h2>
       <div class="head" style="margin-bottom:14px"><div style="width:140px">${select(Object.keys(YEARS).map((y) => [y, y + '년']), year, { id: 'year', 'data-key': 'year', 'aria-label': '연도' })}</div>
       ${changed ? '<button type="button" class="btn" id="rate-reset">이 연도 기본값으로 되돌리기</button>' : ''}</div>
@@ -135,11 +140,24 @@
       </div>
       <details style="margin-top:20px"${openPrices ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">수가와 월 한도액 보기·고치기</summary>${priceTables()}</details>
 
+      </section>
+      <section data-part="filing"${part === 'filing' ? '' : ' hidden'}>
+      <h2 id="filing">4대보험 신고서에 넣을 기관 정보</h2>
+      <p class="hint">한 번 적어 두면 <a href="${LTC.ui.link('report')}">4대보험 신고서</a>에 자동으로 들어갑니다.</p>
+      <div class="grid">
+        ${text('bizNo', '사업장관리번호')}${text('owner', '대표자 이름')}${text('tel', '전화번호')}${text('fax', '팩스번호')}${text('zip', '우편번호')}
+      </div>
+      <div style="max-width:720px;margin-top:16px">${text('address', '소재지')}</div>
+
+      </section>
+      <section data-part="login"${part === 'login' ? '' : ' hidden'}>
       <h2 class="no-print">저장 상태</h2>
       ${LTC.ui.kpis([['저장하는 곳', cloud && cloud.state.on ? '서버 저장 중' : '이 기기에만 저장', cloud && cloud.state.on && cloud.state.at ? `마지막 저장 ${esc(when(cloud.state.at))}` : '', cloud && cloud.state.on ? 'teal' : ''], ['저장된 자료', `직원 ${store.data.staff.length}명 · 수급자 ${store.data.clients.length}명`, `${Object.keys(store.data.months).length}개월`], ((n) => ['올리지 못한 변경', n ? '있음' : '없음', '', n ? 'bad' : ''])(cloud && cloud.state.on && cloud.state.dirty)])}
       ${(() => { let used = 0; try { for (let i = 0; i < localStorage.length; i += 1) { const k = localStorage.key(i); used += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { /* 무시 */ } const pct = Math.round(used / 5200000 * 100), on = cloud && cloud.state.on;
         return `<p class="${pct >= 80 ? 'notice error' : 'hint'}">이 브라우저 저장 공간을 약 ${pct}% 쓰고 있습니다. ${on ? '모든 자료는 고칠 때마다 서버에도 저장됩니다. 이 브라우저의 것은 빨리 열려고 둔 사본입니다.' : '지금은 이 기기에만 저장하고 있습니다. 아래에서 로그인하면 모든 자료가 서버에 저장됩니다.'}${pct >= 80 ? ' 공간이 얼마 남지 않았으니 백업 파일을 받아 두고 알려 주세요.' : ''}</p>`; })()}
       ${cloudBox()}
+      </section>
+      <section data-part="data"${part === 'data' ? '' : ' hidden'}>
       <h2 id="data">자료 백업</h2>
       <p>${cloud && cloud.state.on ? '서버에 저장하고 있어도 급여를 마감할 때마다 백업 파일을 받아 두면 안전합니다.' : '로그인하지 않으면 입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.'}</p>
       <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>
@@ -148,7 +166,9 @@
       ${LTC.ui.eventLog().length ? `<div class="scroll"><table class="narrow" data-sort-keep><thead><tr><th scope="col">일시</th><th scope="col">작업</th><th scope="col">그때 자료</th></tr></thead>
         <tbody>${LTC.ui.eventLog().slice(0, 10).map((x) => `<tr><td class="nw">${esc(when(x.at))}</td><td class="c nw">${esc(x.kind)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다. 이제부터 서버에 저장하거나 백업 파일을 받으면 여기에 적힙니다.</p>'}
       <p class="hint">이력은 이 기기에서 한 일만, 최근 것부터 10건 보여 줍니다.</p></div>
-      <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>`;
+      <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>
+      </section>
+      </div></div>`;
     const d = app.querySelector('details');
     d.addEventListener('toggle', () => { openPrices = d.open; });
   });
