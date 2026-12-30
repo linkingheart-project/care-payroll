@@ -3,7 +3,7 @@
   const LTC = window.LTC, { store } = LTC, K = LTC.carefor, M = LTC.careforMore;
   const MORE = { consult: '방문요양 상담일지 현황', duty: '사회복지사 업무수행일지 현황', assess: '수급자 기초평가 현황', talk: '요양보호사 상담일지 현황', pays: '본인부담금 입금내역', ledger: '급여대장' };
   let more = []; // [{kind, rows}] 사람을 먼저 옮긴 뒤에 이름을 맞춰야 해서 표 그대로 들고 있는다
-  let proof = 0;   // 확인을 기다리는 케어포 입금
+  let proof = 0, wageIn = 0;   // 확인을 기다리는 케어포 입금, 방금 보관한 급여대장 달 수
   const names = (list) => { const u = [...new Set(list)]; return u.length ? ` 등록되지 않은 이름 ${u.length}명(${esc(u.slice(0, 8).join(', '))}${u.length > 8 ? ' 등' : ''})은 넣지 않습니다. 수급자 목록·직원목록을 함께 올리면 먼저 등록한 뒤 넣습니다.` : ''; };
   let forms = []; // 내용이 든 실제 기록 서식에서 읽은 것 [{kind, name, no, writer, rec}]
   const F = LTC.careforForms;
@@ -93,7 +93,7 @@
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
         <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 방문 일정과 청구 실적은 케어포 파일에 없으니 <a href="${link('nhis')}">공단 자료 올리기</a>에서 넣으세요. 본인부담금 입금내역은 통장내역과 견주어 확인한 뒤에만 저장합니다.</p></section>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
-      ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.${proof ? ` <a class="btn" href="${link('copay?v=proof')}">케어포 입금 확인 ${LTC.fmt(proof)}건</a>` : ''}</li></ul>` : ''}
+      ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.${proof ? ` <a class="btn" href="${link('copay?v=proof')}">케어포 입금 확인 ${LTC.fmt(proof)}건</a>` : ''}${wageIn ? ` <a class="btn" href="${link('pays?v=deal')}">지난 근로계약 정리</a>` : ''}</li></ul>` : ''}
       ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
         <label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>
         <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">닫기</button></div></section>` : ''}
@@ -131,7 +131,7 @@
     if (found.staff) { const r = K.applyStaff(store.data.staff, pick(found.staff), store.id, over, LTC.ui.ym); store.data.staff = r.list; parts.push(`직원 ${r.add}명 추가, ${r.fix}명 채움`); }
     if (found.clients || found.staff) K.linkKeepers(store.data);
     const wages = ledgers(), saves = []; let wn = 0;
-    if (wages.length && LTC.arch) { const who = M.wageWho(store.data.staff); wages.forEach((x) => { const w = M.readWages(x.rows); if (!w || !w.rows.length) return; w.rows.forEach((r) => { r.id = who(r); r.b = r.b.slice(0, 7); }); saves.push(LTC.arch.put('wage', w.ym, w.rows, M.wageSum(w.rows))); wn += 1; }); if (wn) parts.push(`급여대장 ${wn}개월 보관`); }
+    if (wages.length && LTC.arch) { const who = M.wageWho(store.data.staff); wages.forEach((x) => { const w = M.readWages(x.rows); if (!w || !w.rows.length) return; w.rows.forEach((r) => { r.id = who(r); r.b = r.b.slice(0, 7); }); saves.push(LTC.arch.put('wage', w.ym, w.rows, M.wageSum(w.rows))); wn += 1; }); wageIn = wn; if (wn) parts.push(`급여대장 ${wn}개월 보관`); }
     more.filter((x) => x.kind !== 'ledger' || x === wages[wages.length - 1]).forEach((x) => {
       if (x.kind === 'pays') { const box = store.data.payProof = store.data.payProof || { rows: [] }, had = new Set(box.rows.map((r) => r.key)); Object.values(store.data.months).forEach((m) => ((m.copay || {}).pays || []).forEach((p) => { if (p.cf) had.add(p.cf); })); const all = LTC.payproof.read(x.rows), add = all.filter((r) => !had.has(r.key)); box.rows = box.rows.concat(add); proof = box.rows.length; parts.push(`입금 확인할 것 ${LTC.fmt(add.length)}건${all.length > add.length ? `, ${LTC.fmt(all.length - add.length)}건은 이미 있음` : ''}`); }
       else if (x.kind === 'ledger') { const r = M.applyLedger(store.data.staff, M.readLedger(x.rows, store.data.staff), over); store.data.staff = r.list; parts.push(`4대보험·계좌 ${r.fix}명`); }

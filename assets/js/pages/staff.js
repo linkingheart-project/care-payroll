@@ -70,11 +70,17 @@
       <p class="hint">일정은 <a href="${link('schedule?v=staff')}">요양보호사별 일정</a>에서 넣고 기록합니다.</p></section>`;
   }
   const oldPays = {}; // 지난달들의 계산 결과
+  /* 지난 급여대장으로 정리한 근로계약 */
+  function pastCard(s) {
+    const l = s.pastDeals || [], dot = (d) => esc(d.replace(/-/g, '.')); if (!l.length) return '';
+    return `<section class="dcard"><h3>지난 근로계약 ${l.length}건</h3><table class="flowlog" data-sort-keep><thead><tr><th scope="col">기간</th><th scope="col">근무</th><th scope="col">금액</th></tr></thead><tbody>${l.map((d) => `<tr><td class="nw">${dot(d.from)} ~ ${dot(d.to)}</td><td>${{ care: '일반요양', family: '가족요양', bath: '방문목욕', month: '월급' }[d.svc] || ''}</td><td class="r nw">${d.unit === 'month' ? '한 달' : '1시간'} <b>${LTC.ui.won(d.rate)}</b></td></tr>`).join('')}</tbody></table><p class="hint">급여대장을 바탕으로 정리한 것(서명본 아님)입니다. <a href="${link('pays?v=deal')}">지난 근로계약</a>에서 근거를 봅니다.</p></section>`;
+  }
   function payCard(s, m, terms) {
     const cur = m.ym, keys = Object.keys(store.data.months || {}).filter((k) => k <= cur).sort().reverse().slice(0, 6), rows = [];
     keys.forEach((k) => { let pays; if (k === cur) pays = m.pays; else { try { pays = oldPays[k] = oldPays[k] || LTC.computeMonth(store.data, k).pays; } catch (e) { pays = []; } } const p = pays.find((x) => x.staff.id === s.id); if (p && (p.gross || p.workedHours)) rows.push([k, p]); });
     return `<section class="dcard"><h3>급여계약</h3>${terms.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">계약</th><th scope="col">금액</th><th scope="col">기간</th></tr></thead><tbody>${terms.map((c) => `<tr><th scope="row">${LTC.contractKey(c) === 'base' ? '기본 계약' : esc(contractName(c))}</th><td><b>${payText(c)}</b>${payNote(c) ? `<br><span class="hint">${payNote(c)}</span>` : ''}</td><td class="nw">${esc(periodText(c) || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="neg">급여계약이 없습니다.</p>'}
         <p class="hint">금액과 템플릿은 <a href="${link('contracts')}">급여계약</a>에서, 근로계약서는 <a href="${link('labor')}">근로계약</a>에서 고칩니다.</p></section>
+      ${pastCard(s)}
       <section class="dcard"><h3>달마다 받은 급여</h3>${rows.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여 월</th><th scope="col" class="r">근무시간</th><th scope="col" class="r">지급 합계</th><th scope="col" class="r">공제 합계</th><th scope="col" class="r">실수령액</th><th scope="col">명세서</th></tr></thead><tbody>${rows.map(([k, p]) => `<tr><th scope="row" class="nw">${LTC.ui.monthLabel(k)}</th><td class="r">${LTC.fmt(Math.round(p.workedHours * 10) / 10)}</td><td class="r">${LTC.ui.won(p.gross)}</td><td class="r">${LTC.ui.won(p.gross - p.net)}</td><td class="r"><b>${LTC.ui.won(p.net)}</b></td><td>${k === cur ? `<a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">보기</a>` : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">계산된 급여가 없습니다.</p>'}${(store.data.arch || {}).wage ? `<p class="hint"><a href="${link(`pays?v=old&id=${encodeURIComponent(s.id)}`)}">지난 급여대장에서 이 직원 보기</a></p>` : ''}</section>`;
   }
   function baseCards(s, m, st) {
