@@ -169,9 +169,17 @@
     let deps = null; const known = store.data.clients.flatMap((c) => [c.name, c.guardian]).filter(Boolean);
     try { const sheets = await LTC.sheet.readSheets(await file.arrayBuffer()); for (const s of sheets) { deps = C.parseDeposits(s.rows, known); if (deps) break; } } catch (err) { say(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
     if (!deps) { say('거래일, 입금액, 입금자명(적요·내용) 칸을 찾지 못했습니다. ‘빈 양식 받기’의 양식으로 올려 보세요.'); return; }
-    const add = C.fresh(deps, seenDeps()); adopt().push(...add.map((d) => Object.assign({ id: store.id() }, d)));
+    const { add, fix } = C.repair(C.fresh(deps, seenDeps()), seenDeps()), pend = adopt();
+    fix.forEach(({ old, dep }) => { // 이름이 빠졌던 입금: 이름을 넣고 다시 맞춘다. 금액만 보고 맞춘 것은 풀고 새로 맞춘다
+      const p = pend.find((x) => x === old); if (p) { p.name = dep.name; p.memo = dep.memo; if (p.out !== '직접 뺌') delete p.out; return; }
+      const mine = (x) => x === old || (old.dep && x.dep === old.dep);
+      if (old.why !== 'amount') { paidAll().forEach((x) => { if (mine(x.p)) { x.p.name = dep.name; x.p.memo = dep.memo; } }); return; }
+      Object.values(store.data.months).forEach((m) => { if (m.copay && m.copay.pays) m.copay.pays = m.copay.pays.filter((x) => !mine(x)); });
+      pend.push(Object.assign({ id: store.id() }, dep));
+    });
+    pend.push(...add.map((d) => Object.assign({ id: store.id() }, d)));
     const n = runMatch(); store.save(); render();
-    say(`입금 ${deps.length}건을 읽었습니다. ${told(n)}.${deps.length - add.length ? ` 이미 올린 ${deps.length - add.length}건은 건너뛰었습니다.` : ''}`);
+    say(`입금 ${deps.length}건을 읽었습니다. ${told(n)}.${fix.length ? ` 이름이 빠져 있던 ${fix.length}건은 이름을 채웠습니다.` : ''}${deps.length - add.length - fix.length ? ` 이미 올린 ${deps.length - add.length - fix.length}건은 건너뛰었습니다.` : ''}`);
   }
 
   /* 승인번호 한꺼번에 올리기: 수급자 이름과 승인번호 칸이 있는 표 */

@@ -102,6 +102,18 @@
     return deps.filter((d) => { if (n[k(d)] > 0) { n[k(d)] -= 1; return false; } return true; });
   }
 
+  /* 은행 파일을 다시 올렸을 때, 전에 보낸 길('폰카카오')만 읽혀 이름이 빠진 입금을 찾는다. 날짜와 금액이 같고 그 글이 새로 읽은 메모에 들어 있어야 한다
+     old [{date, amount, sum?, name}] → {add: 새로 넣을 입금, fix: [{old, dep}]} */
+  function repair(deps, old) {
+    const rest = old.filter((x) => !key(x.name) || ROUTE.test(key(x.name))), fix = [];
+    const add = deps.filter((d) => {
+      if (!key(d.name) || ROUTE.test(key(d.name))) return true;
+      const same = (x) => x.date === d.date && (x.sum || x.amount) === d.amount, at = rest.findIndex((x) => same(x) && (!key(x.name) || key(d.memo).includes(key(x.name))));
+      if (at < 0) return true; fix.push({ old: rest.splice(at, 1)[0], dep: d }); return false;
+    });
+    return { add, fix };
+  }
+
   /* 입금을 수급자에게 맞춘다. targets: [{id, names: [수급자 이름, 보호자 이름], due: 남은 금액}]
      ① 입금자명에 이름이 들어 있고 그런 수급자가 한 명뿐이면 맞춤 ② 이름으로 못 찾았는데 남은 금액과 똑같은 수급자가 한 명뿐이면 맞춤 */
   function match(targets, deposits) {
@@ -122,6 +134,6 @@
   const sameDep = (a, b) => a.date === b.date && a.amount === b.amount && String(a.name || '') === String(b.name || '');
   const receiptOk = (no) => /^\d{9}$/.test(String(no || '').trim());
 
-  LTC.copay = { parseDeposits, match, matchAll, skipOf, fresh, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
+  LTC.copay = { parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

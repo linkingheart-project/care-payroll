@@ -54,3 +54,15 @@ test('입금내역: 이미 올린 입금은 건너뛰고, 같은 날 같은 금�
   assert.equal(C.fresh([x, x], [x]).length, 1); assert.equal(C.fresh([x, x], []).length, 2);
   assert.equal(C.fresh([dep('2026-12-05', '김보호', 300)], [{ date: '2026-12-05', name: '김보호', amount: 100, sum: 300 }]).length, 0);
 });
+test('입금내역: 이름이 빠진 채 올라간 입금은 같은 파일을 다시 올리면 이름을 채운다', () => {
+  const old = [dep('2026-12-01', '폰카카오', 100), dep('2026-12-01', '폰카카오', 100), dep('2026-12-02', '강보리', 100), dep('2026-12-03', 'PC기업은행', 50)];
+  const n = (d, name, amount, memo) => Object.assign(dep(d, name, amount), { memo });
+  const r = C.repair([n('2026-12-01', '강보리', 100, '폰카카오'), n('2026-12-01', '나들꽃', 100, '폰카카오'), n('2026-12-01', '도라지', 100, '폰카카오'), n('2026-12-02', '송나래', 100, '폰카카오'), n('2026-12-03', '마루한', 50, '스마트당행')], old);
+  assert.deepEqual(r.fix.map((x) => [old.indexOf(x.old), x.dep.name]), [[0, '강보리'], [1, '나들꽃']]);
+  assert.deepEqual(r.add.map((x) => x.name), ['도라지', '송나래', '마루한']);
+});
+test('배포 번호: 화면마다 적힌 번호와 version.js가 같다', () => {
+  const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+  const v = /LATEST = '(\w+)'/.exec(fs.readFileSync(path.join(root, 'assets/js/version.js'), 'utf8'))[1], html = fs.readFileSync(path.join(root, 'board.html'), 'utf8');
+  assert.ok(html.includes(`ui.js?v=${v}`));
+});

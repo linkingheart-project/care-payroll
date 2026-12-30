@@ -183,7 +183,7 @@ input[type=text], input[type=search], input[type=date], input[type=month], input
 .month input { border: 0 !important; min-height: 0 !important; }
 select.need { border-color: var(--red); color: var(--red); }
 .find { max-width: 240px; }
-textarea { resize: vertical; display: block; font-size: 15px !important; line-height: 1.5; white-space: pre; overflow: auto; }
+textarea { resize: vertical; display: block; font-size: 15px !important; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden auto; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 0; border-color: var(--blue); }
 input.num { text-align: right; }
 input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--blue); margin: 0; flex: none; }
@@ -1782,3 +1782,16 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   #railfix b { font-weight: 700; } .railfoot.bad { display: grid; } .railfoot.bad small { padding: 0; }
   /* 입금 맞추기: 맨 앞 고르기 칸 */
   .bd.v2.cp-dep td:first-child, .bd.v2.cp-dep th:first-child { width: 44px; min-width: 44px; text-align: center; } .cp-dep input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; cursor: pointer; } #cp-kill:disabled { opacity: .55; cursor: default; }
+  /* 서식 입력 틀: 글이 길면 칸이 아래로 늘어나 끝까지 보인다 (칸 안에 움직이는 막대를 두지 않는다) */
+  .fk textarea.fk-in, .fk .fk-t textarea { field-sizing: content; white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; resize: none; height: auto; max-height: none; }
+  .fk textarea.fk-in { display: block; min-height: 34px; padding: 5px 9px; line-height: 22px; } .fk textarea.fk-in.wide { width: 100%; flex: 1 1 260px; }
+  .nt-form.nt-form .fk-row.fk-g { display: block; padding: 6px 0; } .nt-form.nt-form .fk-g > .fk-l { display: block; padding: 0 0 5px; border: 0; background: none; text-align: left; } .fk-g > .fk-l.sr { position: absolute; }
+  .nt-form.nt-form .fk-g .scroll { overflow-x: auto; max-height: none; border: 0; } .nt-form.nt-form .fk-g > .btn { width: auto; margin-top: 7px; }
+  .nt-form.nt-form .fk-t { width: 100%; table-layout: fixed; } .nt-form.nt-form .fk-t th { padding: 6px 4px; font-size: 13.5px; line-height: 18px; text-align: center; vertical-align: middle; word-break: keep-all; overflow-wrap: anywhere; }
+  .nt-form.nt-form .fk-t td { padding: 0; vertical-align: top; } .nt-form.nt-form .fk-t td textarea { width: 100%; min-height: 36px; padding: 7px 6px; border: 0; border-radius: 0; background: #fff; font-size: 14.5px !important; line-height: 21px; } .nt-form.nt-form .fk-t td textarea:focus { outline: 2px solid #1c62c4; outline-offset: -2px; } .fk-t textarea::placeholder { text-align: center; }
+  .fk-x { width: 100%; height: 36px; padding: 0; border: 0; background: none; color: #a2352b; font-size: 18px; line-height: 1; cursor: pointer; } .fk-x:hover { background: #f7e7e4; }
+  /* 가로로 칸이 많은 표가 든 창은 넓게 연다 */ dialog#dlg.big:has(form.nt-form .fk-t) { width: min(1280px, 96vw) !important; max-width: 1280px !important; }
+  /* 길게 적는 칸: 아홉 줄이 보이는 크기. 글은 칸 안에서 저절로 줄이 바뀌고, 복사하면 넣은 그대로다 */
+  .nt-form.nt-form .fk-T textarea { height: 205px; min-height: 205px; } .nt-consult .nt-texts textarea, .nt-talk .nt-texts textarea, .nt-grief .nt-texts textarea { min-height: 205px !important; }
+  #paste { white-space: pre; overflow: auto; } form.win textarea[name=text][rows="5"] { min-height: 205px; }
+  .nt-form.nt-form .fk-g .scroll { padding-bottom: 1px; } .nt-form.nt-form .fk-t tbody tr:last-child td { border-bottom: 1px solid #dfe4ec; }

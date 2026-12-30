@@ -706,6 +706,22 @@
   const isTel = (el) => el && el.tagName === 'INPUT' && (el.type === 'tel' || /^(tel|fax|phone|slipPhone|guardianTel)$/.test(el.name || el.dataset.org || el.dataset.f || ''));
   document.addEventListener('change', (e) => { if (isTel(e.target)) e.target.value = LTC.phone(e.target.value); }, true);
 
+  /* 켜 둔 화면이 예전 것이면 새로 연다. 창을 열어 쓰는 중에는 하지 않고, 같은 번호로는 한 번만 한다 */
+  const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
+  let looked = Date.now();
+  function lookNew() {
+    if (document.visibilityState === 'hidden' || Date.now() - looked < 60000) return; looked = Date.now();
+    const x = document.createElement('script'); x.src = `assets/js/version.js?t=${looked}`;
+    x.onload = () => {
+      x.remove(); const now = LTC.LATEST, a = document.activeElement; if (!now || !verOf() || now === verOf()) return;
+      if (document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('td input[type=checkbox]:checked')) { looked = 0; return; }
+      try { if (sessionStorage.getItem('ltc-newer') === now) return; sessionStorage.setItem('ltc-newer', now); } catch (e) { return; }
+      location.reload();
+    };
+    x.onerror = () => x.remove(); document.head.appendChild(x);
+  }
+  document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
+
   LTC.ui = {
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
