@@ -124,11 +124,12 @@
         ${PAGES.map((g, i) => {
           const ids = g.items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
           const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = g.items.some((x) => Array.isArray(x) && isHere(x));
-          return `<div class="rgroup"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}</button>
+          let no = 0;
+          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
           <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${g.items.map((x) => {
             if (!Array.isArray(x)) return `<p>${x}</p>`;
-            const [id, label, dot, also] = x;
-            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span>${label}</span>${flag(id)}${(also || []).map(flag).join('')}</a>`;
+            const [id, label, dot, also] = x; no += 1;
+            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${flag(id)}${(also || []).map(flag).join('')}</a>`;
           }).join('')}</div></div>`;
         }).join('')}
       </nav>

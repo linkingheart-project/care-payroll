@@ -1763,15 +1763,26 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .rgroup > .tabs.fly p { height: auto; margin: 3px 6px 0; padding: 3px 2px 0; border-top: 1px solid #dbe4f0; } .rgroup > .tabs.fly p:first-child { margin-top: 0; border-top: 0; }
   .rgroup > .tabs.fly a { height: 27px; padding: 0 9px; } .rgroup > .tabs.fly a:hover { background: #e8f0fb; } .rgroup > .tabs.fly a[aria-current]:hover { background: #1c62c4; }
 }
-/* 왼쪽 메뉴 글자 크게 */
+/* 왼쪽 메뉴: 큰 메뉴마다 떨어진 단추 하나, 번호를 붙인다. 펼친 메뉴가 길면 나머지 단추가 낮아져 한눈에 들어온다 */
+.rno { font-style: normal; font-variant-numeric: tabular-nums; } .rgroup > .rbtn .rno { margin-right: 3px; }
+.tabs.fly a .rno { display: inline-block; min-width: 34px; margin-right: 4px; font-size: 14px; font-weight: 500; color: #445064; }
 @media screen and (min-width: 1024px) {
-  body:not(.embed) { grid-template-columns: 212px minmax(0, 1fr); }
-  #rail .brand { height: 54px; } #rail .brand img { height: 28px; } #rail .brand strong { font-size: 18px; line-height: 22px; } #rail .brand small { font-size: 13px; line-height: 17px; max-width: 150px; }
-  .rgroup > .rbtn { height: 42px; padding: 0 14px; font-size: 18px; } .rgroup > .rbtn .rn { font-size: 14px; line-height: 20px; }
-  .rgroup > .tabs.fly a { height: 31px; font-size: 16px; } .rgroup > .tabs.fly p { font-size: 14px; }
+  body:not(.embed) { grid-template-columns: 222px minmax(0, 1fr); }
+  #rail { display: flex; flex-direction: column; background: #f1f4f8; border-right: 1px solid #cdd5e2; }
+  #rail .brand { height: 56px; background: #fff; border-bottom: 1px solid #dfe4ec; } #rail .brand img { height: 28px; } #rail .brand strong { font-size: 18px; line-height: 22px; } #rail .brand small { font-size: 13px; line-height: 17px; max-width: 160px; }
+  #rail nav { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 9px 9px 6px; }
+  .rgroup, .rgroup:has(> .rbtn[aria-expanded="true"]) { flex: 0 1 60px; min-height: 40px; margin: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #b4bfce; border-radius: 6px; box-shadow: 0 1px 2px rgba(31, 41, 55, .18); }
+  .rgroup:has(> .rbtn[aria-expanded="true"]) { flex: 0 0 auto; border-color: #1c62c4; }
+  .rgroup > .rbtn { flex: 1 1 auto; height: auto; min-height: 38px; padding: 0 12px 0 14px; font-size: 19px; font-weight: 700; } .rgroup > .rbtn:hover { background: #eef4fc; }
+  .rgroup > .rbtn[aria-expanded="true"] { flex: none; height: 48px; background: #1c62c4; color: #fff; border-bottom: 0; } .rgroup > .rbtn .rn { margin-left: auto; font-size: 14px; line-height: 20px; }
+  .rgo { width: 9px; height: 9px; margin-left: auto; border: solid #64748b; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); flex: none; } .rbtn .rn + .rgo { margin-left: 8px; } .rbtn[aria-expanded="true"] .rgo { border-color: #fff; transform: rotate(135deg); margin-top: -4px; }
+  .rgroup > .tabs.fly { padding: 4px 5px 5px; } .rgroup > .tabs.fly a { height: 30px; font-size: 16px; padding: 0 8px; } .rgroup > .tabs.fly p { font-size: 14px; }
+  .rgroup > .tabs.fly a[aria-current], .rgroup > .tabs.fly a[aria-current]:hover { background: #dce8f8; color: #154e9e; font-weight: 700; box-shadow: inset 3px 0 0 #1c62c4; } .tabs.fly a[aria-current] .rno { color: #154e9e; font-weight: 700; }
+  .railfoot { flex: none; }
 }
-@media screen and (min-width: 1024px) and (max-height: 960px) { .rgroup > .rbtn { height: 38px; } .rgroup > .tabs.fly a { height: 28px; } .rgroup > .tabs.fly p { margin-top: 1px; padding-top: 1px; } }
-@media screen and (min-width: 1024px) and (max-height: 890px) { .rgroup > .rbtn { height: 34px; } .rgroup > .tabs.fly a { height: 27px; } .rgroup { margin-bottom: 3px; } }
+@media screen and (min-width: 1024px) and (max-height: 960px) { .rgroup > .rbtn[aria-expanded="true"] { height: 44px; } .rgroup > .tabs.fly a { height: 28px; } .rgroup > .tabs.fly p { margin-top: 1px; padding-top: 1px; } }
+@media screen and (min-width: 1024px) and (max-height: 890px) { #rail nav { gap: 5px; } .rgroup { min-height: 36px; } .rgroup > .rbtn { min-height: 34px; } .rgroup > .rbtn[aria-expanded="true"] { height: 40px; } .rgroup > .tabs.fly a { height: 27px; } }
+@media screen and (max-width: 1023px) { .rgo { display: none; } .tabs.fly a .rno { min-width: 0; } }
 @media screen and (max-width: 1023px) { #rail .rbtn { height: 38px; padding: 0 12px; font-size: 17px; } #rail .tabs.fly a { font-size: 16px; } }
 @media screen and (max-width: 1023px) { .tabs.fly { padding: 5px 6px; border: 1px solid #a9c2e6; border-radius: 8px; background: #f6f9fd; } }
 
@@ -1866,6 +1877,7 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .cl-row::before { content: counter(no); flex: 0 0 28px; min-width: 28px; font-size: 13px; font-weight: 500; line-height: 22px; color: #445064; text-align: center; font-variant-numeric: tabular-nums; }
   .pv-lh::before { content: '순번'; } .pv .cl-row::before, .pv-lh::before { min-width: 0; padding-right: 6px; text-align: center; white-space: nowrap; }
   @media (min-width: 1024px) and (max-width: 1650px) { .wtabs { gap: 4px !important; } .wtabs .wtab { padding-left: 9px; padding-right: 9px; } }
+  .bd-stat:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bd-stat:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 760px) { .bd-stat:has(> :nth-child(5)) { grid-template-columns: 1fr 1fr; } }
