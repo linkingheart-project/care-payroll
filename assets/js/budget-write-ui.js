@@ -43,8 +43,8 @@
   function basic(d) {
     const lock = !!(d.revision || d.priorYear);
     return `
-      ${d.priorYear ? `<p class="bw-pol">전년도 기준 · ${esc(d.priorYear.title)}<br>전년도 금액은 비교 칸에 그대로 두고, 수가·보험료·최저임금은 ${d.year}년 것으로 바꿨습니다. 급여와 운영비는 다시 확인하세요.</p>` : ''}
-      ${heading('기관 기본 정보', '', true).replace(/<\/div>$/, '')}<div class="bw-tools">${btn('org', `${ico('org')}내 기관 관리`, 'link')}${d.year > 2023 && !d.kind ? btn('from:prior', `${ico('clock')}전년도 예산서 불러오기`, 'link') : ''}</div></div><div class="bw-2">
+      ${d.priorYear ? `<p class="bw-pol">전년도 기준 · ${esc(d.priorYear.title)}<br>전년도 금액은 비교 칸에 그대로 두고, ${d.carried ? `수가와 보험료율은 ${d.year}년 것으로 다시 계산했습니다. 수급자는 ${d.carried.groups === 'now' ? '지금 이용 중인 분' : '기존 예산서 그대로'}, 인건비는 ${d.carried.staff === 'deal' ? `${d.year}년 근로계약` : `기존 인력${d.carried.raise ? ` ${d.carried.raise}% 인상` : ' 그대로'}`}, 운영비는 ${d.carried.cost ? `${d.carried.cost}% 바꾼 금액` : '기존 금액 그대로'}입니다.` : `수가·보험료·최저임금은 ${d.year}년 것으로 바꿨습니다. 급여와 운영비는 다시 확인하세요.`}</p>` : ''}
+      ${heading('기관 기본 정보', '', true).replace(/<\/div>$/, '')}<div class="bw-tools">${btn('org', `${ico('org')}내 기관 관리`, 'link')}${d.year > 2023 && !d.kind ? btn('from:prior', `${ico('clock')}기존 예산서로 만들기`, 'link') : ''}</div></div><div class="bw-2">
       ${fld('회계연도', sel('year', D.YEARS().map((y) => `${y}년`), D.YEARS(), d.year, { off: lock }), { need: 1 })}
       ${fld('예산 구분', `<span class="bw-g">${sel('kind', D.KINDS, null, d.kind, { off: !!d.revision, label: '예산 구분' })}${d.revision ? `<strong class="nw">제${d.round}차</strong>` : d.kind ? num('round', d.round, { unit: '차', max: 99, dec: 0, label: '추경 차수' }) : ''}</span>`, { need: 1, path: 'round' })}
       <div class="bw-f wide"><span>기관 유형 <b class="req">*</b></span><div class="bw-types" role="group" aria-label="기관 유형">${D.TYPES.map((n, i) => `<button type="button" class="bw-type${d.type === i ? ' on' : ''}" data-a="type:${i}" aria-pressed="${d.type === i}"${lock ? ' disabled' : ''}>${d.type === i ? `<i>${ico('ok', 12)}</i>` : ''}${art(i)}<span>${n}</span></button>`).join('')}</div></div>
@@ -52,7 +52,7 @@
       ${fld('장기요양기관기호', txt('code', d.code, { max: 11, ph: '숫자 11자리 입력', mode: 'numeric', lock: !!(d.revision || {}).external }), { path: 'code' })}
       ${D.stays(d.type) ? fld('정원 (선택)', num('capacity', d.capacity, { unit: '명', max: 9999, label: '정원' })) : ''}
       ${d.kind ? `<div class="wide">${note(`${d.revision ? `<b>${esc(d.revision.title)}</b>에서 가져왔습니다. 원본과 기정예산액은 바뀌지 않습니다.` : '기정예산액은 운영비 및 세출 단계에서 직접 적으세요.'} ${btn('from:revision', `기준 예산서 ${d.revision ? '변경' : '불러오기'}`, 'link')}`)}${fld('추경 편성 사유', txt('reason', d.reason, { max: 180, ph: '예산이 정해진 뒤 달라진 점을 적으세요' }))}</div>`
-      : `<div class="wide">${btn('from:hope', `${ico('file', 22)}<span><b>희망이음 예산서 불러오기</b><small>기존 예산서를 분석해 추경 시작</small></span>${ico('right', 17)}`, 'bw-card')}</div>`}</div>`;
+      : `<div class="wide">${btn('from:hope', `${ico('file', 22)}<span><b>희망이음 예산서 불러오기</b><small>기존 예산서 파일로 추경이나 다음 해 예산서 시작</small></span>${ico('right', 17)}`, 'bw-card')}</div>`}</div>`;
   }
 
   /* ---------- 2 수급자 및 세입 ---------- */
