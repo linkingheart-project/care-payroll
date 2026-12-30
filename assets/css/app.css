@@ -1796,8 +1796,9 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   #paste { white-space: pre; overflow: auto; } form.win textarea[name=text][rows="5"] { min-height: 205px; }
   .nt-form.nt-form .fk-g .scroll { padding-bottom: 1px; } .nt-form.nt-form .fk-t tbody tr:last-child td { border-bottom: 1px solid #dfe4ec; }
   /* 왼쪽 명단: 머리줄과 줄이 같은 자리에 서고, 어느 칸도 두 줄이 되지 않게 폭을 넉넉히 둔다 */
-  #app .cl2.pv, #app .cl2.pv.st { grid-template-columns: clamp(330px, 21vw, 400px) minmax(0, 1fr); }
-  .pv-lh, .pv .pv-row { grid-template-columns: minmax(0, 1.5fr) minmax(44px, .6fr) minmax(86px, 1fr) minmax(68px, .9fr); } .pv.st .pv-lh, .pv.st .pv-row { grid-template-columns: minmax(0, 1.3fr) minmax(88px, 1.1fr) minmax(70px, .9fr) minmax(50px, .6fr); }
+  /* 명단은 글자가 들어가는 만큼만 차지하고(ui.js listWidth), 넓은 화면에서 남는 폭은 모두 오른쪽 내용이 쓴다 */
+  #app > .cl2.pv { max-width: none; } #app .cl2.pv, #app .cl2.pv.st { grid-template-columns: var(--lw, 300px) minmax(0, 1fr); }
+  #app .pv .pv-lh, #app .pv .pv-row { grid-template-columns: var(--cols); }
   .pv-lh, .pv .cl-list ul { scrollbar-gutter: stable; } .pv > .cl-list > .cl-tools, .pv > .cl-list > .pv-lh, .pv > .cl-list > .pv-foot { flex: none; } .pv-lh { overflow: hidden; padding: 0 8px 0 13px; } .pv-row > span { white-space: nowrap; }
   .pv-lh button { height: 34px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; } .pv-lh button:hover { color: #1c62c4; } .pv-lh button:first-child { text-align: left; } .pv-lh button i { display: inline-block; width: 0; margin-left: 2px; font-style: normal; font-size: 10px; color: #1c62c4; vertical-align: 1px; }
   .pv-row .sv { display: flex; justify-content: center; gap: 3px; } .pv-row .sv i { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 5px; font-style: normal; font-size: 13px; font-weight: 700; }

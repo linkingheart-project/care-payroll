@@ -723,11 +723,14 @@
   document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
 
   /* 왼쪽 명단의 맨 윗줄: 누르면 그 칸 차례로, 다시 누르면 거꾸로 */
+  /* 명단 폭: 칸마다 글자가 들어가는 만큼만 쓴다. 첫 칸은 이름. 화면이 넓어져도 늘어나지 않는다. more: 고르기 칸 */
+  const listWidth = (cols, more) => `--cols:minmax(${cols[0]}px, 1fr) ${cols.slice(1).map((n) => `${n}px`).join(' ')};--lw:${Math.max(286, cols.reduce((a, n) => a + n, 0) + 38 + (more || 0))}px`;
+  const longest = (list, least) => Math.max(least, ...list.map((t) => String(t || '').length));
   const sortHead = (cls, cols, ord) => `<div class="${cls}">${cols.map(([k, l]) => `<button type="button" data-ord="${k}" title="${l} 차례로 보기" aria-pressed="${ord.k === k}">${l}<i aria-hidden="true">${ord.k === k ? (ord.d > 0 ? '▲' : '▼') : ''}</i></button>`).join('')}</div>`;
   const onSort = (cls, ord) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord) ord.d = -ord.d; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
-    sortHead, onSort,
+    sortHead, onSort, listWidth, longest,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
