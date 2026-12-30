@@ -1634,7 +1634,7 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .sc-add { width: 100%; height: 28px; border: 0; background: none; color: transparent; font: inherit; cursor: pointer; } .sc-add:hover, .sc-add:focus-visible { color: #1c62c4; background: #eef4fc; border-radius: 5px; }
   form.win #svc-box[hidden], form.win #s2-box[hidden], form.win #why-box[hidden] { display: none !important; } form.win .body > .grid + .grid { margin-top: 8px; } .sc-rec, .sc-rep { margin: 14px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid #dfe4ec; } .sc-rec h3 { margin: 0 0 8px; font-size: 16px; } .sc-rec .grid, .sc-rec .chips, .sc-rec > .f { margin-top: 10px; } .sc-rep legend { float: left; width: 100%; padding: 0 0 6px; font-size: 15px; font-weight: 700; } .sc-rep .chips { clear: both; } .nt-flow a { font-weight: 600; }
   @media (max-width: 1023px) { table.bd.v2.sc-g { min-width: 1080px; } }
-  @media (max-width: 760px) { .cal.sc .cal-d { min-height: 74px; } .sc-day { padding: 5px 4px; font-size: 13px; } .sc-k { padding-left: 4px; font-size: 13px; } .sc-in .tagu { padding: 0 5px; } .sc-one { font-size: 12px; padding: 0 3px; } }
+  @media (max-width: 760px) { .cal.sc .cal-d { min-height: 74px; } .sc-day { padding: 5px 4px; font-size: 13px; } .sc-k { padding-left: 3px; border-left-width: 2px; font-size: 12px; letter-spacing: -.5px; } .sc-in .tagu { padding: 0 5px; } .sc-one { font-size: 12px; padding: 0 3px; } }
 }
 @media print { .sc-add { display: none; } .sc-c { border: 0; background: none; padding: 0 1px; font: inherit; } .sc-day { display: block; border: 0; background: none; font: inherit; text-align: left; } }
 /* ==================== 새 디자인 6: 방문 출장 ==================== */
