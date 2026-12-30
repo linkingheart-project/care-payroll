@@ -17,7 +17,7 @@
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 정보가 나온다 ---------- */
   const F = LTC.clientFlow;
   const B = LTC.board, copay = B.copayer(store.data);
-  const TABS = [['base', '기본정보', ''], ['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공 기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']];
+  const TABS = [['base', '기본정보', ''], ['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']];
   const STEPS = ['초기상담', '시작 준비', '이용 중', '종결'], OLD = { sum: 'base', info: 'base', deal: 'start', docs: 'start', plan: 'assess', sched: 'record' }; // OLD: 전에 쓰던 탭 이름
   const tabOf = (k) => OLD[k] || (TABS.some(([x]) => x === k) ? k : 'base');
   let view = 'list', sel = '', filt = 'on', tab = 'base', picking = false, fresh = ''; // picking: 여러 명 골라 지우기, fresh: 방금 더한 빈 줄

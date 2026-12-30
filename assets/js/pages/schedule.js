@@ -138,7 +138,7 @@
         <div class="chips" role="radiogroup" aria-label="계획대로 했나">${[['', '계획대로'], ['1', '다르게 제공']].map(([v, l]) => `<label class="check"><input type="radio" name="diff" value="${v}"${(p.diff ? '1' : '') === v ? ' checked' : ''}> ${l}</label>`).join('')}</div>
         <label class="f" id="why-box"${p.diff ? '' : ' hidden'}>다르게 한 사유<textarea name="why" rows="2">${esc(p.why || '')}</textarea></label>
         <label class="f">특이사항<textarea name="note" rows="3">${esc(p.note || '')}</textarea></label></section>
-        <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}&tab=staff">기본 이용 일정</a></div><div><b>이어지는 곳</b><a href="${link('board?g=c-visit')}">급여제공 기록</a><a href="${link('services')}">서비스 실적</a></div></div>`
+        <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}&tab=staff">기본 이용 일정</a></div><div><b>이어지는 곳</b><a href="${link('board?g=c-visit')}">급여제공기록</a><a href="${link('services')}">서비스 실적</a></div></div>`
       : `<fieldset class="sc-rep"><legend>이달 말까지 같은 요일마다 넣기</legend><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<label class="check"><input type="checkbox" name="wd" value="${i}"> ${DAYS[i]}</label>`).join('')}</div><p class="hint">고르지 않으면 위 날짜 하루만 넣습니다.</p></fieldset>`}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="p-del">일정 지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="p-cancel">닫기</button></div></form>`;
     const form = dlg.querySelector('form'), g = (n) => form.elements.namedItem(n);

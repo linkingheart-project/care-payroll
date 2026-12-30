@@ -1,4 +1,4 @@
-/* 케어포 자료 옮겨 오기: 파일을 올리면 종류를 알아보고, 미리 본 뒤 수급자·직원으로 옮긴다 */
+/* 시스템 옮겨 오기: 파일을 올리면 종류를 알아보고, 미리 본 뒤 수급자·직원으로 옮긴다 */
 (() => {
   const LTC = window.LTC, { store } = LTC, K = LTC.carefor, M = LTC.careforMore;
   const MORE = { consult: '방문요양 상담일지 현황', duty: '사회복지사 업무수행일지 현황', assess: '수급자 기초평가 현황', talk: '요양보호사 상담일지 현황', pays: '본인부담금 입금내역', ledger: '급여대장' };
@@ -60,7 +60,7 @@
 
   start(() => {
     const any = found.clients || found.staff || more.length || forms.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
-    app.innerHTML = `${bar('케어포 자료 옮겨 오기', '')}
+    app.innerHTML = `${bar('시스템 옮겨 오기', '')}
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
         <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 수급자 상담, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>

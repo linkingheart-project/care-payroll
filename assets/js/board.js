@@ -44,7 +44,7 @@
     return at('contract') ? '시작 준비' : at('consult') ? '초기상담' : '이용 중';
   }
   /* 업무 일곱 묶음마다 마지막에 한 날과 남은 일. 일 = {v: 칸에 쓰는 말, text, by, u, n: 기록 창 | tab: 수급자 정보의 탭} */
-  const WORK = [['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공 기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].map(([id, label, hue]) => ({ id, label, hue }));
+  const WORK = [['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].map(([id, label, hue]) => ({ id, label, hue }));
   function workOf(c, data, opts) {
     const F = LTC.clientFlow, N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
     const stage = stageOf(c, data, today), out = {}, notes = (data.notes || []).filter((r) => r.clientId === c.id), start = at('service') || at('contract');

@@ -145,7 +145,7 @@
   }
 
   LTC.store = {
-    load, save, id, thisMonth, currentMonth, setMonth, shiftMonth, monthOf, closeMonth, reopenMonth, replaceAll, reset, sample,
+    load, save, normalize, id, thisMonth, currentMonth, setMonth, shiftMonth, monthOf, closeMonth, reopenMonth, replaceAll, reset, sample,
     get data() { return data; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

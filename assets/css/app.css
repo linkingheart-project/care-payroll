@@ -1777,3 +1777,6 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 }
 .pp.att { font-size: 9.5pt; } .pp.att .pp-t th, .pp.att .pp-t td { padding: .55mm 1.4mm; height: 6.7mm; } .pp.att .pp-t th:nth-child(1) { width: 17mm; } .pp.att .pp-t th:nth-child(2) { width: 31mm; } .pp.att .pp-t th:nth-child(3), .pp.att .pp-t th:nth-child(4) { width: 18mm; } .pp.att .pp-t th:nth-child(5) { width: 27mm; } .pp.att .pp-t th:nth-child(7) { width: 25mm; }
 .pp.logb .pp-t th:nth-child(1) { width: 20mm; } .pp.logb .pp-t th:nth-child(3) { width: 50mm; } .pp.logb .pp-t th:nth-child(4) { width: 32mm; } .pp.logb .pp-t td { vertical-align: top; }
+  /* 서버에 올리지 못했을 때: 왼쪽 아래(휴대폰은 메뉴 밑)에 빨갛게 알린다 */
+  #railfix { display: grid; gap: 1px; width: 100%; padding: 8px 10px; border: 1px solid #d3a199; border-radius: 6px; background: #ebc4bd; color: #5a140d; font: inherit; font-size: 13px; line-height: 18px; text-align: left; cursor: pointer; }
+  #railfix b { font-weight: 700; } .railfoot.bad { display: grid; } .railfoot.bad small { padding: 0; }

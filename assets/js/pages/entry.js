@@ -17,7 +17,7 @@
           ${item(link('snotes'), '수료증·이수증 올리기', '교육 수료증과 보수교육 이수증을 한꺼번에 올려 직원별 기록으로 넣습니다.')}
         </ul></section>
       </div>
-      <p class="hint">공단에서 받은 파일은 <a href="${link('nhis')}">공단 자료 올리기</a>, 케어포 자료는 <a href="${link('carefor')}">케어포 자료 옮겨 오기</a>에서 넣습니다.</p>`;
+      <p class="hint">공단에서 받은 파일은 <a href="${link('nhis')}">공단 자료 올리기</a>, 케어포 자료는 <a href="${link('carefor')}">시스템 옮겨 오기</a>에서 넣습니다.</p>`;
   });
   render();
 })();

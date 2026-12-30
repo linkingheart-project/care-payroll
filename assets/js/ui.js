@@ -11,7 +11,7 @@
   const PAGES = [
     { group: '수급자', items: [['board?g=c-home', '전체 현황', '', ['board?g=c-flow', 'board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
       '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'], ['board?g=c-plan', '급여제공계획', 'plan'],
-      '이용 중', ['board?g=c-visit', '급여제공 기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case'], ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
+      '이용 중', ['board?g=c-visit', '급여제공기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case'], ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
       '종결', ['board?g=c-end', '종결 관리', 'close']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
@@ -35,7 +35,7 @@
     { group: '기관 운영', items: [['office', '기관 할 일', ''],
       '기관 자료', ['office?v=info', '기관정보·보험', ''], ['forms', '서식 모음', ''],
       '회의·예산', ['meetings', '회의록', ''], ['budget', '예산·결산', ''],
-      '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '케어포 자료 옮겨 오기', ''], ['settings', '설정·백업', '']] },
+      '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '시스템 옮겨 오기', ''], ['settings', '설정·백업', '']] },
     { group: '평가 준비', items: [['eval', '지표별 현황', ''],
       '서류 확인', ['office?v=client', '수급자 서류', ''], ['office?v=staff', '직원 서류', ''], ['office?v=docs', '기관 서류', ''],
       '자료', ['office?v=pre', '사전 준비자료', ''], ['monitor', '모니터링 자가진단', '']] },
@@ -140,9 +140,20 @@
     if (!el) return;
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
-    el.textContent = !s || !s.on ? '이 컴퓨터에 저장' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
+    // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
+    const bad = !s || store.data.sample ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.error ? '서버에 올리지 못했습니다' : '';
+    el.parentElement.classList.toggle('bad', !!bad);
+    if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
+    el.textContent = store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
+  document.addEventListener('ltc-saving', railSave);
+  document.addEventListener('click', (e) => {
+    if (!(e.target.closest && e.target.closest('#railfix'))) return;
+    const c = LTC.cloud, s = c.state;
+    if (!s.on || s.pending) { location.href = 'settings.html#cloud'; return; }
+    c.syncNow().then((ok) => toast(ok ? '서버에 저장했습니다.' : c.state.error || '아직 올리지 못했습니다.'));
+  });
   // 묶음을 누르면 제자리에서 펼치고, 펼쳐 있던 묶음은 접는다
   document.addEventListener('click', (e) => {
     const btn = e.target.closest ? e.target.closest('#rail .rbtn') : null;

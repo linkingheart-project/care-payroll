@@ -1,16 +1,20 @@
 /* 서버 저장: 로그인하면 자료를 서버(Supabase)에도 저장해 다른 기기에서 이어 쓴다.
-   자료는 계속 이 브라우저에도 저장하므로 인터넷이 끊겨도 쓸 수 있고, 다시 이어지면 서버에 올린다.
+   고칠 때마다 고친 부분만 서버에 올리고(sync.js), 서버가 합친다. 두 기기가 서로 다른 것을 고치면 둘 다 남는다.
+   이 브라우저의 것은 빨리 열려고 둔 사본이다. 올리지 못한 것이 있으면 왼쪽 아래에 빨갛게 알리고 다시 올린다.
    아래 주소와 키는 공개해도 되는 값이다. 서버의 자료는 로그인한 본인만 읽고 쓸 수 있게 잠겨 있다. */
 (function (root) {
   const LTC = root.LTC, store = LTC.store;
   if (typeof document === 'undefined' || typeof fetch !== 'function') return;
   const BASE = 'https://kcoqugnxunsfjfcrronp.supabase.co', API_KEY = 'sb_publishable_yO3tJ_jJWJDmu7Hzz7VWvQ_RyDSmszs';
-  const TABLE = '/rest/v1/care_payroll_data', SKEY = 'ltc-pay.cloud', BKEY = 'ltc-pay.cloud.backup', DKEY = 'ltc-pay.v1';
+  const TABLE = '/rest/v1/care_payroll_data', SKEY = 'ltc-pay.cloud', BKEY = 'ltc-pay.cloud.backup', DKEY = 'ltc-pay.v1', HKEY = 'ltc-pay.cloud.base', S = LTC.sync;
+  const DOWN = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 1분마다 다시 올립니다.';
   const read = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
   const write = () => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { /* 무시 */ } changed(); };
-  let s = read(), quiet = false, timer = null, busy = null, lastError = '';
+  let s = read(), quiet = false, timer = null, busy = null, lastError = '', busyNow = false;
   const listeners = [];
   const changed = () => listeners.forEach((f) => { try { f(); } catch (e) { /* 무시 */ } });
+  // 저장 상태가 바뀌면 왼쪽 아래 표시만 고친다(화면은 다시 그리지 않는다)
+  const tell = () => { try { document.dispatchEvent(new Event('ltc-saving')); } catch (e) { /* 무시 */ } };
   const plain = () => { const { loadError, ...rest } = store.data; return rest; };
   const hasData = (d) => !!d && !d.sample && ((d.staff || []).length > 0 || (d.clients || []).length > 0
     || Object.keys(d.months || {}).some((k) => ['visits', 'stays', 'expenses'].some((f) => (d.months[k][f] || []).length > 0)));
@@ -55,28 +59,89 @@
     if (!r.ok || !Array.isArray(r.body)) return { fail: true, r };
     return { row: r.body[0] || null };
   }
+  // 서버 자료의 지문. 무엇을 고쳤는지 가리는 데 쓴다. 남기지 못하면 다음에 서버에서 다시 읽는다
+  // 빈 칸을 기본값으로 저절로 채운 것은 고친 것으로 세지 않는다
+  function norm(data) {
+    const raw = S.clean(data); if (!(Number(raw.version) >= 2)) return raw;
+    const n = S.clean(store.normalize(S.clean(raw))); Object.keys(n).forEach((k) => { if (!(k in raw)) delete n[k]; }); return n;
+  }
+  function keepBase(at, data) { const h = S.digest(norm(data)); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
+  let mem = null, full = '', emptyTry = false;
+  function baseOf(at) {
+    if (!at) return null;
+    if (!mem || mem.at !== at) { try { mem = JSON.parse(LTC.pack.dec(localStorage.getItem(HKEY))); } catch (e) { mem = null; } }
+    return mem && mem.at === at && mem.h ? mem.h : null;
+  }
+  // 이 기기의 자료를 바꾼다. 브라우저에 담지 못하면 바꾸지 않은 것으로 본다
+  function swap(data) {
+    const old = store.data; let ok = false; quiet = true;
+    try { ok = store.replaceAll(S.clean(data)) !== false; if (!ok) store.replaceAll(old); } finally { quiet = false; }
+    if (!ok) { lastError = '이 컴퓨터의 브라우저 저장 공간이 가득 차 서버 자료를 불러오지 못했습니다.'; changed(); }
+    return ok;
+  }
   function apply(found) {
-    quiet = true;
-    try { store.replaceAll(found.data); } finally { quiet = false; }
+    if (!swap(found.data)) { full = found.updated_at; return false; }
+    full = '';
+    keepBase(found.updated_at, found.data); lastError = '';
     s.at = found.updated_at; s.dirty = false; s.pending = false; write();
     if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
+    return true;
   }
-  // 이 기기 자료를 서버에 올린다. force가 아니면 서버 자료가 그사이 바뀌지 않았을 때만 올린다
+  const fail = (text) => { lastError = text; changed(); return false; };
+  // 고친 부분을 서버에 올린다. force면 서버 자료를 이 기기 자료와 똑같게 만든다
   async function push(force) {
     if (!s.access || (s.pending && !force) || store.data.sample || store.data.loadError) return false;
     const t = await token();
-    if (!t) return false;
-    const body = JSON.stringify({ data: plain() });
-    let r;
-    if (s.at && !force) {
-      r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(s.at)}&select=updated_at`, { method: 'PATCH', body, headers: { Prefer: 'return=representation' } }, t);
-      if (r.ok && Array.isArray(r.body) && !r.body.length) { await settle(); return false; }
-    } else {
-      r = await call(`${TABLE}?on_conflict=user_id&select=updated_at`, { method: 'POST', body, headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, t);
+    if (!t) return s.access ? fail('서버 로그인을 확인하지 못했습니다. 1분마다 다시 해 봅니다.') : false;
+    busyNow = true; tell();
+    try {
+      const doc = S.clean(plain()), when = s.changedAt;
+      let at = s.at, base = force ? null : baseOf(at), r;
+      if (!base) {
+        const got = await row('data,updated_at');
+        if (got.fail) return fail(got.r ? message(got.r) : DOWN);
+        if (!got.row) {
+          r = await call(`${TABLE}?on_conflict=user_id&select=updated_at`, { method: 'POST', body: JSON.stringify({ data: doc }), headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, t);
+          if (!r.ok || !Array.isArray(r.body) || !r.body[0]) return fail(message(r));
+          return done(r.body[0].updated_at, doc, when);
+        }
+        if (!force && at && got.row.updated_at !== at) { await settle(); return false; }
+        at = got.row.updated_at; base = keepBase(at, got.row.data);
+      }
+      // 이 기기의 자료가 비어 있으면(브라우저 자료가 지워진 때) 서버 자료를 지우지 않는다
+      if (!force && !hasData(doc) && ['staff', 'clients'].some((k) => base[k] && base[k].t === 'l')) return fail('이 컴퓨터의 자료가 비어 있어 서버에 올리지 않았습니다. 설정·백업에서 서버 자료 불러오기를 눌러 주세요.');
+      const patch = S.diff(base, doc);
+      if (!patch) return done(at, null, when);
+      r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch }), headers: { Prefer: 'return=representation' } }, t);
+      if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
+      if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
+      return done(r.body[0].updated_at, doc, when);
+    } finally { busyNow = false; tell(); }
+  }
+  // 올리는 사이에 또 고쳤으면 아직 다 올린 것이 아니다
+  function done(at, doc, when) { if (doc) keepBase(at, doc); lastError = ''; s.at = at; s.dirty = s.changedAt !== when; s.pending = false; write(); return true; }
+  // 다른 기기가 먼저 저장했을 때: 서버 자료에 이 기기에서 고친 것만 얹는다. 같은 것을 서로 다르게 고쳤으면 더 나중에 고친 쪽을 쓰고 다른 쪽은 보관한다
+  let turns = 0;
+  async function join() {
+    const got = await row('data,updated_at');
+    if (got.fail) return fail(got.r ? message(got.r) : DOWN);
+    const base = baseOf(s.at);
+    if (!got.row || !base) return settle();
+    if (editing()) return fail('다른 기기에서 저장한 것이 있습니다. 열어 둔 창을 닫으면 합쳐서 올립니다.');
+    const mine = S.diff(base, plain()), theirs = S.diff(base, norm(got.row.data)), n = S.clash(mine, theirs);
+    let data = mine ? S.merge(got.row.data, mine) : got.row.data;
+    if (n) {
+      const late = (s.changedAt || 0) > (Date.parse(got.row.updated_at) || 0);
+      if (!late && theirs) data = S.merge(data, theirs);
+      if (!keepBackup(late ? 'server' : 'local', late ? got.row.data : plain(), late ? got.row.updated_at : new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; }
     }
-    if (!r.ok || !Array.isArray(r.body) || !r.body[0]) { lastError = message(r); changed(); return false; }
-    lastError = ''; s.at = r.body[0].updated_at; s.dirty = false; s.pending = false; write();
-    return true;
+    if (!swap(data)) return false;
+    keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; s.dirty = !!mine; write();
+    if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
+    say(n ? `다른 기기에서 고친 것과 합쳤습니다. 같은 것을 고친 ${n}곳은 더 나중에 고친 쪽으로 맞췄고, 다른 쪽은 설정·백업에서 되살릴 수 있습니다.` : '다른 기기에서 저장한 것과 합쳤습니다.');
+    if (!mine) return true;
+    if (turns >= 3) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.');
+    turns += 1; try { return await push(); } finally { turns -= 1; }
   }
   /* ---------- 자동으로 맞추기 ---------- */
 
@@ -91,7 +156,7 @@
     const a = document.activeElement;
     return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'search';
   }
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(JSON.parse(JSON.stringify(b)));
+  const same = (a, b) => S.text(S.clean(store.normalize(S.clean(a)))) === S.text(S.clean(b));
   /* 서버와 이 기기의 자료가 둘 다 바뀌었을 때: 더 나중에 고친 쪽으로 맞추고, 덮인 쪽은 보관한다.
      고친 때를 모르는 예전 상태에서는 올리지 못한 변경이 있는 이 기기를 쓴다 */
   async function settle() {
@@ -99,7 +164,7 @@
     if (got.fail) return false;
     if (!got.row) { s.at = null; s.pending = false; write(); return hasData(store.data) ? push(true) : true; }
     const found = got.row;
-    if (same(found.data, plain())) { s.at = found.updated_at; s.dirty = false; s.pending = false; write(); return true; }
+    if (same(found.data, plain())) { keepBase(found.updated_at, found.data); lastError = ''; s.at = found.updated_at; s.dirty = false; s.pending = false; write(); return true; }
     const serverAt = Date.parse(found.updated_at) || 0;
     const mine = hasData(store.data) && (s.changedAt ? s.changedAt > serverAt : !!(s.dirty || s.pending));
     if (mine) {
@@ -112,7 +177,7 @@
     if (editing()) return false; // 고치던 일이 끝난 뒤 다음 확인 때 맞춘다
     if (hasData(store.data) && !keepBackup('local', plain(), s.changedAt ? new Date(s.changedAt).toISOString() : '')) { s.pending = true; write(); return false; }
     const had = hasData(store.data);
-    apply(found);
+    if (!apply(found)) return false;
     if (had) say('다른 기기에서 더 나중에 저장한 자료로 맞췄습니다. 이 기기에 있던 자료는 설정·백업에서 되살릴 수 있습니다.');
     return true;
   }
@@ -129,12 +194,14 @@
   }
   const dropBackup = () => { try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); };
 
-  async function pull() {
+  async function pull(auto) {
     const got = await row('data,updated_at');
-    if (got.fail) return false;
+    if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return false; }
     if (!got.row) { say('서버에 저장된 자료가 없습니다.'); return false; }
-    apply(got.row);
-    return true;
+    // 내려받는 사이에 고친 것이 있으면 덮지 않고 합친다
+    if (auto === true && s.dirty) { if (baseOf(s.at)) await join(); else await settle(); return false; }
+    if (auto === true && editing()) return false;
+    return apply(got.row);
   }
   // 로그인한 바로 뒤: 한쪽에만 자료가 있으면 그쪽을 쓰고, 둘 다 있고 서로 다르면 고르게 한다
   async function firstSync() {
@@ -143,7 +210,7 @@
     const mine = hasData(store.data);
     if (!got.row) { s.at = null; write(); if (mine) await push(true); return; }
     if (!mine) { apply(got.row); return; }
-    if (JSON.stringify(got.row.data) === JSON.stringify(JSON.parse(JSON.stringify(plain())))) { s.at = got.row.updated_at; s.dirty = false; write(); return; }
+    if (same(got.row.data, plain())) { keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; s.dirty = false; write(); return; }
     await settle();
   }
   // 화면을 열 때: 다른 기기에서 저장한 것이 있으면 불러오고, 올리지 못한 것이 있으면 올린다
@@ -151,17 +218,19 @@
     if (!s.access) return;
     if (s.pending) { await settle(); return; } // 예전에 고르기를 기다리던 상태도 알아서 맞춘다
     const got = await row('updated_at');
-    if (got.fail) return;
+    if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return; }
     if (!got.row) { if (hasData(store.data)) await push(true); return; }
     if (got.row.updated_at !== s.at) {
-      if (s.dirty) { await settle(); return; }
+      if (s.dirty) { if (baseOf(s.at)) await join(); else await settle(); return; }
       if (editing()) return; // 고치던 일이 끝난 뒤 다음 확인 때 불러온다
-      if (await pull()) say('다른 기기에서 저장한 자료를 불러왔습니다.');
+      if (full === got.row.updated_at) return; // 저장 공간이 모자라 이미 못 담은 것
+      if (await pull(true)) say('다른 기기에서 저장한 자료를 불러왔습니다.');
       return;
     }
-    if (s.dirty) await push();
+    if (!s.dirty && !emptyTry && !store.data.sample && !hasData(store.data)) { emptyTry = true; await pull(true); return; }
+    if (s.dirty) await push(); else if (lastError) { lastError = ''; changed(); }
   }
-  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 자료는 이 기기에 저장되어 있습니다.'; changed(); }); return busy; };
+  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; changed(); tell(); }); return busy; };
 
   async function signIn(email, password) {
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
@@ -178,7 +247,7 @@
   }
   async function signOut() {
     const t = s.access;
-    s = {}; write();
+    s = {}; mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
     if (t) { try { await call('/auth/v1/logout?scope=local', { method: 'POST' }, t); } catch (e) { /* 이 기기에서는 이미 로그아웃했다 */ } }
   }
 
@@ -193,7 +262,8 @@
         s.dirty = true;
         try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { /* 무시 */ }
         clearTimeout(timer);
-        timer = setTimeout(() => run(() => push()), 1500);
+        tell();
+        timer = setTimeout(() => run(() => push()), 700);
       }
       return out;
     };
@@ -270,12 +340,12 @@
     signUp,
     signOut,
     saveNow: () => run(() => push()).then(() => !s.dirty && !lastError),
-    useServer: () => run(pull),
+    useServer: () => run(() => pull()),
     useLocal: () => run(() => push(true)),
     syncNow: () => run(check).then(() => !s.dirty && !s.pending && !lastError),
     restoreBackup, dropBackup,
     get backup() { const b = readBackup(); return b && b.data ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
-    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError }; },
+    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, busy: busyNow }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);
