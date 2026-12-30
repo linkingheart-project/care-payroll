@@ -37,7 +37,9 @@
 
   /* 한 달을 사업별로 나눈다. m: computeMonth 결과 */
   function monthParts(m) {
-    const out = { ym: m.ym, benefit: {}, self: {}, grants: {}, clients: {}, staff: {}, grades: {} }, fixed = ((m.month.copay || {}).fixed) || {};
+    const out = { ym: m.ym, benefit: {}, self: {}, grants: {}, clients: {}, staff: {}, grades: {}, adds: {} }, top = {}, kindAdd = (k, what, v) => { if (v) add(out.adds[k] = out.adds[k] || {}, what, v); }, fixed = ((m.month.copay || {}).fixed) || {};
+    m.bills.forEach((b) => { top[b.client.id] = b.client.grade === '1' || b.client.grade === '2'; });
+    m.visits.forEach(({ v, rev }) => { const k = bizOf(v.service); kindAdd(k, 'severe', rev.severe); kindAdd(k, 'nurse', rev.nurse); if (v.service !== 'family' && top[v.clientId]) kindAdd(k, 'heavy', rev.benefit); });   // heavy: 중증 가산이 붙는 1~2등급의 급여비용
     m.visits.forEach(({ v, rev }) => { add(out.benefit, bizOf(v.service), rev.benefit); add(out.grants, bizOf(v.service), rev.severe + rev.nurse); });
     m.stays.forEach(({ s, rev }) => add(out.benefit, s.service, rev.benefit));
     m.bills.forEach((b) => {
@@ -52,11 +54,11 @@
       // 예산의 급여수입을 어림할 때 쓰는 등급별 인원과 금액
       Object.keys(by).forEach((k) => { const g = out.grades[k] = out.grades[k] || {}, x = g[b.client.grade || ''] = g[b.client.grade || ''] || { people: 0, benefit: 0, self: 0 }; x.people += 1; x.benefit += n(by[k]); x.self += mine[k] || 0; });
     });
-    (m.adds || []).forEach((a) => Object.keys(a.split).forEach((k) => add(out.grants, bizOf(k), n(a.split[k]))));
+    (m.adds || []).forEach((a) => Object.keys(a.split).forEach((k) => { add(out.grants, bizOf(k), n(a.split[k])); kindAdd(bizOf(k), 'place', n(a.split[k])); }));
     m.pays.forEach((p) => {
       const w = weights(p), first = n(p.lines.filter((l) => BASE(l.key)).reduce((a, l) => a + l.amount, 0)), job = LTC.JOBS.find((j) => j.id === p.staff.job) || LTC.JOBS[0];
       const amounts = [first, n(p.gross) - first, 0, n(p.severance), n(p.employer.total)].map((v) => share(v, w)), grant = share(p.lines.filter((l) => l.key !== 'severe').reduce((a, l) => a + (l.grant || 0), 0), w);
-      Object.keys(grant).forEach((k) => add(out.grants, k, grant[k]));
+      Object.keys(grant).forEach((k) => add(out.grants, k, grant[k])); [['longevity', 'long'], ['', 'other']].forEach(([key, what]) => { const g = share(p.lines.filter((l) => (key ? l.key === key : l.key !== 'severe' && l.key !== 'longevity')).reduce((a, l) => a + (l.grant || 0), 0), w); Object.keys(g).forEach((k) => kindAdd(k, what, g[k])); });
       out.staff[p.staff.id] = { id: p.staff.id, name: p.staff.name, role: String(job.label).split(' · ')[0], kind: kindOf(p.staff.job), job: p.staff.job || 'caregiver', ins: p.employer, w, amounts };
     });
     return out;

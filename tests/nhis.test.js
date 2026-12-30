@@ -120,13 +120,18 @@ test('공단 자료: 일정계획은 일정으로, RFID 전송내용은 기록�
   assert.deepEqual([m.add.length, m.done.length, m.unused, m.worse, plan.visits.length, plan.fixedBad, plan.noStaff], [3, 2, 1, 2, 1, 1, ['이관리']]);
   assert.deepEqual(N.applyVisits(data, plan, monthOf), { add: 3, done: 2, visits: 1, fixed: 1 });
   const plans = data.months['2026-11'].plans.slice().sort((a, b) => a.date.localeCompare(b.date));
-  assert.deepEqual(plans.map((p) => [p.date, p.time, p.service, p.code, p.staffId, p.staffId2, p.done]), [['2026-11-03', '09:02', 'care', '90', 's1', '', true], ['2026-11-04', '14:01', 'bath', 'none', 's1', 's2', true], ['2026-11-05', '09:00', 'care', '90', 's1', '', false]]);
+  assert.deepEqual(plans.map((p) => [p.date, p.time, p.service, p.code, p.staffId, p.staffId2, p.done, p.from, p.to]), [['2026-11-03', '09:00', 'care', '90', 's1', '', true, '09:02', '10:34'], ['2026-11-04', '14:00', 'bath', 'none', 's1', 's2', true, '14:01', '15:01'], ['2026-11-05', '09:00', 'care', '90', 's1', '', false, undefined, undefined]]);   // 정한 시각은 그대로, 태그 시각은 실제 시작·끝에
   assert.equal(plans[0].note, '신체활동 60분, 가사 및 일상생활 30분 / 신체기능 유지, 식사기능 유지, 인지기능 악화, 소변 실수 1회 / 특이사항: 식사를 남김');
   assert.equal(data.months['2026-11'].copay.fixed.c1, 22500);
   assert.equal(data.clients[0].flow.visit.date, '2026-11-04');
   // 다시 올리면 더 들어가지 않는다
   const again = N.planVisits(files, data, plansOf, newId).months['2026-11'];
   assert.deepEqual([again.add.length, again.done.length, again.same], [0, 0, 5]);
+  // 태그를 먼저 올리고 일정계획을 나중에 올려도 정한 시각이 채워진다
+  const late = { clients: [{ id: 'c1', name: '강보리', no: 'L0000001234' }], staff: data.staff, months: {} }, mo2 = (ym) => (late.months[ym] = late.months[ym] || {}), of2 = (ym) => (late.months[ym] || {}).plans || [];
+  N.applyVisits(late, N.planVisits([files[1]], late, of2, newId), mo2); N.applyVisits(late, N.planVisits([files[0]], late, of2, newId), mo2);
+  assert.deepEqual(late.months['2026-11'].plans.map((p) => [p.date, p.time, p.from || '']).sort(), [['2026-11-03', '09:00', '09:02'], ['2026-11-04', '14:00', '14:01'], ['2026-11-05', '09:00', '']]);
+  const l3 = N.planVisits(files, late, of2, newId).months['2026-11']; assert.deepEqual([l3.add.length, l3.done.length, l3.same], [0, 0, 5]);
 });
 
 test('옛 엑셀(.xls)도 읽고, 쪽마다 나뉜 시트는 이어 붙인 것을 맨 앞에 둔다', async () => {

@@ -76,3 +76,15 @@ test('지금 이용 중인 수급자로 이용 그룹을 저절로 채운다', (
   assert.equal(D.autoGroups(d, data, '2026-12-30', true), true); assert.equal(d.groups[0].count, 1);
   d.groups = [D.newGroup(0)]; assert.equal(D.autoGroups(d, data, '2026-12-30'), false);   // 일부러 비운 것은 다시 채우지 않는다
 });
+
+test('가산금수입을 최근 달 가산금으로 저절로 넣고 이용 그룹을 따라간다', () => {
+  const g = (o) => Object.assign(D.newGroup(0), { tier: 5, co: 15, freq: 20, span: 12 }, o), data = { months: { '2026-10': { visits: [{ service: 'care' }] }, '2026-11': { visits: [{ service: 'care' }] }, '2026-12': { visits: [{ service: 'bath' }] } } };
+  assert.deepEqual([D.addMonths(data, '2026-12-30', 0), D.addMonths(data, '2026-12-30', 1)], [['2026-10', '2026-11'], ['2026-12']]);
+  const d = D.blank(2026, 0); d.groups = [g({ grade: 0, count: 2 }), g({ grade: 2, count: 8 })]; d.auto = { type: 0, text: JSON.stringify(d.groups) }; const month = D.calculate(d).groups.map((x) => x.total / 12), all = month[0] + month[1];
+  const part = (ym) => ({ ym, benefit: { care: all }, grades: { care: { 1: { people: 2 }, 3: { people: 8 } } }, adds: { care: { severe: 100000, heavy: month[0], place: 500000, long: 60000 } } });
+  const row = () => d.income[0].details.map((x) => [x.name, x.price, x.times]);
+  assert.equal(D.autoAdds(d, data, '2026-12-30', (l) => l.map(part)), true); assert.deepEqual(row(), [['중증 수급자 가산', 100000, 12], ['사회복지사 등 배치 가산', 500000, 12], ['장기근속 장려금', 60000, 12]]); assert.equal(D.calculate(d).incoming[2].amount, 7920000); assert.equal(D.empty(d), true);
+  d.groups[0].count = 4; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); assert.deepEqual(row(), [['중증 수급자 가산', 200000, 12], ['사회복지사 등 배치 가산', 500000, 12], ['장기근속 장려금', 60000, 12]]);   // 사람이 늘면 점수를 나누는 수급자 수도 늘어 배치 가산은 그대로다
+  d.income[0].details[1].price = 1; d.groups[0].count = 6; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); assert.equal(row()[0][1], 200000); assert.equal(d.income.length, 1);   // 직접 고친 뒤에는 건드리지 않는다
+  d.income = []; assert.equal(D.autoAdds(d, data, '2026-12-30', () => assert.fail()), false);   // 지우면 다시 넣지 않는다
+});

@@ -341,7 +341,8 @@
     if (!d.groups.length) d.groups = [newGroup(d.type)]; if (!d.staff.length) d.staff = [newPerson(d.type)]; return d;
   }
   const isAuto = (d) => !!d.auto && d.auto.text === JSON.stringify(d.groups);   // 저절로 채운 뒤 아직 손대지 않은 이용 그룹
-  const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && !d.staff.some((p) => p.fix || p.wage) && !d.income.length && !d.cost.length;
+  const isAutoAdd = (d, r) => !!d.autoAdd && !!d.autoAdd.uid && r.uid === d.autoAdd.uid && d.autoAdd.text === addText(r);
+  const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && !d.staff.some((p) => p.fix || p.wage) && !d.income.some((r) => all || !isAutoAdd(d, r)) && !d.cost.length;
   /* 추경인데 기정예산이 없으면(예전 화면에서 만든 추경) 앞 예산의 과목별 금액을 기정예산으로 놓는다 */
   function basePlan(d, prevPlan, title) {
     const c = calculate(d), rows = c.incoming.concat(c.outgoing), before = {}, lines = [], left = Object.assign({}, prevPlan); rows.forEach((r) => { const a = account(r.side, r.cat); if (!a || !left[a.key]) return; if (r.index != null) { const twin = rows.find((q) => q.index === r.index && q.dir !== r.dir), all = r.amount + twin.amount, mine = !all ? (r.dir ? 0 : left[a.key]) : r.dir ? Math.round(left[a.key] * r.amount / all) : left[a.key]; before[r.key] = mine; left[a.key] -= mine; } else { before[r.key] = left[a.key]; left[a.key] = 0; } });
@@ -377,6 +378,29 @@
     const r = groupsNow(data, today, d.type); if (!r.groups.length) { if (!force) d.auto = { type: d.type, text: '' }; return false; }
     d.groups = r.groups; d.auto = { type: d.type, text: JSON.stringify(r.groups), people: r.people, none: r.none.length, months: r.months }; return true;
   }
+  /* 가산금수입을 저절로 셈한다. 최근 달의 가산금을 이용 그룹에 맞춰 늘리고 줄인다.
+     중증 가산은 1~2등급 급여비용을, 배치 가산은 한 사람 앞 급여비용을 따른다(제56조: 기준금액 × 점수 ÷ 수급자 수). 장기근속 장려금과 그 밖의 지원금은 월평균 그대로 */
+  const addMonths = (data, today, t) => { const key = stays(t) ? 'stays' : 'visits', all = Object.keys(data.months || {}).filter((m) => m <= today.slice(0, 7) && ((data.months[m] || {})[key] || []).some((v) => v.service === BIZ[t] || (t === 0 && v.service === 'family'))).sort(), done = all.filter((m) => m < today.slice(0, 7)); return (done.length ? done : all).slice(-3); };
+  function addBase(parts, t) {
+    const biz = BIZ[t], m = parts.length, o = { months: parts.map((p) => p.ym), benefit: 0, people: 0 }; if (!m) return null; const put = (k, v) => { o[k] = (o[k] || 0) + (v || 0) / m; };
+    parts.forEach((p) => { const a = (p.adds || {})[biz] || {}; ['severe', 'nurse', 'heavy', 'place', 'long', 'other'].forEach((k) => put(k, a[k])); put('benefit', p.benefit[biz]); put('people', sum(Object.values(p.grades[biz] || {}), (g) => g.people)); }); return o;
+  }
+  function addItems(d) {
+    const b = (d.autoAdd || {}).base; if (!b) return []; const t = d.type, g = d.groups.map((x) => Object.assign({ people: x.fix ? 0 : x.count, heavy: !x.fix && band(0, x.grade) === 0 && !(t === 0 && FAMILY[x.tier]) }, groupCost(d, x))), total = sum(g, (x) => x.total) / 12, people = sum(g, (x) => x.people), heavy = sum(g.filter((x) => x.heavy), (x) => x.total) / 12;
+    const scale = b.benefit ? total / b.benefit : 0, each = b.people && people ? people / b.people : 1;
+    return [['중증 수급자 가산', b.heavy ? b.severe * heavy / b.heavy : 0], ['방문간호 간호사 가산', b.nurse * scale], [t === 0 || t === 1 || t === 3 ? '사회복지사 등 배치 가산' : '인력 배치 등 가산', b.place * scale / each], ['장기근속 장려금', b.long], ['그 밖의 공단 지원금', b.other]]
+      .map(([name, v]) => ({ name, price: round10(v || 0), qty: 1, times: 12 })).filter((x) => x.price > 0);
+  }
+  const addText = (r) => JSON.stringify([r.cat, r.memo || '', !!r.detailed, (r.details || []).map((x) => [x.name, x.price, x.qty, x.times])]);
+  /* 저절로 넣은 줄은 고치지 않은 동안만 이용 그룹을 따라간다. force면 새로 넣는다. partsOf(달들)은 달마다 monthParts 결과 */
+  function autoAdds(d, data, today, partsOf, force) {
+    if (d.type === 7) return false; const cat = '가산금수입';
+    if (force || (!d.autoAdd && d.auto && isAuto(d) && !d.income.some((r) => nameOf(r.cat) === cat))) {
+      const base = addBase(partsOf(addMonths(data, today, d.type)), d.type); d.autoAdd = { uid: uid(), base, text: '' }; const list = addItems(d); if (!list.length) { d.autoAdd.uid = ''; return false; }
+      const row = Object.assign(newLine(cat, 0, 1), { uid: d.autoAdd.uid, detailed: true, details: list }); d.income.push(row); d.autoAdd.text = addText(row); return true;
+    }
+    const row = d.autoAdd && d.autoAdd.text && d.income.find((r) => isAutoAdd(d, r)); if (row) { const list = addItems(d); row.details = list.length ? list : [{ name: '', price: 0, qty: 1, times: 12 }]; d.autoAdd.text = addText(row); } return false;
+  }
   /* 급여 자료로 인력을 만든다. 시급 직원은 월평균 시간과 총시급, 월급 직원은 기본급과 수당. raise는 급여 인상률(%) */
   function staffFrom(data, yms, parts, t, raise) {
     const biz = BIZ[t], all = {}, up = 1 + (Number(raise) || 0) / 100; parts.forEach((p) => Object.values(p.staff).forEach((s) => { const v = s.amounts.map((x) => x[biz] || 0); if (!v.some(Boolean)) return; const a = all[s.id] = all[s.id] || { n: 0, hours: 0, v: [0, 0, 0, 0, 0] }; a.n += 1; a.s = s; a.hours += (s.w || {})[biz] || 0; v.forEach((x, i) => { a.v[i] += x; }); }));
@@ -390,6 +414,6 @@
     rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone };
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, autoAdds, isAutoAdd, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

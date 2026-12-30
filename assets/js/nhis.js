@@ -280,6 +280,8 @@
     const all = (ym) => plansOf(ym).concat(mo(ym).add);
     // 같은 방문인가: 같은 날, 같은 수급자, 같은 서비스에 시각이 같다(목욕은 하루 한 번으로 본다)
     const sameVisit = (p, g) => p.date === g.date && p.clientId === g.cid && p.service === g.service && (g.service === 'bath' || p.time === g.time);
+    const tagged = (p, g) => p.rf && p.date === g.date && p.clientId === g.cid && p.service === g.service && (g.service === 'bath' || (p.from || p.time) === g.time);   // 이 태그로 이미 넣은 방문
+    const after = (time, n) => { const v = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + n) % 1440; return `${pad(Math.floor(v / 60))}:${pad(v % 60)}`; };
     // 같은 방문(목욕은 두 사람)을 한 건으로 묶는다
     const group = (list) => { const by = new Map(); list.forEach((x) => { const k = `${x.date}|${x.service === 'bath' ? '' : x.time}|${x.cid}|${x.service}`; const g = by.get(k); if (g) { if (x.sid && !g.sids.includes(x.sid)) g.sids.push(x.sid); if (x.time < g.time) g.time = x.time; } else by.set(k, Object.assign({}, x, { key: k, sids: x.sid ? [x.sid] : [] })); }); return [...by.values()]; };
     const resolve = (f) => f.list.map((x) => {
@@ -290,7 +292,10 @@
 
     files.filter((f) => f.kind === 'sched').forEach((f) => group(resolve(f).filter((x) => !x.social && x.service && x.time)).forEach((g) => {
       const ym = g.date.slice(0, 7);
-      if (all(ym).some((p) => sameVisit(p, g) || (p.rf && p.date === g.date && p.clientId === g.cid && p.service === g.service && near(p.time, g.time) <= 120))) { mo(ym).same += 1; return; }
+      if (all(ym).some((p) => sameVisit(p, g) || (p.rf && p.date === g.date && p.clientId === g.cid && p.service === g.service && near(p.time, g.time) <= 120))) {
+        const late = all(ym).find((p) => p.rf && p.from && p.from === p.time && p.date === g.date && p.clientId === g.cid && p.service === g.service && p.time !== g.time && near(p.time, g.time) <= 120);   // 태그를 먼저 올린 방문에 정한 시각을 채운다
+        if (late && !mo(ym).add.includes(late)) mo(ym).done.push({ plan: late, patch: g.service === 'bath' ? { time: g.time, code: g.bath } : { time: g.time, code: careCode(g.mins) } }); else mo(ym).same += 1; return;
+      }
       mo(ym).add.push({ id: newId(), date: g.date, time: g.time, clientId: g.cid, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', service: g.service, code: g.service === 'bath' ? g.bath : careCode(g.mins), done: false, note: '' });
     }));
     files.filter((f) => f.kind === 'rfid').forEach((f) => {
@@ -300,14 +305,14 @@
       group(rows.filter((x) => !x.social && x.used && x.service && x.time)).forEach((g) => {
         const ym = g.date.slice(0, 7), m = mo(ym), list = all(ym);
         if (g.worse) m.worse += 1;
-        const patch = { done: true, time: g.time, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', note: g.note, rf: 1 };
-        if (g.service === 'care' && g.mins) patch.code = careCode(g.mins);
-        const had = list.find((p) => p.rf && sameVisit(p, g));
+        const patch = { done: true, from: g.time, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', note: g.note, rf: 1 };
+        if (g.mins) patch.to = after(g.time, g.mins);   // 정한 시각과 시간은 그대로 두고 태그 시각은 실제 시작·끝에 넣는다
+        const had = list.find((p) => tagged(p, g));
         if (had) { if (had.note === g.note && had.done) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
         const taken = new Set(m.done.map((d) => d.plan));
         const open = list.filter((p) => !p.rf && !taken.has(p) && p.date === g.date && p.clientId === g.cid && p.service === g.service && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
         if (open) { if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (open.note) delete patch.note; m.done.push({ plan: open, patch }); }
-        else m.add.push(Object.assign({ id: newId(), date: g.date, clientId: g.cid, service: g.service, code: g.service === 'bath' ? 'none' : '60' }, patch));
+        else m.add.push(Object.assign({ id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
       });
     });
     files.filter((f) => f.kind === 'fixed').forEach((f) => f.list.forEach((x) => {

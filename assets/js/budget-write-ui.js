@@ -94,6 +94,7 @@
     return `<section class="bw-b">${head(name, '', `ldel:${side}.${i}`)}<div class="bw-2">
       ${fld('계정과목', sel(`${p}cat`, (has ? [] : [`${D.label(side, row.cat, rule)} · 확인 필요`]).concat(list.map((n) => D.label(side, n, rule))), (has ? [] : [row.cat]).concat(list), row.cat), { path: `${p}cat` })}
       ${fld(row.detailed ? '공통 메모' : '세부 내역', txt(`${p}memo`, row.memo, { ph: '선택 입력' }))}</div>
+      ${inc && D.isAutoAdd(d, row) ? note(`${d.autoAdd.base.months.map((m) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`).join(', ')} 가산금으로 저절로 계산했습니다. 위 이용 그룹을 고치면 함께 바뀌고, 이 칸의 금액을 직접 고치면 적은 값이 그대로 남습니다.`) : ''}
       <div class="bw-tip">${ico('info')}<div>${g.text}<small><b>예시</b>${g.example}</small></div></div>
       <div class="bw-modes" role="group" aria-label="금액 입력 방식">${btn(`mode:${p}0`, '기본입력', 'bw-line', { attr: ` aria-pressed="${!row.detailed}"` })}${btn(`mode:${p}1`, '세부입력', 'bw-line', { attr: ` aria-pressed="${!!row.detailed}"` })}<span>${row.detailed ? '금액을 적은 항목만 더합니다.' : (row.details || []).some((x) => x.price) ? '세부입력 값은 그대로 두고 합계에서만 뺍니다.' : '여러 항목을 나눠 적으려면 세부입력을 고르세요.'}</span></div>
       ${!row.detailed && row.cat === '가산금수입' ? `<div class="bw-chks">${chk(`${p}byPoint`, row.byPoint, '공단부담금 기준 점수로 추산')}</div>` : ''}
@@ -216,7 +217,7 @@
     step: (a) => step(Number(a)), side: () => { E.side = !E.side; paint(); },
     type: async (a) => { const t = Number(a), d = E.d; if (t === d.type) return; if (!D.empty(d) && !(await LTC.ui.ask('기관 유형을 바꾸면 적어 둔 수급자·인력·세입·세출이 지워집니다. 바꿀까요?'))) return; E.d = Object.assign(D.blank(d.year, t), { name: d.name, code: d.code, regime: d.regime, kind: d.kind, round: d.round, reason: d.reason }); E.view.open = 0; redo(); },
     gadd: () => { E.d.groups.push(D.newGroup(E.d.type)); redo(); }, gcopy: (a) => { E.d.groups.push(D.clone(E.d.groups[Number(a)])); redo(); }, gdel: (a) => { E.d.groups.splice(Number(a), 1); redo(); }, gnew: (a) => { E.d.groups[Number(a)] = D.newGroup(E.d.type); redo(); },
-    ladd: (a) => { const k = a.indexOf('.'), side = a.slice(0, k), cat = a.slice(k + 1); E.d[side].push(D.newLine(cat, 0, ['임차료', '차량비', '수용비 및 수수료', '공공요금 및 제세공과금'].includes(cat) ? 12 : 1)); redo(); const n = root().querySelector(`[data-p="${side}.${E.d[side].length - 1}.price"]`); if (n) { n.closest('.bw-b').scrollIntoView({ block: 'nearest' }); n.focus({ preventScroll: true }); } },
+    ladd: (a) => { const k = a.indexOf('.'), side = a.slice(0, k), cat = a.slice(k + 1); if (cat === '가산금수입' && LTC.bwrite.addNow && !E.d.income.some((r) => D.isAutoAdd(E.d, r)) && LTC.bwrite.addNow(E.d)) { redo(); return; } E.d[side].push(D.newLine(cat, 0, ['임차료', '차량비', '수용비 및 수수료', '공공요금 및 제세공과금'].includes(cat) ? 12 : 1)); redo(); const n = root().querySelector(`[data-p="${side}.${E.d[side].length - 1}.price"]`); if (n) { n.closest('.bw-b').scrollIntoView({ block: 'nearest' }); n.focus({ preventScroll: true }); } },
     ldel: (a) => { const [side, i] = a.split('.'); E.d[side].splice(Number(i), 1); redo(); },
     mode: (a) => { const r = row(a), on = a.endsWith('.1'); r.detailed = on; if (on && !r.details) r.details = G.suggest(r.cat); redo(); },
     dadd: (a) => { const r = row(a); r.details = (r.details || []).concat({ name: '', custom: true, price: 0, qty: 1, times: 1 }); redo(); const n = root().querySelector(`[data-p="${a}details.${r.details.length - 1}.name"]`); if (n) n.focus(); },
