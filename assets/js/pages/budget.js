@@ -4,7 +4,7 @@
   const { app, bar, esc, won, start, render, select, toast, link } = LTC.ui;
   const fmt = (v) => Math.round(Number(v) || 0).toLocaleString('ko-KR'), arg = (re) => (re.exec(location.search) || [])[1] || '';
   const f = { q: '', year: arg(/[?&]y=(20\d\d)\b/), biz: arg(/[?&]b=(\w+)/) || 'care', view: arg(/[?&]t=(plan|settle|sched)\b/) || 'now', side: '', basis: '' }, { box, find, hit, line } = K.filters(f);
-  let ver = '';
+  let ver = '', only = false; const asked = new Set(); // only: 추경에서 바뀐 과목만 보기, asked: 고쳐도 되는지 물어본 추경
   const VIEWS = [['now', '한눈에'], ['plan', '예산 편성'], ['settle', '결산'], ['sched', '연간 일정·문서']];
   const year = () => f.year || LTC.ui.ym.slice(0, 4);
   const years = () => { const y = Number(K.today().slice(0, 4)), set = new Set([y + 1, y, y - 1].map(String).concat(Object.keys(B.adopt(store.data)).map((k) => k.slice(0, 4)), Object.keys(store.data.months).map((m) => m.slice(0, 4)))); return Array.from(set).filter((v) => /^20\d\d$/.test(v)).sort().reverse().map((v) => [v, v]); };
@@ -28,17 +28,32 @@
   const CORE = ['i112', 'i611', 'i612', 'i911', 'i1012', 'o111', 'o112', 'o115', 'o116', 'o131', 'o132', 'o133', 'o136', 'o137', 'o811'];
   const gap = (v) => (v ? `<span${v < 0 ? ' class="neg"' : ''}>${B.signed(v)}</span>` : '–');
   function planTable(side, v, prev) {
-    const val = (p, k) => Math.round(Number(((p || {}).plan || {})[k]) || 0), name = side === 'i' ? '세입' : '세출', rows = B.ALL.filter((a) => a.side === side && (val(v, a.key) || val(prev, a.key) || (CORE.includes(a.key) && B.allowed(a.key, rule())))).map((a) => B.accountOf(a.key, rule()));
+    const val = (p, k) => Math.round(Number(((p || {}).plan || {})[k]) || 0), name = side === 'i' ? '세입' : '세출', rows = B.ALL.filter((a) => a.side === side && (val(v, a.key) || val(prev, a.key) || (CORE.includes(a.key) && B.allowed(a.key, rule())))).filter((a) => !(only && v.round) || val(v, a.key) !== val(prev, a.key)).map((a) => B.accountOf(a.key, rule()));
     const was = prev ? B.total(prev.plan, side) : 0, all = B.total(v.plan, side);
     return `<section class="bg-side"><h3 class="bg-h">${name}<button type="button" class="btn small" data-planall="${side}">한꺼번에 적기</button></h3><div class="scroll"><table class="bg-t" data-nosort><thead><tr><th scope="col">과목</th>${prev ? `<th scope="col" class="r">${prev.last ? '지난해 예산' : '기정예산'}</th>` : ''}<th scope="col" class="r">${v.round ? '경정예산' : '예산액'}</th>${prev ? '<th scope="col" class="r">증감</th>' : ''}<th scope="col">${v.round ? '사유' : '산출근거'}</th></tr></thead>
-      <tbody>${rows.map((a) => { const n = val(v, a.key), w = val(prev, a.key); return `<tr class="bg-row" data-plan="${a.key}" tabindex="0"><th scope="row">${a.code} ${esc(a.name)}<small>${esc(a.gwan === a.hang ? a.gwan : `${a.gwan} › ${a.hang}`)}</small></th>${prev ? `<td class="r">${fmt(w)}</td>` : ''}<td class="r"><b>${n ? fmt(n) : '–'}</b></td>${prev ? `<td class="r">${gap(n - w)}</td>` : ''}<td class="l">${esc(B.whyShort(v, a.key))}</td></tr>`; }).join('')}</tbody>
+      <tbody>${rows.map((a) => { const n = val(v, a.key), w = val(prev, a.key); return `<tr class="bg-row" data-plan="${a.key}" tabindex="0"><th scope="row">${a.code} ${esc(a.name)}<small>${esc(a.gwan === a.hang ? a.gwan : `${a.gwan} › ${a.hang}`)}</small></th>${prev ? `<td class="r">${fmt(w)}</td>` : ''}<td class="r"><b>${n ? fmt(n) : '–'}</b></td>${prev ? `<td class="r">${gap(n - w)}</td>` : ''}<td class="l">${esc(B.whyShort(v, a.key))}</td></tr>`; }).join('') || `<tr class="bg-nil"><td colspan="5">바뀐 ${name} 과목이 없습니다.</td></tr>`}</tbody>
       <tfoot><tr><th scope="row">${name} 합계</th>${prev ? `<td class="r">${fmt(was)}</td>` : ''}<td class="r">${fmt(all)}</td>${prev ? `<td class="r">${gap(all - was)}</td>` : ''}<td></td></tr></tfoot></table></div></section>`;
   }
   /* 고르고 있는 예산. holder는 고칠 것(본예산이면 책 자체, 추경이면 그 추경) */
   const verAt = () => { const vs = B.versions(B.read(store.data, year(), f.biz)), i = Math.max(0, vs.findIndex((x) => x.id === ver)); return { vs, i, v: vs[i], prev: i ? vs[i - 1] : lastPlan() }; };
   const holder = () => { const b = bookOf(), e = b.extras.find((x) => x.id === ver); if (!e) return b; e.plan = e.plan || {}; return e; };
-  const P = LTC.budgetPlanUI({ S, year, biz: () => f.biz, rule, part, holder, current: () => verAt().v, prev: () => verAt().prev, isLast: () => { const q = verAt(); return q.i === q.vs.length - 1; }, paper: () => planPaper(), openInfo: () => openExtra(ver) });
-  function openPlanAll(side) {
+  /* 확정한 추경은 고치기 전에 한 번 묻는다 */
+  const allow = async () => { const { v } = verAt(), k = `${year()}:${f.biz}:${v.id}:${v.date}`; if (!v.round || !v.date || asked.has(k)) return true; if (!(await LTC.ui.ask(`${v.date.replace(/-/g, '.')}에 확정한 ${v.name}입니다. 그래도 고칠까요? 고치면 낸 예산서와 달라집니다. 예산을 또 바꿔야 하면 추경을 새로 만드세요.`))) return false; asked.add(k); return true; };
+  /* 지난해 실적을 새해 본예산에 넣을 모양. 저장은 하지 않는다 */
+  function lastActual() {
+    const last = String(Number(year()) - 1), d = store.data, fill = B.fillYear(d, last, { basis: basis(), map: d.budgetMap, part }), one = B.fillOne(d, last, f.biz, fill), p = B.report(B.read(d, last, f.biz), { auto: one.auto, staff: one.staff, rule: rule() }), rows = p.i.rows.concat(p.o.rows).filter((q) => q.done.total && !q.lost && !/^i91\d$/.test(q.key)), plan = {};
+    if (!rows.length) return null; rows.forEach((q) => { plan[q.key] = q.done.total; }); return { months: fill.info.months, h: { plan: Object.assign(plan, B.carryIn(d, year(), f.biz)), whys: {} } };
+  }
+  const printPlan = (id) => { const p = planPaper(); LTC.print.open({ title: `${year()}년 ${B.bizName(f.biz)} ${p.v.name}`, sign: false, start: { form: id || '' }, fields: () => [['form', '서식', [['', '전체']].concat(p.forms.map((q) => [q.id, q.name]))]], jobs: (v) => p.forms.filter((q) => !v.form || q.id === v.form).map((q) => () => F.html(q)) }); };
+  function openExcel() {
+    const p = planPaper();
+    K.win('예산서 엑셀 받기', `<dl class="cp-sum"><div><dt>예산</dt><dd>${year()}년 ${esc(B.bizName(f.biz))} ${esc(p.v.name)}</dd></div></dl><div class="grid">${S.field('서식', select([['', `전체 (${p.forms.length}개)`]].concat(p.forms.map((q) => [q.id, q.name])), '', { name: 'form' }), { full: 1 })}</div>`, '<button type="submit" class="btn main">받기</button>', (form, el, dlg) => {
+      form.addEventListener('submit', () => { const id = el('form').value, one = p.forms.find((q) => q.id === id); LTC.ui.download(`${year()}년_${B.bizName(f.biz)}_${p.v.round ? `${p.v.round}차추경` : ''}${one && !one.name.includes('예산서') ? `예산서_${one.name}` : one ? one.name : '예산서'}.xlsx`, LTC.sheet.writeBook(one ? [one] : p.forms), S.XLSX); dlg.close(); });
+    });
+  }
+  const P = LTC.budgetPlanUI({ S, allow, lastActual, print: printPlan, book: bookOf, showChanged: () => { only = true; }, year, biz: () => f.biz, rule, part, holder, current: () => verAt().v, prev: () => verAt().prev, isLast: () => { const q = verAt(); return q.i === q.vs.length - 1; }, paper: () => planPaper(), openInfo: () => openExtra(ver) });
+  async function openPlanAll(side) {
+    if (!(await allow())) return;
     const { v, prev } = verAt(), list = B.accounts(side, rule()).concat(B.ALL.filter((a) => a.side === side && !B.allowed(a.key, rule()) && Number(v.plan[a.key]))), name = side === 'i' ? '세입' : '세출';
     K.win(`${v.name} ${name} 한꺼번에 적기`, `<p class="bg-sum">${name} 합계 <b id="bg-tot">${won(B.total(v.plan, side))}</b></p><div class="scroll bg-wide"><table data-nosort><thead><tr><th scope="col">과목</th>${prev ? `<th scope="col" class="r">${prev.last ? '지난해 예산' : '기정예산'}</th>` : ''}<th scope="col">${v.round ? '경정예산' : '예산액'}</th><th scope="col">${v.round ? '사유' : '산출근거'}</th></tr></thead><tbody>${list.map((a) => `<tr><th scope="row">${a.code} ${esc(a.name)}</th>${prev ? `<td class="r">${fmt(prev.plan[a.key])}</td>` : ''}<td>${S.moneyIn(`a-${a.key}`, Number(v.plan[a.key]) || 0, { label: `${a.name} 금액` })}${B.linesOf(v, a.key).length ? '<small>산출 줄의 합</small>' : ''}</td><td><input type="text" name="w-${a.key}" value="${esc(v.whys[a.key] || '')}" maxlength="300" aria-label="${esc(a.name)} ${v.round ? '사유' : '산출근거'}" autocomplete="off"></td></tr>`).join('')}</tbody></table></div>`, K.SAVE, (form, el, dlg) => {
       list.forEach((a) => { if (B.linesOf(v, a.key).length) el(`a-${a.key}`).readOnly = true; }); // 산출 줄이 있는 과목은 과목 창에서 고친다
@@ -47,7 +62,8 @@
     });
   }
   /* 추경: 만들 때와 고칠 때 같은 창 */
-  function openExtra(id) {
+  async function openExtra(id) {
+    if (id && !(await allow())) return;
     const b = B.read(store.data, year(), f.biz), at = b.extras.findIndex((e) => e.id === id), e = b.extras[at] || {}, no = at < 0 ? b.extras.length + 1 : at + 1, y = year();
     K.win(`${no}차 추가경정예산`, `<div class="grid">${S.field('확정한 날', `<input type="date" name="date" value="${esc(e.date || '')}" min="${y}-01-01" max="${y}-12-31">`, { full: 1, hint: '운영위원회 보고를 마친 날입니다. 이날부터 7일 안에 제출합니다. 아직이면 비워 두세요.' })}${S.field('추경 사유', `<textarea name="why" rows="3" maxlength="300">${esc(e.why || '')}</textarea>`, { full: 1, need: 1 })}</div>${at < 0 ? '<p class="hint">바로 앞 예산을 그대로 가져옵니다. 저장한 뒤 바뀌는 과목만 고치세요.</p>' : ''}`, K.SAVE, (form, el, dlg) => {
       form.addEventListener('submit', () => {
@@ -56,7 +72,7 @@
       });
     });
   }
-  function planPaper() { const { vs, i: at } = verAt(), i = f.view === 'plan' ? at : vs.length - 1; return { v: vs[i], forms: F.planForms(vs[i], i ? vs[i - 1] : lastPlan(), { org: store.data.org || {}, year: year(), biz: f.biz, rule: rule() }) }; }
+  function planPaper() { const { vs, i: at } = verAt(), i = f.view === 'plan' ? at : vs.length - 1; return { v: vs[i], forms: F.planBook(vs[i], i ? vs[i - 1] : lastPlan(), { org: store.data.org || {}, year: year(), biz: f.biz, rule: rule() }) }; }
 
   /* ---------- 화면 ---------- */
   start(() => {
@@ -83,10 +99,10 @@
             <tr><th scope="row">결산${b.done ? '<span class="sub">확정함</span>' : ''} (${months}개 달 실적)</th><td class="r">${won(r.i.done.total)}</td><td class="r">${won(r.o.done.total)}</td><td class="r">${won(r.carry)}</td><td class="r"><button type="button" class="btn small" data-btab="settle">결산 보기</button></td></tr></tbody></table></div></section>`
       : f.view === 'plan'
       ? `<div class="actions bg-bar"><label class="f bg-ver">예산 구분${select(vs.map((q) => [q.id, q.name]), ver, { id: 'bg-ver' })}</label>
-          ${v.round ? `<button type="button" class="btn" id="bg-xinfo">확정일과 사유</button>${vi === vs.length - 1 ? '<button type="button" class="btn danger" id="bg-del">이 추경 지우기</button>' : ''}` : ''}${vi === vs.length - 1 && any ? '<button type="button" class="btn" id="bg-extra">추경 만들기</button>' : ''}${!v.round && !any ? '<button type="button" class="btn" id="bg-fill">지난해 실적으로 채우기</button>' : ''}
+          ${v.round ? `<button type="button" class="btn" id="bg-xinfo">확정일과 사유</button>${vi === vs.length - 1 ? '<button type="button" class="btn danger" id="bg-del">이 추경 지우기</button>' : ''}` : ''}${vi === vs.length - 1 && any ? '<button type="button" class="btn" id="bg-extra">추경 만들기</button>' : ''}${v.round ? '' : '<button type="button" class="btn" id="bg-fill">지난해 자료 가져오기</button>'}
           <span class="bg-say${off ? ' bad' : ''}">${!any ? '급여수입과 인건비를 먼저 채우고, 나머지 과목을 적으세요.' : off ? `세입과 세출이 ${won(Math.abs(off))} 다릅니다. 같아야 합니다.` : '세입과 세출이 같습니다.'}</span></div>
           ${v.round ? `<p class="hint bg-why">${v.date ? `${v.date.replace(/-/g, '.')} 확정` : '아직 확정하지 않음'} · ${esc(v.why || '추경 사유를 적지 않았습니다.')}</p>` : ''}
-          ${P.view(v, () => `<div class="bg-two">${planTable('i', v, prev)}${planTable('o', v, prev)}</div>
+          ${P.view(v, () => `${v.round ? `<div class="actions bg-bar"><button type="button" class="btn" id="bg-only" aria-pressed="${only}">${only ? '모든 과목 보기' : '바뀐 과목만 보기'}</button><span class="bp-say">바뀐 과목 ${B.changed(v, prev).length}개</span></div>` : ''}<div class="bg-two">${planTable('i', v, prev)}${planTable('o', v, prev)}</div>
           <p class="hint">단위: 원. 「${B.RULES[rule()].name}」의 과목입니다. 줄을 누르면 고칩니다.${vi < vs.length - 1 ? ' 뒤에 추경이 있는 예산이라 여기서 고쳐도 뒤 추경의 금액은 바뀌지 않습니다.' : ''}</p>`)}`
       : S.view(x);
     const old = store.data.budget[y], memo = f.biz === 'care' && b.one ? `<p class="notice bg-one1">사업을 나누기 전에 적은 예산을 방문요양에 두었습니다. 방문목욕 몫이 들어 있으면 나눠 적으세요.<button type="button" class="link" id="bg-ok">확인했습니다</button>${B.filled((store.data.budget || {})[B.slot(y, 'bath')]) ? '' : '<button type="button" class="link" id="bg-move">방문목욕으로 옮기기</button>'}</p>` : old && B.filled(old) ? '<p class="notice bg-one1">사업을 나누기 전에 적은 예산이 따로 남아 있습니다.<button type="button" class="link" id="bg-old">방문요양 예산을 이것으로 바꾸기</button></p>' : '';
@@ -96,16 +112,11 @@
   });
 
   K.clicks({ btab: (t) => { f.view = t; render(); }, bgo: (id) => { ver = id; f.view = 'plan'; render(); }, plan: P.openAccount, planall: openPlanAll }, {
-    'bg-xplan': () => { const p = planPaper(); LTC.ui.download(`${year()}년_${B.bizName(f.biz)}_${p.v.round ? `${p.v.round}차추경` : ''}예산서.xlsx`, LTC.sheet.writeBook(p.forms), S.XLSX); },
-    'bg-pplan': () => { const p = planPaper(); LTC.print.open({ title: `${year()}년 ${B.bizName(f.biz)} ${p.v.name}`, sign: false, start: { form: '' }, fields: () => [['form', '서식', [['', '전체']].concat(p.forms.map((q) => [q.id, q.name]))]], jobs: (v) => p.forms.filter((q) => !v.form || q.id === v.form).map((q) => () => F.html(q)) }); },
+    'bg-xplan': openExcel, 'bg-pplan': () => printPlan(''), 'bg-only': () => { only = !only; render(); },
     'bg-xsettle': () => S.excel(now()), 'bg-psettle': () => S.print(now()),
     'bg-extra': () => openExtra(''), 'bg-xinfo': () => openExtra(ver),
     'bg-del': async () => { if (!(await LTC.ui.ask('이 추경을 지울까요? 적어 둔 경정예산 금액이 사라집니다.'))) return; bookOf().extras.pop(); ver = ''; store.save(); render(); toast('추경을 지웠습니다.'); },
-    'bg-fill': () => {
-      const last = String(Number(year()) - 1), d = store.data, fill = B.fillYear(d, last, { basis: basis(), map: d.budgetMap, part }), one = B.fillOne(d, last, f.biz, fill), p = B.report(B.read(d, last, f.biz), { auto: one.auto, staff: one.staff, rule: rule() }), rows = p.i.rows.concat(p.o.rows).filter((q) => q.done.total && !q.lost && !['i911', 'i912'].includes(q.key));
-      if (!rows.length) { toast(`${last}년 ${B.bizName(f.biz)} 실적이 없습니다.`); return; }
-      const b = bookOf(); b.main = {}; ['lines', 'staff', 'income'].forEach((k) => delete b[k]); rows.forEach((q) => { b.main[q.key] = q.done.total; }); Object.assign(b.main, B.carryIn(d, year(), f.biz)); store.save(); render(); toast(`${last}년 실적(${fill.info.months}개 달)을 본예산에 넣었습니다. 올해에 맞게 고치세요.`);
-    },
+    'bg-fill': () => P.openNext(),
     'bg-ok': () => { delete bookOf().one; store.save(); render(); },
     'bg-move': async () => { if (!(await LTC.ui.ask(`${year()}년 예산과 적어 둔 결산을 방문목욕으로 옮길까요?`))) return; const all = store.data.budget, k = B.slot(year(), 'care'), b = all[k]; delete b.one; all[B.slot(year(), 'bath')] = b; delete all[k]; f.biz = 'bath'; ver = ''; store.save(); render(); toast('방문목욕으로 옮겼습니다.'); },
     'bg-old': async () => { if (!(await LTC.ui.ask('지금 방문요양에 적은 예산과 결산을 지우고, 예전에 적은 것으로 바꿀까요?'))) return; const all = store.data.budget; all[B.slot(year(), 'care')] = Object.assign({}, all[year()], { one: true }); delete all[year()]; f.biz = 'care'; ver = ''; store.save(); render(); toast('바꿨습니다.'); },

@@ -90,13 +90,23 @@
     }).concat(pays);
   }
 
+  /* 예산서 묶음: 표지 · 예산총칙 · 세입·세출명세서 · 임직원 보수 일람표. basis는 예산에 붙이라고 정한 조문
+     (장기요양기관 규칙 제5조, 사회복지시설 규칙 제11조 제1항. 국가법령정보센터의 보건복지부령 제832호·제928호에서 확인) */
+  const BASIS = { 1: { i: '제5조 제1호', o: '제5조 제1호', staff: '제5조 제2호' }, 2: { rules: '제11조 제1항 제1호', i: '제11조 제1항 제2호', o: '제11조 제1항 제2호', staff: '제11조 제1항 제5호' } };
+  function planBook(v, prev, o) {
+    const rule = o.rule || 1, org = o.org || {}, h = (t) => ({ v: t, h: 1 }), ti = B.total(v.plan, 'i'), to = B.total(v.plan, 'o'), name = `${o.year}년 ${v.name}`, forms = planForms(v, prev, o), row = (t, x) => [[h(t), Object.assign({ v: x === undefined || x === null ? '' : x, a: 'l' })]];
+    const cover = { id: 'cover', name: '표지', title: `${name}서`, law: '', left: '', unit: '', cls: 'cover', widths: [28, 72], head: [], body: [row('기관 이름', String(org.name || '').trim()), row('장기요양기관기호', org.careNo || ''), row('사업', B.projectOf(o.biz)), row('회계연도', `${o.year}. 1. 1. ~ ${o.year}. 12. 31.`), row('세입예산 총액', B.won(ti)), row('세출예산 총액', B.won(to))].concat(v.round ? [row('추경 사유', v.why || ''), row('확정한 날', dot(v.date))] : [], [row('기관장', org.owner || ''), row('소재지', org.address || ''), row('전화', org.tel || '')]) };
+    const rules = { id: 'rules', name: '예산총칙', title: '예산총칙', law: '', left: [String(org.name || '').trim(), B.projectOf(o.biz), name].filter(Boolean).join(' · '), unit: '', cls: 'rules', widths: [100], head: [], body: B.rulesOf(v, prev, o).map((t) => [[{ v: t, cap: 1, a: 'l' }]]) };
+    return [cover, rules].concat(forms).map((f) => Object.assign(f, { basis: BASIS[rule][f.id] || '' }));
+  }
+
   /* 종이 한 장의 글. 증감이 0보다 작으면 ▲ */
   function html(f) {
     const size = f.widths.reduce((a, v) => a + v, 0), nl = (v) => esc(v).replace(/\n/g, '<br>');
     const td = (c, tag) => { const o = c && typeof c === 'object' ? c : { v: c }, num = typeof o.v === 'number', a = o.a || (num ? 'r' : 'c'), cls = [a, o.b ? 'b' : '', o.h ? 'h' : '', o.cap ? 'cap' : ''].filter(Boolean).join(' '); return `<${tag}${o.cs > 1 ? ` colspan="${o.cs}"` : ''}${o.rs > 1 ? ` rowspan="${o.rs}"` : ''}${tag === 'th' ? '' : ` class="${cls}"`}>${num ? signed(o.v) : nl(o.v === undefined || o.v === null ? '' : o.v)}</${tag}>`; };
     const rows = (list, tag) => list.map((r) => `<tr>${r.map((c) => td(c, tag)).join('')}</tr>`).join('');
-    return LTC.papers.sheet({ law: true, land: f.land, cls: `bgp${f.cls ? ` ${f.cls}` : ''}`, body: `${f.law ? `<p class="lw">${esc(f.law)}</p>` : ''}<h1>${esc(f.title)}</h1><p class="bgp-l"><span>${esc(f.left || '')}</span><span>(단위: 원)</span></p><table${f.head.length ? '' : ' data-nonum data-sort-keep'}><colgroup>${f.widths.map((v) => `<col style="width:${(v / size * 100).toFixed(2)}%">`).join('')}</colgroup>${f.head.length ? `<thead>${rows(f.head, 'th')}</thead>` : ''}${f.body.map((k) => `<tbody>${rows(k, 'td')}</tbody>`).join('')}</table>${f.note ? `<p class="pp-note">${esc(f.note)}</p>` : ''}` });
+    return LTC.papers.sheet({ law: true, land: f.land, cls: `bgp${f.cls ? ` ${f.cls}` : ''}`, body: `${f.law ? `<p class="lw">${esc(f.law)}</p>` : ''}<h1>${esc(f.title)}</h1><p class="bgp-l"><span>${esc(f.left || '')}</span><span>${f.unit === '' ? '' : '(단위: 원)'}</span></p><table${f.head.length ? '' : ' data-nonum data-sort-keep'}><colgroup>${f.widths.map((v) => `<col style="width:${(v / size * 100).toFixed(2)}%">`).join('')}</colgroup>${f.head.length ? `<thead>${rows(f.head, 'th')}</thead>` : ''}${f.body.map((k) => `<tbody>${rows(k, 'td')}</tbody>`).join('')}</table>${f.note ? `<p class="pp-note">${esc(f.note)}</p>` : ''}` });
   }
-  LTC.budgetForms = { FORMS, settleForms, planForms, html };
+  LTC.budgetForms = { FORMS, settleForms, planForms, planBook, html };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
