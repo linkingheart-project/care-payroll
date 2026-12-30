@@ -100,3 +100,40 @@ test('옛 방문 불가: 퇴원일은 갈 수 있는 날, 달마다 되풀이된
   assert.deepEqual([Object.keys(r.prefs), r.kept, r.lost, r.places.map((p) => p.name)], [['c2'], { prefs: 1, blocks: 1, places: 1 }, 2, ['집']]);
   assert.equal(T.readOld({ entries: [{ recipient_id: 'r1', reason: '모름', effective_date: '2026-10-01' }] }), null);
 });
+test('출장 이동 분 기억: 한 번 넣은 길은 다음에도 쓰고 반대 방향도 같은 길로 본다', () => {
+  const legs = T.learn({}, T.editVisit(T.editVisit(plan('c', 'd'), 'v1', { driveMin: 25 }), 'v2', { driveMin: 50 }), C), p = plan('d', 'c'), s = T.dayLine(p, D, C, trips({ legs })).stops;
+  assert.deepEqual(s.map((x) => [x.drive, x.known]), [[null, false], [50, true]]);
+  assert.equal(T.legOf(legs, C.c.addr, '센터'), 25);
+  assert.equal(T.dayLine(T.editVisit(p, 'v2', { driveMin: 12 }), D, C, trips({ legs })).stops[1].drive, 12);
+});
+test('출장 식사·휴식: 다음 출발이 그만큼 늦고, 앞 방문을 빼면 그 앞으로 붙는다', () => {
+  let p = T.setDay(Object.assign(plan('c', 'd'), { drive: 20 }), D, { breaks: [{ after: 'v1', kind: '식사', min: 40 }] });
+  assert.deepEqual(times(p).map((x) => x[0]), ['08:20', '10:00']);
+  p = T.setDay(p, D, { breaks: [{ after: 'v2', kind: '식사', min: 40 }] }); assert.equal(T.fromMin(T.dayLine(p, D, C, trips()).back), '11:00');
+  assert.equal(T.removeVisit(p, 'v2').days[0].breaks[0].after, 'v1'); assert.deepEqual(T.removeVisit(T.removeVisit(p, 'v2'), 'v1').days[0].breaks, []);
+});
+test('출장 예외: 협의한 날·조건일 때만 조건과 달라도 되고, 입원은 예외가 없다', () => {
+  const prefs = { c: { blockedDays: [1] } }, t = trips({ prefs }), key = T.ruleKey(prefs.c, D), p = Object.assign(T.insertVisit(plan(), D, 'c', 'v1', [], C, null, key), { drive: 10 });
+  assert.equal(T.placement(t, plan(), 'c', D, C), '방문하지 않는 요일'); assert.equal(T.placement(t, plan(), 'c', D, C, true), '');
+  assert.equal(T.dayLine(p, D, C, t).stops[0].state, 'ok'); assert.equal(T.dayLine(p, D, C, trips({ prefs: { c: { blockedDays: [1, 2] } } })).stops[0].state, 'blocked');
+  assert.match(T.placement(trips({ blocks: [{ clientId: 'c', from: D, reason: '병원 입원' }] }), plan(), 'c', D, C, true), /방문 불가/);
+  const off = trips({ prefs: { c: { windows: [{ dow: 1, kind: '불가', from: '08:00', to: '09:00' }] } } }); assert.equal(T.fromMin(T.dayLine(Object.assign(plan('c'), { drive: 10 }), D, C, off).stops[0].start), '09:00');
+});
+test('출장 날짜 합치기·맞바꾸기: 확정한 날은 합치지 않고, 바꾸면 확정이 풀린다', () => {
+  const E = `${M}-04`, p = T.insertVisit(plan('a', 'c'), E, 'b', 'v9', [], C), one = T.mergeDays(trips(), p, E, D, C);
+  assert.deepEqual(T.dayVisits(one.plan, D).map((v) => v.clientId), ['a', 'b', 'c']); assert.equal(T.dayVisits(one.plan, E).length, 0);
+  const fixed = Object.assign({}, p, { visits: p.visits.map((v) => Object.assign({}, v, { confirmedAt: 'x', start: '09:00', consent: 'ok' })) }); assert.match(T.mergeDays(trips(), fixed, E, D, C).why, /확정/);
+  const sw = T.swapDays(trips(), fixed, D, E, C).plan; assert.deepEqual(sw.visits.map((v) => [v.day, v.confirmedAt, v.start, v.consent]), [[E, '', '', ''], [E, '', '', ''], [D, '', '', '']]);
+  assert.match(T.swapDays(trips({ blocks: [{ clientId: 'b', from: D, to: D, reason: '병원 입원' }] }), p, D, E, C).why, /방문 불가/);
+});
+test('출장 한꺼번에 넣기: 같은 지역은 같은 날, 못 넣은 분은 까닭', () => {
+  let n = 0; const E = `${M}-04`, r = T.autoAssign(trips({ blocks: [{ clientId: 'd', from: D, reason: '병원 입원' }] }), Object.assign(T.newPlan('s1', M), { drive: 10, origin: '센터' }), ['c', 'a', 'd', 'b'], C, { dates: [D, E], newId: () => `n${n += 1}`, jobsOf: () => ['consult'] });
+  assert.equal(r.done, 3); assert.deepEqual(T.dayVisits(r.plan, D).map((v) => v.clientId), ['a', 'b']); assert.deepEqual(T.dayVisits(r.plan, E).map((v) => v.clientId), ['c']); assert.match(r.left[0].why, /방문 불가/);
+  const full = T.autoAssign(trips(), Object.assign(T.newPlan('s1', M), { max: 1 }), ['a', 'c'], C, { dates: [D], newId: () => `m${n += 1}`, jobsOf: () => [] }); assert.deepEqual([full.done, full.left[0].why], [1, '하루 1곳을 넘음']);
+});
+test('출장 순서 추천: 아는 이동 분으로 덜 도는 차례, 같은 주소는 붙이고, 모르면 기본 이동을 먼저 받는다', () => {
+  const X = { x: { name: 'x', addr: '시험시 북구 1' }, y: { name: 'y', addr: '시험시 북구 2' }, z: { name: 'z', addr: '시험시 북구 3' } }, legs = { '센터>시험시북구1': 60, '센터>시험시북구2': 10, '센터>시험시북구3': 30, '시험시북구1>시험시북구2': 40, '시험시북구2>시험시북구3': 20, '시험시북구1>시험시북구3': 25 };
+  const p = plan('x', 'y', 'z'), r = T.recommend(trips({ legs }), p, D, X); assert.equal(r.status, 'better'); assert.deepEqual(r.order.map((v) => v.clientId).sort(), ['x', 'y', 'z']); assert.ok(r.after.drive < r.before.drive); assert.equal(r.after.guess, 0);
+  assert.equal(r.after.drive, 105); assert.equal(T.recommend(trips(), p, D, X).status, 'need'); assert.equal(T.recommend(trips({ legs }), plan('x'), D, X).status, 'few');
+  const g = T.recommend(trips(), Object.assign(plan('a', 'c', 'b'), { drive: 15 }), D, C); assert.equal(Math.abs(g.order.findIndex((v) => v.clientId === 'a') - g.order.findIndex((v) => v.clientId === 'b')), 1);
+});
