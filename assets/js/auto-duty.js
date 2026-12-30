@@ -1,5 +1,5 @@
 /* 업무수행일지 자동작성: 고른 상태와 불러온 기록을 정해 둔 문장 틀에 끼워 글을 만든다. 같은 자료면 언제나 같은 글이 나온다. 화면과 무관한 순수 함수만 둔다
-   - 문장 차례: 이번에 확인한 상태 → 직전과 비교 → 필요한 도움이나 확인할 것. 끝맺음은 ~함, ~됨, ~임
+   - 문장 차례: 이번에 확인한 상태 → 유지·악화·호전(견준 날짜는 글에 쓰지 않고 근거에만 보임) → 필요한 도움이나 확인할 것. 끝맺음은 ~함, ~됨, ~임
    - 확인하지 않은 항목은 글을 만들지 않고 '확인 필요'에 남긴다 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {}, G = LTC.gather, K = LTC.formKit;
@@ -83,7 +83,7 @@
   }
   /* 견줄 바탕: 직전 업무수행일지, 없으면 욕구사정 → {form, date, name} */
   const baseOf = (g) => { const ok = (f) => f && ITEMS.some((it) => rowsFor(it).some((r) => has(f, r))); if (g.last && ok(g.last.form)) return { form: g.last.form, date: g.last.date, name: '직전 업무수행일지', id: g.last.id }; if (g.need && g.need.form) { const f = fromNeed(g.need.form); if (ok(f)) return { form: f, date: g.need.date, name: '욕구사정', id: g.need.id }; } return null; };
-  const md = (d) => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}.`, TREND = ['유지됨', '악화됨', '호전됨'];
+  const TREND = ['유지됨', '악화됨', '호전됨'];
   /* 필요한 도움: 고른 상태의 정도에 따라 정해진 문장 */
   function aid(it, v) {
     const R = rowsFor(it), max = (l) => Math.max(...l.map((r) => (has(v, r) ? Number([].concat(v[r.key])[0]) : 0)), 0), bad = (r) => r && has(v, r) && !arr(v, r).includes(0);
@@ -109,12 +109,12 @@
   /* 자동작성. g: gather 결과, x: {now 2번 구역의 값, trend {항목: 0·1·2}, memo {항목: {by: '본 것'·'수급자'·'보호자', t}}, talk {client, keeper, told}, want 새로 바라는 급여, replan 0·1, off: ['visits'·'last'·'plan']}
      → {rows: [{key, kind: 'e'·'T'·'c'·'r'·'g', name, value, trend, why: [근거], same}], ask: [확인 필요], base} */
   function write(g, x, o) {
-    const off = x.off || [], base = off.includes('last') ? baseOf(Object.assign({}, g, { last: null })) : baseOf(g), V = off.includes('visits') ? null : g.visits, now = x.now || {}, rows = [], ask = [], tr = {}, at = base ? `직전 확인일(${md(base.date)})` : '', kind = (o && o.kind) || '방문요양';
+    const off = x.off || [], base = off.includes('last') ? baseOf(Object.assign({}, g, { last: null })) : baseOf(g), V = off.includes('visits') ? null : g.visits, now = x.now || {}, rows = [], ask = [], tr = {}, kind = (o && o.kind) || '방문요양';
     ITEMS.forEach((it) => {
       const R = rowsFor(it), said = SAY[it.id](now, R), m = (x.memo || {})[it.id] || {}, memo = !cut(m.t) ? '' : m.by === '수급자' || m.by === '보호자' ? heard(m.by, m.t) : seen(m.t), auto = base ? compare(it, now, base.form) : null, pick = (x.trend || {})[it.id], t = pick === undefined || pick === '' || pick === null ? auto : Number(pick), rec = fromVisits(it, V), refs = (x.refs || []).filter((r) => r.to === it.id && cut(r.t)), cite = refs.map((r) => `${r.src}(${md(r.date)})에 "${cut(r.t)}"${jong(cut(r.t).slice(-1)) > 0 ? '이라고' : '라고'} 기록됨.`);
       if (!said.length && !memo && !cite.length && !(t !== null && t !== undefined && rec)) { ask.push(`${it.name}: 이번 방문에서 확인한 것이 없어 글을 만들지 않았습니다.`); return; }
       const was = base && R.length ? R.filter((r) => has(base.form, r)).map((r) => K.say(r, base.form)).filter(Boolean).join(', ') : '', why = [];
-      const cmp = t === null || t === undefined ? '' : !base ? `지난 방문과 비교하여 ${TREND[t]}.` : t === 0 || t !== auto || !was ? `${at}과 비교하여 ${TREND[t]}.` : `${at}의 ${josa(`'${was}'`, '과/와')} 비교하여 ${TREND[t]}.`; tr[it.id] = t === undefined ? null : t;
+      const cmp = t === null || t === undefined ? '' : !base || t === 0 || t !== auto || !was ? `상태 ${TREND[t]}.` : `'${was}'에서 ${TREND[t]}.`; tr[it.id] = t === undefined ? null : t;
       if (t === null || t === undefined) ask.push(`${it.name}: 견줄 지난 기록이 없습니다. 유지·악화·호전을 직접 골라 주세요.`);
       const need = aid(it, now), next = t === 1 || t === 2 || !need ? `다음 방문 시 ${josa(it.look, '을/를')} ${t ? '다시' : '이어서'} 확인할 예정임.` : '', text = said.concat(memo || [], cmp || [], rec || [], cite, need || [], next || []).filter(Boolean).join(' ').replace(/나타나는지를/, '나타나는지');
       if (said.length) why.push(`이번 방문에서 고른 상태${R.length ? `: ${R.filter((r) => has(now, r)).map((r) => K.say(r, now)).join(', ')}` : ''}`); if (memo) why.push(`메모(${m.by || '본 것'}): ${cut(m.t)}`); if (cmp && base) why.push(`${base.name} ${base.date.replace(/-/g, '.')}${was ? `: ${was}` : ''}`); if (rec) why.push(`급여제공기록 ${V.from.replace(/-/g, '.')} ~ ${V.to.replace(/-/g, '.')}, ${V.n}회`); refs.forEach((r) => why.push(`${r.src} ${r.date.replace(/-/g, '.')}: ${cut(r.t)}`));
@@ -122,7 +122,7 @@
     });
     const done = rows.map((r) => r.id), of = (n) => ITEMS.filter((it) => done.includes(it.id) && tr[it.id] === n).map((it) => it.name), bad = of(1), up = of(2), keep = of(0), T = (re) => K.keyOf(SP(), re), etc = seen(x.etc);
     if (done.length) { const all = keep.length === done.length, s = [];
-      if (all) s.push(`${at || '지난 방문'}과 비교하여 확인한 ${done.length}개 항목이 모두 유지됨.`); else { if (bad.length) s.push(`${at || '지난 방문'}과 비교하여 ${josa(bad.join(', '), '은/는')} 악화됨.`); if (up.length) s.push(`${josa(up.join(', '), '은/는')} 호전됨.`); if (keep.length) s.push(`${josa(keep.join(', '), '은/는')} 유지됨.`); } if (etc) s.push(etc);
+      if (all) s.push(`확인한 ${done.length}개 항목이 모두 유지됨.`); else { if (bad.length) s.push(`${josa(bad.join(', '), '은/는')} 악화됨.`); if (up.length) s.push(`${josa(up.join(', '), '은/는')} 호전됨.`); if (keep.length) s.push(`${josa(keep.join(', '), '은/는')} 유지됨.`); } if (etc) s.push(etc);
       if (Number(x.replan) === 1) s.push('욕구조사를 다시 실시하고 급여제공계획서를 재작성할 예정임.'); else if (bad.length) s.push(`다음 방문 시 ${josa(ITEMS.filter((it) => bad.includes(it.name)).map((it) => it.look).join(', '), '을/를')} 먼저 확인할 예정임.`.replace(/나타나는지를/, '나타나는지')); else s.push('현재 급여제공계획에 따라 지원하며 다음 방문 시 상태를 이어서 확인할 예정임.');
       rows.push({ id: 'sum', key: T(/기타 및 종합의견/), kind: 'T', name: '기타 및 종합의견', value: s.join(' '), why: ['위 항목의 유지·악화·호전'].concat(etc ? `메모: ${cut(x.etc)}` : []), same: !!(g.last && g.last.form && alike(g.last.form[T(/기타 및 종합의견/)], s.join(' '))) }); }
     const pr = off.includes('plan') ? [] : planRows(g.plan, V, kind); if (pr.length) { rows.push({ id: 'give', key: T(/^급여종류별 확인$/), kind: 'g', name: '급여종류별 확인', value: pr, why: [`급여제공계획 ${g.plan.date.replace(/-/g, '.')}`].concat(V && V.noted ? `급여제공기록 ${V.noted}회` : []) }); const no = pr.filter((r) => !r[3]).length; if (no) ask.push(`급여종류별 확인: 급여제공기록에서 확인하지 못한 ${no}줄은 제공여부를 직접 적어 주세요.`); }

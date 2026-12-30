@@ -25,12 +25,12 @@ test('들은 말과 본 것을 짧은 기록체로 맺고, 바꿀 수 없는 말
 test('같은 자료면 열 번을 만들어도 같은 글이고, 바뀐 항목과 종합의견만 달라진다', () => {
   const g = G.gather(data(), { clientId: 'c', date: '2026-12-15', kind: '방문요양' }), x = { now: NOW, replan: 0, talk: { client: '무릎이 아픕니다' } }, a = A.write(g, x), s = JSON.stringify(a); for (let i = 0; i < 10; i += 1) assert.equal(JSON.stringify(A.write(G.gather(data(), { clientId: 'c', date: '2026-12-15', kind: '방문요양' }), x)), s);
   const b = A.write(g, Object.assign({}, x, { now: Object.assign({}, NOW, { [k(/보행상태/, 1)]: 2 }) })), diff = b.rows.filter((r) => JSON.stringify(r.value) !== JSON.stringify((a.rows.find((q) => q.id === r.id) || {}).value)).map((r) => r.id); assert.deepEqual(diff, ['walk', 'sum', 'want', 'care']);
-  const v = (l, id) => l.rows.find((r) => r.id === id); assert.equal(v(b, 'walk').trend, 1); assert.match(v(b, 'walk').value, /^부축해 주면 보행이 가능함\. 직전 확인일\(11\.15\.\)의 '보장구를 사용하여 자립보행 가능'과 비교하여 악화됨\. 이동 시 부축과 낙상 예방이 필요함\. 다음 방문 시 보행 상태를 다시 확인할 예정임\.$/); assert.deepEqual(v(b, 'want').value, [2]); assert.deepEqual(v(a, 'want').value, [1]);
+  const v = (l, id) => l.rows.find((r) => r.id === id); assert.equal(v(b, 'walk').trend, 1); assert.match(v(b, 'walk').value, /^부축해 주면 보행이 가능함\. '보장구를 사용하여 자립보행 가능'에서 악화됨\. 이동 시 부축과 낙상 예방이 필요함\. 다음 방문 시 보행 상태를 다시 확인할 예정임\.$/); assert.deepEqual(v(b, 'want').value, [2]); assert.deepEqual(v(a, 'want').value, [1]);
   assert.match(v(a, 'eat').value, /급여제공기록 3회 중 1회는 악화로 기록됨/); assert.match(v(a, 'wc').value, /배뇨기능에 요실금이 있음\. .*소변 실수 2회가 기록됨/); assert.match(v(a, 'mind').value, /^기억력 저하\(단기\)가 확인됨/);
 });
 test('확인하지 않은 항목은 글을 만들지 않고 확인 필요에 남긴다', () => {
   const g = G.gather({ notes: [], months: {} }, { clientId: 'c', date: '2026-12-15', kind: '방문요양' }), a = A.write(g, { now: {} }); assert.deepEqual(a.rows, []); assert.ok(a.ask.length >= 9);
-  const b = A.write(g, { now: { [k(/보행상태/, 1)]: 0 } }); assert.deepEqual(b.rows.filter((r) => r.kind === 'e').map((r) => [r.id, r.trend]), [['walk', null]]); assert.doesNotMatch(b.rows[0].value, /비교하여/);
+  const b = A.write(g, { now: { [k(/보행상태/, 1)]: 0 } }); assert.deepEqual(b.rows.filter((r) => r.kind === 'e').map((r) => [r.id, r.trend]), [['walk', null]]); assert.doesNotMatch(b.rows[0].value, /유지됨|악화됨|호전됨/);
 });
 test('급여종류별 확인은 계획의 필요내용마다 급여제공기록에서 센 횟수로 채우고, 방문목욕 줄은 뺀다', () => {
   const g = G.gather(data(), { clientId: 'c', date: '2026-12-15', kind: '방문요양' }), r = A.planRows(g.plan, g.visits, '방문요양'); assert.deepEqual(r.map((x) => [x[1], x[2], x[3]]), [['신체 상태', '이동 도움', '제공'], ['신체 상태', '몸 씻기 도움', '제공'], ['일상생활', '청소·주변정돈', '제공']]); assert.equal(r[2][4], '급여제공기록 3회 중 3회 가사 및 일상생활 제공 확인');
