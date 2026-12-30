@@ -1810,3 +1810,13 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .sc-c.soon { display: inline-block; font-size: 14px; } .sc-h { margin-left: 5px; font-size: 12px; font-weight: 500; }
   .lk-win .cp-sum + .chips { margin: 14px 0; } .nt-flow button.link { font: inherit; font-weight: 600; padding: 0; margin-right: 12px; height: auto; min-height: 0; line-height: inherit; vertical-align: baseline; }
 .pp.law.l27 .l27-o { margin-bottom: 4mm; }
+/* 공지·자료실, 업무 인계, 비품, 목욕장비 소독 */
+  .dk-t { margin-top: 14px; } .dk-files { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 14px; } .dk-pick { max-height: 210px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  .lk-win h3 .btn.small { margin-left: 8px; } table.dk2 .dk-cut { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dk-all { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; } .dk-all .f { width: 240px; margin: 0; }
+  table.dk-clean { width: 100%; border-collapse: collapse; } table.dk-clean th, table.dk-clean td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; white-space: nowrap; } table.dk-clean th { background: #eaf0f8; font-size: 14px; } table.dk-clean input[type=text], table.dk-clean select { width: 100%; min-width: 110px; } table.dk-clean input[type=time] { width: 124px; }
+  .of-pin { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 10px; } .of-pin a { padding: 7px 12px; border: 1px solid #d8c48d; border-radius: 6px; background: #fbf7e9; color: #403100; text-decoration: none; } .of-pin b { margin-right: 6px; }
+  dialog#dlg.big:has(.dk-clean) { width: min(1180px, 96vw) !important; max-width: 1180px !important; } dialog#dlg form.lk-win .body > .f.dk-t, dialog#dlg form.lk-win .body > .dk-t { margin-top: 14px; }
+  .dk-all .f { width: 330px; } table.dk-clean input[type=checkbox] { margin: 0; vertical-align: middle; } table.dk-clean [name=memo] { min-width: 190px !important; }
+  body #app > .scroll > table.bd.v2.lk.od > tbody td.bd-click.l { padding-left: 10px; } table.bd.v2.lk.od > thead th { vertical-align: middle; }
+  form.win.lk-win label.f.dk-t { margin-top: 14px; } table.dk-clean input[type=time] { border: 1px solid #b9c4d3; border-radius: 6px; padding: 6px; }
