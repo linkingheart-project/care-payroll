@@ -102,9 +102,9 @@
     draw(true);
   }
   /* 넣은 곳과 빈 칸. 누르면 그 칸으로 간다 */
-  function placed(name, fields, left, go) {
-    const d = document.createElement('dialog'); d.id = 'au-done'; d.setAttribute('aria-labelledby', 'aud-t'); const by = new Map(); fields.forEach((f) => { const s = SP.sections[f.sec].t; if (!by.has(s)) by.set(s, []); by.get(s).push(f); });
-    d.innerHTML = `<form method="dialog"><h2 id="aud-t">넣은 곳 <small>${fields.length}칸</small></h2><div class="au-b"><p class="au-say">아직 저장하지 않았습니다. 살펴본 뒤 작성 창에서 [저장]을 눌러 주세요. 줄을 누르면 그 칸으로 갑니다.</p>${Array.from(by).map(([s, l]) => `<h3>${esc(s)}</h3><ul class="au-g">${l.map((f) => `<li><button type="button" data-k="${esc(f.key)}" data-s="${f.sec}"><b>${esc(f.name)}</b><span>${esc(f.text)}</span></button></li>`).join('')}</ul>`).join('')}${left.length ? `<h3>비어 있는 칸 ${left.length}곳</h3><ul class="au-g no">${left.map((f) => `<li><button type="button" data-k="${esc(f.key)}" data-s="${f.sec}"><b>${esc(f.name)}</b><span>직접 적기</span></button></li>`).join('')}</ul>` : ''}</div><div class="foot"><button type="submit" class="btn main">확인</button></div></form>`;
+  function placed(spec, fields, left, go) {
+    const d = document.createElement('dialog'); d.id = 'au-done'; d.setAttribute('aria-labelledby', 'aud-t'); const by = new Map(); fields.forEach((f) => { const s = f.key === 'text' ? '특이사항' : (spec || SP).sections[f.sec].t; if (!by.has(s)) by.set(s, []); by.get(s).push(f); });
+    d.innerHTML = `<form method="dialog"><h2 id="aud-t">넣은 곳 <small>${fields.length}칸</small></h2><div class="au-b"><p class="au-say">아직 저장하지 않았습니다. 살펴본 뒤 작성 창에서 [저장]을 눌러 주세요. 줄을 누르면 그 칸으로 갑니다.</p>${Array.from(by).map(([s, l]) => `<h3>${esc(s)}</h3><ul class="au-g">${l.map((f) => `<li><button type="button" data-k="${esc(f.key)}" data-s="${f.sec}"><b>${esc(f.name === s ? '의견 및 판단근거' : f.name)}</b><span>${esc(f.text)}</span></button></li>`).join('')}</ul>`).join('')}${left.length ? `<h3>비어 있는 칸 ${left.length}곳</h3><ul class="au-g no">${left.map((f) => `<li><button type="button" data-k="${esc(f.key)}" data-s="${f.sec}"><b>${esc(f.name)}</b><span>직접 적기</span></button></li>`).join('')}</ul>` : ''}</div><div class="foot"><button type="submit" class="btn main">확인</button></div></form>`;
     d.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { d.close(); go(b.dataset.k, Number(b.dataset.s)); } }); d.addEventListener('close', () => d.remove()); document.body.appendChild(d); d.showModal();
   }
   /* 저장된 근거 보기 */
