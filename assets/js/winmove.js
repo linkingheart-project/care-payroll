@@ -2,7 +2,7 @@
    새 창은 같은 화면을 한 번 더 열어 똑같은 창을 띄운 것이다. 화면과 창의 글이 모두 같을 때만 넘기고, 다르면 원래 창을 그대로 둔다 */
 (() => {
   const LTC = window.LTC, app = document.getElementById('app'), KEY = (/[?&]solo=([\w-]+)/.exec(location.search) || [])[1], wide = () => window.innerWidth > 760;
-  const NOT = '.ask, #lk-ask, #nt-pick, #au-win, #au-done, #delivery, #up-win, #bd-frame', tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const NOT = '#tour, .ask, #lk-ask, #nt-pick, #au-win, #au-done, #delivery, #up-win, #bd-frame', tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const openOnes = () => Array.from(document.querySelectorAll('dialog[open]')), titleOf = (d) => tidy((d.querySelector('h2') || {}).textContent || d.getAttribute('aria-label'));
 
   /* ---------- 옮기기 ---------- */

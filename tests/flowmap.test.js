@@ -1,0 +1,8 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+['eval', 'selfcheck', 'flowmap'].forEach((f) => require(`../assets/js/${f}.js`));
+const F = globalThis.LTC.flowmap, ui = fs.readFileSync(path.join(__dirname, '../assets/js/ui.js'), 'utf8');
+const pages = new Function(`return ${ui.slice(ui.indexOf('const PAGES = ') + 14, ui.indexOf('  ];', ui.indexOf('const PAGES')) + 3)}`)().flatMap((g) => g.items.filter(Array.isArray).map((x) => x[0]));
+test('왼쪽 메뉴의 모든 화면이 업무흐름도에 있고, 없는 화면은 없다', () => { assert.deepEqual(Object.keys(F.MENUS).slice().sort(), pages.slice().sort()); });
+test('이어짐은 있는 메뉴끼리이고 겹치지 않는다', () => { const s = new Set(); F.LINKS.forEach(([a, b, t]) => { assert.ok(F.MENUS[a] && F.MENUS[b], `${a} ${b}`); assert.ok(t && a !== b); assert.ok(!s.has(a + b), `${a} ${b}`); s.add(a + b); }); });
+test('모든 메뉴가 하나 이상 이어지고, 지표와 항목 번호가 실제로 있다', () => { pages.forEach((id) => { const n = F.node(id); assert.ok(n.from.length + n.to.length, id); [n.care, n.bath, n.mon].forEach((l) => l.forEach((x) => assert.ok(x, id))); assert.ok(n.steps.length, id); n.steps.forEach((s) => assert.ok(s.at && s.say, id)); }); });
+test('평가 지표와 모니터링 항목은 어딘가의 메뉴에 걸린다', () => { const L = globalThis.LTC, all = pages.filter((p) => !['eval', 'office?v=pre', 'monitor'].includes(p)).map(F.node), left = (k, list, key) => list.filter((x) => !all.some((n) => n[k].some((y) => y[key] === x[key]))).map((x) => x[key]); assert.deepEqual(left('care', L.evals.ITEMS.care, 'no'), []); assert.deepEqual(left('bath', L.evals.ITEMS.bath, 'no'), []); assert.deepEqual(left('mon', L.selfcheck.ITEMS, 'n'), []); });

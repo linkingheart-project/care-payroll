@@ -155,10 +155,10 @@
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
-    const bad = !s || store.data.sample ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.full ? '서버 저장 한도를 넘었습니다' : s.error ? '서버에 올리지 못했습니다' : '';
+    const bad = !s || store.data.sample || window.LTC_PRACTICE_ON ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.full ? '서버 저장 한도를 넘었습니다' : s.error ? '서버에 올리지 못했습니다' : '';
     el.parentElement.classList.toggle('bad', !!bad);
     if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : s.full ? '이 컴퓨터에만 저장됨' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
-    el.textContent = store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
+    el.textContent = window.LTC_PRACTICE_ON ? '연습용 자료' : store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#railnew')) { const u = new URL(location.href); u.searchParams.set('ver', `${LTC.NEWEST}-${Date.now()}`); location.href = u.href; } });
@@ -217,7 +217,7 @@
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['index', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
+    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
     const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
@@ -233,7 +233,7 @@
     return `<div class="pagehead slim pay"><h1>${title}</h1>${tabs}${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
       ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
-      <div class="actions">${actions || ''}<span class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
+      <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll)$/.test(here) ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
@@ -942,6 +942,7 @@
   const onSort = (cls, ord, base = { k: ord.k, d: ord.d }) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord && ord.d < 0) { ord.k = base.k; ord.d = base.d; } else if (ord.k === b.dataset.ord) ord.d = -1; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
+    pages: PAGES,
     sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
