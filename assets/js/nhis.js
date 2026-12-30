@@ -44,9 +44,12 @@
     return `${m[1]}-${m[2]}-${m[3]}`;
   }
   const period = (v) => { const p = text(v).split('~'); return [day(p[0]), day(p[1] || '')]; };
-  const COPAY = [[/기초/, 'none'], [/60/, 'cut60'], [/40/, 'cut40'], [/일반/, 'general']];
+  const COPAY = [[/기초/, 'none'], [/60|의료/, 'cut60'], [/40/, 'cut40'], [/일반/, 'general']];
   const copayOf = (v) => { const hit = COPAY.find(([re]) => re.test(text(v))); return hit ? hit[1] : ''; };
   const gradeOf = (v) => LTC.clientImport.parseGrade(text(v)) || '';
+  /* 이력·계약·계획 통보처럼 여러 줄인 것은 겹치지 않게 모은다 */
+  const PILE = ['nh', 'certs', 'deals', 'nplans'], pile = (...l) => [...new Map(l.flatMap((x) => x || []).map((x) => [JSON.stringify(x), x])).values()];
+  const piled = (o, a, b) => { PILE.forEach((k) => { if ((a[k] || []).length || (b[k] || []).length) o[k] = pile(a[k], b[k]); }); return o; };
   const same = (a, b) => text(a).replace(/\s/g, '') === text(b).replace(/\s/g, '');
 
   /* 어떤 파일인지: 앞쪽 줄에서 제목 줄을 찾는다 → {kind, header} 또는 {other: 안내} 또는 null */
@@ -70,10 +73,10 @@
     const at = (name) => { const i = head.indexOf(name); return i >= 0 ? i : sub.indexOf(name); };
     const col = {}, get = (r, name) => { if (!(name in col)) col[name] = at(name); return col[name] < 0 ? '' : text(r[col[name]]); };
     const nameCol = ['수급자명', '수급자성명', '성명'].find((n) => at(n) >= 0);
-    const body = rows.slice(header + 1).filter((r) => r && get(r, nameCol) && flat(get(r, nameCol)) !== nameCol);
+    const body = rows.slice(header + 1).filter((r) => r && (get(r, nameCol) || (kind === 'fixed' && get(r, '청구년월'))) && flat(get(r, nameCol)) !== nameCol);
     const by = new Map(), push = (key, rec) => { const old = by.get(key); by.set(key, old ? rec.merge(old, rec) : rec); };
     const noOf = LTC.clientImport.noOf;
-    const later = (a, b) => Object.assign({}, b.at >= a.at ? b : a, { log: (a.log || []).concat(b.log || []) });
+    const later = (a, b) => Object.assign({}, b.at >= a.at ? b : a, { log: (a.log || []).concat(b.log || []) }, piled({}, a, b));
     // 계약이 여러 줄이면 가장 이른 시작일과 가장 늦은 종료일을 남긴다. 종료일이 없는 계약이 하나라도 있으면 이용 중
     const span = (a, b) => Object.assign({}, later(a, b), { start: [a.start, b.start].filter(Boolean).sort()[0] || '', end: a.end && b.end ? (a.end > b.end ? a.end : b.end) : '' });
 
@@ -81,13 +84,13 @@
       const blank = (v) => (v === '-' ? '' : v);
       const list = body.map((r) => {
         const client = get(r, nameCol).split(/\n/)[0].trim();
-        if (kind === 'sched') return { date: day(get(r, '일자')), time: hm(get(r, '시작시간')), mins: minsOf(get(r, '시작시간'), get(r, '종료시간')), no: noOf(get(r, '수급자인정번호')), client, staff: get(r, '요양보호사명'), birth: day(get(r, '생년월일')), social: /사회복지사/.test(get(r, '종사자구분')), service: svcOf(get(r, '서비스구분')), bath: /아니/.test(get(r, '수가명')) ? 'none' : /가정/.test(get(r, '수가명')) ? 'home' : 'in' };
-        if (kind === 'fixed') { const ym = get(r, '청구년월'); return { ym: /^\d{6}$/.test(ym) ? `${ym.slice(0, 4)}-${ym.slice(4)}` : '', no: noOf(get(r, '수급자인정번호')), client, service: svcOf(get(r, '서비스구분')), total: num(get(r, '총액')), self: num(get(r, '수급자부담금')), add: num(get(r, '가산금')), state: get(r, '처리상태') }; }
+        if (kind === 'sched') return { date: day(get(r, '일자')), time: hm(get(r, '시작시간')), mins: minsOf(get(r, '시작시간'), get(r, '종료시간')), no: noOf(get(r, '수급자인정번호')), client, staff: get(r, '요양보호사명'), birth: day(get(r, '생년월일')), social: /사회복지사|시설장/.test(get(r, '종사자구분')), service: /^Y/i.test(get(r, '가족여부')) && svcOf(get(r, '서비스구분')) === 'care' ? 'family' : svcOf(get(r, '서비스구분')), cog: /인지/.test(get(r, '수가명')), kin: get(r, '가족관계'), won: num(get(r, '수가')), kc: get(r, '수가코드'), bath: /아니/.test(get(r, '수가명')) ? 'none' : /가정/.test(get(r, '수가명')) ? 'home' : 'in' };
+        if (kind === 'fixed') { const ym = get(r, '청구년월'); return { ym: /^\d{6}$/.test(ym) ? `${ym.slice(0, 4)}-${ym.slice(4)}` : '', no: noOf(get(r, '수급자인정번호')), client, service: /^방문/.test(get(r, '서비스구분')) ? svcOf(get(r, '서비스구분')) : '', kind: get(r, '서비스구분'), total: num(get(r, '총액')), self: num(get(r, '수급자부담금')), add: num(get(r, '가산금')), state: get(r, '처리상태') }; }
         const did = DID.map((k) => [DID_LABEL[k] || k, blank(get(r, k))]).filter(([, v]) => v).map(([k, v]) => `${k} ${v.replace(/\s/g, '')}`);
         const state = STATE.map((k) => [k, blank(get(r, k))]).filter(([, v]) => v), toilet = [['대변 실수', blank(get(r, '대변실수횟수'))], ['소변 실수', blank(get(r, '소변실수횟수'))]].filter(([, v]) => v).map(([k, v]) => `${k} ${v}회`);
-        const memo = blank(get(r, '특이사항')).replace(/\s+/g, ' ').slice(0, 120);
+        const memo = blank(get(r, '특이사항')).replace(/\s+/g, ' ');
         const note = [did.join(', '), state.map(([k, v]) => `${k} ${v}`).concat(toilet).join(', '), memo && `특이사항: ${memo}`].filter(Boolean).join(' / ');
-        return { date: day(get(r, '시작일시')), time: hm(get(r, '시작일시')), mins: num(get(r, '총시간')), no: noOf(get(r, '인정번호')), client, staff: get(r, '요양보호사명'), social: /사회복지사/.test(get(r, '구분')), service: svcOf(get(r, '급여종류')), used: !/^N/i.test(get(r, '사용여부')), worse: state.some(([, v]) => /악화/.test(v)), note };
+        return { date: day(get(r, '시작일시')), time: hm(get(r, '시작일시')), mins: num(get(r, '총시간')), no: noOf(get(r, '인정번호')), client, staff: get(r, '요양보호사명'), social: /사회복지사|시설장/.test(get(r, '구분')), hand: /직접/.test(get(r, '전송구분')), half: /시작전송/.test(get(r, '전송구분')), service: svcOf(get(r, '급여종류')), used: !/^N/i.test(get(r, '사용여부')), worse: state.some(([, v]) => /악화/.test(v)), note };
       }).filter((x) => (kind === 'fixed' ? x.ym : x.date));
       return { kind, label: KINDS[kind].label, who: 'visits', rows: body.length, list };
     }
@@ -95,25 +98,30 @@
     body.forEach((r) => {
       const name = get(r, nameCol).split(/\n/)[0].trim();
       if (kind === 'copay') {
-        const from = day(get(r, '적용일자')), to = day(get(r, '종료일자'));
+        const from = day(get(r, '적용일자')), to = day(get(r, '종료일자')).replace(/^(9999|22|23).*/, '');
         const ended = to && today && to < today, kind2 = copayOf(get(r, '자격')); // 끝난 자격은 지금 값으로 쓰지 않고 이력에만 남긴다
-        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: ended ? '' : from, set: ended ? {} : { copay: kind2 }, flow: {}, docs: [], log: from && kind2 ? [{ field: 'copay', at: from, to: kind2 }] : [], merge: later });
+        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: ended ? '' : from, set: ended ? {} : { copay: kind2 }, flow: {}, docs: [], log: from && kind2 ? [{ field: 'copay', at: from, to: kind2 }] : [], nh: from && kind2 ? [[from, to, kind2, /의료/.test(get(r, '자격')) ? '의료급여' : '']] : [], merge: later });
       } else if (kind === 'grade') {
         const [certFrom, certTo] = period(get(r, '인정유효기간')), deal = day(get(r, '계약일자'));
-        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: deal, set: { grade: gradeOf(get(r, '인정등급')), birth: day(get(r, '생년월일')), certFrom, certTo, tel: LTC.phone ? LTC.phone(get(r, '핸드폰번호')) : '' }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: [], log: certFrom && gradeOf(get(r, '인정등급')) ? [{ field: 'grade', at: certFrom, to: gradeOf(get(r, '인정등급')) }] : [], merge: later });
+        const term = period(get(r, '계약기간')), G = gradeOf(get(r, '인정등급'));
+        push(noOf(get(r, '인정관리번호')) || name, { name, no: noOf(get(r, '인정관리번호')), at: deal, sex: get(r, '성별'), certs: certFrom && G ? [{ from: certFrom, to: certTo, grade: G, no: noOf(get(r, '인정관리번호')), src: '공단 인정등급이력' }] : [], deals: term[0] ? [{ svc: svcOf(get(r, '급여종류')), sign: deal, from: term[0], to: term[1], by: get(r, '계약자명') }] : [], set: { grade: gradeOf(get(r, '인정등급')), birth: day(get(r, '생년월일')), certFrom, certTo, tel: LTC.phone ? LTC.phone(get(r, '핸드폰번호')) : '' }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: [], log: certFrom && gradeOf(get(r, '인정등급')) ? [{ field: 'grade', at: certFrom, to: gradeOf(get(r, '인정등급')) }] : [], merge: later });
       } else if (kind === 'plan') {
         const [certFrom, certTo] = period(get(r, '인정유효기간')), wrote = day(get(r, '작성일')), until = period(get(r, '적용기간'))[1], deal = day(get(r, '급여계약일'));
         const flow = {}; if (deal) flow.contract = { date: deal, memo: NOTE }; if (wrote) flow.plan = { date: wrote, memo: NOTE };
         const docs = wrote ? [{ name: '급여제공계획서', kind: 'plan', date: wrote, until, sign: /^Y/i.test(get(r, '동의여부')) ? 'done' : 'wait', memo: NOTE }] : [];
-        push(noOf(get(r, '장기요양인정번호')) || name, { name, no: noOf(get(r, '장기요양인정번호')), start: day(get(r, '계약시작일자')), end: day(get(r, '계약종료일자')), at: wrote || deal, set: { grade: gradeOf(get(r, '등급')), birth: day(get(r, '생년월일')), certFrom, certTo }, flow, docs, merge: span });
+        const G = gradeOf(get(r, '등급')), no = noOf(get(r, '장기요양인정번호')), S = svcOf(get(r, '급여종류')), P = get(r, '급여제공계획서번호').replace(/^L\d{10}/, ''), seq = (/^\d{1,3}$/.exec(get(r, 'SEQ')) || [''])[0].padStart(3, '0').replace('000', ''), span2 = period(get(r, '적용기간')), D0 = day(get(r, '계약시작일자'));
+        const certs = certFrom && G ? [{ from: certFrom, to: certTo, grade: G, no, seq, src: '공단 급여제공계획서 내역' }] : [], deals = D0 ? [{ svc: S, sign: deal, from: D0, to: day(get(r, '계약종료일자')) }] : [];
+        const nplans = wrote ? [{ n: P, svc: S, at: wrote, sent: day(get(r, '제공계획통보일')), from: span2[0], to: until, yes: /^Y/i.test(get(r, '동의여부')) ? 1 : 0, how: get(r, '동의방법'), on: day(get(r, '동의일자')), by: get(r, '동의자명'), rel: get(r, '관계') }] : [];
+        push(noOf(get(r, '장기요양인정번호')) || name, { certs, deals, nplans, name, no: noOf(get(r, '장기요양인정번호')), start: day(get(r, '계약시작일자')), end: day(get(r, '계약종료일자')), at: wrote || deal, set: { grade: gradeOf(get(r, '등급')), birth: day(get(r, '생년월일')), certFrom, certTo }, flow, docs, merge: span });
       } else if (kind === 'deal') {
         const birth = day(get(r, '생년월일')), deal = day(get(r, '계약일자')), until = day(get(r, '계약종료일'));
-        push(`${name}|${birth}`, { name, no: '', start: day(get(r, '계약시작일')), end: until, at: day(get(r, '계약시작일')) || deal, set: { grade: gradeOf(get(r, '등급')), birth }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: deal ? [{ name: '장기요양급여 이용계약서', kind: 'deal', date: deal, until, sign: '', memo: NOTE }] : [], merge: span });
+        const ym = get(r, '년월'), D0 = day(get(r, '계약시작일')), deals = D0 ? [{ svc: svcOf(get(r, '급여종류')), sign: deal, from: D0, to: until, last: day(get(r, '최종급여제공일자')), m: /^\d{4}-\d{2}$/.test(ym) ? { [ym]: [num(get(r, '횟수')), num(get(r, '총금액'))] } : {} }] : [];
+        push(`${name}|${birth}`, { name, no: '', deals, start: day(get(r, '계약시작일')), end: until, at: day(get(r, '계약시작일')) || deal, set: { grade: gradeOf(get(r, '등급')), birth }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: deal ? [{ name: '장기요양급여 이용계약서', kind: 'deal', date: deal, until, sign: '', memo: NOTE }] : [], merge: span });
       } else {
         const birth = day(get(r, '생년월일'));
         const [from, to] = kind === 'workers' ? period(get(r, '근무기간')) : [day(get(r, '근무시작일자')), day(get(r, '근무종료일자'))];
         // 다시 입사한 사람은 줄이 여럿이다. 근무 기간을 모두 모으고, 전화번호는 있는 쪽 것을 남긴다
-        push(`${name}|${birth}`, { name, birth, job: (LTC.staffImport && LTC.staffImport.parseJob(get(r, kind === 'workers' ? '보유자격증' : '직종').replace(/^\d+\./, '').replace(/\d급$/, ''))) || '', terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', merge: (a, b) => Object.assign({}, a, { terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
+        push(`${name}|${birth}`, { name, birth, job: (LTC.staffImport && LTC.staffImport.parseJob(get(r, kind === 'workers' ? '보유자격증' : '직종').replace(/^\d+\./, '').replace(/\d급$/, ''))) || '', terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', sex: get(r, '성별'), lic: kind === 'workers' ? get(r, '보유자격증').replace(/^\d+\./, '') : '', merge: (a, b) => Object.assign({}, a, { sex: a.sex || b.sex, lic: b.lic || a.lic, terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
       }
     });
     const list = [...by.values()];
@@ -155,8 +163,8 @@
     const out = [];
     files.filter((f) => f.who === 'clients').forEach((f) => f.list.forEach((rec) => {
       const hit = out.find((x) => (rec.no && x.no ? x.no === rec.no : same(x.name, rec.name) && !(x.set.birth && rec.set.birth && x.set.birth !== rec.set.birth)));
-      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice(), log: (rec.log || []).slice(), open: !rec.flow.end && rec.start !== undefined }); return; }
-      hit.log = hit.log.concat(rec.log || []);
+      if (!hit) { out.push({ name: rec.name, no: rec.no, set: Object.assign({}, rec.set), flow: Object.assign({}, rec.flow), docs: rec.docs.slice(), log: (rec.log || []).slice(), sex: rec.sex || '', nh: rec.nh || [], certs: rec.certs || [], deals: rec.deals || [], nplans: rec.nplans || [], open: !rec.flow.end && rec.start !== undefined }); return; }
+      hit.log = hit.log.concat(rec.log || []); piled(hit, hit, rec); hit.sex = hit.sex || rec.sex || '';
       if (!hit.no) hit.no = rec.no;
       Object.keys(rec.set).forEach((k) => { if (rec.set[k] && !hit.set[k]) hit.set[k] = rec.set[k]; });
       Object.keys(rec.flow).forEach((k) => { if (!hit.flow[k] || (k === 'service' ? rec.flow[k].date < hit.flow[k].date : rec.flow[k].date > hit.flow[k].date)) hit.flow[k] = rec.flow[k]; });
@@ -172,7 +180,7 @@
     files.filter((f) => f.who === 'staff').forEach((f) => f.list.forEach((rec) => {
       const hit = out.find((x) => same(x.name, rec.name) && x.birth === rec.birth);
       if (!hit) { out.push(Object.assign({}, rec, { terms: rec.terms.slice() })); return; }
-      Object.assign(hit, { terms: hit.terms.concat(rec.terms), phone: hit.phone || rec.phone });
+      Object.assign(hit, { terms: hit.terms.concat(rec.terms), phone: hit.phone || rec.phone, sex: hit.sex || rec.sex, lic: hit.lic || rec.lic });
     }));
     // 가장 늦게 시작한 근무가 지금 근무, 그 앞의 끝난 근무는 이전 근무
     out.forEach((x) => {
@@ -195,8 +203,21 @@
     return list.length === 1 ? { old: list[0] } : list.length ? { many: true } : {};
   }
 
-  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', leave: '퇴사일', slipPhone: '휴대전화', service: '서비스 시작일', end: '종결일' };
+  const LABELS = { no: '인정번호', grade: '등급', copay: '본인부담 구분', birth: '생년월일', certFrom: '인정 유효기간', certTo: '인정 유효기간', tel: '연락처', contract: '계약일', plan: '급여제공계획 작성일', join: '입사일', leave: '퇴사일', sex: '성별', lic: '자격증', slipPhone: '휴대전화', service: '서비스 시작일', end: '종결일' };
   const uniq = (a) => [...new Set(a)];
+  /* 수급자에게 여러 줄짜리 자료를 넣는다: 인정 이력, 구분변경이력(부담률을 다시 만드는 근거), 급여 계약, 공단에 통보한 급여제공계획 → {certs, nh, deals, nplans} 늘어난 줄 수 */
+  function keepMore(c, rec, today) {
+    const T = LTC.terms, r = { certs: 0, nh: 0, deals: 0, nplans: 0 }; if (rec.sex && !c.sex) c.sex = rec.sex; if (!T) return r;
+    if ((rec.certs || []).length) { const n = T.list(c, 'grade').length, hit = T.add(c, 'grade', rec.certs, today); r.certs = Math.max(hit ? 1 : 0, c.certs.length - n); }
+    if ((rec.nh || []).length) { const n = (c.copayNh || []).length; c.copayNh = pile(c.copayNh, rec.nh).sort((a, b) => (a[0] < b[0] ? -1 : 1)); r.nh = c.copayNh.length - n; }
+    if ((rec.deals || []).length) { const by = new Map(), k = (d) => `${d.svc}|${d.from}`, n = (c.deals || []).length, was = JSON.stringify(c.deals || []);
+      (c.deals || []).concat(rec.deals).forEach((d) => { const o = by.get(k(d)); by.set(k(d), o ? Object.assign({}, o, { sign: o.sign || d.sign, to: !!d.m === !!o.m ? [o.to, d.to].filter(Boolean).sort().pop() || '' : (d.m ? d.to || o.to : o.to || d.to), by: o.by || d.by, last: [o.last, d.last].filter(Boolean).sort().pop(), m: Object.assign({}, o.m, d.m) }) : Object.assign({}, d)); });
+      const l = [...by.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.svc < b.svc ? -1 : 1)); const neat = (d) => { const o = {}; ['svc', 'from', 'to', 'sign', 'by', 'rel', 'last'].forEach((x) => { if (d[x]) o[x] = d[x]; }); if (d.m && Object.keys(d.m).length) o.m = Object.fromEntries(Object.entries(d.m).sort()); return o; };
+      c.deals = l.map(neat); r.deals = Math.max(l.length - n, JSON.stringify(c.deals) !== was ? 1 : 0); }
+    if ((rec.nplans || []).length) { const by = new Map(); (c.nplans || []).concat(rec.nplans).forEach((p) => { const x = Object.assign({}, p); Object.keys(x).forEach((k) => { if (!x[k]) delete x[k]; }); by.set(`${p.n || ''}|${p.svc}|${p.at}`, x); }); const n = (c.nplans || []).length; c.nplans = [...by.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); r.nplans = c.nplans.length - n; }
+    return r;
+  }
+  const SAY = { certs: '인정등급 이력', nh: '본인부담 구분 이력', deals: '급여 계약', nplans: '계획 통보 내역' };
 
   /* 미리보기: 무엇이 채워지는지 → {clients: [{rec, old, state, brings, notes}], staff: [...]} */
   const logTerms0 = (c, k, log) => LTC.clientFlow.logTerms(c, k, log, new Date().toISOString().slice(0, 10), '공단 자료', true);
@@ -204,21 +225,24 @@
     const clients = gather(files).map((rec) => {
       const f = findClient(data.clients, rec), old = f.old, notes = [];
       const want = Object.assign({ no: rec.no }, rec.set);
-      const keys = Object.keys(want).filter((k) => want[k] && (!old || over ? !old || old[k] !== want[k] : !old[k]));
+      const mine = LTC.terms ? ['grade', 'certFrom', 'certTo'].filter(() => (rec.certs || []).length).concat((rec.nh || []).length ? ['copay'] : []) : [];   // 이력 표에서 정하는 칸
+      const keys = Object.keys(want).filter((k) => want[k] && !(old && mine.includes(k)) && (!old || over ? !old || old[k] !== want[k] : !old[k]));
       // 이미 이용 중으로 적힌 수급자에게 종결일은 '바꾸기'를 켰을 때만 넣는다
       const flows = Object.keys(rec.flow).filter((k) => !old || (k === 'end' && !over ? false : !(old.flow || {})[k]) || (over && (!(old.flow || {})[k] || old.flow[k].date !== rec.flow[k].date)));
       if (old && !over && rec.flow.end && !(old.flow || {}).end) notes.push(`공단 계약은 ${rec.flow.end.date}에 끝났습니다`);
       const docs = rec.docs.filter((d) => !old || over || !(old.docs || []).some((x) => x.name === d.name));
-      if (old && !over) Object.keys(want).forEach((k) => { if (want[k] && old[k] && old[k] !== want[k] && k !== 'no') notes.push(`${LABELS[k]}이 다릅니다 (지금 ${k === 'copay' ? (LTC.COPAY[old[k]] || {}).label || old[k] : old[k]})`); });
+      if (old && !over) Object.keys(want).forEach((k) => { if (want[k] && old[k] && old[k] !== want[k] && k !== 'no' && !mine.includes(k)) notes.push(`${LABELS[k]}이 다릅니다 (지금 ${k === 'copay' ? (LTC.COPAY[old[k]] || {}).label || old[k] : old[k]})`); });
       if (f.many) notes.push('같은 이름의 수급자가 여럿이라 누구인지 알 수 없습니다');
       const brings = uniq(keys.map((k) => LABELS[k]).concat(flows.map((k) => LABELS[k]), docs.map((d) => d.name)));
-      let logN = 0; if (LTC.clientFlow && (rec.log || []).length) { const sim = Object.assign({}, old || {}, { history: ((old || {}).history || []).map((h) => Object.assign({}, h)) }); ['copay', 'grade'].forEach((k) => { const log = rec.log.filter((e) => e.field === k); if (log.length) { logTerms0(sim, k, log); } }); logN = sim.history.filter((h) => h.from && h.to).length - ((old || {}).history || []).filter((h) => h.from && h.to).length; } if (logN > 0) brings.push(`변경 이력 ${logN}건`);
+      { const sim = JSON.parse(JSON.stringify(old || { history: [] })), m = keepMore(sim, rec, new Date().toISOString().slice(0, 10)); Object.keys(SAY).forEach((k) => { if (m[k]) brings.push(`${SAY[k]} ${m[k]}건`); }); if (old && rec.sex && !old.sex) brings.push('성별'); }
+      let logN = 0; if (!LTC.terms && LTC.clientFlow && (rec.log || []).length) { const sim = Object.assign({}, old || {}, { history: ((old || {}).history || []).map((h) => Object.assign({}, h)) }); ['copay', 'grade'].forEach((k) => { const log = rec.log.filter((e) => e.field === k); if (log.length) { logTerms0(sim, k, log); } }); logN = sim.history.filter((h) => h.from && h.to).length - ((old || {}).history || []).filter((h) => h.from && h.to).length; } if (logN > 0) brings.push(`변경 이력 ${logN}건`);
       return { rec, old, keys, flows, docs, brings, notes: uniq(notes), state: f.many ? 'many' : !old ? 'new' : brings.length ? 'fill' : 'same' };
     });
     const staff = gatherStaff(files).map((rec) => {
       const f = findStaff(data.staff, rec), old = f.old, notes = [];
       const want = { birth: rec.birth ? rec.birth.slice(0, 7) : '', join: rec.join, leave: rec.leave, slipPhone: rec.phone };
       const keys = old ? Object.keys(want).filter((k) => want[k] && (over ? old[k] !== want[k] : !old[k])) : [];
+      if (old) ['sex', 'lic'].forEach((k) => { want[k] = rec[k] || ''; if (rec[k] && !old[k]) keys.push(k); });
       if (old && rec.birth && !old.birthDay && !keys.includes('birth') && old.birth === want.birth) keys.push('birthDay');
       if (old && !over && old.join && rec.join && old.join !== rec.join) notes.push(`입사일이 다릅니다 (지금 ${old.join}, 공단 ${rec.join})`);
       // 지금 입사일이 공단의 마지막 근무보다 늦으면 퇴사일은 넣지 않는다
@@ -242,14 +266,15 @@
       if (!c) { c = { id: newId(), name: x.rec.name, grade: '', copay: '', tail: '', no: '' }; data.clients.push(c); add += 1; } else fix += 1;
       x.keys.forEach((k) => { c[k] = k === 'no' ? x.rec.no : x.rec.set[k]; });
       if (c.no) c.tail = LTC.clientImport.tailOf(c.no);
-      if (LTC.clientFlow) ['copay', 'grade'].forEach((k) => { const log = (x.rec.log || []).filter((e) => e.field === k); if (log.length) LTC.clientFlow.logTerms(c, k, log, opt.today || new Date().toISOString().slice(0, 10), '공단 자료', true); });
+      keepMore(c, x.rec, opt.today || new Date().toISOString().slice(0, 10));
+      if (LTC.clientFlow && !LTC.terms) ['copay', 'grade'].forEach((k) => { const log = (x.rec.log || []).filter((e) => e.field === k); if (log.length) LTC.clientFlow.logTerms(c, k, log, opt.today || new Date().toISOString().slice(0, 10), '공단 자료', true); });
       if (x.flows.length) { c.flow = Object.assign({}, c.flow); x.flows.forEach((k) => { c.flow[k] = x.rec.flow[k]; }); }
       x.docs.forEach((d) => { const had = (c.docs || []).find((o) => o.name === d.name); LTC.docs.put(c, Object.assign({}, d, had ? { id: had.id, where: had.where } : {}), newId); });
     });
     view.staff.forEach((x) => {
       if (x.state === 'new' && opt.addNew) {
         const r = x.rec;
-        data.staff.push({ id: newId(), name: r.name, job: r.job || 'caregiver', unit: 'care', join: r.join || '', leave: r.leave || '', birth: r.birth ? r.birth.slice(0, 7) : '', birthDay: r.birth ? Number(r.birth.slice(8, 10)) : '', slipPhone: r.phone || '', past: r.past.slice(),
+        data.staff.push({ id: newId(), name: r.name, job: r.job || 'caregiver', unit: 'care', join: r.join || '', leave: r.leave || '', birth: r.birth ? r.birth.slice(0, 7) : '', birthDay: r.birth ? Number(r.birth.slice(8, 10)) : '', slipPhone: r.phone || '', past: r.past.slice(), sex: r.sex || '', lic: r.lic || '',
           family: 1, children: 0, taxPct: 100, npBase: 0, hiBase: 0, ins: { np: true, hi: true, ei: 'full', wc: true, set: true }, severance: true, longevity: 'auto', longevityFrom: '', contracts: [] });
         staffAdd += 1; return;
       }
@@ -259,6 +284,7 @@
       if (x.past.length) x.old.past = (x.old.past || []).concat(x.past).sort((a, b) => (a.join < b.join ? -1 : 1));
       staff += 1;
     });
+    if (LTC.terms) LTC.terms.rebuild(data, opt.today || new Date().toISOString().slice(0, 10));
     return { add, fix, staff, staffAdd };
   }
 
@@ -273,66 +299,79 @@
   const near = (a, b) => { const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); return a && b ? Math.abs(m(a) - m(b)) : 9999; };
 
   /* 방문 파일을 달마다 무엇을 넣을지로 바꾼다. plansOf(ym)는 그달에 이미 있는 일정을 준다
-     → {months: {ym: {add: [새 일정], done: [{plan, patch}], same, unused, worse}}, visits: [{client, date}], fixed: {ym: {clientId: 금액}}, noClient: [이름], noStaff: [이름], fixedBad} */
+     → {months: {ym: {add: [새 일정], done: [{plan, patch}], same, unused, worse}}, visits: [{client, date}], sw: {ym: [[수급자, 직원, 날, 시각, 분, 태그]]},
+        fixed: {ym: {clientId: 금액}}, claimed: {ym: {clientId: {급여: [총액, 본인부담금, 가산금, 상태]}}}, noClient: [이름], noStaff: [이름], fixedBad} */
+  const kindOfSvc = (s) => (s === 'bath' ? 'bath' : 'care');   // 태그에는 가족요양·인지활동이 따로 없고 모두 '요양'으로 온다
+  const codeFor = (g) => { if (g.service === 'bath') return g.bath || 'none'; const l = LTC.SERVICES && LTC.SERVICES[g.service] ? LTC.SERVICES[g.service].codes.map((c) => Number(c.id)).filter(Number.isFinite).sort((a, b) => a - b) : CARE; return String(l.filter((m) => m <= g.mins).pop() || l[0]); };
   function planVisits(files, data, plansOf, newId) {
-    const out = { months: {}, visits: [], fixed: {}, noClient: new Set(), noStaff: new Set(), fixedBad: 0 };
+    const out = { months: {}, visits: [], sw: {}, fixed: {}, claimed: {}, other: {}, noClient: new Set(), noStaff: new Set(), fixedBad: 0 }, maps = {}, taken = new Set(), swSeen = new Set();
     const mo = (ym) => (out.months[ym] = out.months[ym] || { add: [], done: [], same: 0, unused: 0, worse: 0 });
-    const all = (ym) => plansOf(ym).concat(mo(ym).add);
-    // 같은 방문인가: 같은 날, 같은 수급자, 같은 서비스에 시각이 같다(목욕은 하루 한 번으로 본다)
-    const sameVisit = (p, g) => p.date === g.date && p.clientId === g.cid && p.service === g.service && (g.service === 'bath' || p.time === g.time);
-    const tagged = (p, g) => p.rf && p.date === g.date && p.clientId === g.cid && p.service === g.service && (g.service === 'bath' || (p.from || p.time) === g.time);   // 이 태그로 이미 넣은 방문
+    // 그달에 있는 일정과 이번에 넣을 일정을 '날·수급자·급여'로 찾는다
+    const at = (p) => `${p.date}|${p.clientId}|${kindOfSvc(p.service)}`, mapOf = (ym) => { if (!maps[ym]) { maps[ym] = new Map(); plansOf(ym).forEach((p) => hold(ym, p)); } return maps[ym]; }, hold = (ym, p) => { const m = maps[ym], k = at(p); if (m.has(k)) m.get(k).push(p); else m.set(k, [p]); };
+    const listOf = (g) => mapOf(g.date.slice(0, 7)).get(`${g.date}|${g.cid}|${kindOfSvc(g.service)}`) || [], put = (ym, p) => { mapOf(ym); mo(ym).add.push(p); hold(ym, p); };
+    // 같은 방문인가: 같은 날, 같은 수급자, 같은 급여에 시각이 같다(목욕은 하루 한 번으로 본다)
+    const sameVisit = (p, g) => g.service === 'bath' || p.time === g.time, tagged = (p, g) => p.rf && (g.service === 'bath' || (p.from || p.time) === g.time);   // tagged: 이 태그로 이미 넣은 방문
     const after = (time, n) => { const v = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + n) % 1440; return `${pad(Math.floor(v / 60))}:${pad(v % 60)}`; };
     // 같은 방문(목욕은 두 사람)을 한 건으로 묶는다
-    const group = (list) => { const by = new Map(); list.forEach((x) => { const k = `${x.date}|${x.service === 'bath' ? '' : x.time}|${x.cid}|${x.service}`; const g = by.get(k); if (g) { if (x.sid && !g.sids.includes(x.sid)) g.sids.push(x.sid); if (x.time < g.time) g.time = x.time; } else by.set(k, Object.assign({}, x, { key: k, sids: x.sid ? [x.sid] : [] })); }); return [...by.values()]; };
+    const group = (list) => { const by = new Map(); list.forEach((x) => { const k = `${x.date}|${x.service === 'bath' ? '' : x.time}|${x.cid}|${kindOfSvc(x.service)}`; const g = by.get(k); if (g) { if (x.sid && !g.sids.includes(x.sid)) g.sids.push(x.sid); if (x.time < g.time) g.time = x.time; } else by.set(k, Object.assign({}, x, { key: k, sids: x.sid ? [x.sid] : [] })); }); return [...by.values()]; };
+    const cs = new Map(), ss = new Map(), cOf = (x) => { const k = `${x.no}|${x.client}`; if (!cs.has(k)) cs.set(k, clientOf(data, x)); return cs.get(k); }, sOf = (x) => { const k = `${x.staff}|${x.birth || ''}`; if (!ss.has(k)) ss.set(k, staffOf(data, x)); return ss.get(k); };
     const resolve = (f) => f.list.map((x) => {
-      const c = clientOf(data, x); if (!c) { out.noClient.add(x.client); return null; }
-      const s = x.staff ? staffOf(data, x) : null; if (x.staff && !s) out.noStaff.add(x.staff);
+      const c = cOf(x); if (!c) { out.noClient.add(x.client); return null; }
+      const s = x.staff ? sOf(x) : null; if (x.staff && !s) out.noStaff.add(x.staff);
       return Object.assign({}, x, { cid: c.id, sid: s ? s.id : '' });
     }).filter(Boolean);
+    // 사회복지사·시설장 방문: 태그가 있으면 태그 시각, 없으면 계획한 시각
+    const social = (x, tag) => { const ym = x.date.slice(0, 7), l = out.sw[ym] = out.sw[ym] || [], had = l.find((v) => v[0] === x.cid && v[1] === x.sid && v[2] === x.date.slice(8) && near(v[3], x.time) <= 120); if (had) { if (tag && !had[5]) { had[3] = x.time; had[4] = x.mins || had[4]; had[5] = 1; } return; } l.push([x.cid, x.sid, x.date.slice(8), x.time, x.mins || 0, tag ? 1 : 0]); };
 
-    files.filter((f) => f.kind === 'sched').forEach((f) => group(resolve(f).filter((x) => !x.social && x.service && x.time)).forEach((g) => {
-      const ym = g.date.slice(0, 7);
-      if (all(ym).some((p) => sameVisit(p, g) || (p.rf && p.date === g.date && p.clientId === g.cid && p.service === g.service && near(p.time, g.time) <= 120))) {
-        const late = all(ym).find((p) => p.rf && p.from && p.from === p.time && p.date === g.date && p.clientId === g.cid && p.service === g.service && p.time !== g.time && near(p.time, g.time) <= 120);   // 태그를 먼저 올린 방문에 정한 시각을 채운다
-        if (late && !mo(ym).add.includes(late)) mo(ym).done.push({ plan: late, patch: g.service === 'bath' ? { time: g.time, code: g.bath } : { time: g.time, code: careCode(g.mins) } }); else mo(ym).same += 1; return;
+    files.filter((f) => f.kind === 'sched').forEach((f) => { const rows = resolve(f); rows.filter((x) => x.social && x.time).forEach((x) => social(x, false));
+      group(rows.filter((x) => !x.social && x.service && x.time)).forEach((g) => {
+      const ym = g.date.slice(0, 7), list = listOf(g), more = {}; if (g.kin) more.kin = g.kin; if (g.cog) more.cog = 1; if (g.won) more.won = g.won; if (g.kc) more.kc = g.kc;
+      const hit = list.find((p) => sameVisit(p, g)) || list.find((p) => p.rf && near(p.time, g.time) <= 120);
+      if (hit) {
+        const fresh = mo(ym).add.includes(hit), late = hit.rf && hit.from && hit.from === hit.time && hit.time !== g.time, fix = Object.assign(late ? { time: g.time } : {}, late || (hit.service === 'care' && g.service !== 'care') ? { service: g.service, code: codeFor(g) } : {}, more);   // 태그를 먼저 올린 방문에는 정한 시각과 급여를 채운다
+        if (Object.keys(fix).every((k) => hit[k] === fix[k])) mo(ym).same += 1; else if (fresh) { Object.assign(hit, fix); } else mo(ym).done.push({ plan: hit, patch: fix }); return;
       }
-      mo(ym).add.push({ id: newId(), date: g.date, time: g.time, clientId: g.cid, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', service: g.service, code: g.service === 'bath' ? g.bath : careCode(g.mins), done: false, note: '' });
-    }));
+      put(ym, Object.assign({ id: newId(), date: g.date, time: g.time, clientId: g.cid, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', service: g.service, code: codeFor(g), done: false, note: '' }, more));
+    }); });
     files.filter((f) => f.kind === 'rfid').forEach((f) => {
       const rows = resolve(f);
-      rows.filter((x) => x.social && x.used).forEach((x) => out.visits.push({ cid: x.cid, date: x.date }));
+      rows.filter((x) => x.social && x.used).forEach((x) => { out.visits.push({ cid: x.cid, date: x.date }); social(x, true); });
       rows.filter((x) => !x.social && !x.used).forEach((x) => { mo(x.date.slice(0, 7)).unused += 1; });
       group(rows.filter((x) => !x.social && x.used && x.service && x.time)).forEach((g) => {
-        const ym = g.date.slice(0, 7), m = mo(ym), list = all(ym);
+        const ym = g.date.slice(0, 7), m = mo(ym), list = listOf(g);
         if (g.worse) m.worse += 1;
         const patch = { done: true, from: g.time, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', note: g.note, rf: 1 };
+        if (g.hand) patch.hand = 1; if (g.half) patch.half = 1;   // 직접 넣은 기록, 끝 태그가 없는 기록
         if (g.mins) patch.to = after(g.time, g.mins);   // 정한 시각과 시간은 그대로 두고 태그 시각은 실제 시작·끝에 넣는다
         const had = list.find((p) => tagged(p, g));
         if (had) { if (had.note === g.note && had.done) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
-        const taken = new Set(m.done.map((d) => d.plan));
-        const open = list.filter((p) => !p.rf && !taken.has(p) && p.date === g.date && p.clientId === g.cid && p.service === g.service && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
-        if (open) { if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (open.note) delete patch.note; m.done.push({ plan: open, patch }); }
-        else m.add.push(Object.assign({ id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
+        const near0 = list.filter((p) => !p.rf && !taken.has(p) && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
+        if (near0) { taken.add(near0); if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (near0.note) delete patch.note; m.done.push({ plan: near0, patch }); }
+        else put(ym, Object.assign({ id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
       });
     });
     files.filter((f) => f.kind === 'fixed').forEach((f) => f.list.forEach((x) => {
-      const c = clientOf(data, x); if (!c) { out.noClient.add(x.client); return; }
+      if (!x.service) { const o = out.other[x.ym] = out.other[x.ym] || {}, k = (x.kind || '기타'); o[k] = (o[k] || 0) + x.total; return; }   // 장기근속 장려금, 보수교육 급여비용
+      const c = cOf(x); if (!c) { out.noClient.add(x.client); return; }
       if (/불능/.test(x.state)) { out.fixedBad += 1; return; }
       const box = out.fixed[x.ym] = out.fixed[x.ym] || {};
       box[c.id] = (box[c.id] || 0) + x.self;
+      const all = out.claimed[x.ym] = out.claimed[x.ym] || {}, mine = all[c.id] = all[c.id] || {}, was = mine[x.service] || [0, 0, 0]; mine[x.service] = [was[0] + x.total, was[1] + x.self, was[2] + x.add].concat(/조정/.test(x.state) || was[3] ? [1] : []);
     }));
     out.noClient = [...out.noClient]; out.noStaff = [...out.noStaff];
     return out;
   }
-  /* 넣기: monthOf(ym)는 그달 자료(없으면 만들어서)를 준다 → {add, done, visits, fixed} */
-  function applyVisits(data, plan, monthOf) {
+  /* 넣기: monthOf(ym)는 그달 자료(없으면 만들어서)를 준다. keep(ym, 일정들)을 주면 그달 일정은 저장 자료가 아니라 거기에 보관한다 → {add, done, visits, fixed} */
+  function applyVisits(data, plan, monthOf, keep) {
     let add = 0, done = 0, visits = 0, fixed = 0;
     Object.keys(plan.months).forEach((ym) => {
       const m = monthOf(ym), x = plan.months[ym];
       if (!Array.isArray(m.plans)) m.plans = [];
       x.done.forEach(({ plan: p, patch }) => { Object.assign(p, patch); done += 1; });
       x.add.forEach((p) => { m.plans.push(p); add += 1; });
+      if (keep) keep(ym, m);
     });
+    Object.keys(plan.sw || {}).forEach((ym) => { const m = monthOf(ym), key = (v) => v.slice(0, 4).join('|'), l = (m.sw || []).slice(), at = new Map(l.map((v, i) => [key(v), i])); plan.sw[ym].forEach((v) => { if (at.has(key(v))) { l[at.get(key(v))] = v; return; } const i = l.findIndex((o) => o[0] === v[0] && o[1] === v[1] && o[2] === v[2] && near(o[3], v[3]) <= 120); if (i >= 0) { if (v[5] && !l[i][5]) l[i] = v; } else l.push(v); }); m.sw = l.sort((a, b) => (a[2] + a[3] < b[2] + b[3] ? -1 : 1)); });
     plan.visits.forEach((v) => {
       const c = data.clients.find((x) => x.id === v.cid), old = c && c.flow && c.flow.visit;
       if (c && (!old || old.date < v.date)) { c.flow = Object.assign({}, c.flow, { visit: { date: v.date, memo: NOTE } }); visits += 1; }
@@ -340,8 +379,11 @@
     Object.keys(plan.fixed).forEach((ym) => {
       const m = monthOf(ym); if (!m.copay || typeof m.copay !== 'object') m.copay = {};
       m.copay.fixed = Object.assign({}, m.copay.fixed, plan.fixed[ym]); fixed += Object.keys(plan.fixed[ym]).length;
+      m.claimed = Object.assign({}, m.claimed, plan.claimed[ym]);
     });
-    return { add, done, visits, fixed };
+    Object.keys(plan.other || {}).forEach((ym) => { monthOf(ym).claimedEtc = plan.other[ym]; });
+    const bent = LTC.terms && Object.keys(plan.fixed).length ? LTC.terms.rebuild(data, new Date().toISOString().slice(0, 10)).changed : 0;
+    return Object.assign({ add, done, visits, fixed }, bent ? { bent } : {});
   }
 
   LTC.nhis = { KINDS, kindOf, read, join, preview, apply, planVisits, applyVisits, day };

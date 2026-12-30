@@ -212,13 +212,14 @@
   /* 인쇄: 월 일정표, 1~31일 표, 급여제공기록지(별지 제12호·제13호서식) */
   const PAPER = [['cal', '월 일정표 (기관 전체)'], ['calc', '월 일정표 (수급자)'], ['cals', '월 일정표 (요양보호사)'], ['grid', '수급자별 1~31일'], ['grids', '요양보호사별 1~31일'], ['care', '방문요양 제공기록지'], ['bath', '방문목욕 제공기록지']];
   function openPaper() {
-    const P = LTC.papers, D = store.data, months = Object.keys(D.months || {}).filter((m) => ((D.months[m] || {}).plans || []).length).sort().reverse(), kind = { client: 'grid', staff: 'grids', record: 'care' }[VIEW] || 'cal';
+    const P = LTC.papers, D = store.data, months = Object.keys(D.months || {}).filter((m) => ((D.months[m] || {}).plans || []).length || LTC.arch.at('visits', m)).sort().reverse(), kind = { client: 'grid', staff: 'grids', record: 'care' }[VIEW] || 'cal';
     const plans = (v) => ((D.months[v.ym] || {}).plans || []), isS = (v) => v.kind === 'cals', fit = (v) => plans(v).filter((p) => (v.kind === 'bath' ? p.service === 'bath' : v.kind === 'care' ? p.service !== 'bath' : true));
     const people = (v) => { const ids = new Set(fit(v).flatMap((p) => (isS(v) ? [p.staffId, p.staffId2] : [p.clientId]))); return (isS(v) ? D.staff : D.clients).filter((x) => ids.has(x.id)).sort(byName); };
     LTC.print.open({ title: '일정 인쇄', back: (v) => v.kind === 'care' || v.kind === 'bath', start: { kind, ym: months.includes(LTC.ui.ym) ? LTC.ui.ym : months[0], who: '' },
       fields: (v) => [['kind', '종류', PAPER], ['ym', '달', (months.length ? months : [LTC.ui.ym]).map((m) => [m, LTC.ui.monthLabel(m)])]].concat(['calc', 'cals', 'care', 'bath'].includes(v.kind) ? [['who', isS(v) ? '요양보호사' : '수급자', [['', '전체']].concat(people(v).map((p) => [p.id, p.name]))]] : []),
       jobs: (v) => { if (!fit(v).length) return []; const l = people(v).filter((p) => !v.who || p.id === v.who); return v.kind === 'cal' ? [() => P.monthCal(D, v.ym, 'c', '')] : v.kind === 'grid' || v.kind === 'grids' ? [() => P.dayGrid(D, v.ym, v.kind === 'grid' ? 'c' : 's')] : v.kind === 'care' ? l.map((c) => () => P.careSheets(c, v.ym, D).join(v.back ? P.back('care') : '') + (v.back ? P.back('care') : '')) : v.kind === 'bath' ? l.map((c) => () => P.bathSheets(c, v.ym, D).join(v.back ? P.back('bath') : '') + (v.back ? P.back('bath') : '')) : l.map((p) => () => P.monthCal(D, v.ym, isS(v) ? 's' : 'c', p.id)); },
-      none: (v) => `${LTC.ui.monthLabel(v.ym)}에 ${v.kind === 'bath' ? '방문목욕 ' : ''}일정이 없습니다. 다른 달을 골라 주세요.` });
+      wait: (v) => (LTC.arch.waiting('visits', v.ym) && !LTC.arch.failed('visits', v.ym) ? LTC.arch.get('visits', v.ym) : null),
+      none: (v) => LTC.arch.failed('visits', v.ym) ? `${LTC.ui.monthLabel(v.ym)} 기록을 서버에서 불러오지 못했습니다. 인터넷과 로그인을 확인해 주세요.` : `${LTC.ui.monthLabel(v.ym)}에 ${v.kind === 'bath' ? '방문목욕 ' : ''}일정이 없습니다. 다른 달을 골라 주세요.` });
   }
   function goDay(d) { const was = LTC.ui.ym; day = d; if (d.slice(0, 7) === was) { render(); return; } LTC.ui.goMonth(d.slice(0, 7)); }
 

@@ -170,14 +170,43 @@
       ${(c.past || []).length ? `<section class="dcard"><h3>이전 이용</h3><table class="flowlog" data-sort-keep><thead><tr><th scope="col">시작</th><th scope="col">종결</th></tr></thead><tbody>${c.past.map((p) => `<tr><td>${esc(p.from || '–')}</td><td>${esc(p.to || '–')}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
   }
   function baseCards(c, m, st) {
-    const u = useOf(c.id, m), hist = (c.history || []).map((h, i) => [h, i]).reverse();
-    return `<div class="dgrid"><div>${routineCard(c, m, true)}
-        <section class="dcard"><h3>등급·본인부담 바뀐 이력</h3>${hist.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">적용일</th><th scope="col">구분</th><th scope="col">바뀐 내용</th><th scope="col"><span class="sr">지우기</span></th></tr></thead><tbody>${hist.map(([h, i]) => `<tr><th scope="row" class="nw">${esc(h.at)}</th><td class="nw">${esc(h.label)}</td><td>${termText(h, 'from')} → ${termText(h, 'to')}${h.src ? ` <span class="hint">(${esc(h.src)})</span>` : ''}</td><td class="r"><button type="button" class="link no-print" data-hdel="${i}">지우기</button></td></tr>`).join('')}</tbody></table>` : '<p class="hint">바뀐 이력이 없습니다. 등급이나 본인부담을 바꾸면 적용일과 함께 남습니다.</p>'}</section>
+    const u = useOf(c.id, m);
+    return `${termCard(c, 'copay')}${termCard(c, 'grade')}${dealCard(c)}<div class="dgrid"><div>${routineCard(c, m, true)}
         <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용</h3>
           ${u.used.length || u.stays.length ? `<dl class="dl2">${u.used.map((g) => `<div><dt>${esc(svcLabel(g.service))} · ${esc(nameOfStaff(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${u.stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(u.stays, (x) => x.rev.total))}</dd></div>` : ''}
             <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.total > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.total / u.limit)}${u.total > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
           <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section></div>
       ${stageCard('진행 단계', st, st.map((x) => x.id))}</div>`;
+  }
+  /* 본인부담률 변경 이력 · 인정등급 변경·갱신 이력. 새것이 위에 오고, 지금 적용되는 줄에 '지금'을 붙인다 */
+  const T = LTC.terms, kindText = (k) => (COPAY[k] ? `${LTC.terms.RATE[k] === undefined ? '' : `${LTC.terms.RATE[k]}% `}` : ''), gradeText = (g) => esc(labelOf(gradeList, g)), srcText = (s) => `<td class="l">${s ? esc(s) : '<span class="hint">적어 둔 값</span>'}</td>`;
+  function termCard(c, k) {
+    const l = T.list(c, k), now = T.nowOf(l, today()), rows = l.map((t, i) => [t, i]).reverse(), tag = (t) => (t === now ? ' <span class="pill ok">지금</span>' : t.from > today() ? ' <span class="pill warn">예정</span>' : ''), act = (i) => `<td class="nw no-print"><button type="button" class="link" data-term="${k}|${i}">고치기</button> <button type="button" class="link" data-tdel="${k}|${i}">지우기</button></td>`;
+    const head = (a) => `<thead><tr>${a.map((x) => `<th scope="col">${x}</th>`).join('')}<th scope="col" class="no-print"><span class="sr">고치기·지우기</span></th></tr></thead>`;
+    return `<section class="dcard"><h3>${k === 'copay' ? '본인부담률 변경 이력' : '인정등급 변경·갱신 이력'} <button type="button" class="btn small no-print" data-term="${k}|-1">새로 등록</button></h3>${!l.length ? '<p class="hint">등록된 이력이 없습니다. 인정서나 공단 자료를 올리면 저절로 채워집니다.</p>' : k === 'copay'
+      ? `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['적용 시작일', '끝난 날', '부담률', '자격 구분', '근거'])}<tbody>${rows.map(([t, i]) => `<tr><th scope="row" class="nw">${esc(t.from || '처음부터')}</th><td class="nw">${t.to ? esc(t.to) : '계속'}</td><td class="nw"><b>${kindText(t.kind)}</b>${tag(t)}</td><td>${esc(t.note || (COPAY[t.kind] || {}).label || '')}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`
+      : `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['유효기간', '등급', '인정번호', '발행번호', '근거'])}<tbody>${rows.map(([t, i]) => `<tr><th scope="row" class="nw">${esc(t.from || '?')} ~ ${esc(t.to || '')}${t.full && t.full !== t.to ? `<br><span class="hint">원래 ${esc(t.full)}까지</span>` : ''}</th><td class="nw"><b>${gradeText(t.grade)}</b>${tag(t)}</td><td class="nw">${esc(t.no || c.no || '')}</td><td class="nw">${esc(t.seq || '')}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`}</section>`;
+  }
+  /* 급여 계약과 공단에 통보한 급여제공계획: 공단 자료에서 온 것을 보기만 한다 */
+  function dealCard(c) {
+    const d = (c.deals || []).slice().reverse(), p = (c.nplans || []).slice().reverse(), th = (a) => `<thead><tr>${a.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead>`, used = (x) => { const v = Object.values(x.m || {}); return v.length ? `${LTC.fmt(LTC.sum(v, (o) => o[0]))}회 · ${won(LTC.sum(v, (o) => o[1]))}` : '–'; };
+    return `${d.length ? `<section class="dcard"><h3>급여 계약 이력</h3><div class="scroll"><table class="flowlog" data-sort-keep>${th(['계약 기간', '급여', '계약일', '이용 합계'])}<tbody>${d.map((x) => `<tr><th scope="row" class="nw">${esc(x.from)} ~ ${esc(x.to || '')}</th><td class="nw">${esc(svcLabel(x.svc))}</td><td class="nw">${esc(x.sign || '–')}</td><td class="nw r">${used(x)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${p.length ? `<section class="dcard"><h3>공단에 통보한 급여제공계획</h3><div class="scroll"><table class="flowlog" data-sort-keep>${th(['작성일', '급여', '적용 기간', '통보일', '동의'])}<tbody>${p.map((x) => `<tr><th scope="row" class="nw">${esc(x.at)}</th><td class="nw">${esc(svcLabel(x.svc))}</td><td class="nw">${esc(x.from || '?')} ~ ${esc(x.to || '')}</td><td class="nw">${esc(x.sent || '–')}</td><td>${x.yes ? `${esc(x.on || '동의')}${x.how ? ` <span class="hint">${esc(x.how)}${x.rel ? `, ${esc(x.rel)}` : ''}</span>` : ''}` : '<span class="neg">동의 없음</span>'}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+  }
+  /* 이력 한 줄 넣기·고치기 */
+  function openTerm(c, k, i) {
+    const t = i >= 0 ? T.list(c, k)[i] : {}, dlg = document.getElementById('dlg'); if (!t) return; dlg.classList.remove('big');
+    const at = (n, l, v) => `<label class="f">${l}<input type="date" name="${n}" value="${esc(v || '')}" max="2099-12-31"></label>`;
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '수급자')} · ${k === 'copay' ? '본인부담률 변경 이력' : '인정등급 변경·갱신 이력'}</h2>
+      <div class="grid">${k === 'copay' ? `${at('from', '적용 시작일', t.from)}<label class="f">부담률${select([['', '고르세요']].concat(['general', 'cut40', 'cut60', 'none'].filter((x) => COPAY[x]).map((x) => [x, COPAY[x].label])), t.kind || '', { name: 'kind' })}</label><label class="f">자격 구분<input type="text" name="note" value="${esc(t.note || '')}" placeholder="예: 의료급여"></label>`
+      : `${at('from', '유효기간 시작', t.from)}${at('to', '유효기간 끝', t.full || t.to)}<label class="f">등급${select(gradeList, t.grade || '', { name: 'grade' })}</label><label class="f">인정번호<input type="text" name="no" value="${esc(t.no || (i < 0 ? c.no : '') || '')}"></label><label class="f">발행번호<input type="text" name="seq" value="${esc(t.seq || '')}" inputmode="numeric" maxlength="3"></label>`}</div>
+      <p class="hint" style="margin-top:12px">${k === 'copay' ? '끝난 날은 다음에 바뀐 날의 전날로 저절로 정해집니다. 바뀐 날부터 본인부담금이 새 부담률로 계산됩니다.' : '갱신한 인정서는 미리 등록해 두세요. 시작하는 날부터 저절로 새 등급과 유효기간으로 바뀝니다.'}</p></div>
+      <div class="foot"><button type="submit" class="btn main">저장</button><button type="button" class="btn" id="tm-x">닫기</button></div></form>`;
+    const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim(); form.querySelector('#tm-x').onclick = () => dlg.close();
+    form.addEventListener('submit', (e) => { e.preventDefault(); const need = k === 'copay' ? (!v('kind') && '부담률') : (!v('grade') && '등급'); if (!v('from') && !(i >= 0 && !t.from)) { toast('시작하는 날을 넣어 주세요.'); return; } if (need) { toast(`${need}을 골라 주세요.`); return; }
+      if (k === 'grade' && v('to') && v('to') < v('from')) { toast('유효기간의 끝이 시작보다 빠릅니다.'); return; } if (T.list(c, k).some((x, j) => j !== i && x.from === v('from'))) { toast('같은 날 시작하는 이력이 이미 있습니다. 그 줄을 고쳐 주세요.'); return; }
+      const next = k === 'copay' ? { from: v('from'), to: '', kind: v('kind'), note: v('note') } : { from: v('from'), to: v('to'), grade: v('grade'), no: v('no'), seq: v('seq') ? v('seq').padStart(3, '0') : '' }; T.edit(c, k, i, Object.assign(next, { src: '직접 등록' }), today()); store.save(); dlg.close(); render(); toast('이력을 저장했습니다.'); });
+    dlg.showModal();
   }
   function detail(c, m, t) {
     const st = withRecs(c, F.states(c, t)), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info), w = work[c.id], flow = c.flow || {};
@@ -319,11 +348,10 @@
   }
 
   app.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-hdel]'); if (!b) return;
-    const c = store.data.clients.find((x) => x.id === sel), h = c && (c.history || [])[Number(b.dataset.hdel)]; if (!h) return;
-    if (!(await LTC.links.ask({ title: `${h.at} ${h.label} 변경 이력을 지울까요?`, sections: LTC.links.months(store.data, c.id, h.at, '바뀌기 전 값으로 다시 계산하는 달') }))) return;
-    c.history = c.history.filter((x) => x !== h); if (F.TERM[h.field]) { if (!c.history.some((x) => x.field === h.field && x.at > h.at) && h.from) c[h.field] = h.from; F.logTerms(c, h.field, [], today()); }
-    store.save(); render(); toast('이력을 지웠습니다.');
+    const o = e.target.closest('[data-term]'), b = e.target.closest('[data-tdel]'), c = store.data.clients.find((x) => x.id === sel); if (!c || !(o || b)) return;
+    const [k, i0] = (o ? o.dataset.term : b.dataset.tdel).split('|'), i = Number(i0); if (o) { openTerm(c, k, i); return; } const t = T.list(c, k)[i]; if (!t) return;
+    if (!(await LTC.links.ask({ title: `${t.from || '처음'}부터의 ${k === 'copay' ? '본인부담률' : '인정등급'} 이력을 지울까요?`, sections: LTC.links.months(store.data, c.id, t.from, '남은 이력으로 다시 계산하는 달') }))) return;
+    const j = T.list(c, k).findIndex((x) => x.from === t.from); if (j < 0) return; T.edit(c, k, j, null, today()); store.save(); render(); toast('이력을 지웠습니다.');
   });
   app.addEventListener('submit', (e) => {
     if (e.target.id !== 'cinfo') return;
@@ -333,11 +361,11 @@
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
     if (!setNo(c, v('no'), e.target)) return;
-    F.track(c, { certTo: v('certTo') }, today());
+    F.track(c, { certTo: v('certTo') }, today()); const cert0 = [c.certFrom || '', c.certTo || ''];
     const logged = ['grade', 'copay'].filter((k) => c[k] && v(k) && c[k] !== v(k));
     if (logged.length && !v('termAt')) { toast('변경 적용일을 넣어 주세요.'); return; }
     logged.forEach((k) => F.logTerms(c, k, [{ at: v('termAt'), to: v(k) }], today(), '직접 고침'));
-    ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); });
+    ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { if (logged.includes('grade') && /^cert/.test(k) && v('certFrom') === cert0[0] && v('certTo') === cert0[1]) return; c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); }); T.touch(c, '직접 고침', today());
     c.contacts = Array.from(e.target.querySelectorAll('.cl-ct')).map((d) => { const q = (n) => d.querySelector(`[name=${n}]`); return { name: q('ctn').value.trim(), rel: q('ctr').value, tel: LTC.phone(q('ctt').value.trim()), call: q('ctc').checked }; }).filter((x) => x.name || x.tel); ['telCall', 'guardianCall'].forEach((k) => { c[k] = e.target.elements.namedItem(k).checked; });
     { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
       fam.relFrom = (c.fam || {}).relFrom || '';

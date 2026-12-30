@@ -37,6 +37,7 @@
       data = blank();
       data.loadError = true;
     }
+    if (LTC.arch) LTC.arch.attach(data);
     return data;
   }
 
@@ -52,10 +53,10 @@
       if (BIG) BIG.foreign(); const now = localStorage.getItem(KEY); if (!now || !seen || now === seen || !LTC.sync || data.loadError) return;
       const read = (t) => normalize(JSON.parse(LTC.pack.dec(t))), theirs = read(now), big = {}, here = Object.assign({}, data); if (BIG && BIG.on) BIG.BOX.forEach((b) => { if (Array.isArray(here[b]) && Array.isArray(theirs[b]) && !theirs[b].length) { big[b] = here[b]; here[b] = []; } }); // 기록은 big.js가 이미 맞췄다
       const mine = LTC.sync.diff(LTC.sync.digest(read(seen)), here), next = mine ? LTC.sync.merge(theirs, mine) : theirs; Object.keys(big).forEach((b) => { delete data[b]; delete next[b]; });
-      graft(data, next); Object.assign(data, big); seen = now;
+      graft(data, next); Object.assign(data, big); seen = now; if (LTC.arch) LTC.arch.attach(data);
     } catch (e) { /* 읽지 못하면 이 창의 자료를 그대로 저장한다 */ }
   }
-  function save() { catchUp(); return write(); }
+  function save() { catchUp(); if (LTC.arch) LTC.arch.check(); return write(); }
   function write(all) {
     const { loadError, ...plain } = data;
     try {
@@ -111,7 +112,7 @@
     return save();
   }
 
-  function replaceAll(next) { if (BIG) BIG.foreign(); data = normalize(next); const ok = write(true); if (ok && BIG) BIG.found(); return ok; }
+  function replaceAll(next) { if (BIG) BIG.foreign(); data = normalize(next); if (LTC.arch) LTC.arch.attach(data); const ok = write(true); if (ok && BIG) BIG.found(); return ok; }
   function reset() { return replaceAll({}); }
 
   /* 예시 자료. 모두 지어낸 이름과 숫자입니다. */

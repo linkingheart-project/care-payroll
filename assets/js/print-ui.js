@@ -13,7 +13,8 @@
       const me = ++turn, fs = o.fields ? o.fields(v) : [];
       fs.forEach(([k, , list]) => { if (!list.some(([x]) => x === (v[k] || ''))) v[k] = (list[0] || [''])[0]; });
       $('.ppw-f').innerHTML = fs.map(([k, l, list]) => `<label class="fsel"><span>${esc(l)}</span>${select(list, v[k] || '', { name: `pp-${k}` })}</label>`).join('') + ((typeof o.sign === 'function' ? o.sign(v) : o.sign) ? `<label class="check"><input type="checkbox" name="pp-sign"${v.sign ? ' checked' : ''}> 서명 칸 넣기</label>` : '') + (o.back && o.back(v) ? `<label class="check"><input type="checkbox" name="pp-back"${v.back ? ' checked' : ''}> 뒤쪽(작성방법)도 넣기</label>` : '');
-      const jobs = o.jobs(v).filter(Boolean); goBtn.disabled = true; out.innerHTML = '';
+      goBtn.disabled = true; out.innerHTML = ''; const w = o.wait && o.wait(v); if (w) { num.textContent = '기록을 불러오는 중'; await w; if (me !== turn || !dlg.isConnected) return; draw(); return; }
+      const jobs = o.jobs(v).filter(Boolean);
       if (!jobs.length) { num.textContent = ''; out.innerHTML = `<p class="ppw-none">${esc(o.none ? o.none(v) : '인쇄할 자료가 없습니다. 다른 달이나 대상을 골라 주세요.')}</p>`; return; }
       for (let i = 0; i < jobs.length; i++) {
         if (jobs.length > 5) { num.textContent = `${jobs.length}건 중 ${i + 1}건째 만드는 중`; if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0)); if (me !== turn || !dlg.isConnected) return; }

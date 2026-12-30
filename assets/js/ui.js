@@ -333,7 +333,11 @@
   /* 보호자 칸이 빈 가족요양 수급자는 자료가 새로 들어올 때마다 가족요양 요양보호사로 채운다 */
   let filled = null;
   function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample) return; filled = d; try { if (F.guardFill(d)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
-  function draw() { fillGuard(); renderPage(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+  /* 따로 보관한 지난 달: 불러오는 동안은 누르지 못하게 하고, 다 오면 다시 그린다 */
+  function archState() { const A = LTC.arch, page = $('#app'); if (!A) return; const st = A.need(ym); A.need(store.shiftMonth(ym, -1)); page.inert = st === 'wait';
+    if (st) page.insertAdjacentHTML('afterbegin', st === 'wait' ? `<p class="notice" role="status">${monthLabel(ym)} 방문 기록을 불러오는 중입니다.</p>` : `<p class="notice error">${monthLabel(ym)} 방문 기록을 불러오지 못해 방문 일정과 기록이 비어 보입니다. 인터넷과 <a href="${link('settings')}">서버 로그인</a>을 확인한 뒤 다시 불러오세요. <button type="button" class="btn small" id="arch-again">다시 불러오기</button></p>`); }
+  document.addEventListener('click', (e) => { if (e.target.id === 'arch-again') { LTC.arch.again(); render(); } });
+  function draw() { fillGuard(); renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
 
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
      명세서처럼 순서에 뜻이 있는 표와 창 안의 표는 빼고, 급여대장은 따로 정렬한다 */
@@ -740,14 +744,15 @@
   // 서버에 저장한 때가 바뀌면 적어 둔다
   LTC.whenReady(() => {
     if (!LTC.cloud) return;
-    let last = LTC.cloud.state.at;
+    let last = LTC.cloud.state.at; if (LTC.arch) setTimeout(() => LTC.arch.flush(), 6000);
     railSave();
     LTC.cloud.onChange(() => { railSave(); saveCard(); const at = LTC.cloud.state.at; if (at && at !== last) { last = at; logEvent('서버 저장'); } });
   });
 
-  function backup() {
+  async function backup() {
+    let kept = null; if (LTC.arch && Object.keys(store.data.arch || {}).length) { toast('보관한 지난 달 기록까지 모으는 중입니다. 잠시 기다려 주세요.'); kept = await LTC.arch.dump(); LTC.arch.rest([ym]); if (kept.miss.length && !await ask(`지난 달 기록 ${kept.miss.length}개월을 불러오지 못했습니다. 나머지만 백업할까요?`)) return; }
     logEvent('백업 파일 받기');
-    const { loadError, ...plain } = store.data;
+    const { loadError, ...plain } = store.data; if (kept) plain.archFull = kept.out;
     download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
   }
   /* 확인 창. 지우는 일은 붉은 단추로 묻는다. 누른 답을 돌려준다 */

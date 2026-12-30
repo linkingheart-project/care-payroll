@@ -201,7 +201,8 @@
       const ok = next && [1, 2].includes(next.version) && Array.isArray(next.staff) && Array.isArray(next.clients) && next.months && typeof next.months === 'object' && !Array.isArray(next.months);
       if (!ok) { alert('이 프로그램에서 받은 백업 파일이 아닙니다. 파일을 다시 골라 주세요. 지금 자료는 그대로입니다.'); return; }
       if (!await LTC.ui.ask(`직원 ${next.staff.length}명, 수급자 ${next.clients.length}명, ${Object.keys(next.months).length}개월 자료를 불러올까요? 지금 있는 자료는 모두 바뀝니다.`)) return;
-      store.replaceAll(next); renderRail(); render(); toast('백업 파일을 불러왔습니다.');
+      if (next.archFull && LTC.arch) await LTC.arch.restore(next.archFull, next); delete next.archFull;   // 보관한 지난 달 기록도 되돌리고 서버에 다시 올린다
+      store.replaceAll(next); renderRail(); render(); toast('백업 파일을 불러왔습니다.'); if (LTC.arch) LTC.arch.flush();
     }).finally(() => { const f = document.getElementById('file'); if (f) f.value = ''; });
   }
 
@@ -221,7 +222,7 @@
       const on = cloud && cloud.state.on;
       if (!await LTC.links.ask({ title: on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요?' : '직원, 수급자, 실적, 설정을 모두 지울까요?', sections: LTC.links.whole(store.data), note: on ? '서버에 저장된 자료는 지우지 않습니다.' : '백업 파일이 없으면 되살릴 수 없습니다.' })) return;
       // 서버 자료까지 빈 자료로 덮지 않게 먼저 로그아웃한다
-      (on ? cloud.signOut() : Promise.resolve()).then(() => { store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
+      (on ? cloud.signOut() : Promise.resolve()).then(async () => { if (LTC.arch) await LTC.arch.clear(); store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
     }
     const id = e.target.id;
     if (!cloud || !/^cloud-/.test(id)) return;

@@ -21,10 +21,11 @@
   const daysTo = (date, today) => (isDate(date) && isDate(today) ? dayNo(date) - dayNo(today) : null);
   const doneAt = (c, id) => { const r = (c.flow || {})[id]; return r && isDate(r.date) ? r.date : ''; };
   const ended = (c) => !!doneAt(c, 'end');
+  const endOfCert = (c) => (LTC.terms ? LTC.terms.until(c) : c.certTo);   // 갱신한 인정서를 미리 넣었으면 그 끝까지
 
   /* 단계마다 done(기록함) · now(지금 할 차례) · due(기한이 다가옴) · todo(아직) */
   function states(c, today) {
-    const left = daysTo(c.certTo, today), over = ended(c);
+    const left = daysTo(endOfCert(c), today), over = ended(c);
     let found = false;
     return STAGES.map((s) => {
       const date = doneAt(c, s.id);
@@ -40,7 +41,7 @@
   /* 이 수급자에게 지금 해야 할 일. level: err(바로 고칠 것) · warn(기한이 다가옴) · info(다음 단계 안내) */
   function todos(c, today) {
     if (ended(c)) return [];
-    const out = [], left = daysTo(c.certTo, today);
+    const out = [], left = daysTo(endOfCert(c), today);
     if (!c.grade) out.push({ level: 'err', text: '등급이 비어 있습니다' });
     if (!c.copay) out.push({ level: 'err', text: '본인부담 구분이 비어 있습니다' });
     if (left !== null && left < 0) out.push({ level: 'err', text: `인정 유효기간이 ${-left}일 지났습니다 (${c.certTo})` });
@@ -75,6 +76,11 @@
      full이면 이 목록이 처음부터의 이력이라고 보고, 아니면 이력이 없던 수급자의 지금 값을 '바뀌기 전 값'으로 둔다. → 새로 생긴 변경 건수 */
   const TERM = { grade: '등급', copay: '본인부담 구분' };
   function logTerms(c, field, entries, today, src, full) {
+    if (LTC.terms && LTC.terms.has(c, field)) {   // 이력 표를 쓰는 수급자: 표에 넣고 거기에서 history를 다시 만든다
+      const T = LTC.terms, n0 = (c.history || []).filter((x) => x.field === field).length, l = (entries || []).filter((e) => isDate(e.at) && e.to);
+      if (l.length) T.add(c, field, l.map((e) => (field === 'copay' ? { from: e.at, to: '', kind: e.to, src: src || '' } : (() => { const at = c.certs.filter((t) => t.from <= e.at).pop() || {}; return { from: e.at, to: at.full || at.to || '', grade: e.to, no: at.no || c.no || '', seq: at.seq || '', src: src || '' }; })())), today); else T.sync(c, field, today);
+      return Math.max(0, (c.history || []).filter((x) => x.field === field).length - n0);
+    }
     const all = Array.isArray(c.history) ? c.history : [], mine = all.filter((x) => x.field === field && isDate(x.at)), rest = all.filter((x) => !(x.field === field && isDate(x.at)));
     const before = mine.length, was = mine.length ? '' : (full ? '' : c[field] || '');
     (entries || []).filter((e) => isDate(e.at) && e.to).forEach((e) => { const old = mine.find((x) => x.at === e.at); if (old) old.to = e.to; else mine.push({ at: e.at, field, label: TERM[field], from: '', to: e.to, src: src || '' }); });
@@ -93,7 +99,7 @@
   /* 이미 넣은 청구자료(달마다 공단 확정 본인부담금)를 훑어 본인부담 구분이 달라진 달을 이력에 넣는다. billOf(ym) → 그달 수급자별 계산서 목록. → 바뀐 수급자 수 */
   function scanCopay(data, billsOf, today, COPAY) {
     const seen = {}; let n = 0;
-    Object.keys(data.months || {}).sort().forEach((ym) => { const box = (data.months[ym] || {}).copay, fixed = box && box.fixed; if (!fixed || !Object.keys(fixed).length || box.scanned === Object.keys(fixed).length) return;
+    Object.keys(data.months || {}).sort().forEach((ym) => { const box = (data.months[ym] || {}).copay, fixed = box && box.fixed; if (!fixed || !Object.keys(fixed).length || data.months[ym].claimed || box.scanned === Object.keys(fixed).length) return;
       (billsOf(ym) || []).forEach((b) => { const k = fixed[b.client.id] === undefined ? '' : copayKindOf(fixed[b.client.id], b.home - b.over, COPAY); if (k) (seen[b.client.id] = seen[b.client.id] || []).push({ at: ym + '-01', to: k }); });
       box.scanned = Object.keys(fixed).length; });
     Object.keys(seen).forEach((id) => { const c = data.clients.find((x) => x.id === id); if (c && logTerms(c, 'copay', seen[id], today, '청구자료')) n += 1; });
@@ -170,6 +176,6 @@
   }
   /* 연락처: 본인, 보호자, 더 적어 둔 분(contacts). call은 방문 약속 때 연락할 분 */
   const contactsOf = (c) => [{ name: c.name, rel: '본인', tel: c.tel || '', call: !!c.telCall }, { name: c.guardian || '보호자', rel: c.guardianRel || '보호자', tel: c.guardianTel || '', call: !!c.guardianCall }].concat((c.contacts || []).map((x) => ({ name: x.name || '', rel: x.rel || '', tel: x.tel || '', call: !!x.call }))).filter((x) => x.tel);
-  LTC.clientFlow = { contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

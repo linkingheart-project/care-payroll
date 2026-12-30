@@ -58,7 +58,7 @@
       if (stage === '초기상담') add('start', '계약', '이용 계약하기', '', { tab: 'start', stage: 'contract' });
       if (!c.grade) add('start', '넣기', '등급 넣기', '', { tab: 'info', u: 'soon' });
       if (!c.copay) add('start', '넣기', '본인부담 구분 넣기', '', { tab: 'info', u: 'soon' });
-      const left = F.daysTo(c.certTo, today); if (left !== null && left <= F.RENEW_DAYS) add('start', '갱신', left < 0 ? '인정 유효기간 갱신' : '인정 유효기간 갱신 신청', c.certTo, { tab: 'info' });
+      const left = F.daysTo(F.endOfCert(c), today); if (left !== null && left <= F.RENEW_DAYS) add('start', '갱신', left < 0 ? '인정 유효기간 갱신' : '인정 유효기간 갱신 신청', c.certTo, { tab: 'info' });
       const names = D.BASE.client.slice(0, 4).map(([n]) => n); D.rows(c, 'client', today, D.link(c, 'client', data)).list.filter((x) => names.includes(x.name) && x.state !== 'ok').forEach((x) => { if (x.name === names[0] && c.certTo) return; const short = x.name.replace('장기요양급여 ', '').replace('표준장기요양', '');
         if (x.state === 'miss') add('start', '넣기', `${short} 넣기`, '', { tab: 'start' }); else if (x.state === 'sign') add('start', '서명', `${short} 서명 받기`, '', { tab: 'start', u: 'soon' }); else add('start', '갱신', `${short} 새로 받기`, x.doc.until, { tab: 'start' }); });
       if (stage === '이용 중' || stage === '시작 준비') {
@@ -158,7 +158,7 @@
     if (id === 'c-basic') {
       cols = ['인정번호', '등급', '본인부담', '생년월일', '인정 만료', '이용 시작', '연락처', '보호자', '기본 일정'];
       cellsOf = (c) => {
-        const left = F.daysTo(c.certTo, today), f = c.flow || {}, from = (f.service || {}).date || (f.contract || {}).date || '';
+        const left = F.daysTo(F.endOfCert(c), today), f = c.flow || {}, from = (f.service || {}).date || (f.contract || {}).date || '';
         return [c.no ? cell(c.no, 'ok') : c.tail ? cell(`끝 ${c.tail}`, 'warn', '전체 번호 없음') : cell('미입력', 'miss'),
           has(c.grade, c.grade && ((LTC.GRADES.find((g) => g.id === c.grade) || {}).label || c.grade)), has(c.copay, c.copay && ((LTC.COPAY[c.copay] || {}).label || c.copay).split(' · ')[0]), has(c.birth),
           left === null ? cell('미입력', 'miss') : left < 0 ? cell(md(c.certTo), 'err', `${-left}일 지남`) : left <= F.RENEW_DAYS ? cell(md(c.certTo), 'warn', `${left}일 남음`) : cell(md(c.certTo), 'ok'),
@@ -182,7 +182,7 @@
       cols = monthsOf(year).map((m) => `${Number(m.slice(5))}월`);
       cellsOf = (c) => monthsOf(year).map((m) => {
         const list = (((data.months || {})[m] || {}).plans || []).filter((p) => p.clientId === c.id), done = list.filter((p) => p.done).length, past = list.filter((p) => p.date < today).length;
-        if (!list.length) return NA();
+        if (!list.length) { const s0 = ((((data.arch || {}).visits || {})[m] || {}).sum || {})[c.id]; return s0 ? cell(`${s0[1]}/${s0[0]}`, s0[1] >= s0[0] ? 'ok' : 'miss', s0[1] < s0[0] ? `${s0[0] - s0[1]}건 미기록` : '') : NA(); }
         return done >= past ? cell(`${done}/${list.length}`, 'ok', done < list.length ? '예정 남음' : '') : cell(`${done}/${list.length}`, 'miss', `${past - done}건 미기록`);
       });
     } else if (id === 'c-copay') {
@@ -238,7 +238,7 @@
             .concat(r && r.to ? to(cell(r.to, 'ok'), c, 'plan', r) : NA(), !r ? NA() : r.told ? to(cell(md(r.told), 'ok'), c, 'plan', r) : to(miss('서명'), c, 'plan', r), !r ? NA() : r.sent ? to(cell(md(r.sent), 'ok'), c, 'plan', r) : r.told ? to(miss('통보'), c, 'plan', r) : NA('서명 뒤')); };
       } else if (id === 'c-review') {
         cols = halves(year).map((h) => `결과평가 ${h[2]}`).concat('인정 유효기간');
-        cellsOf = (c) => { const left = F.daysTo(c.certTo, today);
+        cellsOf = (c) => { const left = F.daysTo(F.endOfCert(c), today);
           return halves(year).map((h) => { const l = pick(c, 'review', h[0], h[1]), r = l[0]; return r ? to(Object.assign(cell(md(r.date), 'ok', staffName(r.staffId)), { m: '작성 완료', s2: who2(r) }), c, 'review', r) : live(c, h[0], h[1]) ? to(miss('미작성', h[1]), c, 'review') : NA(); })
             .concat(Object.assign(left === null ? cell('미입력', 'miss') : left < 0 ? cell(md(c.certTo), 'err', `${-left}일 지남`) : left <= F.RENEW_DAYS ? cell(md(c.certTo), 'warn', `${left}일 남음`) : cell(md(c.certTo), 'ok'), { tab: 'info' })); };
       } else if (id === 'c-case') {
