@@ -19,18 +19,87 @@
   const COLS = {
     date: ['거래일시', '거래일자', '거래일', '거래시간', '일자', '날짜', '입금일'],
     amount: ['입금액', '입금금액', '맡기신금액', '입금', '받은금액'],
-    name: ['입금자명', '입금자', '보낸분', '의뢰인', '기재내용', '적요', '거래내용', '내용', '받는분보낸분', '보낸분받는분', '거래기록사항'],
+    // 은행마다 이름이 든 칸이 다르다. '거래내용'이나 '적요'에는 이름 대신 'PC기업은행', '폰카카오'처럼 보낸 길만 든 은행이 있어 뒤에 둔다
+    name: ['입금자명', '입금자', '보낸분', '의뢰인', '거래기록사항', '기재내용', '받는분보낸분', '보낸분받는분', '내통장표시내용', '내용', '적요', '거래내용', '거래메모', '메모', '비고'],
   };
-  /* 은행에서 받은 표에서 입금만 골라 [{date, amount, name}]. 머리줄을 찾지 못하면 null */
-  function parseDeposits(rows) {
+  const key = (s) => String(s == null ? '' : s).replace(/\s/g, '');
+  const ROUTE = /(은행|뱅크|당행|타행|콕송금|타기관|오픈뱅킹|카카오|토스|우체국|신협|농협|수협|새마을|이체|펌뱅킹|인터넷|스마트|모바일|창구|ATM|CD)/;
+  const names = (list) => (list || []).map(key).filter((x) => x.length >= 2);
+  /* 은행에서 받은 표에서 입금만 골라 [{date, amount, name, memo?}]. 머리줄을 찾지 못하면 null.
+     이름 칸은 수급자·보호자 이름이 가장 많이 든 칸으로 고르고, 없으면 은행 이름만 되풀이되는 칸을 피한다 */
+  function parseDeposits(rows, known) {
     let at = -1, col = null;
     for (let i = 0; i < Math.min(rows.length, 30) && at < 0; i++) {
-      const cells = (rows[i] || []).map(flat), find = (names) => { for (const n of names) { const k = cells.indexOf(n); if (k >= 0) return k; } return -1; };
-      const c = { date: find(COLS.date), amount: find(COLS.amount), name: find(COLS.name) };
-      if (c.date >= 0 && c.amount >= 0 && c.name >= 0) { at = i; col = c; }
+      const cells = (rows[i] || []).map(flat), find = (list) => { for (const n of list) { const k = cells.indexOf(n); if (k >= 0) return k; } return -1; };
+      const c = { date: find(COLS.date), amount: find(COLS.amount), names: COLS.name.map((n) => cells.indexOf(n)).filter((k) => k >= 0) };
+      if (c.date >= 0 && c.amount >= 0 && c.names.length) { at = i; col = c; }
     }
     if (at < 0) return null;
-    return rows.slice(at + 1).map((r) => ({ date: dateOf(r[col.date]), amount: money(r[col.amount]), name: String(r[col.name] == null ? '' : r[col.name]).trim() })).filter((d) => d.date && d.amount > 0);
+    const txt = (r, k) => String(r[k] == null ? '' : r[k]).trim(), who = names(known);
+    const got = rows.slice(at + 1).filter((r) => r && dateOf(r[col.date]) && money(r[col.amount]) > 0);
+    const score = col.names.map((k, i) => { const v = got.map((r) => key(txt(r, k))); return { k, i, hit: v.filter((x) => x && who.some((n) => x.includes(n))).length, bad: v.length ? v.filter((x) => !x || ROUTE.test(x)).length / v.length : 1 }; });
+    const best = score.slice().sort((x, y) => y.hit - x.hit || (x.bad > 0.6) - (y.bad > 0.6) || x.i - y.i)[0].k;
+    return got.map((r) => {
+      const all = [best].concat(col.names.filter((k) => k !== best)).map((k) => txt(r, k)).filter(Boolean), name = txt(r, best) || all[0] || '', rest = Array.from(new Set(all.filter((x) => x !== name)));
+      return Object.assign({ date: dateOf(r[col.date]), amount: money(r[col.amount]), name }, rest.length ? { memo: rest.join(', ').slice(0, 80) } : {});
+    });
+  }
+
+  /* 본인부담금이 아닌 입금: 공단 급여비용, 전입금, 할인, 이자, 우리 기관 이름. more는 기관이 더 적어 둔 말 */
+  const SKIP = ['재가장기', '장기요양', '국민건강보험', '건강보험공단', '전입금', '할인', '예금이자', '결산이자', '이자지급'];
+  const orgWord = (org) => { const w = String(org || '').replace(/주식회사|사회복지법인|의료법인|사단법인|재단법인|유한회사|\(주\)|㈜/g, ' ').trim(); return { all: key(w), first: (w.split(/\s+/)[0] || '') }; };
+  function skipOf(name, org, more) {
+    const n = key(name); if (!n) return '';
+    const hit = SKIP.concat(Array.isArray(more) ? more.map(key).filter((x) => x.length >= 2) : []).find((w) => n.includes(w)); if (hit) return hit;
+    const o = orgWord(org);
+    return (o.first.length >= 3 && n.includes(o.first)) || (n.length >= 4 && o.all.includes(n)) ? '기관 이름' : '';
+  }
+
+  const before = (ym) => { const i = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 2; return `${Math.floor(i / 12)}-${p2((i % 12) + 1)}`; };
+  /* 달을 나누지 않고 입금 전체를 맞춘다. 본인부담금은 다음 달에 들어오므로 입금한 달보다 앞선 급여 월에서 찾는다.
+     people [{id, names}] · bills [{id, ym, left}] 청구한 달마다 남은 돈 · paid [{name, clientId}] 전에 맞춘 이름
+     → 입금마다 {dep, clientId?, parts: [{id, ym, amount}], why: name|alias|amount|'', skip, wait: month|nodata|''} */
+  function matchAll(deps, people, bills, o) {
+    const opt = o || {}, by = {}, months = new Set(), alias = {};
+    bills.forEach((b) => { (by[b.id] = by[b.id] || []).push({ ym: b.ym, left: b.left }); months.add(b.ym); });
+    Object.values(by).forEach((l) => l.sort((a, b) => b.ym.localeCompare(a.ym)));   // 가까운 달부터
+    (opt.paid || []).forEach((p) => { const n = key(p.name); if (n.length < 2 || ROUTE.test(n)) return; alias[n] = alias[n] === undefined || alias[n] === p.clientId ? p.clientId : ''; });
+    const list = people.map((p) => ({ id: p.id, own: names(p.names.slice(0, 1)), all: names(p.names) }));
+    const take = (x, amount) => { x.left = Math.max(0, x.left - amount); };
+    function assign(id, d) {
+      const at = d.date.slice(0, 7), prev = before(at), mine = by[id] || [], owed = mine.filter((x) => x.ym < at && x.left > 0), part = (x, amount) => { take(x, amount); return { id, ym: x.ym, amount }; };
+      const one = owed.find((x) => x.left === d.amount); if (one) return { parts: [part(one, d.amount)] };
+      let s = 0; for (let i = 0; i < owed.length && s < d.amount; i++) { s += owed[i].left; if (s === d.amount) return { parts: owed.slice(0, i + 1).map((x) => part(x, x.left)) }; }
+      const near = owed[0]; if (near && (d.amount < near.left || d.amount - near.left < 1000 || owed.length === 1 && d.amount < near.left * 1.5)) return { parts: [part(near, d.amount)] };
+      if (!owed.length) { const now = mine.find((x) => x.ym === at && x.left === d.amount); if (now) return { parts: [part(now, d.amount)] }; }
+      return { parts: [], wait: !owed.length && !months.has(prev) ? 'nodata' : 'month' };
+    }
+    return deps.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((d) => {
+      const base = { dep: d, clientId: d.clientId || '', parts: [], why: '', skip: '', wait: '' };
+      if (d.hold || d.out) return base;
+      if (d.clientId) return Object.assign(base, { why: 'name' }, assign(d.clientId, d));
+      const t = key(`${d.name || ''} ${d.memo || ''}`), at = d.date.slice(0, 7), prev = before(at);
+      let hit = list.filter((p) => p.all.some((n) => t.includes(n))), why = 'name';
+      if (hit.length > 1) { const own = hit.filter((p) => p.own.some((n) => t.includes(n))); if (own.length === 1) hit = own; }
+      if (!hit.length && alias[key(d.name)]) { hit = list.filter((p) => p.id === alias[key(d.name)]); why = 'alias'; }
+      if (!hit.length) {
+        const skip = skipOf(d.name, opt.org, opt.more); if (skip) return Object.assign(base, { skip });
+        const same = Object.keys(by).filter((id) => by[id].some((x) => x.ym === prev && x.left === d.amount));
+        return same.length === 1 ? Object.assign(base, { clientId: same[0], why: 'amount' }, assign(same[0], d)) : base;
+      }
+      if (hit.length === 1) return Object.assign(base, { clientId: hit[0].id, why }, assign(hit[0].id, d));
+      // 한 보호자가 두 분 몫을 낼 때: 금액이 같은 한 분, 아니면 두 분 몫을 더한 금액
+      const due = hit.map((p) => ({ id: p.id, x: (by[p.id] || []).find((x) => x.ym === prev && x.left > 0) })).filter((y) => y.x), eq = due.filter((y) => y.x.left === d.amount);
+      if (eq.length === 1) return Object.assign(base, { clientId: eq[0].id, why }, assign(eq[0].id, d));
+      if (due.length > 1 && due.reduce((a, y) => a + y.x.left, 0) === d.amount) return Object.assign(base, { clientId: due[0].id, why, parts: due.map((y) => { const amount = y.x.left; take(y.x, amount); return { id: y.id, ym: y.x.ym, amount }; }) });
+      return base;
+    });
+  }
+
+  /* 이미 올린 입금은 뺀다. 같은 날 같은 이름·금액이 두 번 들어온 것은 두 건으로 센다 */
+  function fresh(deps, seen) {
+    const k = (d) => `${d.date}|${d.sum || d.amount}|${key(d.name)}`, n = {}; seen.forEach((d) => { n[k(d)] = (n[k(d)] || 0) + 1; });
+    return deps.filter((d) => { if (n[k(d)] > 0) { n[k(d)] -= 1; return false; } return true; });
   }
 
   /* 입금을 수급자에게 맞춘다. targets: [{id, names: [수급자 이름, 보호자 이름], due: 남은 금액}]
@@ -38,7 +107,6 @@
   function match(targets, deposits) {
     const left = {}, matched = [], unmatched = [];
     targets.forEach((t) => { left[t.id] = t.due; });
-    const key = (s) => String(s || '').replace(/\s/g, '');
     deposits.forEach((d) => {
       const n = key(d.name);
       let hit = targets.filter((t) => t.names.some((x) => key(x).length >= 2 && n.includes(key(x))));
@@ -54,6 +122,6 @@
   const sameDep = (a, b) => a.date === b.date && a.amount === b.amount && String(a.name || '') === String(b.name || '');
   const receiptOk = (no) => /^\d{9}$/.test(String(no || '').trim());
 
-  LTC.copay = { parseDeposits, match, statusOf, dateOf, money, sameDep, receiptOk, flat };
+  LTC.copay = { parseDeposits, match, matchAll, skipOf, fresh, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

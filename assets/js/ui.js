@@ -69,6 +69,7 @@
   const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
   const won = (n) => fmt(Math.round(n)) + '원';
   const pct = (n, d) => (n === null || !Number.isFinite(n) ? '–' : (n * 100).toFixed(d === undefined ? 1 : d) + '%');
+  const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const monthLabel = (ym) => Number(ym.slice(0, 4)) + '년 ' + Number(ym.slice(5, 7)) + '월';
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
@@ -162,23 +163,33 @@
     $$('#rail .rbtn').forEach((b) => { const on = b === btn && !was; b.setAttribute('aria-expanded', String(on)); $('#' + b.getAttribute('aria-controls')).hidden = !on; });
   });
 
+  // 해마다 보는 화면의 연도 고르기. 올해를 고르면 이달, 다른 해를 고르면 그해 12월을 기준으로 본다
+  function yearBox() {
+    const set = new Set([ym.slice(0, 4), today().slice(0, 4)]); Object.keys(store.data.months).forEach((m) => set.add(m.slice(0, 4))); (store.data.intakes || []).forEach((r) => { if (/^20\d\d/.test(r.date || '')) set.add(r.date.slice(0, 4)); });
+    if (here === 'contracts') set.add(String(Number(today().slice(0, 4)) + 1)); // 다음 해 계약을 미리 쓴다
+    return `<label class="fsel"><span>연도</span>${select(Array.from(set).sort().reverse().map((y) => [y, y]), ym.slice(0, 4), { name: 'ui-year' })}</label>`;
+  }
+
   // 페이지마다 맨 위에 놓는 줄
   function bar(given, actions) {
     const title = !hereItem || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     const staffN = store.data.staff.filter((x) => !x.leave || String(x.leave).slice(0, 7) >= ym).length, clientN = store.data.clients.length;
+    /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
+       통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services', 'claims'], NOMONTH = ['entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend'];
-    const pay = PAY.includes(here), monthOnly = !pay && !NOMONTH.includes(here) && !['copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio'].includes(hereG);
+    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend'];
+    const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
+    const none = NOMONTH.includes(here) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
-    const picker = `<div class="month" role="group" aria-label="작업 월">
+    const picker = none ? '' : byYear ? yearBox() : `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>
         <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
-    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${monthOnly ? picker : ''}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<div class="pagehead slim pay"><h1>${title}</h1>${picker}
-      ${closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
+      ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
       ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
       <div class="actions">${actions || ''}<span class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
@@ -678,7 +689,7 @@
     const b = e.target.closest('[data-month]');
     if (b) changeMonth(store.shiftMonth(ym, Number(b.dataset.month)));
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'month-input') changeMonth(e.target.value); });
+  document.addEventListener('change', (e) => { if (e.target.id === 'month-input') changeMonth(e.target.value); if (e.target.name === 'ui-year') { const t = today(); changeMonth(t.slice(0, 4) === e.target.value ? t.slice(0, 7) : `${e.target.value}-12`); } });
   // 다른 창에서 고친 내용을 덮어쓰지 않도록 다시 읽는다
   window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
 

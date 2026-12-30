@@ -203,7 +203,7 @@
       jobs: (v) => { if (!fit(v).length) return []; const l = people(v).filter((p) => !v.who || p.id === v.who); return v.kind === 'cal' ? [() => P.monthCal(D, v.ym, 'c', '')] : v.kind === 'grid' || v.kind === 'grids' ? [() => P.dayGrid(D, v.ym, v.kind === 'grid' ? 'c' : 's')] : v.kind === 'care' ? l.map((c) => () => P.careSheets(c, v.ym, D).join(v.back ? P.back('care') : '') + (v.back ? P.back('care') : '')) : v.kind === 'bath' ? l.map((c) => () => P.bathSheets(c, v.ym, D).join(v.back ? P.back('bath') : '') + (v.back ? P.back('bath') : '')) : l.map((p) => () => P.monthCal(D, v.ym, isS(v) ? 's' : 'c', p.id)); },
       none: (v) => `${LTC.ui.monthLabel(v.ym)}에 ${v.kind === 'bath' ? '방문목욕 ' : ''}일정이 없습니다. 다른 달을 골라 주세요.` });
   }
-  function goDay(d) { const was = LTC.ui.ym; day = d; if (d.slice(0, 7) === was) { render(); return; } const b = document.querySelector(`[data-month="${d.slice(0, 7) > was ? 1 : -1}"]`); if (b) b.click(); }
+  function goDay(d) { const was = LTC.ui.ym; day = d; if (d.slice(0, 7) === was) { render(); return; } LTC.ui.goMonth(d.slice(0, 7)); }
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-goday], [data-plan], [data-new], [data-list], [data-step], #add-plan, #copy-prev, #fill-all, #sc-print');
@@ -215,5 +215,5 @@
   app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td[data-plan]'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(td.dataset.plan); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
   app.addEventListener('compositionend', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; render(); } });
-  app.addEventListener('change', (e) => { const n = e.target.name || ''; if (n === 'sc-day') { const v = e.target.value; if (v && v.slice(0, 7) === LTC.ui.ym) { day = v; render(); } else if (v) toast('다른 달은 위의 달 고르기로 바꾼 뒤 고르세요.'); } else if (n.startsWith('f-')) { f[n.slice(2)] = e.target.value; render(); } });
+  app.addEventListener('change', (e) => { const n = e.target.name || ''; if (n === 'sc-day') { const v = e.target.value; if (v) goDay(v); } else if (n.startsWith('f-')) { f[n.slice(2)] = e.target.value; render(); } });
 })();

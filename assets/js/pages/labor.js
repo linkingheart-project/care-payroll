@@ -8,7 +8,7 @@
 
   /* 계약서 공통 값. 연도는 화면에서 고르고, 나머지는 기관 설정에 함께 저장한다 */
   let year = 0;
-  const yearNow = () => Number(LTC.ui.ym.slice(0, 4)) + (LTC.ui.ym.slice(5) >= '11' ? 1 : 0); // 11~12월에는 다음 해 계약을 먼저 보여 준다
+  const yearNow = () => { const d = new Date(); return d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0); }; // 11~12월에는 다음 해 계약을 먼저 보여 준다
   function opts() {
     if (!year) year = yearNow();
     const o = store.data.org.labor = store.data.org.labor || {};

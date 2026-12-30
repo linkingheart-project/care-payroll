@@ -1,0 +1,56 @@
+/* 은행 입금내역: 이름 칸 고르기, 달을 나누지 않고 맞추기, 본인부담금이 아닌 입금 빼기 (모두 지어낸 이름) */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../assets/js/copay.js').copay;
+const people = [{ id: 'a', names: ['강보리', '김보호'] }, { id: 'b', names: ['나들꽃', '김보호'] }, { id: 'c', names: ['도라지', '박자녀'] }, { id: 'd', names: ['마루한', ''] }];
+const dep = (date, name, amount, o) => Object.assign({ id: date + name + amount, date, name, amount }, o);
+const run = (deps, bills, o) => C.matchAll(deps, people, bills, o).map((x) => [x.clientId, x.parts.map((p) => `${p.id}:${p.ym}:${p.amount}`).join(' '), x.skip || x.wait]);
+
+test('입금내역: 거래내용에 은행 이름만 있으면 이름이 든 칸을 읽는다', () => {
+  const rows = [['거래일자', '거래시간', '출금금액', '입금금액', '거래후잔액', '거래내용', '거래기록사항', '거래점', '거래메모'],
+    ['2026/12/07', '10:11', 0, '28,660', 1, 'NH올원뱅크', '강보리', '농협', ''], ['2026/12/15', '09:00', 0, '362,760', 1, 'PC기업은행', '재가장기요양', '기업', ''], ['2026/12/16', '09:00', 0, '50,000', 1, '폰카카오', '박자녀', '카카오', '11월분']];
+  assert.deepEqual(C.parseDeposits(rows, ['강보리', '박자녀']).map((d) => d.name), ['강보리', '재가장기요양', '박자녀']);
+  assert.deepEqual(C.parseDeposits(rows).map((d) => d.name), ['강보리', '재가장기요양', '박자녀']);
+  // 이름이 '거래내용'에 들어오는 은행
+  const other = [['거래일시', '적요', '입금액', '거래내용'], ['2026-12-07', '타행이체', 1000, '강보리'], ['2026-12-08', '인터넷', 2000, '홍모름']];
+  assert.deepEqual(C.parseDeposits(other).map((d) => d.name), ['강보리', '홍모름']);
+  assert.match(C.parseDeposits(rows)[2].memo, /11월분/);
+});
+test('입금 맞추기: 여러 달 입금을 한 번에, 입금한 달보다 앞선 급여 월에 맞춘다', () => {
+  const bills = [{ id: 'c', ym: '2026-09', left: 100 }, { id: 'c', ym: '2026-10', left: 100 }, { id: 'c', ym: '2026-11', left: 100 }, { id: 'd', ym: '2026-10', left: 70 }, { id: 'd', ym: '2026-11', left: 90 }];
+  assert.deepEqual(run([dep('2026-12-05', '박자녀', 100), dep('2026-11-05', '박자녀', 100), dep('2026-12-06', '마루한본인', 160), dep('2023-05-01', '도라지', 100)], bills),
+    [['c', '', 'nodata'], ['c', 'c:2026-10:100', ''], ['c', 'c:2026-11:100', ''], ['d', 'd:2026-11:90 d:2026-10:70', '']]);
+});
+test('입금 맞추기: 금액이 다르면 가까운 달, 많이 더 들어오면 급여 월을 묻는다', () => {
+  const bills = [{ id: 'c', ym: '2026-10', left: 5000 }, { id: 'c', ym: '2026-11', left: 5000 }];
+  assert.deepEqual(run([dep('2026-12-05', '도라지', 3000)], bills), [['c', 'c:2026-11:3000', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '도라지', 8000)], bills), [['c', '', 'month']]);
+});
+test('입금 맞추기: 한 보호자가 두 분 몫을 낼 때', () => {
+  const bills = [{ id: 'a', ym: '2026-11', left: 100 }, { id: 'b', ym: '2026-11', left: 200 }];
+  assert.deepEqual(run([dep('2026-12-05', '김보호', 300)], bills), [['a', 'a:2026-11:100 b:2026-11:200', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '김보호', 200)], bills), [['b', 'b:2026-11:200', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '김보호', 150)], bills), [['', '', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '나들꽃(김보호)', 150)], bills), [['b', 'b:2026-11:150', '']]);
+});
+test('입금 맞추기: 전에 맞춘 이름을 기억하고, 은행 이름은 기억하지 않는다', () => {
+  const bills = [{ id: 'd', ym: '2026-11', left: 100 }], paid = [{ name: '최사위', clientId: 'd' }, { name: '폰카카오', clientId: 'd' }];
+  assert.deepEqual(run([dep('2026-12-05', '최사위', 100)], bills, { paid }), [['d', 'd:2026-11:100', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '폰카카오', 55)], bills, { paid }), [['', '', '']]);
+});
+test('입금 맞추기: 공단 급여비용·전입금·할인·이자·기관 이름은 뺀다', () => {
+  const o = { org: '가온누리 재가복지센터', more: ['정산금'] }, skip = (n) => C.skipOf(n, o.org, o.more);
+  ['재가장기의료', '재가장기요양', '전입금', '할인', '카드할인', '예금이자', '가온누리', '가온누리재가복', '정산금'].forEach((n) => assert.ok(skip(n), n));
+  ['강보리', '이자영', '가온솔', 'PC기업은행', ''].forEach((n) => assert.equal(skip(n), '', n));
+  assert.equal(C.skipOf('가온누리', '주식회사 가온누리', []), '기관 이름');
+  // 금액이 같아도 빼고, 수급자 이름이 함께 있으면 빼지 않는다. 직접 풀거나 뺀 것은 건드리지 않는다
+  const bills = [{ id: 'd', ym: '2026-11', left: 100 }];
+  assert.deepEqual(run([dep('2026-12-05', '재가장기요양', 100)], bills, o), [['', '', '재가장기']]);
+  assert.deepEqual(run([dep('2026-12-05', '마루한장기요양', 100)], bills, o), [['d', 'd:2026-11:100', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '전입금', 100, { hold: true })], bills, o), [['', '', '']]);
+});
+test('입금내역: 이미 올린 입금은 건너뛰고, 같은 날 같은 금액 두 건은 두 건으로 센다', () => {
+  const x = dep('2026-12-05', '강보리', 100);
+  assert.equal(C.fresh([x, x], [x]).length, 1); assert.equal(C.fresh([x, x], []).length, 2);
+  assert.equal(C.fresh([dep('2026-12-05', '김보호', 300)], [{ date: '2026-12-05', name: '김보호', amount: 100, sum: 300 }]).length, 0);
+});

@@ -1780,3 +1780,5 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   /* 서버에 올리지 못했을 때: 왼쪽 아래(휴대폰은 메뉴 밑)에 빨갛게 알린다 */
   #railfix { display: grid; gap: 1px; width: 100%; padding: 8px 10px; border: 1px solid #d3a199; border-radius: 6px; background: #ebc4bd; color: #5a140d; font: inherit; font-size: 13px; line-height: 18px; text-align: left; cursor: pointer; }
   #railfix b { font-weight: 700; } .railfoot.bad { display: grid; } .railfoot.bad small { padding: 0; }
+  /* 입금 맞추기: 맨 앞 고르기 칸 */
+  .bd.v2.cp-dep td:first-child, .bd.v2.cp-dep th:first-child { width: 44px; min-width: 44px; text-align: center; } .cp-dep input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; cursor: pointer; } #cp-kill:disabled { opacity: .55; cursor: default; }

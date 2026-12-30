@@ -6,7 +6,7 @@
   // q 찾는 말, lack 쓸 것(yes/no), grade 등급, stage 상태, look 살펴볼 분, who 요양보호사, all 그 해에 이용하지 않은 사람도
   const f = { q: '', lack: '', grade: '', stage: '', look: '', who: '', work: '', sort: 'urgent' };
   let gid = 'c-home', all = false, weekly = null, loading = false, yr = '';
-  const uiYear = () => LTC.ui.ym.slice(0, 4), yearNow = () => yr || uiYear(), ymNow = () => (yearNow() === uiYear() ? LTC.ui.ym : `${yearNow()}-12`);
+  const uiYear = () => LTC.ui.ym.slice(0, 4), yearNow = () => yr || uiYear(), ymNow = () => (gid === 'c-weekly' ? LTC.ui.ym : !BYYEAR.includes(gid) || yearNow() === today().slice(0, 4) ? today().slice(0, 7) : `${yearNow()}-12`);
   const years = () => { const set = {}; set[uiYear()] = 1; set[today().slice(0, 4)] = 1; Object.keys(store.data.months || {}).forEach((m) => { set[m.slice(0, 4)] = 1; }); (store.data.notes || []).concat(store.data.snotes || []).forEach((r) => { if (r.date) set[r.date.slice(0, 4)] = 1; }); Object.keys(store.data.bosu || {}).forEach((y) => { set[y] = 1; }); store.data.staff.forEach((s) => { if (s.join) set[s.join.slice(0, 4)] = 1; }); store.data.clients.forEach((c) => Object.keys(c.flow || {}).forEach((k) => { const d = (c.flow[k] || {}).date; if (d) set[d.slice(0, 4)] = 1; }));
     const ys = Object.keys(set).filter((y) => /^20\d{2}$/.test(y)).sort(), out = []; for (let y = Number(ys[ys.length - 1]); y >= Math.max(Number(ys[0]), Number(ys[ys.length - 1]) - 9); y--) out.push(String(y)); return out; };
   // 칸을 누르면 그 사람의 화면을 떠 있는 창으로 연다: 묶음 → [쪽, 탭]
@@ -17,8 +17,8 @@
   // 한 메뉴에서 오가는 표
   const SETS = [['c-home', 'c-flow', 'c-basic'], ['c-docs', 'c-guide'], ['c-visit', 'c-weekly'], ['s-home', 's-flow', 's-basic'], ['s-edu', 's-edu2']];
   const TAB = { 'c-home': '할 일', 'c-flow': '진행 단계', 'c-basic': '기본정보', 'c-docs': '서류', 'c-guide': '안내한 날', 'c-visit': '방문 기록', 'c-weekly': '주마다 상태변화', 's-home': '할 일', 's-flow': '진행 단계', 's-basic': '기본정보', 's-edu': '법정 교육', 's-edu2': '평가 교육' };
-  // 연도를 고르는 표. 나머지는 오늘 기준이다
-  const BYYEAR = ['c-assess', 'c-plan', 'c-consult', 'c-duty', 'c-guide', 'c-visit', 'c-copay', 'c-review', 'c-case', 'c-end', 's-notes', 's-edu', 's-edu2', 's-talk', 's-griev', 's-leave'];
+  // 해마다 보는 표(연도 고르기). 주마다 상태변화는 달마다(월 고르기), 나머지는 오늘 기준이다
+  const BYYEAR = ['c-assess', 'c-plan', 'c-consult', 'c-duty', 'c-guide', 'c-visit', 'c-copay', 'c-review', 'c-case', 'c-end', 's-health', 's-notes', 's-edu', 's-edu2', 's-talk', 's-griev', 's-leave'];
   const STAGES = [['초기상담', 'consult'], ['시작 준비', 'assess'], ['이용 중', 'record'], ['종결 중', 'close'], ['종결', 'close']];
   const SSTAGES = [['입사 준비', 'consult'], ['근무 중', 'record'], ['퇴사', 'close']];
   const SHORT = { '미작성': '쓰기', '미기록': '쓰기', '미입력': '넣기', '없음': '넣기', '할 차례': '할 차례' };
@@ -63,7 +63,7 @@
   }
   const personOf = (id) => store.data.clients.concat(store.data.staff).find((p) => p.id === id) || {};
   const helpers = {}; // 수급자마다 맡은 요양보호사 이름
-  const helperOf = (id) => { if (!(id in helpers)) { const i = LTC.clientFlow.svcInfo(id, store.data.months, LTC.ui.ym); helpers[id] = i ? Array.from(new Set(i.items.flatMap((x) => x.staffIds))).map((s) => personOf(s).name).filter(Boolean) : []; } return helpers[id]; };
+  const helperOf = (id) => { if (!(id in helpers)) { const i = LTC.clientFlow.svcInfo(id, store.data.months, ymNow()); helpers[id] = i ? Array.from(new Set(i.items.flatMap((x) => x.staffIds))).map((s) => personOf(s).name).filter(Boolean) : []; } return helpers[id]; };
   const RANK = { over: 0, soon: 1, todo: 2 };
   const stateOf = (c) => (c.k === 'na' ? '' : c.u || (c.k === 'ok' ? 'done' : c.k === 'warn' ? 'soon' : c.k === 'err' ? 'over' : B.urgent(c.by, today())));
   function view() {
@@ -87,6 +87,7 @@
   const pickBox = (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`;
 
   start(() => {
+    document.body.classList.toggle('by-month', gid === 'c-weekly');
     const isC = gid[0] === 'c', home = gid === 'c-home' || gid === 's-home', STG = isC ? STAGES : SSTAGES, out = isC ? '종결한 분' : '퇴사한 직원';
     if (gid === 'c-weekly' && !weekly) { loadWeekly(); if (!weekly) { app.innerHTML = `${bar('통합 현황', '')}<p class="hint">서버에서 주간 기록을 불러오는 중입니다.</p>`; return; } }
     if (gid === 'c-home' && !weekly && !failed) loadWeekly(true);
