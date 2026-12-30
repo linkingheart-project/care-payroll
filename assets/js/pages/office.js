@@ -34,7 +34,7 @@
     return `<div class="of-top"><div><b>기관명</b><span>${v(o.name)}</span></div><div><b>장기요양기관기호</b><span>${v(o.careNo)}</span></div><div><b>대표자</b><span>${v(o.owner)}</span></div><div><b>전화번호</b><span>${v(o.tel)}</span></div></div>
       ${K.table(['항목', '지금 값', '언제 바뀌나', '확인'], [
         row('기관 이름과 주소', v([o.name, o.address].filter(Boolean).join(', ')), '필요할 때', click('info=1', gap ? cell('todo', '고치기', `빈 칸 ${gap}곳`) : cell('done', '고치기'))),
-        row('배상책임보험', rec.to ? `${rec.from ? esc(rec.from.replace(/-/g, '.')) : ''} ~ ${esc(rec.to.replace(/-/g, '.'))}` : v(''), '해마다', click('doc=liab', cell(liab.st, liab.t))),
+        row('배상책임보험', rec.to ? `${rec.company ? `${esc(rec.company)}, ` : ''}${rec.from ? esc(rec.from.replace(/-/g, '.')) : ''} ~ ${esc(rec.to.replace(/-/g, '.'))}` : v(''), '해마다', click('doc=liab', cell(liab.st, liab.t))),
         row('홈페이지에 올린 정보', info.rec.at ? `${esc(info.rec.at.replace(/-/g, '.'))}에 확인` : v(''), '바뀐 날마다', click('doc=info', cell(info.st, info.t))),
         row('급여비용과 월 한도액', esc(Y.status || `${t.slice(0, 4)}년 고시`), '해마다 1월', go('settings', '기준값 보기')),
         row('급여 지급일', v(o.payday), '필요할 때', go('settings', '설정에서 고치기')),
@@ -55,15 +55,42 @@
       ${K.table(['서류', '지표', '갖출 것', '둔 곳·메모', '마지막 확인', '자료'], rows.map((d) => `<tr><th scope="row">${d.name}</th><td>${d.no}</td><td class="l">${d.what}</td><td class="l">${esc(d.x.rec.memo || '') || '<span class="mut">–</span>'}</td>${click(`doc=${d.id}`, cell(d.x.st, d.x.t))}${PAGE[d.id] ? go(PAGE[d.id]) : '<td class="mut">–</td>'}</tr>`),
       { cls: 'od', none: '고른 조건에 맞는 서류가 없습니다.', hint: '서류가 있는지 해마다 한 번 확인하고 그날을 적습니다. 지표 번호는 2027년 방문요양 평가 매뉴얼 기준입니다.' })}`;
   }
+  /* 배상책임보험: 장기요양정보시스템의 등록 화면과 같은 칸. 보험회사 → 상품 → 특약·담보 순서로 목록에서 고르고, 없으면 직접 적는다 */
+  function openLiab() {
+    const I = LTC.liab, all = store.data.office = store.data.office || {}, book = all.docs = all.docs || {}, r = book.liab || {}, g = { company: r.company || '', product: r.product || '', rider: r.rider || '' }; let own = !I.known(r);
+    const star = ' <b class="req">*</b>', field = (n, l, html) => `<label class="f${n}"><span>${l}</span>${html}</label>`, sel = (name, list, first, off) => LTC.ui.select([['', first]].concat(list), g[name], { name, disabled: off }), txt = (name) => `<input type="text" name="${name}" value="${esc(g[name])}" autocomplete="off">`;
+    const pick = () => (own ? `${field(' wide', `보험회사명${star}`, txt('company'))}${field(' wide', `보험상품명${star}`, txt('product'))}${field(' wide', '특약 및 담보', txt('rider'))}`
+      : `${field(' wide', `보험회사명${star}`, sel('company', I.companies().map((c) => [c, c]), '고르세요'))}${field(' wide', `보험상품명${star}`, sel('product', I.products(g.company).map((p) => [p.name, `${p.name}${p.end ? ` (${p.end.replace(/-/g, '.')} 판매 끝남)` : ''}`]), g.company ? '고르세요' : '보험회사를 먼저 고르세요', !g.company))}${field(' wide', `특약 및 담보${star}`, sel('rider', I.riders(g.company, g.product).map((x) => [x, x]), g.product ? '고르세요' : '보험상품을 먼저 고르세요', !g.product))}`);
+    const date = (k, l) => field('', `${l}${star}`, `<input type="date" name="${k}" value="${esc(r[k] || '')}">`), time = (k, l) => field('', l, `<input type="text" name="${k}" value="${esc(r[k] || '00:00')}" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off">`);
+    K.win('배상책임보험', `<p class="lb-how"><span class="hint">장기요양정보시스템에 등록한 내용과 같게 넣으세요.</span><button type="button" class="btn" id="lb-own"></button></p><div class="grid lb-pick" id="lb-pick"></div>
+      <div class="grid" style="margin-top:14px">${field('', `보험증권번호${star}`, `<input type="text" name="no" value="${esc(r.no || '')}" autocomplete="off">`)}${date('apply', '청약일자')}${date('from', '시작일자')}${time('fromT', '시작시간')}${date('to', '종료일자')}${time('toT', '종료시간')}</div>
+      <label class="f" style="margin-top:14px"><span>증권 둔 곳·메모</span><textarea name="memo" rows="2">${esc(r.memo || '')}</textarea></label>
+      ${K.flow('<span class="hint">보험증권</span>', `${K.go('office?v=docs', '기관 서류')}${K.go('office', '기관 할 일')}`)}`, `${book.liab ? '<button type="button" class="btn danger" id="of-del">지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
+      const done = (t) => { store.save(); dlg.close(); render(); toast(t); }, draw = () => { form.querySelector('#lb-pick').innerHTML = pick(); form.querySelector('#lb-own').textContent = own ? '목록에서 고르기' : '직접 입력'; };
+      const only = () => { const p = I.products(g.company); if (g.company && !g.product && p.length === 1) g.product = p[0].name; const x = I.riders(g.company, g.product); if (g.product && !g.rider && x.length === 1) g.rider = x[0]; };
+      if (!own && g.product && !g.rider) g.rider = I.NONE; draw();
+      form.querySelector('#lb-pick').addEventListener('input', (e) => { if (own) g[e.target.name] = e.target.value; });
+      form.querySelector('#lb-pick').addEventListener('change', (e) => { const n = e.target.name; g[n] = e.target.value; if (own) return; if (n === 'company') { g.product = ''; g.rider = ''; } if (n === 'product') g.rider = ''; only(); draw(); el(n).focus(); });
+      form.querySelector('#lb-own').addEventListener('click', () => { own = !own; if (own && g.rider === I.NONE) g.rider = ''; if (!own && !I.known(g)) Object.assign(g, { company: '', product: '', rider: '' }); draw(); el('company').focus(); });
+      form.addEventListener('submit', () => {
+        const need = [['company', '보험회사명을'], ['product', '보험상품명을']].concat(own ? [] : [['rider', '특약 및 담보를']], [['no', '보험증권번호를'], ['apply', '청약일자를'], ['from', '시작일자를'], ['to', '종료일자를']]), lack = need.find(([k]) => !el(k).value.trim());
+        if (lack) { el(lack[0]).focus(); toast(`${lack[1]} 넣어 주세요.`); return; }
+        const wrong = ['fromT', 'toT'].find((k) => { const v = el(k).value.trim().replace(/^(\d{1,2}):?(\d\d)$/, (m, h, n) => `${h.padStart(2, '0')}:${n}`); el(k).value = v; return !/^([01]\d|2[0-3]):[0-5]\d$/.test(v); }); if (wrong) { el(wrong).focus(); toast('시간은 00:00 모양으로 넣어 주세요.'); return; }
+        if (`${el('from').value} ${el('fromT').value}` >= `${el('to').value} ${el('toT').value}`) { el('to').focus(); toast('종료일자가 시작일자보다 빠릅니다.'); return; }
+        const n = {}; ['company', 'product', 'rider', 'no', 'apply', 'from', 'fromT', 'to', 'toT', 'memo'].forEach((k) => { n[k] = el(k).value.trim(); }); if (n.rider === I.NONE) n.rider = ''; book.liab = n; done('저장했습니다.');
+      });
+      if (book.liab) form.querySelector('#of-del').addEventListener('click', () => { delete book.liab; done('지웠습니다.'); });
+    });
+  }
   function openDoc(id) {
-    const d = DOC(id), all = store.data.office = store.data.office || {}, book = all.docs = all.docs || {}, r = book[id] || {}, L = id === 'liab';
-    K.win(d.name, `<p class="hint">${d.what}</p><div class="grid">${L ? `<label class="f"><span>보험 시작일</span><input type="date" name="from" value="${esc(r.from || '')}"></label><label class="f"><span>보험 끝나는 날 <b class="req">*</b></span><input type="date" name="to" value="${esc(r.to || '')}"></label>` : `<label class="f"><span>확인한 날 <b class="req">*</b></span><input type="date" name="at" max="${K.today()}" value="${esc(K.today())}"></label>`}</div>
-      <label class="f" style="margin-top:14px"><span>${L ? '보험회사, 증권번호, 둔 곳' : '둔 곳·메모'}</span><textarea name="memo" rows="3" placeholder="${L ? '' : '예: 사무실 책장 2번 칸'}">${esc(r.memo || '')}</textarea></label>${r.at ? `<p class="hint">지난번에 확인한 날: ${esc(r.at)}</p>` : ''}
+    if (id === 'liab') { openLiab(); return; }
+    const d = DOC(id), all = store.data.office = store.data.office || {}, book = all.docs = all.docs || {}, r = book[id] || {};
+    K.win(d.name, `<p class="hint">${d.what}</p><div class="grid"><label class="f"><span>확인한 날 <b class="req">*</b></span><input type="date" name="at" max="${K.today()}" value="${esc(K.today())}"></label></div>
+      <label class="f" style="margin-top:14px"><span>둔 곳·메모</span><textarea name="memo" rows="3" placeholder="예: 사무실 책장 2번 칸">${esc(r.memo || '')}</textarea></label>${r.at ? `<p class="hint">지난번에 확인한 날: ${esc(r.at)}</p>` : ''}
       ${K.flow(PAGE[id] ? K.go(PAGE[id], '자료 보기') : '<span class="hint">없음</span>', K.go('eval', '지표별 현황'))}`, `${book[id] ? '<button type="button" class="btn danger" id="of-del">지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
       const done = (t) => { store.save(); dlg.close(); render(); toast(t); };
-      form.addEventListener('submit', () => { const key = L ? 'to' : 'at'; if (!el(key).value) { el(key).focus(); toast(L ? '보험이 끝나는 날을 넣어 주세요.' : '확인한 날을 넣어 주세요.'); return; }
-        if (L && el('from').value && el('from').value > el('to').value) { el('from').focus(); toast('시작일이 끝나는 날보다 늦습니다.'); return; }
-        const n = { memo: el('memo').value.trim() }; if (L) { n.from = el('from').value; n.to = el('to').value; } else n.at = el('at').value; book[id] = n; done('저장했습니다.'); });
+      form.addEventListener('submit', () => { if (!el('at').value) { el('at').focus(); toast('확인한 날을 넣어 주세요.'); return; }
+        book[id] = { memo: el('memo').value.trim(), at: el('at').value }; done('저장했습니다.'); });
       if (book[id]) form.querySelector('#of-del').addEventListener('click', () => { delete book[id]; done('지웠습니다.'); });
     });
   }
