@@ -75,6 +75,17 @@
     });
     return out;
   }
+  /* 값 몇 개를 그려 둔 화면에 넣는다. values: {이름표: 값} (collect와 같은 모양) */
+  function fill(spec, box, values) {
+    const q = (n) => Array.from(box.querySelectorAll(`[name="${n.replace(/"/g, '\\"')}"]`)), text = (n, s) => { const e = q(n)[0]; if (e) e.value = s || ''; };
+    rowsOf(spec).forEach((r) => {
+      if (r.type === 'e' && values[`${r.key}:why`] !== undefined) text(`${r.key}:why`, values[`${r.key}:why`]); if (values[r.key] === undefined) return; const v = values[r.key];
+      if (r.type === 'c' || r.type === 'r' || r.type === 's' || r.type === 'e') { const on = [].concat(v).map(String); q(r.key).forEach((x) => { x.checked = on.includes(x.value); });
+        if (r.opts) r.opts.forEach((o, i) => { if (o.text || o.only) text(`${r.key}:${i}`, values[`${r.key}:${i}`]); if (o.sub) { const s = [].concat(values[`${r.key}>${i}`] || []).map(String); q(`${r.key}>${i}`).forEach((x) => { x.checked = s.includes(x.value); }); } }); }
+      else if (r.type === 'g') { const tb = box.querySelector(`[data-fkg="${r.key.replace(/"/g, '\\"')}"] tbody`); if (!tb) return; while (tb.rows.length < v.length) tb.appendChild(tb.rows[0].cloneNode(true)); while (tb.rows.length > Math.max(1, v.length)) tb.removeChild(tb.rows[tb.rows.length - 1]); Array.from(tb.rows).forEach((tr, i) => tr.querySelectorAll('textarea').forEach((x, j) => { x.value = (v[i] || [])[j] || ''; })); }
+      else text(r.key, v);
+    });
+  }
   /* 줄 더하기·지우기 단추. 누른 것이 이 틀의 단추였으면 true */
   function click(e) {
     const add = e.target.closest('[data-fkadd]'), del = e.target.closest('[data-fkdel]');
@@ -119,5 +130,5 @@
     return hit;
   }
   const keyOf = (spec, labelRe, secNo) => (rowsOf(spec).find((r) => r.type !== 'h' && labelRe.test(r.label) && (secNo === undefined || r.secNo === secNo)) || {}).key;
-  LTC.formKit = { total, scoreText, rowsOf, render, collect, click, say, areasOf, filled, missing, tick, keyOf, SPECS: {} };
+  LTC.formKit = { total, scoreText, rowsOf, render, collect, fill, click, say, areasOf, filled, missing, tick, keyOf, SPECS: {} };
 })(typeof window !== 'undefined' ? window : globalThis);

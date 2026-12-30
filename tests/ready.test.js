@@ -60,3 +60,12 @@ test('12월에 입사한 직원은 그해 노인인권교육 대상이 아니고
   assert.deepEqual(todo('2026', '2026-12-29'), []); assert.equal(todo('2027', '2027-02-01').length, 1);
   d.snotes = [n('t', 'edu', '2026-12-28', { kind: '노인인권' })]; assert.equal(R.staffDocs(t, d, O).human.st, 'done');
 });
+
+test('결과평가 뒤 계획 알림: 방문요양에서 변화가 없으면 총평의 판단근거를 확인하게 하고, 방문목욕은 그대로 다시 쓰게 한다', () => {
+  ['form-kit', 'form-specs'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+  const K = LTC.formKit, S = K.SPECS.review, want = K.keyOf(S, /^수급자 욕구 확인$/), sum = K.keyOf(S, /기타 및 종합의견/), walk = K.keyOf(S, /보행$/), at = (date, form, o) => { const d = base(); d.notes = [n('a', 'review', date, Object.assign({ kind: '방문요양', form }, o))]; return R.clientDocs(d.clients[0], d, O).again; };
+  const ok = at('2026-12-10', { [want]: [2], [sum]: '이동과 식사 상태가 직전 평가와 동일함.' }); assert.deepEqual([ok.t, ok.st, ok.miss, ok.n.type], ['확인', 'soon', 1, 'review']); assert.match(ok.s, /다시 쓰지 않아도 인정됨/);
+  const no = at('2026-12-10', { [want]: [2] }); assert.equal(no.t, '확인'); assert.match(no.s, /판단근거를 적으면/);
+  assert.equal(at('2026-11-10', { [want]: [2], [sum]: '상태가 유지됨.' }).st, 'done');                                  // 30일이 지나면 알림을 내린다
+  assert.equal(at('2026-12-10', { [want]: [2], [walk]: 1, [sum]: '유지됨.' }).t, '쓰기'); assert.equal(at('2026-12-10', { [want]: [2], [sum]: '유지됨.' }, { kind: '방문목욕' }).t, '쓰기'); assert.equal(at('2026-12-10').t, '쓰기');
+});

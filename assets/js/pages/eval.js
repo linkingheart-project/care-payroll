@@ -8,7 +8,7 @@
   let weekly = null, asked = false, failed = false, rows = [];
   function loadWeekly() { if (asked) return; asked = true; if (!(WS && WS.on)) { weekly = Array.isArray(store.data.weekly) ? store.data.weekly : []; return; } WS.load().then((r) => { weekly = r.list || []; render(); }, () => { failed = true; render(); }); }
   const STATE = { lack: ['모자란 것 있음', 'consult'], ok: ['다 갖춤', 'record'], see: ['면담·현장에서 확인', 'close'], nhis: ['공단 전산으로 확인', 'schedule'] };
-  const person = (x, who) => (who === 'c' ? K.nameLink(x.id, x.name) : who === 's' ? K.staffLink(x.id, x.name) : esc(x.name));
+  const person = (x, who) => (who === 'c' ? K.nameLink(x.id, x.name) + (x.s ? ` <small class="mut">(${esc(x.s)})</small>` : '') : who === 's' ? K.staffLink(x.id, x.name) : esc(x.name));
   function lackText(r) {
     const l = r.cr.filter((x) => x.st === 'no'), n = r.cr.filter((x) => x.st === 'none').length;
     if (l.length) return l.map((x) => (x.a && !x.hand && x.a.miss.length ? `<span class="ev-l"><b class="ev-n">${esc(x.a.who === 'o' ? '확인 전' : `${x.a.label} ${x.a.miss.length}${x.a.who === 'x' ? '건' : '명'}`)}</b> ${x.a.miss.slice(0, 4).map((p) => person(p, x.a.who)).join(', ')}${x.a.miss.length > 4 ? ` 외 ${x.a.miss.length - 4}` : ''}</span>` : `<span class="ev-l"><b class="ev-n">기준 ${NUM[r.cr.indexOf(x)]}</b> 직접 미충족으로 적음</span>`)).join('');

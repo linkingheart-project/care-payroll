@@ -98,6 +98,7 @@
     if (r.file && r.file.path) out.file = { path: String(r.file.path), name: t(r.file.name), size: Number(r.file.size) || 0 };
     { const more = (Array.isArray(r.more) ? r.more : []).filter((x) => x && x.path).map((x) => ({ path: String(x.path), name: t(x.name), size: Number(x.size) || 0 })); if (more.length) { if (!out.file) out.file = more.shift(); if (more.length) out.more = more; } } // 더 붙인 파일
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
+    if (r.auto && r.auto.at && Array.isArray(r.auto.why)) out.auto = { at: String(r.auto.at).slice(0, 10), why: r.auto.why.slice(0, 20).map((w) => [t(w[0]).slice(0, 40), t(w[1]).slice(0, 600)]) }; // 자동작성한 날과 칸마다 쓴 근거
     if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
     if ((r.type === 'duty' || r.type === 'consult') && r.link) out.link = String(r.link); // 서로 이어진 업무수행일지와 상담일지
     if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
@@ -291,7 +292,15 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* 결과평가에서 변화가 없다고 본 것 → '' 해당 없음 · 'ok' 총평에 판단근거가 있음 · 'no' 판단근거가 없음
+     방문요양은 상태변화가 없으면 총평에 상태가 동일하다는 판단근거를 쓰고 계획을 다시 쓰지 않아도 인정된다(2027년 평가 매뉴얼 방문요양 97쪽). 방문목욕 매뉴얼에는 이 문구가 없다 */
+  function calm(r) {
+    const K = LTC.formKit, SP = K && K.SPECS && K.SPECS.review, v = r.form; if (!SP || !v || r.kind === '방문목욕') return '';
+    const pick = (re) => [].concat(v[K.keyOf(SP, re)] === undefined ? [] : v[K.keyOf(SP, re)]).map(Number), want = pick(/^수급자 욕구 확인$/), next = pick(/^향후계획$/), moved = K.rowsOf(SP).some((x) => x.type === 'e' && Number(v[x.key]) > 0);
+    if (moved || want.includes(0) || want.includes(1) || next.includes(1) || !(want.includes(2) || next.includes(0))) return '';
+    return /유지|동일|변화\s*(가|는)?\s*없/.test(`${v[K.keyOf(SP, /기타 및 종합의견/)] || ''} ${v[`${K.keyOf(SP, /^향후계획$/)}:0`] || ''} ${r.text || ''}`) ? 'ok' : 'no';
+  }
+  LTC.notes = { calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
