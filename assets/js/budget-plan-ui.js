@@ -13,7 +13,7 @@
     const target = () => LTC.ratesFor(`${year()}-12`, store.data.rateOverrides).laborRatio[biz()] || 0;
     // 기준이 아직 고시 전인 해에는 그 사실을 알린다
     const pending = () => { const r = LTC.ratesFor(`${year()}-12`, store.data.rateOverrides), p = (r.pending || []).find((q) => q.key === 'laborRatio'); return r.fallback ? `${year()}년 기준이 아직 없어 ${r.year || '가장 최근'}년 기준과 비교합니다.` : p ? p.text : ''; };
-    const reviewOf = (v) => B.planReview(v, { year: year(), biz: biz(), rule: rule(), org: store.data.org, target: target(), pending: pending() });
+    const reviewOf = (v) => B.planReview(v, { year: year(), biz: biz(), rule: rule(), org: store.data.org, target: target(), pending: pending(), prev: v.round ? ctx.prev() : null });
     const later = () => (ctx.isLast() ? '' : '<p class="hint">뒤에 추경이 있는 예산입니다. 여기서 고쳐도 뒤 추경의 금액은 바뀌지 않습니다.</p>');
 
     /* 실적으로 삼을 달: 예산 연도보다 앞선 달 가운데 최근 12개 달. 없거나 추경이면 올해 달 */
@@ -106,12 +106,12 @@
     }
 
     /* ---------- 점검 ---------- */
-    const GO = { org: '기관 정보 넣기', income: '급여수입 보기', staff: '인건비 보기', table: '과목 보기', fix: '차액 맞추기', extra: '확정일 적기' };
+    const GO = { org: '기관 정보 넣기', income: '급여수입 보기', staff: '인건비 보기', table: '과목 보기', fix: '차액 맞추기', extra: '확정일과 사유 적기', changed: '바뀐 과목 보기' };
     function checkView(v) {
       const r = reviewOf(v), x = r.labor, li = (e, bad) => `<li class="${bad ? 'error' : 'warn'}"><b>${bad ? '고칠 것' : '확인'}</b><span>${esc(e.text)}</span><button type="button" class="link" data-pgo="${e.go}">${GO[e.go]}</button></li>`, line = (n, val, cls) => `<tr><th scope="row">${n}</th><td class="r${cls ? ` ${cls}` : ''}">${val}</td></tr>`;
-      const forms = ctx.paper().forms;
+      const forms = ctx.paper().forms, two = rule() === 2, from = (q) => [q.basis, (/별지 [^\]]+/.exec(q.law) || [])[0]].filter(Boolean).join(' · ') || '규칙에 없어 덧붙임', see = (q) => `<button type="button" class="link" data-pform="${q.id}">보기</button>${q.id === 'rules' ? ' <button type="button" class="link" id="bp-rules">고치기</button>' : ''}`;
       return `<div class="bgr"><div><section class="dcard"><h3>내기 전에 볼 것</h3>${r.errors.length || r.notes.length ? `<ul class="checks">${r.errors.map((e) => li(e, 1)).join('')}${r.notes.map((e) => li(e)).join('')}</ul>` : '<p class="bgr-ok">빠진 것이 없고 세입과 세출이 같습니다.</p>'}</section>
-          <section class="dcard"><h3>예산서에 들어가는 서식</h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">서식</th><th scope="col">근거</th></tr></thead><tbody>${forms.map((q) => `<tr><th scope="row">${esc(q.name)}</th><td>${(/별지 [^\]]+/.exec(q.law) || ['별지 없음'])[0]}</td></tr>`).join('')}</tbody></table></div></section></div>
+          <section class="dcard"><h3>예산서에 들어가는 서식</h3><div class="scroll"><table data-nosort><thead><tr><th scope="col">서식</th><th scope="col">붙이는 근거</th><th scope="col"><span class="sr">보기</span></th></tr></thead><tbody>${forms.map((q) => `<tr><th scope="row">${esc(q.name)}</th><td>${from(q)}</td><td>${see(q)}</td></tr>`).join('')}${two ? `<tr><th scope="row">운영위원회(이사회) 회의록 사본</th><td>제11조 제1항 제6호</td><td>${K.go('meetings', '회의록')}</td></tr>` : ''}</tbody></table></div><p class="hint">「${B.RULES[rule()].name}」 기준입니다. ${two ? '단식부기로 회계를 하는 시설이 붙이는 서류입니다. 국가·지방자치단체·법인이 아닌 곳이 운영하고 이용자가 20명 이하이면 예산총칙은 빼도 됩니다. 복식부기이면 추정재무상태표와 추정수지계산서를 따로 만들어 붙이세요.' : '규칙이 붙이라고 정한 서류는 세입·세출명세서와 임직원 보수 일람표입니다. 표지와 예산총칙은 필요할 때 함께 내세요.'}</p></section></div>
         <div><section class="dcard"><h3>세입과 세출</h3><table class="bp-kv" data-nosort data-nonum><tbody>${line('세입 합계', won(r.ti))}${line('세출 합계', won(r.to))}${line('차액', r.gap ? `${r.gap > 0 ? '세입이' : '세출이'} ${won(Math.abs(r.gap))} 많음` : '없음', r.gap ? 'neg' : '')}</tbody></table>${r.gap ? '<div class="actions"><button type="button" class="btn main" data-pgo="fix">차액 맞추기</button></div>' : ''}</section>
           <section class="dcard"><h3>직접 인건비 비율</h3><table class="bp-kv" data-nosort data-nonum><tbody>${line('직접 인건비', won(x.direct))}${line('급여수입(공단·본인부담금·가산금)', won(x.base))}${line('비율', x.base && x.rows.length ? `${x.ratio}%` : '–', x.base && x.rows.length && x.target && !x.ok ? 'neg' : '')}${line(`기준 (${B.bizName(biz())})`, x.target ? `${x.target}%` : '없음')}${x.need && x.rows.length ? line('더 있어야 할 직접 인건비', won(x.need), 'neg') : ''}</tbody></table>
             <p class="hint">「장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시」 제11조의2에 따라 한 해 장기요양요원 인건비를 급여수입으로 나누고 소수점 둘째 자리에서 반올림한 값입니다.</p></section></div></div>${later()}`;
@@ -132,6 +132,33 @@
 
     /* ---------- 과목 창: 산출 줄 ---------- */
     const lineRow = (l, ro) => { const x = l || {}, v = (k) => (x[k] === undefined || x[k] === null || x[k] === '' ? '' : x[k]); return `<tr><td>${`<input type="text" name="l-name" value="${esc(x.name || '')}" maxlength="60" aria-label="내용"${ro ? ' readonly' : ''} autocomplete="off">`}</td><td>${decIn('l-price', v('price'), '단가', { ro })}</td><td>${decIn('l-qty', v('qty'), '수량', { ro })}</td><td><input type="text" name="l-unit" value="${esc(x.unit || '')}" maxlength="6" aria-label="단위"${ro ? ' readonly' : ''} autocomplete="off"></td><td>${decIn('l-months', v('months'), '개월', { ro })}</td><td class="r" data-sum></td>${ro ? '' : '<td><button type="button" class="btn small" data-kill aria-label="이 줄 지우기">지우기</button></td>'}</tr>`; };
+    /* 예산총칙: 제1조는 예산에서 셈하고, 제2조부터 고친다 */
+    function openRules() {
+      const v = ctx.current(), o = { year: year(), biz: biz(), rule: rule() }, all = B.rulesOf(v, ctx.prev(), o), gap = (t) => t.split('\n').join('\n\n');
+      K.win('예산총칙', `<div class="grid">${S.field('저절로 적는 조문', `<p class="bp-first">${esc(all[0])}</p>`, { full: 1 })}${S.field('고쳐 쓰는 조문', `<textarea name="rules" rows="17" maxlength="4000">${esc(all.slice(1).join('\n\n'))}</textarea>`, { full: 1, hint: `기본 문구는 「${B.RULES[rule()].name}」 ${B.RULE_FROM[rule()]}에 맞춰 썼습니다. 조문마다 줄을 바꿔 적으세요.` })}</div>${K.flow('<span>세입·세출 총액</span>', '<span>예산서의 예산총칙</span>')}`, `<button type="button" class="btn" id="bp-base">기본 문구로 되돌리기</button>${K.SAVE}`, (form, el, dlg) => {
+        form.querySelector('#bp-base').addEventListener('click', () => { el('rules').value = gap(B.baseRules(rule())); });
+        form.addEventListener('submit', () => { B.setRules(holder(), el('rules').value, rule()); S.done(dlg, '저장했습니다.'); });
+      });
+    }
+
+    /* 새해 본예산에 지난해 자료 넣기: 마지막 예산이나 실적 가운데 하나를 고르고, 바뀔 금액을 본 뒤 저장한다 */
+    function openNext() {
+      const y = year(), last = String(Number(y) - 1), now = B.versions(B.read(store.data, y, biz()))[0], plan = B.nextPlan(store.data, y, biz()), act = ctx.lastActual(), have = B.total(now.plan, 'i') || B.total(now.plan, 'o');
+      const ways = [plan && ['plan', `${last}년 ${plan.from} 가져오기`], act && ['act', `${last}년 실적으로 채우기 (${act.months}개 달)`]].filter(Boolean); if (!ways.length) { toast(`${last}년 ${B.bizName(biz())} 예산과 실적이 없습니다.`); return; }
+      K.win(`${y}년 본예산에 지난해 자료 가져오기`, `${K.radios('how', ways, ways[0][0], '가져올 자료')}<ul class="bp-notes" id="nx-notes"></ul><div class="scroll bp-pick" id="nx-diff"></div>${K.flow(`<span>${last}년 ${plan ? '예산' : ''}${plan && act ? '·' : ''}${act ? '실적' : ''}</span>`, `<span>${y}년 본예산</span>`)}`, K.SAVE, (form, el, dlg) => {
+        const way = () => form.querySelector('[name=how]:checked').value, next = () => (way() === 'plan' ? plan : act).h;
+        const draw = () => {
+          const h = next(), keys = B.changed({ plan: h.plan }, now), side = (s) => [s === 'i' ? '세입 합계' : '세출 합계', B.total(now.plan, s), B.total(h.plan, s)], tr = ([n, a, b]) => `<tr><th scope="row">${esc(n)}</th><td class="r">${fmt(a)}</td><td class="r"><b>${fmt(b)}</b></td><td class="r">${diff(b - a)}</td></tr>`;
+          const notes = way() === 'plan' ? ['산출 줄, 직원별 인건비, 급여수입 어림, 예산총칙을 함께 가져옵니다. 추경 사유는 가져오지 않습니다.', '금액은 지난해 그대로입니다. 저장한 뒤 급여수입과 인건비를 새해 수가와 요율로 다시 채우세요.', plan.gone.length ? `새해에 일하지 않아 뺀 직원: ${plan.gone.join(', ')}` : '', plan.part.length ? `개월 수가 12가 아닌 직원이 있습니다. 새해에 맞게 고치세요: ${plan.part.join(', ')}` : ''] : [`${last}년 결산액을 과목마다 그대로 넣습니다. 산출 줄과 직원별 인건비는 들어가지 않습니다.`, act.months < 12 ? `실적이 ${act.months}개 달뿐이라 한 해 금액보다 적습니다.` : ''];
+          notes.push(Object.keys(B.carryIn(store.data, y, biz())).length ? `전년도이월금은 ${last}년 결산을 확정한 금액입니다.` : `${last}년 결산을 확정하지 않아 전년도이월금은 비워 둡니다.`);
+          form.querySelector('#nx-notes').innerHTML = notes.filter(Boolean).map((t) => `<li>${esc(t)}</li>`).join('');
+          form.querySelector('#nx-diff').innerHTML = `<table data-nosort data-nonum><thead><tr><th scope="col">바뀌는 과목 ${keys.length}개</th><th scope="col" class="r">지금</th><th scope="col" class="r">바뀐 뒤</th><th scope="col" class="r">증감</th></tr></thead><tbody>${['i', 'o'].map((s) => `<tr class="bp-gr"><th scope="colgroup" colspan="4">${s === 'i' ? '세입' : '세출'}</th></tr>${keys.filter((k) => k[0] === s).map((k) => tr([nameOf(k), num(now.plan[k]), num(h.plan[k])])).join('') || '<tr><td colspan="4">바뀌는 과목 없음</td></tr>'}${tr(side(s))}`).join('')}</tbody></table>`;
+        };
+        form.addEventListener('change', draw); draw();
+        form.addEventListener('submit', async () => { if (have && !(await LTC.ui.ask(`이미 적은 ${y}년 본예산을 바꿀까요? 과목 금액, 산출 줄, 직원별 인건비가 모두 가져온 것으로 바뀝니다. 추경과 결산에 적은 것은 그대로입니다.`))) return; B.putMain(ctx.book(), next()); S.done(dlg, `${last}년 ${way() === 'plan' ? plan.from : '실적'}을 본예산에 넣었습니다. 새해에 맞게 고치세요.`); });
+      });
+    }
+
     function openAccount(key) {
       const v = ctx.current(), prev = ctx.prev(), a = B.accountOf(key, rule()), was = num(((prev || {}).plan || {})[key]), list = B.linesOf(v, key), ro = B.fromStaff(v, key), again = !!v.round;
       K.win(`${a.code} ${a.name}`, `<dl class="cp-sum"><div><dt>관 › 항</dt><dd>${esc(a.gwan === a.hang ? a.gwan : `${a.gwan} › ${a.hang}`)}</dd></div>${prev ? `<div><dt>${prev.last ? '지난해 예산' : '기정예산'}</dt><dd>${won(was)}</dd></div>` : ''}</dl>
@@ -153,12 +180,14 @@
       });
     }
 
-    const go = (t) => { if (t === 'org') { S.openOrg(); return; } if (t === 'fix') { openFix(); return; } if (t === 'extra') { ctx.openInfo(); return; } s.tab = t; render(); };
+    const go = (t) => { if (t === 'org') { S.openOrg(); return; } if (t === 'fix') { ask(openFix)(); return; } if (t === 'extra') { ctx.openInfo(); return; } if (t === 'changed') { ctx.showChanged(); s.tab = 'table'; render(); return; } s.tab = t; render(); };
+    // 확정한 추경이면 먼저 묻고 연다
+    const ask = (fn) => async (...a) => { if (await ctx.allow()) fn(...a); };
     function view(v, table) {
       const r = reviewOf(v), list = [['income', won(sum(CARE_IN, (k) => v.plan[k])), '급여수입', 'plan'], ['staff', won(sum(PAY, (k) => v.plan[k])), '인건비', 'payroll'], ['table', r.gap ? `차액 ${won(Math.abs(r.gap))}` : won(r.ti), '세입·세출', 'close'], ['check', r.errors.length ? `고칠 것 ${r.errors.length}` : r.notes.length ? `확인 ${r.notes.length}` : '맞음', '점검', 'record']];
       return `${K.stats(list, s.tab).replace(/data-stat=/g, 'data-ptab=')}${s.tab === 'income' ? incomeView(v) : s.tab === 'staff' ? staffView(v) : s.tab === 'check' ? checkView(v) : table()}`;
     }
-    K.clicks({ ptab: go, pgo: go, pst: openPerson }, { 'bp-income': openIncome, 'bp-staff': openStaffFill, 'bp-man': () => openPerson(''), 'bp-back': () => { const h = holder(), l = {}; Object.keys(h.staff || {}).forEach((k) => { l[k] = Object.assign({}, h.staff[k]); delete l[k].off; }); B.setStaff(h, l); store.save(); render(); toast('뺀 직원을 다시 넣었습니다.'); } });
-    return { view, openAccount };
+    K.clicks({ ptab: go, pgo: go, pst: ask(openPerson), pform: ctx.print }, { 'bp-income': ask(() => openIncome()), 'bp-staff': ask(() => openStaffFill()), 'bp-man': ask(() => openPerson('')), 'bp-rules': ask(() => openRules()), 'bp-back': ask(() => { const h = holder(), l = {}; Object.keys(h.staff || {}).forEach((k) => { l[k] = Object.assign({}, h.staff[k]); delete l[k].off; }); B.setStaff(h, l); store.save(); render(); toast('뺀 직원을 다시 넣었습니다.'); }) });
+    return { view, openAccount: ask(openAccount), openNext };
   };
 })();

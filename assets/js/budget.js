@@ -94,7 +94,7 @@
 
   // 지금 쓰는 예산(마지막 추경, 없으면 본예산)과 그 앞 예산들
   function versions(b) {
-    const more = (x) => ({ lines: x.lines || {}, staff: x.staff || null, income: x.income || null });
+    const more = (x) => ({ lines: x.lines || {}, staff: x.staff || null, income: x.income || null, rules: x.rules || '' });
     return [Object.assign({ id: 'main', name: '본예산', plan: b.main || {}, whys: b.whys || {} }, more(b))]
       .concat((b.extras || []).map((e, i) => Object.assign({ id: e.id, round: i + 1, name: `${i + 1}차 추가경정예산`, plan: e.plan || {}, whys: e.whys || {}, why: e.why || '', date: e.date || '' }, more(e))));
   }

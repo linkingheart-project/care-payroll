@@ -204,3 +204,43 @@ test('예산 점검: 틀린 곳마다 고치는 자리를 알리고, 맞으면 �
   h.main.o133 = 500; h.lines.o133 = [{ name: '전화', price: 1, qty: 1, months: 12 }]; r = B.planReview(V(h), Object.assign({}, o, { org: {}, target: 87 })); assert.deepEqual(r.errors.map((e) => e.go), ['org', 'fix', 'table', 'staff']); assert.match(texts(r.errors), /270원/);
   assert.equal(B.planReview(V({ main: {} }), o).errors.length, 1);
 });
+
+test('예산총칙: 총액은 늘 예산에서 셈하고, 고친 글만 저장하며, 규칙에 따라 기본 문구가 다르다', () => {
+  const o = { org: ORG, year: '2027', biz: 'care', rule: 1 }, h = { main: { i611: 1000, o111: 1000 } }, v = V(h);
+  assert.match(B.firstRule(v, null, o), /총액은 각각 1,000원/); assert.match(B.firstRule(V({ main: { i611: 1000, o111: 900 } }), null, o), /1,000원, 세출예산의 총액은 900원/);
+  const more = Object.assign({}, v, { round: 1, name: '1차 추가경정예산', plan: { i611: 1500, o111: 1500 } }); assert.match(B.firstRule(more, v, o), /세입예산과 세출예산의 총액은 기정예산 1,000원보다 각각 500원 늘었다/); assert.match(B.firstRule(Object.assign({}, more, { plan: { i611: 1000, o111: 900 } }), v, o), /세입예산의 총액은 기정예산과 같다\. 세출예산의 총액은 기정예산 1,000원보다 100원 줄었다/);
+  assert.match(B.baseRules(1), /편성한 날부터 7일/); assert.match(B.baseRules(2), /확정된 날부터 7일/); assert.match(B.baseRules(2), /시설운영위원회/); assert.ok(!/운영위원회/.test(B.baseRules(1)));
+  B.setRules(h, B.baseRules(1).split('\n').join('\n\n'), 1); assert.equal(h.rules, undefined, '기본 문구는 저장하지 않는다');
+  B.setRules(h, '제2조(가상) 고친 글', 1); assert.deepEqual(B.rulesOf(V(h), null, o).slice(1), ['제2조(가상) 고친 글']); assert.equal(B.copyPlan(V(h)).rules, '제2조(가상) 고친 글');
+  B.setRules(h, '', 1); assert.equal(h.rules, undefined);
+});
+
+test('예산서 묶음: 표지와 예산총칙이 앞에 서고, 규칙이 정한 근거 조문이 붙는다', () => {
+  const h = { main: { i611: 1000 } }; B.setStaff(h, { a: { name: '가상', role: '요양보호사', kind: 'care', direct: true, month: [50, 0, 0, 0, 0], months: 12 } });
+  const mk = (rule) => F.planBook(V(h), null, { org: ORG, year: '2027', biz: 'care', rule });
+  assert.deepEqual(mk(1).map((f) => [f.id, f.basis]), [['cover', ''], ['rules', ''], ['i', '제5조 제1호'], ['o', '제5조 제1호'], ['staff', '제5조 제2호']]);
+  assert.deepEqual(mk(2).map((f) => f.basis), ['', '제11조 제1항 제1호', '제11조 제1항 제2호', '제11조 제1항 제2호', '제11조 제1항 제5호']);
+  const was = L.papers; L.papers = { sheet: (x) => x.body }; assert.ok(!F.html(mk(1)[0]).includes('단위: 원')); assert.ok(F.html(mk(1)[2]).includes('단위: 원')); L.papers = was; assert.ok(flat(mk(1)[0]).some((x) => x.includes('가상센터')));
+});
+
+test('추경 점검: 금액이 바뀐 과목 가운데 사유가 빈 것만 모아 알린다', () => {
+  const h = { main: { i611: 1000, o111: 600, o133: 400 } }, prev = V(h), v = { round: 1, id: 'x', name: '1차 추가경정예산', date: '2026-11-20', why: '가상 사유', plan: { i611: 1200, o111: 600, o133: 500, o136: 100 }, whys: { i611: '늘어남', o136: ' ' }, lines: {}, staff: {}, income: null };
+  assert.deepEqual(B.changed(v, prev), ['i611', 'o133', 'o136']);
+  const o = { year: '2026', biz: 'care', rule: 1, org: ORG, target: 87, prev }, n = (x) => B.planReview(x, o).notes.filter((q) => q.go === 'changed');
+  assert.equal(n(v).length, 1); assert.match(n(v)[0].text, /2개/); assert.ok(!/611/.test(n(v)[0].text));
+  assert.equal(n(Object.assign({}, v, { whys: { i611: 'ㄱ', o133: 'ㄴ', o136: 'ㄷ' } })).length, 0);
+});
+
+test('새해로 넘기기: 마지막 추경을 옮기되 이월금·추경 사유·그만둔 직원은 빼고, 지난해 자료와 새해 추경·결산은 그대로다', () => {
+  const d = L.store.sample('2026-12'), [s1, s2] = d.staff, p = (name, pay, months) => ({ name, role: '요양보호사', kind: 'care', direct: true, month: [pay, 0, 0, 0, 0], months });
+  s1.leave = ''; s2.leave = '2026-12-31';
+  const x = { id: 'x', plan: { i611: 5000, i911: 77, i912: 5 }, whys: { o133: '추경 사유' }, why: '가상', rules: '제2조(가상) 글' }; B.setStaff(x, { [s1.id]: p('가', 10, 12), [s2.id]: p('나', 20, 12), own: Object.assign(p('다', 5, 6), { own: true }) });
+  B.setAccount(x, 'o136', { lines: [{ name: '임차료', price: 100, months: 12 }] }); x.plan.o133 = 300; x.plan.o132 = 40;
+  d.budget = { '2026:care': book({ main: { i611: 4000, o133: 200, o132: 40 }, whys: { o133: '옛 근거', o132: '그대로인 근거' }, extras: [x] }), '2027:care': book({ main: { i611: 1 }, extras: [{ id: 'n', plan: { i611: 2 } }], actual: { o811: 9 } }) };
+  const before = JSON.stringify(d.budget), r = B.nextPlan(d, '2027', 'care'); assert.equal(JSON.stringify(d.budget), before, '보기만 해서는 바뀌지 않는다');
+  assert.equal(r.from, '1차 추가경정예산'); assert.deepEqual(r.gone, ['나']); assert.deepEqual(r.part, ['다']);
+  assert.deepEqual([r.h.plan.i611, r.h.plan.i911, r.h.plan.i912, r.h.plan.o111, r.h.plan.o136], [5000, undefined, undefined, 150, 1200]); assert.deepEqual(r.h.whys, { o132: '그대로인 근거' });
+  const b = d.budget['2027:care']; B.putMain(b, r.h); assert.equal(b.main.o111, 150); assert.equal(b.rules, x.rules); assert.equal(b.lines.o136[0].price, 100); assert.deepEqual([b.extras.length, b.actual.o811], [1, 9]);
+  b.lines.o136[0].price = 1; assert.equal(d.budget['2026:care'].extras[0].lines.o136[0].price, 100);
+  assert.equal(JSON.stringify(d.budget['2026:care']), JSON.stringify(JSON.parse(before)['2026:care'])); assert.equal(B.nextPlan({ budget: {} }, '2027', 'care'), null);
+});

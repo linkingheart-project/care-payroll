@@ -30,7 +30,7 @@
     if (!Object.keys(h.lines).length) delete h.lines;
   }
   // 추경을 만들 때 앞 예산을 그대로 옮긴다. 사유는 새로 적으므로 비운다
-  const copyPlan = (v) => { const o = { plan: Object.assign({}, v.plan), whys: {} }; ['lines', 'staff', 'income'].forEach((k) => { if (v[k] && Object.keys(v[k]).length) o[k] = JSON.parse(JSON.stringify(v[k])); }); return o; };
+  const copyPlan = (v) => { const o = { plan: Object.assign({}, v.plan), whys: {} }; ['lines', 'staff', 'income'].forEach((k) => { if (v[k] && Object.keys(v[k]).length) o[k] = JSON.parse(JSON.stringify(v[k])); }); if (v.rules) o.rules = v.rules; return o; };
   // 직원별 인건비에서 온 과목은 과목 창에서 고치지 않는다
   const fromStaff = (v, key) => linesOf(v, key).some((l) => l.by === 'staff');
 
@@ -154,11 +154,53 @@
     else if (x.target && !x.ok) err('staff', `직접 인건비 비율이 ${x.ratio}%로 기준 ${x.target}%보다 낮습니다. 직접 인건비가 ${won(x.need)} 더 있어야 합니다.`);
     if (x.rows.length && x.loose) note('table', `인건비 과목의 합이 직원별로 적은 금액과 ${won(Math.abs(x.loose))} 다릅니다. 다른 금액은 직접 인건비 비율에 들어가지 않습니다.`);
     x.rows.filter((p) => !String(p.role || '').trim()).forEach((p) => err('staff', `${p.name || '이름 없는 직원'}의 직종을 적으세요.`));
-    if (o.biz === 'care' && x.rows.some((p) => p.direct && !/요양보호사/.test(p.role))) note('staff', '방문요양의 사회복지사, 간호(조무)사는 고시가 정한 가산인정 인원수만큼만 직접 인건비입니다. 넘는 사람은 간접으로 바꾸세요.');
+    if (o.biz === 'care' && x.rows.some((p) => p.direct && !/요양보호사/.test(p.role))) note('staff', '방문요양의 사회복지사, 간호(조무)사는 고시가 정한 가산인정 인원수만큼만 직접 인건비입니다. 넘는 사람은 간접으로 바꾸세요. (고시 제11조의2 제5항 제2호, 제58조 제4항: 수급자 15명 이상 30명 미만은 1명, 30명부터는 30명 이하 단위로 1명씩 더함)');
     if (x.rows.length && x.target && o.pending) note('staff', o.pending);
+    if (v.round && o.prev) { const quiet = changed(v, o.prev).filter((k) => !String((v.whys || {})[k] || '').trim()); if (quiet.length) note('changed', `바뀐 과목 ${quiet.length}개에 바꾼 사유가 없습니다(산출 줄만 있는 과목 포함): ${quiet.slice(0, 5).map((k) => { const a = B.accountOf(k, o.rule); return `${a.code} ${a.name}`; }).join(', ')}${quiet.length > 5 ? ` 외 ${quiet.length - 5}개` : ''}. 과목을 눌러 적으세요.`); }
+    if (v.round && !String(v.why || '').trim()) note('extra', '추경 사유를 적으세요.');
     if (v.round && !v.date) note('extra', '추경을 확정한 날을 적으세요. 확정한 날부터 7일 안에 제출합니다.');
     return { errors, notes, labor: x, gap: d, ti, to };
   }
-  Object.assign(B, { num, dec: show, lineSum, linesOf, linesSum, lineText, whyOf, whyShort, setAccount, copyPlan, fromStaff, CARE_IN, liveMonths, range, incomeBase, raiseOf, incomeOf, incomeKeys, setIncome, staffOf, setStaff, wageRaise, staffBase, mergeStaff, costOf, laborOf, gapOf, fixChoices, applyFix, planReview });
+  // 견주는 예산과 금액이 다른 과목
+  const changed = (v, prev) => B.ALL.map((a) => a.key).filter((k) => Math.round(num(((v || {}).plan || {})[k])) !== Math.round(num(((prev || {}).plan || {})[k])));
+
+  /* ---------- 예산총칙 ----------
+     사회복지시설 규칙은 예산에 예산총칙을 붙이라고 정하고(제11조 제1항 제1호), 장기요양기관 규칙의 붙임 서류(제5조)에는 없다.
+     정해진 서식이 없어 두 규칙의 조문에 맞춰 글을 새로 썼다. 제1조(총액)는 예산에서 셈해 늘 맞게 두고, 제2조부터 고쳐 쓸 수 있다 */
+  const RULE_FROM = { 1: '제3조~제8조', 2: '제10조, 제11조, 제13조~제16조' };
+  function firstRule(v, prev, o) {
+    const ti = B.total(v.plan, 'i'), to = B.total(v.plan, 'o'), wi = prev ? B.total(prev.plan, 'i') : 0, wo = prev ? B.total(prev.plan, 'o') : 0, sums = ti === to ? `세입예산과 세출예산의 총액은 각각 ${won(ti)}으로 한다.` : `세입예산의 총액은 ${won(ti)}, 세출예산의 총액은 ${won(to)}으로 한다.`;
+    const move = (n, now, was, each) => (now === was ? ` ${n}의 총액은 기정예산과 같다.` : ` ${n}의 총액은 기정예산 ${won(was)}보다${each} ${won(Math.abs(now - was))} ${now > was ? '늘었다' : '줄었다'}.`);
+    return `제1조(예산의 총액) ${o.year}년 ${B.bizName(o.biz)} ${v.round ? `${v.name}의 ` : ''}${sums}${v.round && prev ? ti === to && wi === wo ? move('세입예산과 세출예산', ti, wi, ' 각각') : move('세입예산', ti, wi, '') + move('세출예산', to, wo, '') : ''}`;
+  }
+  function baseRules(rule) {
+    const two = Number(rule) === 2;
+    return [
+      ['예산의 내용', '과목별 예산액과 산출근거는 세입·세출명세서에 적고, 임직원의 보수는 임직원 보수 일람표에 적는다.'],
+      ['예산의 목적 외 사용 금지', '모든 수입과 지출은 예산에 넣으며, 예산은 세출예산에서 정한 목적 외에는 쓸 수 없다.'],
+      ['인건비 편성', '장기요양급여비용 가운데 보건복지부장관이 고시하는 비율 이상을 장기요양요원의 인건비로 편성한다. 추가경정예산을 편성하거나 예산을 전용할 때에도 같다.'],
+      ['예비비', '예측할 수 없는 예산 외의 지출이나 예산을 넘는 지출에 충당하기 위하여 예비비를 세출예산에 넣을 수 있다.'],
+      ['예산의 전용', two ? '시설장은 관·항·목 사이의 예산을 전용할 수 있다. 관 사이 또는 같은 관 안의 항 사이의 전용은 시설운영위원회에 보고한 뒤에 하고, 법인이 설치·운영하는 시설은 그 뒤 법인 이사회의 의결을 거친다. 관·항 사이의 예산을 전용한 때에는 결산보고서에 과목 전용조서를 붙인다.' : '기관의 장은 관·항·목 사이의 예산을 전용할 수 있다. 관·항 사이의 예산을 전용한 때에는 결산보고서에 과목 전용조서를 붙인다.'],
+      ['추가경정예산', `예산이 성립된 뒤에 생긴 사유로 예산을 바꿀 필요가 있으면 추가경정예산을 편성하고, ${two ? '확정된' : '편성한'} 날부터 7일 이내에 관할 ${two ? '시장·군수·구청장' : '특별자치시장·특별자치도지사·시장·군수·구청장'}에게 제출한다.`],
+      ['준용', `이 총칙에서 정하지 않은 사항은 「${B.RULES[two ? 2 : 1].name}」에 따른다.`],
+    ].map(([t, x], i) => `제${i + 2}조(${t}) ${x}`).join('\n');
+  }
+  const rulesOf = (v, prev, o) => [firstRule(v, prev, o)].concat(String((v || {}).rules || baseRules(o.rule)).split('\n').map((t) => t.trim()).filter(Boolean));
+  // 기본 문구와 같으면 저장하지 않는다. 그래야 기관기호가 바뀌어 규칙이 달라져도 맞는 글이 나온다
+  function setRules(h, text, rule) { const t = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).join('\n'); if (t && t !== baseRules(rule)) h.rules = t; else delete h.rules; }
+
+  /* ---------- 새해로 넘기기 ----------
+     지난해 마지막 예산(추경이 있으면 마지막 추경)을 새해 본예산으로 옮길 모양을 만든다. 저장은 하지 않는다.
+     이월금은 지난해 결산을 확정한 금액만 넣고, 새해 1월에 일하지 않는 직원은 뺀다. 추경 사유는 옮기지 않는다 */
+  function nextPlan(data, y, biz) {
+    const b = B.read(data, String(Number(y) - 1), biz), vs = B.versions(b), v = vs[vs.length - 1]; if (!B.total(v.plan, 'i') && !B.total(v.plan, 'o')) return null;
+    const h = copyPlan(v), gone = []; Object.keys(h.plan).filter((k) => /^i91\d$/.test(k)).forEach((k) => { delete h.plan[k]; if (h.lines) delete h.lines[k]; }); Object.assign(h.plan, B.carryIn(data, y, biz));
+    Object.keys(b.whys || {}).forEach((k) => { if (h.plan[k] && !/^i91\d$/.test(k) && num(h.plan[k]) === num((b.main || {})[k])) h.whys[k] = b.whys[k]; });
+    if (h.staff) { const keep = {}; Object.keys(h.staff).forEach((id) => { const p = h.staff[id], who = (data.staff || []).find((s) => s.id === id); if (!p.own && !(who && LTC.employedRatio(who, `${y}-01`) > 0)) { if (!p.off) gone.push(p.name || '이름 없음'); } else keep[id] = p; }); if (gone.length) setStaff(h, keep); }
+    return { from: v.name, h, gone, part: staffOf(h).filter((p) => p.months !== 12).map((p) => p.name || p.role) };
+  }
+  // 옮길 모양을 본예산에 넣는다. 결산에 적은 것과 추경은 건드리지 않는다
+  function putMain(b, h) { b.main = Object.assign({}, h.plan); ['whys', 'lines', 'staff', 'income', 'rules'].forEach((k) => { if (h[k] && Object.keys(h[k]).length) b[k] = h[k]; else if (k !== 'rules') delete b[k]; }); }
+  Object.assign(B, { changed, RULE_FROM, firstRule, baseRules, rulesOf, setRules, nextPlan, putMain, num, dec: show, lineSum, linesOf, linesSum, lineText, whyOf, whyShort, setAccount, copyPlan, fromStaff, CARE_IN, liveMonths, range, incomeBase, raiseOf, incomeOf, incomeKeys, setIncome, staffOf, setStaff, wageRaise, staffBase, mergeStaff, costOf, laborOf, gapOf, fixChoices, applyFix, planReview });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
