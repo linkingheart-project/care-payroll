@@ -49,7 +49,7 @@ function split(data) {
 }
 function pc(sv, saved) {
   const mem = new Map(saved || []), ev = {}, on = (k, f) => { (ev[k] = ev[k] || []).push(f); };
-  const localStorage = { cap: Infinity, getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (k === 'ltc-pay.v1' && String(v).length > localStorage.cap) throw Error('quota'); mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k) };
+  const localStorage = { cap: Infinity, getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (k === 'ltc-pay.v2' && String(v).length > localStorage.cap) throw Error('quota'); mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k) };
   const w = { console, URL, URLSearchParams, setTimeout: (f, ms) => { const t = setTimeout(f, Math.min(ms, 20)); return t; }, clearTimeout, setInterval: () => 0, Event: class { constructor(t) { this.type = t; } }, fetch: sv.fetch, localStorage, location: { search: '' }, alert: () => { w.alerts += 1; }, alerts: 0, addEventListener: on, dialog: false,
     document: { visibilityState: 'visible', activeElement: null, querySelector: () => (w.dialog ? {} : null), addEventListener: on, dispatchEvent: () => {} } };
   w.window = w; w.globalThis = w; vm.createContext(w); src.forEach(([f, t]) => { vm.runInContext(t, w, { filename: f }); if (f === 'store') w.LTC.store.load(); });
@@ -90,12 +90,12 @@ test('내려받는 사이에 고친 것을 덮지 않는다', async () => {
   const [sv, a, b] = await both(); a.edit((d) => { d.org.x = 1; }); await a.sync(); sv.slow = 40; const p = b.LTC.cloud.syncNow(); await wait(60); b.edit((d) => { d.org.y = 2; }); await p; sv.slow = 0; await b.sync(); await b.sync(); assert.equal(sv.row.data.org.x, 1); assert.equal(sv.row.data.org.y, 2); assert.equal(b.d().org.x, 1);
 });
 test('이 컴퓨터 자료가 비어 있어도 서버 자료를 지우지 않는다', async () => {
-  const [sv, a] = await both(); a.mem.delete('ltc-pay.v1'); const again = pc(sv, a.mem); await again.sync(); assert.equal(again.d().staff.length, 60); assert.equal(sv.row.data.staff.length, 60);
+  const [sv, a] = await both(); a.mem.delete('ltc-pay.v2'); const again = pc(sv, a.mem); await again.sync(); assert.equal(again.d().staff.length, 60); assert.equal(sv.row.data.staff.length, 60);
   a.edit((d) => { d.staff = []; d.clients = []; d.months = {}; }); await a.sync(); assert.equal(sv.row.data.staff.length, 60); assert.ok(a.st().error);
 });
 test('저장 공간이 모자라면 알리고, 옛 자료를 새것인 척하지 않는다', async () => {
   const [sv, a, b] = await both(); a.edit((d) => { d.notes.push({ id: 'big', text: Array.from({ length: 9000 }, (_, i) => String.fromCharCode(44032 + (i * 7919) % 11000)).join('') }); }); await a.sync();
-  b.localStorage.cap = b.mem.get('ltc-pay.v1').length + 2000; const at = b.st().at; await b.sync(); assert.ok(b.st().error); assert.equal(b.st().at, at); assert.equal(b.d().notes.length, 400); const n = b.alerts; await b.sync(); assert.equal(b.alerts, n);
+  b.localStorage.cap = b.mem.get('ltc-pay.v2').length + 2000; const at = b.st().at; await b.sync(); assert.ok(b.st().error); assert.equal(b.st().at, at); assert.equal(b.d().notes.length, 400); const n = b.alerts; await b.sync(); assert.equal(b.alerts, n);
 });
 test('창을 열어 두고 적는 중이면 기다렸다가 합친다', async () => {
   const [sv, a, b] = await both(); a.edit((d) => { d.org.x = 1; }); await a.sync(); b.edit((d) => { d.org.y = 1; }); b.dialog = true; await b.sync(); assert.equal(b.d().org.x, undefined); assert.equal(b.st().dirty, true); b.dialog = false; await b.sync(); assert.equal(sv.row.data.org.y, 1); assert.equal(b.d().org.x, 1);

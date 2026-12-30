@@ -1,7 +1,7 @@
-/* 저장소: 자료는 이 브라우저의 localStorage에 있습니다. 설정에서 로그인한 때에만 cloud.js가 서버에도 저장합니다. */
+/* 저장소: 자료는 이 브라우저에 있습니다(상담·평가·일지 기록은 big.js의 큰 저장소, 나머지는 localStorage). 설정에서 로그인한 때에만 cloud.js가 서버에도 저장합니다. */
 (function (root) {
   const LTC = root.LTC, { num } = LTC;
-  const KEY = 'ltc-pay.v1';
+  const BIG = LTC.big, KEY = BIG ? BIG.KEY : 'ltc-pay.v2';
   const MONTH_KEY = 'ltc-pay.month';
 
   const blank = () => ({
@@ -32,7 +32,7 @@
     try {
       seen = localStorage.getItem(KEY);
       const raw = LTC.pack.dec(seen);   // 줄여 담은 자료를 푼다(옛 자료는 그대로)
-      data = normalize(raw ? JSON.parse(raw) : {});
+      data = normalize(BIG ? BIG.attach(raw ? JSON.parse(raw) : {}) : raw ? JSON.parse(raw) : {}); if (BIG) BIG.foreign();
     } catch (e) {
       data = blank();
       data.loadError = true;
@@ -49,15 +49,17 @@
   }
   function catchUp() {
     try {
-      const now = localStorage.getItem(KEY); if (!now || !seen || now === seen || !LTC.sync || data.loadError) return;
-      const read = (t) => normalize(JSON.parse(LTC.pack.dec(t))), theirs = read(now), mine = LTC.sync.diff(LTC.sync.digest(read(seen)), data);
-      graft(data, mine ? LTC.sync.merge(theirs, mine) : theirs); seen = now;
+      if (BIG) BIG.foreign(); const now = localStorage.getItem(KEY); if (!now || !seen || now === seen || !LTC.sync || data.loadError) return;
+      const read = (t) => normalize(JSON.parse(LTC.pack.dec(t))), theirs = read(now), big = {}, here = Object.assign({}, data); if (BIG && BIG.on) BIG.BOX.forEach((b) => { if (Array.isArray(here[b]) && Array.isArray(theirs[b]) && !theirs[b].length) { big[b] = here[b]; here[b] = []; } }); // 기록은 big.js가 이미 맞췄다
+      const mine = LTC.sync.diff(LTC.sync.digest(read(seen)), here), next = mine ? LTC.sync.merge(theirs, mine) : theirs; Object.keys(big).forEach((b) => { delete data[b]; delete next[b]; });
+      graft(data, next); Object.assign(data, big); seen = now;
     } catch (e) { /* 읽지 못하면 이 창의 자료를 그대로 저장한다 */ }
   }
   function save() { catchUp(); return write(); }
-  function write() {
+  function write(all) {
     const { loadError, ...plain } = data;
     try {
+      if (BIG && !BIG.commit(plain, all)) throw Error('big');
       const text = LTC.pack.enc(JSON.stringify(plain));
       localStorage.setItem(KEY, text); seen = text;   // 저장 공간을 아끼려고 줄여 담는다
       return true;
@@ -109,8 +111,8 @@
     return save();
   }
 
-  function replaceAll(next) { data = normalize(next); return write(); }
-  function reset() { data = blank(); return write(); }
+  function replaceAll(next) { if (BIG) BIG.foreign(); data = normalize(next); const ok = write(true); if (ok && BIG) BIG.found(); return ok; }
+  function reset() { return replaceAll({}); }
 
   /* 예시 자료. 모두 지어낸 이름과 숫자입니다. */
   function sample(ym) {
@@ -168,5 +170,6 @@
   LTC.store = {
     load, save, normalize, id, thisMonth, currentMonth, setMonth, shiftMonth, monthOf, closeMonth, reopenMonth, replaceAll, reset, sample,
     get data() { return data; },
+    get lost() { return !!(BIG && BIG.lost); },   // 큰 저장소의 기록을 다 읽지 못했다: 서버에서 다시 받기 전에는 올리지 않는다
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -75,7 +75,7 @@ test('입금내역: 이름이 빠진 채 올라간 입금은 같은 파일을 �
 test('배포 번호: 화면마다 적힌 번호와 version.js가 같다', () => {
   const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
   const v = /NEWEST = '(\w+)'/.exec(fs.readFileSync(path.join(root, 'assets/js/version.js'), 'utf8'))[1], html = fs.readFileSync(path.join(root, 'board.html'), 'utf8');
-  assert.ok(html.includes(`ui.js?v=${v}`));
+  assert.ok(html.includes(`boot.js?v=${v}`) && html.includes(`store.js?v=${v}`));
 });
 test('입금 하나를 고른 달에 나눈다: 오래된 달부터, 남으면 마지막 달에', () => {
   const m = [{ ym: '2026-11', left: 50000 }, { ym: '2026-10', left: 30000 }], S = (n, l) => C.split(n, l || m).map((x) => [x.ym, x.amount]);

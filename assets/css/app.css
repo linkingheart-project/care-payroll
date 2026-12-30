@@ -1818,6 +1818,7 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 .pp.logb .pp-t th:nth-child(1) { width: 20mm; } .pp.logb .pp-t th:nth-child(3) { width: 50mm; } .pp.logb .pp-t th:nth-child(4) { width: 32mm; } .pp.logb .pp-t td { vertical-align: top; }
   /* 서버에 올리지 못했을 때: 왼쪽 아래(휴대폰은 메뉴 밑)에 빨갛게 알린다 */
   #railnew { display: grid; gap: 1px; width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px solid #a9c3e8; border-radius: 6px; background: #eaf1fb; color: #174a8c; font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; text-align: left; cursor: pointer; } #railnew span { font-weight: 400; }
+  #raillost { display: grid; gap: 1px; margin-top: 6px; padding: 7px 10px; border: 1px solid #d3a199; border-radius: 6px; background: #ebc4bd; color: #5a140d; font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; } #raillost span { font-weight: 400; }
   #railfix { display: grid; gap: 1px; width: 100%; padding: 8px 10px; border: 1px solid #d3a199; border-radius: 6px; background: #ebc4bd; color: #5a140d; font: inherit; font-size: 13px; line-height: 18px; text-align: left; cursor: pointer; }
   #railfix b { font-weight: 700; } .railfoot.bad { display: grid; } .railfoot.bad small { padding: 0; }
   /* 입금 맞추기: 맨 앞 고르기 칸 */

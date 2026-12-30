@@ -151,6 +151,7 @@
     const el = $('#railsave'), c = LTC.cloud;
     if (!el) return;
     const add = el.parentElement.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) el.insertAdjacentHTML('afterend', '<button type="button" id="railnew">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
+    const gap = el.parentElement.querySelector('#raillost'), lost = !!(LTC.big && LTC.big.lost && !(LTC.cloud && LTC.cloud.state.on)); if (lost && !gap) el.insertAdjacentHTML('afterend', `<a id="raillost" href="${link('settings')}">기록 일부를 읽지 못했습니다<span>로그인하면 서버에서 다시 받습니다</span></a>`); else if (!lost && gap) gap.remove();
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
@@ -737,7 +738,7 @@
     try { localStorage.setItem(LOGKEY, JSON.stringify([{ at: new Date().toISOString(), kind, note }].concat(eventLog()).slice(0, 30))); } catch (e) { /* 무시 */ }
   }
   // 서버에 저장한 때가 바뀌면 적어 둔다
-  document.addEventListener('DOMContentLoaded', () => {
+  LTC.whenReady(() => {
     if (!LTC.cloud) return;
     let last = LTC.cloud.state.at;
     railSave();
@@ -882,8 +883,10 @@
     if (b) changeMonth(store.shiftMonth(ym, Number(b.dataset.month)));
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'month-input') changeMonth(e.target.value); if (e.target.name === 'ui-year') { const t = today(); changeMonth(t.slice(0, 4) === e.target.value ? t.slice(0, 7) : `${e.target.value}-12`); } });
+  // 다른 창이 한꺼번에 넣은 기록을 큰 저장소에서 다시 읽었다. 글자를 넣는 중이면 끝난 뒤에 그린다
+  document.addEventListener('ltc-big', () => { const go = () => { if (LTC.ui.typing && LTC.ui.typing()) { setTimeout(go, 3000); return; } renderRail(); render(); }; go(); });
   // 다른 창에서 고친 내용을 덮어쓰지 않도록 다시 읽는다
-  window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1' && !LTC.cloud) { store.load(); renderRail(); render(); } }); // 서버 저장이 켜진 화면은 cloud.js가 맡는다
+  window.addEventListener('storage', (e) => { if (LTC.big && !LTC.cloud && e.newValue && (e.key === LTC.big.KEY || LTC.big.news(e.key, e.newValue))) { store.load(); renderRail(); render(); } }); // 서버 저장이 켜진 화면은 cloud.js가 맡는다
 
   /* 연락처 양식 통일: 010-0000-0000, 02-000-0000, 031-000-0000, 1588-0000. 자릿수가 맞지 않으면 적은 그대로 둔다 */
   LTC.phone = (v) => {

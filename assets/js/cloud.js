@@ -6,7 +6,7 @@
   const LTC = root.LTC, store = LTC.store;
   if (typeof document === 'undefined' || typeof fetch !== 'function') return;
   const BASE = 'https://kcoqugnxunsfjfcrronp.supabase.co', API_KEY = 'sb_publishable_yO3tJ_jJWJDmu7Hzz7VWvQ_RyDSmszs';
-  const TABLE = '/rest/v1/care_payroll_data', SKEY = 'ltc-pay.cloud', BKEY = 'ltc-pay.cloud.backup', DKEY = 'ltc-pay.v1', HKEY = 'ltc-pay.cloud.base', S = LTC.sync;
+  const TABLE = '/rest/v1/care_payroll_data', SKEY = LTC.big ? LTC.big.SKEY : 'ltc-pay.cloud2', BKEY = 'ltc-pay.cloud.backup', DKEY = LTC.big ? LTC.big.KEY : 'ltc-pay.v2', HKEY = 'ltc-pay.cloud.base', S = LTC.sync;
   const DOWN = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 1분마다 다시 올립니다.';
   // 서버의 자료 크기 한도(care_payroll_data_size)를 넘으면 다시 올려도 받지 않는다. 서버만 버거워지므로 10분에 한 번만 다시 해 본다
   const BIG = '자료가 서버 저장 한도를 넘어 서버가 받지 않습니다. 고친 내용은 이 컴퓨터에만 있습니다. 한도를 늘릴 때까지 설정·백업에서 백업 파일을 받아 두고, 브라우저 기록을 지우지 마세요.', REST = 600000;
@@ -140,6 +140,7 @@
   const refuse = (r) => { const b = r.body || {}; if (!(b.code === '23514' && /_size/.test(b.message || ''))) return fail(message(r)); s.block = Date.now(); write(); return fail(BIG); };
   // 고친 부분을 서버에 올린다. force면 서버 자료를 이 기기 자료와 똑같게 만든다
   async function push(force) {
+    if (store.lost && s.access) return regain();
     if (!s.access || (s.pending && !force) || store.data.sample || store.data.loadError) return false;
     if (s.block && Date.now() - s.block < REST) { fail(BIG); tell(); return false; }
     const t = await token();
@@ -186,6 +187,7 @@
   // 다른 기기가 먼저 저장했을 때: 서버 자료에 이 기기에서 고친 것만 얹는다. 같은 것을 서로 다르게 고쳤으면 더 나중에 고친 쪽을 쓰고 다른 쪽은 보관한다
   let turns = 0;
   async function join() {
+    if (store.lost) return regain();
     const got = await whole();
     if (got.fail) return fail(got.r ? message(got.r) : DOWN);
     const base = baseOf(s.at);
@@ -242,6 +244,7 @@
   /* 서버와 이 기기의 자료가 둘 다 바뀌었을 때: 더 나중에 고친 쪽으로 맞추고, 덮인 쪽은 보관한다.
      고친 때를 모르는 예전 상태에서는 올리지 못한 변경이 있는 이 기기를 쓴다 */
   async function settle() {
+    if (store.lost) return regain();
     const got = await whole();
     if (got.fail) return false;
     if (!got.row) { s.at = null; s.pending = false; write(); return hasData(store.data) ? push(true) : true; }
@@ -263,6 +266,24 @@
     if (!apply(found)) return false;
     if (had) say('다른 기기에서 더 나중에 저장한 자료로 맞췄습니다. 이 기기에 있던 자료는 설정·백업에서 되살릴 수 있습니다.');
     return true;
+  }
+  /* 이 컴퓨터에서 기록을 다 읽지 못했을 때: 빠진 것을 지운 것으로 보지 않고 서버에서 다시 받는다. 이 컴퓨터에서 고쳐 아직 올리지 못한 것은 그 위에 얹는다 */
+  async function regain() {
+    if (LTC.big.dead) return fail('이 브라우저의 저장 공간을 열지 못했습니다. 화면을 새로고침하세요. 그래도 같으면 브라우저를 껐다 켜세요.');
+    const got = await whole(); if (got.fail) return fail(got.r ? message(got.r) : DOWN);
+    if (editing()) { later = true; return fail('이 컴퓨터에 빠진 기록이 있습니다. 열어 둔 창을 닫으면 서버에서 다시 받습니다.'); }
+    if (!got.row) return fail('이 컴퓨터에 빠진 기록이 있는데 서버에도 저장된 자료가 없습니다. 설정·백업에서 백업 파일을 불러오세요.');
+    const base = baseOf(s.at), doc = S.clean(plain()), row_ = got.row.data;
+    KEPT.forEach((b) => {
+      const was = base && base[b] && base[b].t === 'l' ? new Map(base[b].v) : null, srv = Array.isArray(row_[b]) ? row_[b] : [], ids = new Set(srv.map((x) => x.id)), set = (Array.isArray(doc[b]) ? doc[b] : []).filter((x) => x && x.id && (was ? was.get(x.id) !== S.hash(x) : !ids.has(x.id)));
+      doc[b] = set.length ? S.merge({ x: srv }, { v: 1, keys: {}, drop: [], maps: {}, deep: {}, lists: { x: { set, del: [] } } }).x : srv; if (!doc[b].length && row_[b] === undefined) delete doc[b];
+    });
+    const mineLate = !base && hasData(doc) && (s.changedAt || 0) > (Date.parse(got.row.updated_at) || 0), now = norm(row_), mine = S.diff(base && base.staff ? Object.assign({}, base, KEPT.reduce((o, b) => { if (row_[b] !== undefined) o[b] = S.digest({ x: row_[b] }).x; return o; }, {})) : S.digest(now), doc);
+    const data = base ? (mine ? S.merge(row_, mine) : row_) : mineLate ? doc : S.merge(row_, { v: 1, keys: {}, drop: [], maps: {}, deep: {}, lists: KEPT.reduce((o, b) => { if (doc[b]) o[b] = { set: doc[b], del: [] }; return o; }, {}) });
+    if (!base && !mineLate && hasData(doc)) await keepBackup('local', plain(), s.changedAt ? new Date(s.changedAt).toISOString() : '');
+    if (!swap(data)) return false; keepBase(got.row.updated_at, row_); lastError = ''; s.at = got.row.updated_at; s.dirty = !!S.diff(baseOf(s.at), plain()); s.pending = false; write();
+    if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); } say('이 컴퓨터에 빠진 기록이 있어 서버에서 다시 받았습니다.');
+    return s.dirty ? push() : true;
   }
   // 보관한 자료를 되살린다. 지금 자료는 그 자리에 다시 보관해서 한 번 더 되돌릴 수 있다
   async function restoreBackup() {
@@ -288,6 +309,7 @@
   }
   // 로그인한 바로 뒤: 한쪽에만 자료가 있으면 그쪽을 쓰고, 둘 다 있고 서로 다르면 고르게 한다
   async function firstSync() {
+    if (store.lost) { await regain(); return; }
     const got = await whole();
     if (got.fail) return;
     const mine = hasData(store.data);
@@ -299,6 +321,7 @@
   // 화면을 열 때: 다른 기기에서 저장한 것이 있으면 불러오고, 올리지 못한 것이 있으면 올린다
   async function check() {
     if (!s.access) return;
+    if (store.lost) { await regain(); return; }
     if (s.pending) { await settle(); return; } // 예전에 고르기를 기다리던 상태도 알아서 맞춘다
     const got = await stamp();
     if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return; }
@@ -368,7 +391,7 @@
   // 같은 브라우저의 다른 탭에서 저장하면 이 탭도 그 자료로 바꾼다
   root.addEventListener('storage', (e) => {
     if (e.key === SKEY) { s = read(); changed(); return; }
-    if (e.key !== DKEY || !e.newValue) return;
+    if (!e.newValue || !(e.key === DKEY || (LTC.big && LTC.big.news(e.key, e.newValue)))) return;
     const swap = () => {
       if (editing()) { setTimeout(swap, 3000); return; }
       store.load();

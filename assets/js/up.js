@@ -18,8 +18,9 @@
     dlg.querySelector('iframe').addEventListener('load', () => { loaded += 1; if (now >= 0) feed(queue[now], loaded); });
     return dlg;
   }
-  function shut() {
+  async function shut() {
     if (up.busy) { toast('파일을 서버에 올리는 중입니다. 끝나면 닫아 주세요.'); return; }
+    try { const w = dlg.querySelector('iframe').contentWindow; if (w.LTC && w.LTC.big) await w.LTC.big.idle(); } catch (e) { /* 이미 닫힌 창 */ }   // 넣은 기록을 다 적은 뒤에 닫는다
     now = -1; queue = []; job = null; dlg.querySelector('iframe').src = 'about:blank'; dlg.close();
     LTC.store.load(); LTC.ui.renderRail(); LTC.ui.render(); document.dispatchEvent(new Event('up-done'));
   }

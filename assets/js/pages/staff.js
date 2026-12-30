@@ -16,10 +16,10 @@
   const tabOf = (k) => OLD[k] || (TABS.some(([x]) => x === k) ? k : 'base');
   let mode = 'list', sel = '', stab = 'base', filt = 'on', svcF = '';
   let work = {}; // 직원마다 남은 일(board.js staffWork)
-  { const q = new URLSearchParams(location.search), t = q.get('tab'), later = (fn) => window.addEventListener('load', () => setTimeout(fn, 0));
+  { const q = new URLSearchParams(location.search), t = q.get('tab'), later = LTC.whenReady;
     if (q.get('sel')) { sel = q.get('sel'); filt = 'all'; } if (t && t !== 'pause') stab = tabOf(t); if (q.get('mode') === 'table') mode = 'table';
     if (t === 'info') later(() => open(sel)); if (t === 'retire') later(() => { const s = store.data.staff.find((x) => x.id === sel); if (s) (s.leave ? openRehire : openRetire)([sel]); }); if (t === 'pause') later(() => { if (sel) openPause(sel); }); if (q.get('add')) later(() => open(''));
-    if (q.get('many')) window.addEventListener('load', () => setTimeout(() => openMany(), 300)); }
+    if (q.get('many')) LTC.whenReady(() => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto" hidden><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;
   // 급여 계산에서 나온 알림과 전 과정 할 일을 함께 본다
