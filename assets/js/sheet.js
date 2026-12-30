@@ -255,18 +255,11 @@
   /* 표 → 엑셀(.xlsx) 파일. 모든 칸을 글자로 넣어 계좌번호나 0으로 시작하는 번호가 바뀌지 않게 한다 */
   const CRC = (() => { const t = []; for (let n = 0; n < 256; n += 1) { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
   const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i += 1) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  function writeXlsx(rows, sheetName) {
-    const x = (s) => String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const col = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
-    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-    const width = Math.max(1, ...rows.map((r) => r.length));
-    const files = {
-      '[Content_Types].xml': head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
-      '_rels/.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-      'xl/workbook.xml': head + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sheetName || 'Sheet1')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      'xl/_rels/workbook.xml.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-      'xl/worksheets/sheet1.xml': head + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="${width}" width="16" customWidth="1"/></cols><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, i) => (v === '' || v === null || v === undefined ? '' : `<c r="${col(i)}${y + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`)).join('')}</row>`).join('')}</sheetData></worksheet>`,
-    };
+  const x = (s) => String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const col = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  /* 파일 묶음 → .xlsx 내용 */
+  function zipFiles(files) {
     const enc = new TextEncoder(), parts = [], dir = [];
     let at = 0;
     const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
@@ -284,6 +277,69 @@
     return out;
   }
 
-  LTC.sheet = { writeXlsx, parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
+  function writeXlsx(rows, sheetName) {
+    const width = Math.max(1, ...rows.map((r) => r.length));
+    const files = {
+      '[Content_Types].xml': head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      '_rels/.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': head + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(sheetName || 'Sheet1')}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml': head + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="${width}" width="16" customWidth="1"/></cols><sheetData>${rows.map((r, y) => `<row r="${y + 1}">${r.map((v, i) => (v === '' || v === null || v === undefined ? '' : `<c r="${col(i)}${y + 1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`)).join('')}</row>`).join('')}</sheetData></worksheet>`,
+    };
+    return zipFiles(files);
+  }
+
+  /* 서식이 있는 엑셀: 시트 여러 장, 숫자는 숫자로(천 단위 쉼표, 0보다 작으면 ▲), 칸 합치기·테두리·제목·단위.
+     sheets [{name, title, law 서식 근거, left 제목 아래 글, unit, widths [칸 너비], land 가로, head [줄], body [묶음: [줄]], note}]
+     줄은 칸의 목록이고, 칸은 글·숫자 또는 {v, cs 가로 합침, rs 세로 합침, b 굵게, a 'l'|'c'|'r'}. 합쳐진 자리는 적지 않는다(웹 표와 같다) */
+  function gridOf(rows, w) {
+    const grid = rows.map(() => Array(w).fill(null)), merges = [];
+    rows.forEach((r, y) => { let i = 0; r.forEach((c) => {
+      const o = c && typeof c === 'object' ? c : { v: c }, cs = o.cs || 1, rs = o.rs || 1; while (grid[y][i]) i += 1;
+      for (let a = 0; a < rs && y + a < rows.length; a += 1) for (let b = 0; b < cs; b += 1) grid[y + a][i + b] = Object.assign({}, o, { v: a || b ? '' : o.v, top: !a && !b });
+      if (cs > 1 || rs > 1) merges.push([i, y, i + cs - 1, y + rs - 1]); i += cs;
+    }); });
+    return { grid, merges };
+  }
+  // 모양 번호: 0 보통, 1 제목, 2 작은 글(왼쪽), 3 작은 글(오른쪽), 4 머리칸, 5~7 가운데·왼쪽·오른쪽, 8~10 굵은 가운데·왼쪽·오른쪽
+  const BOOK_STYLE = (() => {
+    const font = (sz, b, c) => `<font>${b ? '<b/>' : ''}<sz val="${sz}"/>${c ? `<color rgb="${c}"/>` : ''}<name val="맑은 고딕"/><family val="3"/></font>`, side = ['left', 'right', 'top', 'bottom'].map((k) => `<${k} style="thin"><color auto="1"/></${k}>`).join('');
+    const xf = (f, fill, line, a) => `<xf numFmtId="${a === 'right' ? 164 : 0}" fontId="${f}" fillId="${fill}" borderId="${line}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${a}" vertical="center" wrapText="1"/></xf>`, LCR = ['center', 'left', 'right'];
+    return `${head}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0;&quot;▲&quot;#,##0;0"/></numFmts><fonts count="4">${font(10)}${font(16, 1)}${font(10, 1)}${font(9, 0, 'FF445064')}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F3F6"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${side}<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">${xf(0, 0, 0, 'left')}${xf(1, 0, 0, 'center')}${xf(3, 0, 0, 'left')}${xf(3, 0, 0, 'right')}${xf(2, 2, 1, 'center')}${LCR.map((k) => xf(0, 0, 1, k)).join('')}${LCR.map((k) => xf(2, 0, 1, k)).join('')}</cellXfs></styleSheet>`;
+  })();
+  function bookSheet(f) {
+    const w = f.widths.length, size = f.widths.reduce((a, b) => a + b, 0), cols = f.widths.map((v) => v * (f.land ? 125 : 95) / size), rows = [], merges = [];
+    // 숫자가 칸보다 길면 엑셀이 ####로 보이므로 그 칸을 넓힌다
+    f.body.forEach((b) => gridOf(b, w).grid.forEach((r) => r.forEach((c, i) => { if (c && c.top && typeof c.v === 'number' && !(c.cs > 1)) cols[i] = Math.max(cols[i], Math.round(c.v).toLocaleString('ko-KR').length * 1.15 + (c.v < 0 ? 3 : 2)); })));
+    const put = (cells, style, ht) => { const y = rows.length + 1; rows.push(`<row r="${y}" ht="${Math.min(409, Math.ceil(ht))}" customHeight="1">${cells.map((c, i) => { if (!c) return ''; const at = `<c r="${col(i)}${y}" s="${style(c)}"`; return c.v === '' || c.v === null || c.v === undefined ? `${at}/>` : typeof c.v === 'number' ? `${at}><v>${Number.isFinite(c.v) ? c.v : 0}</v></c>` : `${at} t="inlineStr"><is><t xml:space="preserve">${x(c.v)}</t></is></c>`; }).join('')}</row>`); };
+    const lines = (v, cw) => String(v === null || v === undefined ? '' : v).split('\n').reduce((a, t) => a + Math.max(1, Math.ceil((t.replace(/[^\x00-\x7f]/g, '##').length + 1) / cw)), 0);
+    const wide = (v, style, ht) => { if (w > 1) merges.push(`A${rows.length + 1}:${col(w - 1)}${rows.length + 1}`); put([{ v }].concat(Array(w - 1).fill({ v: '' })), () => style, Math.max(ht, lines(v, cols.reduce((a, b) => a + b, 0)) * 14 + 4)); };
+    const block = (list, style) => {
+      const g = gridOf(list, w), top = rows.length;
+      g.merges.forEach(([a, b, c, d]) => merges.push(`${col(a)}${top + b + 1}:${col(c)}${top + d + 1}`));
+      g.grid.forEach((r) => put(r, style, Math.max(19, ...r.map((c, i) => (!c || !c.top || typeof c.v === 'number' ? 0 : (lines(c.v, cols.slice(i, i + (c.cs || 1)).reduce((a, b) => a + b, 0)) * 14 + 5) / (c.rs || 1))))));
+    };
+    if (f.law) wide(f.law, 2, 16); wide(f.title, 1, 34); wide([f.left, f.unit === '' ? '' : `(단위: ${f.unit || '원'})`].filter(Boolean).join('   '), 3, 18);
+    const from = rows.length + 1; block(f.head, () => 4); const repeat = f.head.length ? [from, rows.length] : [1, rows.length];
+    f.body.forEach((b) => block(b, (c) => (c.h ? 4 : c.cap ? 0 : (c.b ? 8 : 5) + ['c', 'l', 'r'].indexOf(c.a || (typeof c.v === 'number' ? 'r' : 'c')))));
+    if (f.note) wide(f.note, 2, 18);
+    return { repeat, xml: `${head}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="${repeat[1]}" topLeftCell="A${repeat[1] + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map((v, i) => `<col min="${i + 1}" max="${i + 1}" width="${v.toFixed(2)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${f.land ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;C&amp;P / &amp;N</oddFooter></headerFooter></worksheet>` };
+  }
+  function writeBook(sheets) {
+    const made = sheets.map(bookSheet), used = new Set(), M = 'http://schemas.openxmlformats.org/', R = `${M}officeDocument/2006/relationships`, T = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+    // 시트 이름: 엑셀이 받지 않는 글자를 빼고 31자까지, 같은 이름은 번호를 붙인다
+    const names = sheets.map((f, i) => { const base = String(f.name || f.title || `시트${i + 1}`).replace(/[[\]:*?/\\']/g, ' ').trim().slice(0, 28) || `시트${i + 1}`; let s = base; for (let k = 2; used.has(s.toLowerCase()); k += 1) s = `${base} ${k}`; used.add(s.toLowerCase()); return s; });
+    const files = {
+      '[Content_Types].xml': `${head}<Types xmlns="${M}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/>${made.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}</Types>`,
+      '_rels/.rels': `${head}<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      'xl/workbook.xml': `${head}<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${names.map((s, i) => `<sheet name="${x(s)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${made.map((m, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${x(names[i])}'!$${m.repeat[0]}:$${m.repeat[1]}</definedName>`).join('')}</definedNames></workbook>`,
+      'xl/_rels/workbook.xml.rels': `${head}<Relationships xmlns="${M}package/2006/relationships">${made.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${made.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+      'xl/styles.xml': BOOK_STYLE,
+    };
+    made.forEach((m, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = m.xml; });
+    return zipFiles(files);
+  }
+
+  LTC.sheet = { writeXlsx, writeBook, gridOf, parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
