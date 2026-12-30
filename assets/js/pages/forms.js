@@ -84,9 +84,9 @@
   function listPaper(f) {
     if (f.id === 'l-holiday') { const yy = LTC.ui.ym.slice(0, 4), o = store.data.org || {};
       return `<section id="fm-paper" class="fm-list"><p class="fm-law">「장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 세부사항」 [별지 제27호서식]</p><h1>유급휴일 근무 관리대장</h1><p class="fm-sub">( ${yy} )년</p>
-        <table data-nosort><tbody><tr><th scope="row">장기요양기관명</th><td>${esc(o.name || '')}</td><th scope="row">장기요양기관기호</th><td></td></tr></tbody></table>
+        <table data-nosort><tbody><tr><th scope="row">장기요양기관명</th><td>${esc(o.name || '')}</td><th scope="row">장기요양기관기호</th><td>${esc(o.careNo || '')}</td></tr></tbody></table>
         <table data-nosort><thead><tr><th scope="col" rowspan="2">연번</th><th scope="col" colspan="2">해당 일자</th><th scope="col" rowspan="2">종사자 (직종)</th><th scope="col" rowspan="2">성명</th><th scope="col" colspan="3">해당 월(유급휴일)</th><th scope="col" colspan="2">서명</th></tr><tr><th scope="col">근무일자 (유급휴일)</th><th scope="col">사용 예정 일자</th><th scope="col">월 기준 근무시간</th><th scope="col">실 근무시간</th><th scope="col">이월 가능시간</th><th scope="col">종사자</th><th scope="col">시설장</th></tr></thead>
-        <tbody>${Array.from({ length: 15 }, (_, i) => `<tr><td>${i + 1}</td>${'<td></td>'.repeat(9)}</tr>`).join('')}</tbody></table>
+        <tbody>${(() => { const A = LTC.attend, l = A ? A.holidayRows(store.data, yy, new Date().toLocaleDateString('sv')).filter((r) => r.carry > 0 && r.st !== 'calc') : []; return Array.from({ length: Math.max(15, l.length) }, (_, i) => { const r = l[i]; return `<tr><td>${i + 1}</td>${r ? [r.date, r.use ? r.use.date : '', LTC.papers.jobOf(r.s), r.s.name, A.hoursText(r.base), A.hoursText(r.real), A.hoursText(r.carry), '', ''].map((t) => `<td>${esc(t)}</td>`).join('') : '<td></td>'.repeat(9)}</tr>`; }).join(''); })()}</tbody></table>
         <p class="fm-note">작성 요령 — 1. 본 서식은 참고용 서식이나 서식에서 제시하고 있는 내용을 포함하여야 합니다. 2. 고시 제20조제1항제4호에 따른 유급휴일에 근무한 종사자 중 해당 월에 월 기준 근무시간을 초과한 근무자에 한하여 작성합니다. 3. 이월 가능 시간은 최대 8시간 범위 내에서 작성합니다. 4. 「근로기준법」 제55조제2항에 따라 근로자대표와 서면 합의한 증빙자료는 본 관리대장과 함께 별도 보관하여야 합니다.</p></section>`; }
     const y = LTC.ui.ym.slice(0, 4), staff = store.data.staff, sOf = (id) => staff.find((s) => s.id === id) || {}, org = store.data.org || {};
     if (f.id === 'l-staff') {   // 그 해에 근무한 직원 전원 (입사일·퇴사일 기준)

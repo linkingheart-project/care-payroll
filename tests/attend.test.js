@@ -35,3 +35,23 @@ test('근무일지: 그날 쓴 기록으로 채우고, 엑셀로 오가도 그�
 test('출퇴근 근무표는 31일과 합계를 한 장에', () => {
   const d = data(); A.put(d, 's', '2026-12-01', { in: '08:55', out: '18:00', rest: 60 }); const h = L.papers.attendSheet(desk, d, '2026-12', T); assert.equal((h.match(/<tr>/g) || []).length, 32); assert.match(h, /08:55/); assert.match(h, /8시간 5분/); assert.match(h, /월 기준 근무시간 176시간/); assert.match(h, /성탄절/);
 });
+test('그날만 다르게 정한 근무: 쉬는 날에 일하고, 일하는 날에 쉬고, 되돌린다', () => {
+  const d = data(); A.change(d, 's', '2026-12-26', { from: '10:00', to: '15:00', rest: 0, memo: '행사' }); A.change(d, 's', '2026-12-28', { off: true, memo: '토요일 근무 대신' });
+  assert.deepEqual([st(d, '2026-12-26'), st(d, '2026-12-28'), A.day(desk, d, '2026-12-26', T).need, A.day(desk, d, '2026-12-28', T).why], ['miss', 'off', 300, '토요일 근무 대신']);
+  A.put(d, 's', '2026-12-26', { in: '10:00', out: '15:00', rest: 0 }); assert.deepEqual(d.attend['2026-12-26'].s.s, ['10:00', '15:00']);
+  assert.equal(A.rosterDays(A.month(desk, d, '2026-12', T)), 22); // 평일 22일 + 토요일 1일 - 쉬는 날 1일
+  A.change(d, 's', '2026-12-28', null); assert.equal(st(d, '2026-12-28'), 'miss'); assert.equal(d.workDay['2026-12-28'], undefined);
+  assert.equal(A.change(d, 's', '2026-12-29', { from: '', to: '' }), false);
+  const h = L.papers.rosterGrid(d, '2026-12', T, [desk, care]); assert.match(h, /근무일정표/); assert.equal((h.match(/<tr>/g) || []).length, 2); // 정해진 근무가 없는 직원은 빠진다
+});
+test('유급휴일 근무: 월 기준을 넘은 만큼만, 휴일마다 8시간까지 이월하고, 쓸 날과 이어진다', () => {
+  const d = data(), work = (ym) => A.daysIn(ym).filter((x) => A.day(desk, d, x, T).st === 'miss').forEach((x) => A.put(d, 's', x, { in: '09:00', out: '18:00', rest: 60 }));
+  work('2026-10'); work('2026-11'); work('2026-12'); A.put(d, 's', '2026-10-09', { in: '09:00', out: '18:00', rest: 60 }); A.put(d, 's', '2026-10-05', { in: '09:00', out: '13:00', rest: 0 }); A.put(d, 's', '2026-12-25', { in: '09:00', out: '18:00', rest: 60 });
+  const of = () => A.holidayRows(d, '2026', T).map((r) => [r.date, r.real / 60, r.carry / 60, r.st]);
+  assert.deepEqual(of(), [['2026-10-05', 172, 4, 'todo'], ['2026-10-09', 172, 8, 'todo'], ['2026-12-25', A.month(desk, d, '2026-12', T).mins / 60, 0, 'calc']]);
+  delete d.attend['2026-10-20']; assert.deepEqual(of().slice(0, 2), [['2026-10-05', 164, 4, 'todo'], ['2026-10-09', 164, 0, 'under']]); // 하루 빠지면 넘은 시간이 줄어든다
+  d.snotes = [leave({ date: '2026-10-20' }), leave({ id: 'u', kind: '유급휴일 대체', date: '2026-11-20', x: { holi: '2026-10-09' } })]; assert.deepEqual(of().slice(0, 2), [['2026-10-05', 172, 4, 'todo'], ['2026-10-09', 172, 8, 'used']]); // 연차는 근무시간으로 센다
+  assert.equal(A.mark(A.day(desk, Object.assign({}, d, { attend: {} }), '2026-11-20', T)), '휴'); assert.equal(L.leave.of(desk, d, T).used, 1); // 대체로 쉰 날은 연차를 쓰지 않는다
+  d.holwork = [{ id: 'h', staffId: 'c', date: '2026-08-17', real: 170 * 60, carry: 120 }]; const all = A.holidayRows(d, '2026', T); assert.deepEqual([all[0].s.id, all[0].st, all[0].base / 60], ['c', 'todo', A.baseHours('2026-08')]);
+  const h = L.papers.holidayBook(d, '2026', all); assert.match(h, /별지 제27호서식/); assert.match(h, /2026\.11\.20/); assert.equal((h.match(/<tbody>/g) || []).length, 3); assert.equal(A.holidayRows(d, '2025', T).length, 0);
+});

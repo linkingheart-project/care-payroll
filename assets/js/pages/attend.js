@@ -1,7 +1,7 @@
 /* 출퇴근·근무일지: 하루의 나온 시각·들어간 시각·근무일지를 한 표에서 보고, 칸을 누르면 적는다 */
 (() => {
   const LTC = window.LTC, { store } = LTC, { app, bar, esc, start, render, link, monthLabel, toast, select } = LTC.ui, K = LTC.kit, A = LTC.attend, { cell, click } = K;
-  const f = { q: '', todo: '', job: '', who: '' }, { box, find, hit, line } = K.filters(f), DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const VIEW = new URLSearchParams(location.search).get('v') || '', f = { q: '', todo: '', job: '', who: '', year: '' }, { box, find, hit, line } = K.filters(f), DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const asked = (/[?&]d=(\d{4}-\d{2}-\d{2})\b/.exec(location.search) || [])[1]; let at = asked || K.today();
   const staffOf = (id) => store.data.staff.find((s) => s.id === id), jobOf = (s) => LTC.papers.jobOf(s), people = () => store.data.staff.filter((s) => A.here(s, at) && !(s.ins || {}).owner).sort(K.byName);
   const md = (d) => `${Number(d.slice(5, 7))}.${d.slice(8)}`, REST = [['0', '없음'], ['30', '30분'], ['60', '1시간'], ['90', '1시간 30분'], ['120', '2시간']];
@@ -113,8 +113,97 @@
       none: (v) => (v.kind === 'log' ? '이달에 쓴 근무일지가 없습니다. 다른 달을 골라 주세요.' : '이달에 적은 출퇴근이 없습니다. 다른 달을 골라 주세요.'), sign: false });
   }
 
-  start(view);
+  /* ---- 근무일정: 한 달의 일하는 날과 쉬는 날 ---- */
+  const ROS = { ok: 'done', in: 'none', now: 'none', wait: 'none', miss: 'soon', noout: 'soon' };
+  const team = (ym) => store.data.staff.filter((s) => (!s.join || s.join.slice(0, 7) <= ym) && (!s.leave || s.leave.slice(0, 7) >= ym) && !(s.ins || {}).owner);
+  function planRows(ym) { const t = K.today(); return team(ym).map((s) => ({ s, visit: A.isVisitor(s, store.data, ym), m: A.month(s, store.data, ym, t) })).filter((r) => hit(r.s.name) && (!f.job || jobOf(r.s) === f.job) && (!f.who || (f.who === 'visit') === r.visit)).sort((a, b) => a.visit - b.visit || K.byName(a.s, b.s)); }
+  function planView() {
+    const ym = LTC.ui.ym, t = K.today(), rows = planRows(ym), D = A.daysIn(ym), jobs = Array.from(new Set(team(ym).map(jobOf))).map((j) => [j, j]), cls = (d) => `${A.dow(d) === 0 || A.holiday(d) ? 'sun' : A.dow(d) === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), base = A.baseHours(ym);
+    const one = (r, x) => { const k = A.mark(x), hol = k && A.holiday(x.d), tip = [K.dayText(x.d), x.from && k ? `${x.from} ~ ${x.to}` : '', x.leave ? x.leave.kind : '', hol || (x.st === 'off' ? x.why : ''), x.visit && x.n ? `방문 ${x.n}회` : ''].filter(Boolean).join(', '), at2 = `data-cell="${r.s.id}|${x.d}" title="${esc(tip)}"`;
+      return `<td class="dd ${cls(x.d)}">${k ? `<button type="button" class="sc-c ${k === '휴' ? 'rest' : ROS[x.st]}${hol ? ' bath' : ''}" ${at2}>${k}</button>` : x.st === 'off' && !r.visit ? `<button type="button" class="sc-add" ${at2} aria-label="${esc(r.s.name)} ${Number(x.d.slice(8))}일 근무 정하기">+</button>` : ''}</td>`; };
+    app.innerHTML = `${bar('근무일정', '<button type="button" class="btn" id="at-print">인쇄</button><button type="button" class="btn main" id="ro-leave">휴가 넣기</button>')}
+      ${line(`${find('직원')}${box('job', '직종', [['', '전체']].concat(jobs))}${box('who', '근무', [['', '전체'], ['desk', '정한 시간'], ['visit', '방문']])}`, `${rows.length}명`)}
+      <div class="scroll bd-wrap"><table class="bd v2 sc-g ros" data-sort-keep><colgroup><col style="width:88px"><col style="width:96px"><col style="width:64px"></colgroup><thead><tr><th scope="col" class="bd-name">직원</th><th scope="col">직종</th><th scope="col">근무일</th>${D.map((d) => `<th scope="col" class="dd ${cls(d)}"${A.holiday(d) ? ` title="${esc(A.holiday(d))}"` : ''}>${Number(d.slice(8))}<small>${DAYS[A.dow(d)]}</small></th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr><th scope="row" class="bd-name">${K.staffLink(r.s.id, r.s.name, 'work')}</th><td class="nw">${esc(jobOf(r.s))}</td>${!r.visit && !A.setOf(store.data, r.s.id) && !A.rosterDays(r.m) ? click(`set=${r.s.id}`, cell('todo', '정하기')) : `<td class="nw">${A.rosterDays(r.m) ? `${A.rosterDays(r.m)}일` : '–'}</td>`}${r.m.days.map((x) => one(r, x)).join('')}</tr>`).join('') || `<tr class="bd-none"><td colspan="${D.length + 3}">조건에 맞는 직원이 없습니다.</td></tr>`}</tbody></table></div>
+      <p class="hint bd-legend">근: 근무, 휴: 휴가, 반: 반차, 밑줄: 유급휴일 근무. 초록은 출퇴근을 적은 날, 노랑은 적지 않은 날입니다. 요양보호사는 수급자 방문 일정에서 저절로 들어옵니다.${base === null ? '' : ` 월 기준 근무시간은 ${base}시간입니다.`}</p>${K.DIALOG}`;
+  }
+  /* 칸 하나: 휴가는 휴가 기록, 방문은 그날 방문, 나머지는 그날 근무를 정하는 창 */
+  function openCell(id, d) {
+    const s = staffOf(id), x = A.day(s, store.data, d, K.today()); if (x.leave && x.st === 'leave') { LTC.notesUI.open('staff', id, 'leave', x.leave.id); return; } if (x.visit) { openVisits(s, d); return; }
+    const ch = A.changeOf(store.data, id, d), w = A.planFor(store.data, id, d) || A.setOf(store.data, id) || { from: '09:00', to: '18:00', rest: 60 }, on = !!A.planFor(store.data, id, d), rest = String(w.rest), opts = REST.some(([k]) => k === rest) ? REST : REST.concat([[rest, `${rest}분`]]);
+    K.win(`${s.name} ${K.dayText(d)} 근무`, `<dl class="cp-sum"><div><dt>정한 시간</dt><dd>${x.from ? `${x.from} ~ ${x.to}` : esc(x.why || '없음')}</dd></div><div><dt>출퇴근</dt><dd>${x.in ? `${x.in} ~ ${x.out || ''}` : '적기 전'}</dd></div>${x.leave ? `<div><dt>휴가</dt><dd>${esc(x.leave.kind)}</dd></div>` : ''}${A.holiday(d) ? `<div><dt>유급휴일</dt><dd>${esc(A.holiday(d))}</dd></div>` : ''}</dl>
+      ${K.radios('on', [['1', '일하는 날'], ['', '쉬는 날']], on || !ch ? '1' : '', '근무')}
+      <div class="grid2"><label class="f">나오는 시각<input type="time" name="from" value="${w.from}"></label><label class="f">들어가는 시각<input type="time" name="to" value="${w.to}"></label><label class="f">휴게시간${select(opts, rest, { name: 'rest' })}</label><label class="f">마지막 날<input type="date" name="last" value="${d}" min="${d}"></label></div>
+      <label class="f">까닭<textarea name="memo" rows="2">${esc((ch || {}).memo || '')}</textarea></label>
+      <p class="hint">늘 일하는 요일과 시간은 ‘늘 일하는 시간’에서 바꿉니다. 여기서는 이날만 바뀌고, 마지막 날을 고르면 그날까지 바뀝니다. 연차는 ‘휴가 넣기’로 넣으세요.</p>${K.flow(K.go('labor', '근로계약') + `<button type="button" class="link" id="ro-set">늘 일하는 시간</button>`, (d <= K.today() ? '<button type="button" class="link" id="ro-time">출퇴근 적기</button>' : '') + K.go('attend?v=holi', '유급휴일 근무'))}`, `${ch ? '<button type="button" class="btn danger" id="ro-del">정한 요일대로 되돌리기</button>' : ''}${K.SAVE}`, (form, v, dlg) => {
+      const done = (t) => { store.save(); dlg.close(); render(); toast(t); }, sync = () => { const off = !form.querySelector('[name=on][value="1"]').checked; ['from', 'to', 'rest'].forEach((n) => { v(n).disabled = off; }); }; sync(); form.addEventListener('change', sync);
+      form.addEventListener('click', (e) => { const i = e.target.id; if (i === 'ro-set') { dlg.close(); openSet(id); } if (i === 'ro-time') { dlg.close(); openTime(id, d); } if (i === 'ro-del') { A.change(store.data, id, d, null); done('정한 요일대로 되돌렸습니다.'); } });
+      form.addEventListener('submit', () => {
+        const off = !form.querySelector('[name=on][value="1"]').checked, last = v('last').value || d, rec = { off, from: v('from').value, to: v('to').value, rest: v('rest').value, memo: v('memo').value }; if (!off && (!A.isTime(rec.from) || !A.isTime(rec.to) || rec.from === rec.to)) { toast('나오는 시각과 들어가는 시각을 확인해 주세요.'); return; }
+        if (last < d || last > A.plus(d, 92)) { toast('마지막 날은 첫날부터 석 달 안에서 골라 주세요.'); return; } let n = 0; for (let x2 = d; x2 <= last; x2 = A.plus(x2, 1)) { A.change(store.data, id, x2, rec); n += 1; } done(`${n}일의 근무를 정했습니다.`);
+      });
+    });
+  }
+  function openVisits(s, d) {
+    const l = A.plansOf(store.data, s.id, d.slice(0, 7)).filter((p) => p.date === d).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')), name = (id) => (store.data.clients.find((c) => c.id === id) || {}).name || '';
+    K.win(`${s.name} ${K.dayText(d)} 방문`, `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">시간</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">급여기록</th></tr></thead><tbody>${l.map((p) => `<tr><td class="nw">${p.time ? `${esc(p.time)} ~ ${LTC.schedule.endText(p)}` : '시간 미정'}</td><td class="nw">${K.nameLink(p.clientId, name(p.clientId))}</td><td class="nw">${esc((LTC.SERVICES[p.service] || {}).label || '')}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '기록함') : d < K.today() ? '기록 없음' : '예정'}</td></tr>`).join('')}</tbody></table>${K.flow(K.go('schedule?v=staff', '요양보호사별 일정'), `<a href="${link('schedule?v=day')}&d=${d}">하루 일정에서 고치기</a>`)}`, '');
+  }
+  function pickLeave() {
+    const l = team(LTC.ui.ym).sort(K.byName); if (!l.length) { toast('근무 중인 직원이 없습니다.'); return; }
+    K.win('휴가 넣기', `<label class="f">쉬는 직원${select([['', '고르기']].concat(l.map((s) => [s.id, s.name])), '', { name: 'who' })}</label>`, '<button type="submit" class="btn main">다음</button>', (form, v, dlg) => form.addEventListener('submit', () => { const id = v('who').value; if (!id) { toast('직원을 골라 주세요.'); return; } dlg.close(); LTC.notesUI.open('staff', id, 'leave', ''); }));
+  }
+  function printPlan() {
+    const ym = LTC.ui.ym, months = Array.from(new Set(Object.keys(store.data.months || {}).concat(ym, K.today().slice(0, 7)))).sort().reverse(), pool = (v) => team(v.ym).filter((s) => !v.who || (v.who === 'visit') === A.isVisitor(s, store.data, v.ym)).sort((a, b) => A.isVisitor(a, store.data, v.ym) - A.isVisitor(b, store.data, v.ym) || K.byName(a, b));
+    LTC.print.open({ title: '근무일정표 인쇄', start: { ym, who: f.who }, fields: () => [['ym', '달', months.map((m) => [m, monthLabel(m)])], ['who', '직원', [['', '모두'], ['desk', '정한 시간에 일하는 직원'], ['visit', '방문하는 직원']]]],
+      jobs: (v) => { const h = LTC.papers.rosterGrid(store.data, v.ym, K.today(), pool(v)); return h ? [() => h] : []; }, none: () => '이달에 정해진 근무가 없습니다. 다른 달을 골라 주세요.', sign: false });
+  }
+
+  /* ---- 유급휴일 근무: 이월할 수 있는 시간과 쓸 날 ---- */
+  const HST = { calc: ['none', '달이 끝나면 계산'], under: ['none', '넘은 시간 없음'], todo: ['todo', '쓸 날 정하기'], lost: ['none', '해가 지남'] };
+  const year = () => f.year || K.today().slice(0, 4), holiRows = () => A.holidayRows(store.data, year(), K.today());
+  function holiView() {
+    const now = K.today().slice(0, 4), all = holiRows(), rows = all.filter((r) => hit(r.s.name) && (!f.todo || (f.todo === 'yes') === (r.st === 'todo'))); f.year = year();
+    app.innerHTML = `${bar('유급휴일 근무', '<button type="button" class="btn" id="at-print">인쇄</button><button type="button" class="btn main" id="ho-add">직접 넣기</button>')}
+      ${line(`${find('직원')}${box('year', '연도', A.years.filter((y) => y <= now).reverse().map((y) => [y, y]))}${box('todo', '할 일', [['', '전체'], ['yes', '쓸 날 정할 것'], ['no', '없음']])}`, `${rows.length}건`)}
+      ${K.table(['근무일자(유급휴일)', '직원', '직종', '그날 근무', '월 기준', '실 근무시간', '이월 가능시간', '사용 예정 일자'], rows.map((r) => `<tr>${r.id ? click(`holi=${r.id}`, cell('done', K.dayText(r.date), A.holiday(r.date))) : `<td>${K.dayText(r.date)} <span class="mut">${esc(A.holiday(r.date))}</span></td>`}<th scope="row">${K.staffLink(r.s.id, r.s.name, 'work')}</th><td>${esc(jobOf(r.s))}</td><td>${r.worked ? A.hoursText(r.worked) : '–'}</td><td>${A.hoursText(r.base)}</td><td>${A.hoursText(r.real)}${r.paid ? ` <span class="mut">(연차 ${A.hoursText(r.paid)})</span>` : ''}</td><td>${r.carry && r.st !== 'calc' ? `<b>${A.hoursText(r.carry)}</b>` : '–'}</td>${r.st === 'used' ? click(`use=${r.s.id}|${r.date}`, cell('done', K.dayText(r.use.date))) : r.st === 'todo' ? click(`use=${r.s.id}|${r.date}`, cell(...HST.todo)) : `<td>${cell(...HST[r.st])}</td>`}</tr>`),
+        { none: all.length ? '조건에 맞는 근무가 없습니다.' : `${year()}년 유급휴일에 일한 기록이 없습니다. 출퇴근이나 방문 기록이 있으면 저절로 나옵니다.`, hint: '유급휴일에 일해 월 기준 근무시간을 넘은 시간은, 휴일마다 8시간까지 같은 해의 다른 날 근무시간으로 넘길 수 있습니다. 나누어 쓰지 못합니다. 근로자대표와 서면으로 합의한 종이를 함께 보관하세요.' })}${K.DIALOG}`;
+  }
+  function openUse(id, date) {
+    const s = staffOf(id), r = holiRows().find((x) => x.s.id === id && x.date === date), u = r && r.use; if (!r) return;
+    K.win(`${s.name} 유급휴일 근무`, `<dl class="cp-sum"><div><dt>일한 유급휴일</dt><dd>${K.dayText(date)} ${esc(A.holiday(date))}</dd></div><div><dt>월 기준</dt><dd>${A.hoursText(r.base)}</dd></div><div><dt>실 근무시간</dt><dd>${A.hoursText(r.real)}</dd></div><div class="todo"><dt>이월 가능시간</dt><dd>${A.hoursText(r.carry)}</dd></div></dl>
+      <label class="f"><span>사용 예정 일자 <b class="req">*</b></span><input type="date" name="day" value="${u ? u.date : ''}" min="${A.plus(date, 1)}" max="${date.slice(0, 4)}-12-31"></label><p class="hint">저장하면 이날이 ‘유급휴일 대체’ 휴가로 들어가 근무일정과 연차·휴가에도 나옵니다. 연차 날수는 줄지 않습니다.</p>${K.flow(K.go('attend', '출퇴근·근무일지'), K.go('attend?v=plan', '근무일정') + K.go('board?g=s-leave', '연차·휴가'))}`, `${u ? '<button type="button" class="btn danger" id="ho-off">정한 날 지우기</button>' : ''}${K.SAVE}`, (form, v, dlg) => {
+      const list = () => store.data.snotes || [], done = (t) => { store.save(); dlg.close(); render(); toast(t); };
+      form.addEventListener('submit', () => {
+        const d = v('day').value; if (!d) { toast('쓸 날을 골라 주세요.'); return; } if (d <= date || d.slice(0, 4) !== date.slice(0, 4)) { toast('일한 날 뒤, 같은 해 안에서 골라 주세요.'); return; }
+        const on = list().find((n) => n.type === 'leave' && n.clientId === id && (!u || n.id !== u.id) && d >= n.date && d <= LTC.leave.lastOf(n)); if (on && (on.kind !== '유급휴일 대체' || (on.x || {}).holi)) { toast(`이날은 이미 ${on.kind}(으)로 쉽니다.`); return; }
+        const rec = LTC.notes.clean(Object.assign({ id: store.id(), type: 'leave', clientId: id, staffId: '' }, on || u || {}, { date: d, kind: '유급휴일 대체', text: (on || u || {}).text || `${K.dayText(date)} ${A.holiday(date)} 근무`, x: Object.assign({}, (on || u || {}).x, { holi: date, to: '' }) }));
+        store.data.snotes = list().filter((n) => n.id !== rec.id && !(u && n.id === u.id)).concat(rec); done('쓸 날을 정했습니다.');
+      });
+      if (u) form.querySelector('#ho-off').addEventListener('click', () => { store.data.snotes = list().filter((n) => n.id !== u.id); done('정한 날을 지웠습니다.'); });
+    });
+  }
+  /* 출퇴근이나 방문 기록이 없는 달의 유급휴일 근무를 손으로 넣는다 */
+  function openHoli(id) {
+    const old = (store.data.holwork || []).find((h) => h.id === id), y = year(), days = A.holidaysIn(y).filter((d) => d <= K.today()), hr = (n) => (n ? String(Math.round(n / 6) / 10) : '');
+    K.win(`유급휴일 근무 ${old ? '고치기' : '넣기'}`, `<div class="grid2"><label class="f"><span>직원 <b class="req">*</b></span>${select([['', '고르기']].concat(store.data.staff.slice().sort(K.byName).map((s) => [s.id, s.leave ? `${s.name} (퇴사)` : s.name])), old ? old.staffId : '', { name: 'who' })}</label><label class="f"><span>일한 유급휴일 <b class="req">*</b></span>${select([['', '고르기']].concat(days.map((d) => [d, `${K.dayText(d)} ${A.holiday(d)}`])), old ? old.date : '', { name: 'day' })}</label>
+      <label class="f"><span>그달 실 근무시간 <b class="req">*</b></span><input type="number" name="real" min="0" max="400" step="0.5" value="${old ? hr(old.real) : ''}"></label><label class="f"><span>이월 가능시간 (8시간까지) <b class="req">*</b></span><input type="number" name="carry" min="0" max="8" step="0.5" value="${old ? hr(old.carry) : ''}"></label></div><p class="hint" id="ho-base">출퇴근이나 방문 기록이 있는 달은 저절로 계산되므로 넣지 않아도 됩니다.</p>`, `${old ? '<button type="button" class="btn danger" id="ho-del">지우기</button>' : ''}${K.SAVE}`, (form, v, dlg) => {
+      const list = () => store.data.holwork || [], done = (t) => { store.save(); dlg.close(); render(); toast(t); }, base = () => (v('day').value ? A.baseHours(v('day').value.slice(0, 7)) : 0);
+      form.addEventListener('input', (e) => { if (!['real', 'day'].includes(e.target.name) || !base()) return; form.querySelector('#ho-base').textContent = `이달의 월 기준 근무시간은 ${base()}시간입니다.`; if (v('real').value) v('carry').value = String(Math.max(0, Math.min(8, Number(v('real').value) - base()))); });
+      form.addEventListener('submit', () => {
+        const who = v('who').value, d = v('day').value, real = Number(v('real').value) * 60, carry = Number(v('carry').value) * 60; if (!who || !d) { toast(who ? '일한 유급휴일을 골라 주세요.' : '직원을 골라 주세요.'); return; } if (!(real > 0)) { toast('그달 실 근무시간을 넣어 주세요.'); return; }
+        if (carry > 480 || carry > Math.max(0, real - base() * 60)) { toast(`이월 가능시간은 월 기준 ${base()}시간을 넘은 만큼, 8시간까지입니다.`); return; } if (list().some((h) => h.id !== id && h.staffId === who && h.date === d)) { toast('이 직원의 이날 기록이 이미 있습니다.'); return; }
+        store.data.holwork = list().filter((h) => h.id !== id).concat({ id: old ? id : store.id(), staffId: who, date: d, real, carry }); done('저장했습니다.');
+      });
+      if (old) form.querySelector('#ho-del').addEventListener('click', () => { store.data.holwork = list().filter((h) => h.id !== id); done('지웠습니다.'); });
+    });
+  }
+  function printHoli() {
+    const now = K.today().slice(0, 4);
+    LTC.print.open({ title: '유급휴일 근무 관리대장 인쇄', start: { year: year() }, fields: () => [['year', '연도', A.years.filter((y) => y <= now).reverse().map((y) => [y, y])]], jobs: (v) => [() => LTC.papers.holidayBook(store.data, v.year, A.holidayRows(store.data, v.year, K.today()))], none: () => '', sign: false });
+  }
+
+  start(VIEW === 'plan' ? planView : VIEW === 'holi' ? holiView : view);
   app.addEventListener('change', (e) => { if (e.target.id === 'at-date') move(e.target.value); });
-  K.clicks({ set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { location.href = link('schedule?v=staff'); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
-    { 'at-prev': () => move(A.plus(at, -1)), 'at-next': () => move(A.plus(at, 1)), 'at-today': () => move(K.today()), 'at-many': openMany, 'at-print': () => openPrint() });
+  K.clicks({ cell: (v) => openCell(...v.split('|')), use: (v) => openUse(...v.split('|')), holi: openHoli, set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { location.href = link('schedule?v=staff'); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
+    { 'at-prev': () => move(A.plus(at, -1)), 'at-next': () => move(A.plus(at, 1)), 'at-today': () => move(K.today()), 'at-many': openMany, 'at-print': () => (VIEW === 'plan' ? printPlan() : VIEW === 'holi' ? printHoli() : openPrint()), 'ro-leave': pickLeave, 'ho-add': () => openHoli('') });
 })();

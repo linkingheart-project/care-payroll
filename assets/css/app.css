@@ -1803,3 +1803,10 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .pv-row .sv { display: flex; justify-content: center; gap: 3px; } .pv-row .sv i { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 5px; font-style: normal; font-size: 13px; font-weight: 700; }
   .sv-care { background: #dbe7f6; color: #174a8c; } .sv-family { background: #f3e3c4; color: #5a3d05; } .sv-bath { background: #d5eae6; color: #14514a; } .sv-nurse { background: #eadff0; color: #573068; } .sv-equip { background: #e6e8ec; color: #3a4453; }
   #app .pv-lh, #app .pv .pv-row { gap: 0; }
+  /* 근무일정 */
+  .sc-c.rest { background: #fbf7e9; border-color: #d8c48d; color: #403100; } table.bd.v2.sc-g.ros td, table.bd.v2.sc-g.ros th { white-space: nowrap; }
+.pp.pgrid.ros th:nth-child(2), .pp.pgrid.ros td:nth-child(2) { width: 17mm; } .pp.pgrid.ros th:nth-child(3), .pp.pgrid.ros td:nth-child(3) { width: 11mm; }
+.l27-y { text-align: center; margin: 1mm 0 4mm; font-size: 11pt; } .l27-o { margin-bottom: 4mm; } .pp.law.l27 th, .pp.law.l27 td { text-align: center; } .pp.law.l27 .l27-t tbody tr { height: 9.5mm; } .pp.law.l27 .l27-n { margin-top: 4mm; } .pp.law.l27 .l27-n td { text-align: left; line-height: 1.6; padding: 2mm 3mm; }
+  .sc-c.soon { display: inline-block; font-size: 14px; } .sc-h { margin-left: 5px; font-size: 12px; font-weight: 500; }
+  .lk-win .cp-sum + .chips { margin: 14px 0; } .nt-flow button.link { font: inherit; font-weight: 600; padding: 0; margin-right: 12px; height: auto; min-height: 0; line-height: inherit; vertical-align: baseline; }
+.pp.law.l27 .l27-o { margin-bottom: 4mm; }

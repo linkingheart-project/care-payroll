@@ -18,7 +18,7 @@
   /* A·D. 표: heads [글], rows [[{t, r(오른쪽), l(왼쪽), b(굵게), span}]] */
   function list(o) {
     const td = (c, tag) => { const x = c && typeof c === 'object' ? c : { t: c }; return `<${tag || 'td'}${x.span > 1 ? ` colspan="${x.span}"` : ''}${x.r ? ' class="r"' : x.l ? ' class="l"' : ''}>${x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)}</${tag || 'td'}>`; };
-    return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.heads.length > 25 ? 'pgrid' : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
+    return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.roster ? 'pgrid ros' : o.heads.length > 25 ? 'pgrid' : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
   }
   /* B. 기록지: rows [[칸 이름, 글, 높이(tall)]], 글이 {html}이면 그대로 */
   const signs = (l) => (l && l.length ? `<div class="pp-sign">${l.map(([k, name]) => `<p><b>${esc(k)}</b><span>${esc(name || '')}</span><i>(서명 또는 인)</i></p>`).join('')}</div>` : '');
@@ -272,11 +272,25 @@
     const A = LTC.attend, m = A.month(s, data, ym, today), row = (x) => { const wd = dow(x.d), off = ['off', 'before', 'unset'].includes(x.st), why = x.memo || (x.leave ? x.leave.kind : x.st === 'off' ? A.holiday(x.d) : '') || (x.visit && x.n ? `방문 ${x.n}회` : ''); return `<tr><td class="${wd === 0 || A.holiday(x.d) ? 'sun' : ''}">${Number(x.d.slice(8))} (${DAYS[wd]})</td><td>${x.from && !off ? `${x.from} ~ ${x.to}` : ''}</td><td>${x.in}</td><td>${x.out}</td><td>${x.mins ? A.hoursText(x.mins) : ''}</td><td>${esc(why)}</td><td></td></tr>`; };
     return sheet({ title: '출퇴근 근무표', left: ymText(ym), org: org(data), cls: 'att', body: `${staffLine(s)}<table class="pp-t"><thead><tr>${['날짜', '정한 시간', '출근', '퇴근', '근무시간', '비고', '서명'].map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${m.days.map(row).join('')}<tr class="sum"><td><b>합계</b></td><td>근무 ${m.work}일</td><td colspan="2">휴가 ${m.leave}일</td><td><b>${A.hoursText(m.mins)}</b></td><td colspan="2">${m.base === null ? '' : `월 기준 근무시간 ${m.base}시간`}</td></tr></tbody></table><p class="pp-note">${m.src === 'claim' ? '근무시간 합계는 공단 청구자료의 서비스 시간입니다.' : m.visit ? '출근과 퇴근은 방문을 시작하고 마친 시각이고, 근무시간은 방문한 시간의 합계입니다.' : '근무시간은 휴게시간을 뺀 시간입니다.'}</p>` });
   }
+  /* 근무일정표: 한 줄에 한 명, 1~31일 */
+  function rosterGrid(data, ym, today, people) {
+    const A = LTC.attend, D = A.daysIn(ym), rows = people.map((s) => { const m = A.month(s, data, ym, today); return [s.name, jobOf(s), A.rosterDays(m)].concat(m.days.map((x) => { const k = A.mark(x); return k === '근' && A.holiday(x.d) ? { t: k, b: true } : k; })); }).filter((r) => r.slice(3).some(Boolean));
+    return !rows.length ? '' : list({ title: `${ymText(ym)} 근무일정표`, left: '근: 근무, 휴: 휴가, 반: 반차, 굵은 글씨: 유급휴일 근무, 빈칸: 쉬는 날', org: org(data), land: true, roster: true, heads: ['직원', '직종', '근무일'].concat(D.map((d) => `${Number(d.slice(8))} ${DAYS[dow(d)]}`)), rows });
+  }
+  /* 유급휴일 근무 관리대장: 세부사항 별지 제27호서식. 한 장에 15줄 */
+  function holidayBook(data, year, rows) {
+    const A = LTC.attend, l = rows.filter((r) => r.carry > 0 && r.st !== 'calc'), pages = []; for (let i = 0; i < Math.max(1, l.length); i += 15) pages.push(l.slice(i, i + 15)); const h = (n) => A.hoursText(n), paid = l.some((r) => r.paid);
+    return pages.map((p, n) => sheet({ law: true, cls: 'l27', body: `<p class="lw">[별지 제27호서식]</p><h1>유급휴일 근무 관리대장</h1><p class="l27-y">( ${esc(year)} ) 년</p>
+      <table class="l27-o"><tbody><tr><th scope="row">장기요양기관명</th><td>${esc(org(data))}</td><th scope="row">장기요양기관기호</th><td>${esc((data.org || {}).careNo || '')}</td></tr></tbody></table>
+      <table class="l27-t"><colgroup>${[6, 12, 12, 12, 10, 10, 10, 10, 9, 9].map((w) => `<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th scope="col" rowspan="2">연번</th><th scope="col" colspan="2">해당 일자</th><th scope="col" rowspan="2">종사자<br>(직종)</th><th scope="col" rowspan="2">성명</th><th scope="col" colspan="3">해당 월(유급휴일)</th><th scope="col" colspan="2">서명</th></tr><tr><th scope="col">근무일자<br>(유급휴일)</th><th scope="col">사용 예정 일자</th><th scope="col">월 기준<br>근무시간</th><th scope="col">실<br>근무시간</th><th scope="col">이월<br>가능시간</th><th scope="col">종사자</th><th scope="col">시설장</th></tr></thead>
+      <tbody>${Array.from({ length: 15 }, (_, i) => { const r = p[i]; return `<tr><td>${n * 15 + i + 1}</td>${r ? [dot(r.date), r.use ? dot(r.use.date) : '', jobOf(r.s), r.s.name, h(r.base), h(r.real), h(r.carry), '', ''].map((t) => `<td>${esc(t)}</td>`).join('') : '<td></td>'.repeat(9)}</tr>`; }).join('')}</tbody></table>
+      <table class="l27-n"><tbody><tr><th scope="col">작 성 요 령</th></tr><tr><td>1. 본 서식은 참고용 서식이나 서식에서 제시하고 있는 내용을 포함하여야 합니다.<br>2. 고시 제20조제1항제4호에 따른 유급휴일에 근무한 종사자 중 해당 월에 월 기준 근무시간을 초과한 근무자에 한하여 작성합니다.<br>3. 이월가능 시간은 최대 8시간 범위 내에서 작성합니다.<br>4. 「근로기준법」제55조제2항에 따라 근로자대표와 서면 합의한 증빙자료는 본 관리대장과 함께 별도 보관하여야 합니다.</td></tr></tbody></table>${paid ? '<p class="lw">실 근무시간에는 근무시간으로 인정하는 연차 휴가 시간이 들어 있습니다.</p>' : ''}` })).join('');
+  }
   function logBook(s, data, ym) {
     const l = (data.snotes || []).filter((r) => r.type === 'log' && r.clientId === s.id && r.date.slice(0, 7) === ym).sort((a, b) => a.date.localeCompare(b.date)), br = (t) => esc(t || '').replace(/\n/g, '<br>'); if (!l.length) return '';
     return sheet({ title: '근무일지', left: ymText(ym), org: org(data), cls: 'logb', body: `${staffLine(s)}<table class="pp-t"><thead><tr><th scope="col">작성일</th><th scope="col">오늘 한 일</th><th scope="col">내일 할 일</th><th scope="col">특이사항</th></tr></thead><tbody>${l.map((r) => `<tr><td>${dot(r.date.slice(5))} (${DAYS[dow(r.date)]})</td><td class="l">${br((r.x || {}).did)}</td><td class="l">${br((r.x || {}).next)}</td><td class="l">${br(r.text)}</td></tr>`).join('')}</tbody></table>` });
   }
 
-  LTC.papers = { attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
+  LTC.papers = { rosterGrid, holidayBook, attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -15,7 +15,7 @@
       '종결', ['board?g=c-end', '종결 관리', 'close']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
-      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'],
+      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'],
       '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
@@ -74,8 +74,8 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:day|client|staff|home|month|block|log|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
-  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office'].includes(here) && VQ ? '?' + VQ[1] : '');
+  const VQ = /[?&](v=(?:plan|holi|day|client|staff|home|month|block|log|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
@@ -180,7 +180,7 @@
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
     const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
-    const none = NOMONTH.includes(here) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
+    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan')) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
     const picker = none ? '' : byYear ? yearBox() : `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>

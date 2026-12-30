@@ -14,6 +14,7 @@
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '';
 
   const plansOf = (ym) => { const m = store.monthOf(ym); if (!Array.isArray(m.plans)) m.plans = []; return m.plans; };
+  const hol = (d) => (LTC.attend ? LTC.attend.holiday(d) : '');
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
   const endOf = (c) => (((c.flow || {}).end || {}).date) || '';
   const gradeOf = (c) => String((LTC.GRADES.find((g) => g.id === (c || {}).grade) || {}).label || '–').replace('등급', '');
@@ -44,7 +45,7 @@
       const list = per[d] || [], kinds = VISIT.map(([k]) => [k, list.filter((p) => p.service === k).length]).filter(([, n]) => n), miss = list.filter((p) => S.statusOf(p, x.t) === 'miss').length, over = list.filter((p) => x.clash.has(p.id)).length;
       const inner = detail ? `${list.slice(0, 4).map((p) => `<span class="sc-one ${stateOf(p, x.t, x.clash)}">${esc(p.time || '미정')} ${esc((x.cl[p.clientId] || {}).name || '')}</span>`).join('')}${list.length > 4 ? `<span class="mut">외 ${list.length - 4}건</span>` : ''}`
         : `${kinds.map(([k, n]) => `<span class="sc-k k-${k}">${shortSvc(k)} ${n}</span>`).join('')}${over ? `<span class="tagu over">겹침 ${over}</span>` : ''}${miss ? `<span class="tagu soon">확인 ${miss}</span>` : ''}`;
-      return `<div class="cal-d${d === x.t ? ' today' : ''}" role="gridcell"><button type="button" class="sc-day" data-goday="${d}"><b${S.weekday(d) === 0 ? ' class="sun"' : ''}>${Number(d.slice(8))}${d === x.t ? '<i>오늘</i>' : ''}<span class="sr">일 일정 보기</span></b><span class="sc-in">${inner}</span></button></div>`; };
+      return `<div class="cal-d${d === x.t ? ' today' : ''}" role="gridcell"><button type="button" class="sc-day" data-goday="${d}"><b${S.weekday(d) === 0 || hol(d) ? ' class="sun"' : ''}>${Number(d.slice(8))}${hol(d) ? `<small class="sc-h">${esc(hol(d))}</small>` : ''}${d === x.t ? '<i>오늘</i>' : ''}<span class="sr">일 일정 보기</span></b><span class="sc-in">${inner}</span></button></div>`; };
     return `<div class="bd-bar">${find('수급자, 요양보호사')}${whoBox(x)}${svcBox()}${flags(x)}<b class="bd-n">${x.plans.length}건</b></div>
       <div class="cal sc" role="grid" aria-label="${LTC.ui.monthLabel(ym)} 달력"><div class="cal-h" role="row">${W.map((i) => `<span role="columnheader"${i === 0 ? ' class="sun"' : ''}>${DAYS[i]}</span>`).join('')}</div>${S.weeks(ym, true).map((w) => `<div class="cal-w" role="row">${w.map(cell).join('')}</div>`).join('')}</div>`;
   }
@@ -60,7 +61,7 @@
         <tbody>${list.map((p) => { const c = x.cl[p.clientId] || {}, d = docs(p); return `<tr>${whole ? `<td class="nw">${dayText(p.date)}</td>` : ''}<td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}${x.clash.has(p.id) ? ' <span class="tagu over">겹침</span>' : ''}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc(c.name || '')}</a></th><td>${esc(gradeOf(c))}</td><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${esc(x.names(p).join(', ') || '직원 미정')}</td><td class="bd-click" tabindex="0" role="button" data-plan="${p.id}">${rec(p)}</td><td class="l">${esc(p.diff && p.why ? p.why + (p.note ? ' / ' : '') : '')}${esc(p.note || '')}</td><td>${d.length ? esc(d.join(', ')) : '–'}</td></tr>`; }).join('') || `<tr class="bd-none"><td colspan="9">${whole ? '조건에 맞는 일정이 없습니다.' : '이날 일정이 없습니다.'}</td></tr>`}</tbody></table></div>`;
   }
 
-  const heads = (ym, t) => Array.from({ length: S.lastDay(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, w = S.weekday(d); return { d, cls: `${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), th: `<th scope="col" class="${`dd ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim()}">${i + 1}<small>${DAYS[w]}</small></th>` }; });
+  const heads = (ym, t) => Array.from({ length: S.lastDay(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, hol = (LTC.attend || { holiday: () => '' }).holiday(d), w = hol ? 0 : S.weekday(d); return { d, cls: `${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), th: `<th scope="col" class="${`dd ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim()}"${hol ? ` title="${esc(hol)}"` : ''}>${i + 1}<small>${DAYS[S.weekday(d)]}</small></th>` }; });
   const COLS = '<colgroup><col style="width:88px"><col style="width:56px"><col style="width:52px"></colgroup>'; // 날짜 칸은 남은 폭을 똑같이 나눈다
   const hour = (p) => (p.time ? String(Number(p.time.slice(0, 2))) : '?');
 

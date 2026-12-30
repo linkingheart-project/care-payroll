@@ -33,7 +33,7 @@
     talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치', dateLabel: '상담한 날', textLabel: '상담 내용' },
     grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용' },
     leave: { who: 'staff', label: '휴가', tab: 'leave', every: 'once', kinds: ['연차', '반차', '유급휴일 대체', '병가'], dateLabel: '쉬는 날', byLabel: '확인한 직원', textLabel: '사유', ahead: true, fields: [
-      ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff']] },
+      ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff'], ['holi', '일한 유급휴일 (유급휴일 대체만)', 'date']] },
     log: { who: 'staff', label: '근무일지', tab: 'log', every: 'once', dateLabel: '작성일', byLabel: '작성자', textLabel: '특이사항', fields: [['did', '오늘 한 일', 'area'], ['next', '내일 할 일', 'area']] },
   };
   const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충'], ['leave', '휴가'], ['log', '근무일지']];
