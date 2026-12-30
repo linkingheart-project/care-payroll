@@ -8,13 +8,15 @@
   const monthsWith = (data) => Object.keys(data.months || {}).filter((ym) => hasWork(data, ym)).sort();
 
   /* 그달 수급자마다 급여비용·본인부담금·입금. 공단 청구확정내역을 올린 달은 확정된 본인부담금을 쓴다
+     ded: 급여계약대로 가족요양보호사 급여에서 공제하기로 한 돈. 그달에 통장으로 받은 돈이 있으면 그만큼은 공제하지 않은 것으로 본다(fromPay)
+     can: 이달에 더 받을 수 있는 돈. 급여에서 공제한 것으로 본 달은 본인부담금 전액(실제로는 입금했을 수 있다)
      state: paid 다 받음 · part 일부 · none 안 받음 · over 더 받음 · zero 낼 돈 없음 */
   function monthRows(data, ym, computed) {
     const m = computed || (hasWork(data, ym) ? LTC.computeMonth(data, ym) : null), box = boxOf(data, ym);
     return ((m && m.bills) || []).map((b) => {
       const id = b.client.id, pays = (box.pays || []).filter((p) => p.clientId === id).sort((x, y) => String(x.date).localeCompare(String(y.date))), paid = sum(pays, (p) => p.amount);
-      const fixed = !!box.fixed && box.fixed[id] !== undefined, self = fixed ? box.fixed[id] : b.selfPay, fromPay = b.fromPay || 0, due = Math.max(0, self - fromPay);
-      return { id, client: b.client, ym, total: b.total || 0, nhis: b.nhis || 0, fixed, calc: b.selfPay, self, fromPay, due, pays, paid, left: Math.max(0, due - paid), receipt: ((box.receipts || {})[id] || {}).no || '',
+      const fixed = !!box.fixed && box.fixed[id] !== undefined, self = fixed ? box.fixed[id] : b.selfPay, ded = b.fromPay || 0, fromPay = paid > 0 ? Math.min(ded, Math.max(0, self - paid)) : ded, due = Math.max(0, self - fromPay), left = Math.max(0, due - paid);
+      return { id, client: b.client, ym, total: b.total || 0, nhis: b.nhis || 0, fixed, calc: b.selfPay, self, ded, fromPay, due, pays, paid, left, can: left || (ded > 0 ? Math.max(0, self - paid) : 0), receipt: ((box.receipts || {})[id] || {}).no || '',
         state: due <= 0 && paid <= 0 ? 'zero' : paid > due ? 'over' : paid === due ? 'paid' : paid > 0 ? 'part' : 'none' };
     }).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko'));
   }

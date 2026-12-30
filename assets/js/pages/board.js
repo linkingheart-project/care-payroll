@@ -11,8 +11,6 @@
     const ys = Object.keys(set).filter((y) => /^20\d{2}$/.test(y)).sort(), out = []; for (let y = Number(ys[ys.length - 1]); y >= Math.max(Number(ys[0]), Number(ys[ys.length - 1]) - 9); y--) out.push(String(y)); return out; };
   // 칸을 누르면 그 사람의 화면을 떠 있는 창으로 연다: 묶음 → [쪽, 탭]
   const FRAME = { 'c-basic': ['clients', 'tab=info'], 'c-flow': ['clients', 'tab=base'], 'c-docs': ['clients', 'tab=start'], 'c-weekly': ['weekly', ''], 'c-visit': ['clients', 'tab=record'], 'c-copay': ['clients', 'tab=pay'], 's-basic': ['staff', 'tab=info'], 's-flow': ['staff', 'tab=sum'], 's-docs': ['staff', 'tab=docs'] };
-  const KEEP = () => sessionStorage.setItem('bd-keep', JSON.stringify({ gid, f, all, yr }));
-  try { const keep = JSON.parse(sessionStorage.getItem('bd-keep') || 'null'); sessionStorage.removeItem('bd-keep'); if (keep) { if (keep.gid) gid = keep.gid; Object.assign(f, keep.f || {}); all = keep.all; yr = keep.yr || ''; } } catch (e) { /* 없으면 처음부터 */ }
   { const g = new URLSearchParams(location.search).get('g'); if (B.GROUPS.some((x) => x.id === g)) gid = g; }
   // 한 메뉴에서 오가는 표
   const SETS = [['c-home', 'c-flow', 'c-basic'], ['c-docs', 'c-guide'], ['c-visit', 'c-weekly'], ['s-home', 's-flow', 's-basic'], ['s-edu', 's-edu2']];
@@ -26,7 +24,7 @@
   function frame(page, q) {
     const dlg = document.getElementById('bd-frame');
     dlg.querySelector('iframe').src = `${page}.html?embed=1${q ? '&' + q : ''}`;
-    dlg.addEventListener('close', () => { KEEP(); location.reload(); }, { once: true });
+    dlg.addEventListener('close', () => { dlg.querySelector('iframe').src = 'about:blank'; refresh(true); }, { once: true });
     dlg.showModal();
   }
   function openCell(td) {
@@ -52,9 +50,14 @@
     K.win('휴가 넣기', `<label class="f">쉬는 직원${select([['', '고르기']].concat(l.map((s) => [s.id, s.name])), '', { name: 'who' })}</label>`, '<button type="submit" class="btn main">다음</button>', (form, f) => { form.addEventListener('submit', () => { const id = f('who').value; if (!id) { toast('직원을 골라 주세요.'); return; } document.getElementById('dlg').close(); LTC.notesUI.open('staff', id, 'leave', ''); }); });
   }
 
-  document.addEventListener('up-done', () => { KEEP(); location.reload(); });
-  const copay = B.copayer(store.data);
-  let failed = false;
+  /* 창에서 고친 것을 표에 다시 그린다. 화면 전체를 새로 불러오지 않아 보던 자리가 그대로다 */
+  let failed = false, copay = B.copayer(store.data);
+  async function refresh(week) {
+    store.load(); copay = B.copayer(store.data); Object.keys(helpers).forEach((k) => { delete helpers[k]; }); LTC.ui.renderRail(); render();
+    if (!week || !weekly) return; if (!(WS && WS.on)) { weekly = Array.isArray(store.data.weekly) ? store.data.weekly : []; return; }
+    try { const l = (await WS.load()).list || []; if (JSON.stringify(l) !== JSON.stringify(weekly)) { weekly = l; render(); } } catch (e) { /* 다음에 열 때 다시 읽는다 */ }
+  }
+  document.addEventListener('up-done', () => refresh(true));
   async function loadWeekly(quiet) {
     if (weekly || loading) return;
     if (!(WS && WS.on)) { weekly = Array.isArray(store.data.weekly) ? store.data.weekly : []; return; }

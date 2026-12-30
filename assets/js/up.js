@@ -45,6 +45,35 @@
     other(files, who) { if (INSIDE || !files.length) return false; clearTimeout(late.t); late.files.push(...files); late.t = setTimeout(() => { const l = late.files; late.files = []; up.open({ who: who || '', kind: '', files: l }); }, 250); return true; },
   };
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-up]'); if (b) { const a = AT[b.dataset.up] || [b.dataset.up, '']; up.pick({ who: a[0], kind: a[1] }); } });
+  /* ---------- 끌어다 놓기: 어느 화면에서나 파일이나 폴더를 놓으면 올라간다 ----------
+     창이 열려 있으면 그 창의 파일 칸에, 그 화면에 올리는 칸이 있고 맞는 꼴이면 그 칸에, 아니면 자료 올리기 창으로 넘겨 맞는 곳을 찾는다 */
+  const HERE = `#nh-file, #cf-file, #wk-file, #up-file, #drop input[type=file]${INSIDE ? ', #cp-file' : ''}`,   // 본인부담금 화면은 입금내역과 현금영수증을 가려야 해서 자료 올리기 창이 알아본다
+    isFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  const top = () => Array.from(document.querySelectorAll('dialog[open]')).pop(), slot = () => { const d = top(); return d ? d.querySelector('input[type=file]:not([data-seal])') : document.querySelector(HERE); };
+  const fits = (f, accept) => !accept || accept.split(',').some((a) => { const k = a.trim().toLowerCase(); return k.endsWith('/*') ? f.type.startsWith(k.slice(0, -1)) : k[0] === '.' ? f.name.toLowerCase().endsWith(k) : f.type === k; });
+  let veil = null, gone = 0; const hint = (on) => {
+    clearTimeout(gone); if (on) gone = setTimeout(() => hint(false), 700);   // 끌고 있는 동안은 신호가 이어진다. 끊기면 치운다
+    const d = top(); document.querySelectorAll('dialog.dropping').forEach((x) => { if (!on || x !== d) x.classList.remove('dropping'); });
+    if (on && d) { if (slot()) d.classList.add('dropping'); return; }
+    if (on && !veil) { veil = document.createElement('div'); veil.id = 'drop-veil'; veil.innerHTML = '<b>여기에 놓으면 올라갑니다</b>'; document.body.appendChild(veil); } else if (!on && veil) { veil.remove(); veil = null; }
+  };
+  // 폴더를 놓으면 그 안의 파일을 모두 꺼낸다
+  async function dropped(dt) {
+    const all = Array.from(dt.files), items = Array.from(dt.items || []).map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean); if (!items.some((x) => x.isDirectory)) return all;
+    const out = [], walk = async (x) => { if (x.isFile) { const f = await new Promise((ok, no) => x.file(ok, no)); if (!/^(\.|~\$)|^(Thumbs\.db|desktop\.ini)$/i.test(f.name)) out.push(f); return; } const rd = x.createReader(); for (;;) { const l = await new Promise((ok, no) => rd.readEntries(ok, no)); if (!l.length) break; for (const y of l) await walk(y); } };
+    for (const x of items) await walk(x); return out;
+  }
+  document.addEventListener('dragover', (e) => { if (!isFiles(e)) return; if (e.defaultPrevented) { hint(false); return; } e.preventDefault(); const no = top() && !slot(); e.dataTransfer.dropEffect = no ? 'none' : 'copy'; hint(!no); });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) hint(false); });
+  document.addEventListener('drop', async (e) => {
+    hint(false); if (!isFiles(e) || e.defaultPrevented) return; e.preventDefault();
+    const el = slot(), inDlg = !!top(); if (inDlg && !el) return;
+    let files; try { files = await dropped(e.dataTransfer); } catch (err) { toast('놓은 파일을 읽지 못했습니다. 다시 놓아 주세요.'); return; } if (!files.length) { toast('폴더 안에 파일이 없습니다.'); return; }
+    if (!inDlg && !INSIDE && !(el && files.every((f) => fits(f, el.accept)))) { up.open({ who: '', kind: '', files }); return; }
+    if (!el) return; const ok = files.filter((f) => fits(f, el.accept)); if (!ok.length) { toast('이 칸에는 올릴 수 없는 파일입니다.'); return; }
+    const dt = new DataTransfer(); (el.multiple ? (el.name ? Array.from(el.files || []) : []).concat(ok) : ok.slice(0, 1)).forEach((f) => dt.items.add(f)); el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true }));
+    if (ok.length < files.length) toast(`${files.length - ok.length}개는 이 칸에 올릴 수 없는 파일이라 뺐습니다.`); else if (el.name) toast(`파일 ${ok.length}개를 붙였습니다. 저장을 누르세요.`);
+  });
   // '자료 올리기' 칸에는 파일을 끌어다 놓아도 된다
-  ['dragover', 'dragleave', 'drop'].forEach((k) => document.addEventListener(k, (e) => { const b = e.target.closest && e.target.closest('[data-up]'); if (!b) return; e.preventDefault(); b.classList.toggle('over', k === 'dragover'); if (k === 'drop' && e.dataTransfer.files.length) { const a = AT[b.dataset.up] || [b.dataset.up, '']; up.open({ who: a[0], kind: a[1], files: Array.from(e.dataTransfer.files) }); } }));
+  ['dragover', 'dragleave', 'drop'].forEach((k) => document.addEventListener(k, (e) => { const b = e.target.closest && e.target.closest('[data-up]'); if (!b) return; e.preventDefault(); b.classList.toggle('over', k === 'dragover'); if (k === 'drop' && isFiles(e)) { const a = AT[b.dataset.up] || [b.dataset.up, '']; dropped(e.dataTransfer).then((files) => { if (files.length) up.open({ who: a[0], kind: a[1], files }); }); } }));
 })();

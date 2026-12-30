@@ -121,10 +121,10 @@
   function payCard(c, m) {
     const bill = (m.bills || []).find((b) => b.client.id === c.id), box = (store.data.months[m.ym] || {}).copay || {};
     const pays = (box.pays || []).filter((p) => p.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), paid = pays.reduce((a, p) => a + p.amount, 0);
-    const fixed = (box.fixed || {})[c.id];
-    const due = bill ? Math.max(0, (fixed !== undefined ? fixed : bill.selfPay) - (bill.fromPay || 0)) : 0, left = Math.max(0, due - paid), rc = ((box.receipts || {})[c.id] || {}).no || '';
+    const fixed = (box.fixed || {})[c.id], self = bill ? (fixed !== undefined ? fixed : bill.selfPay) : 0, cut = bill ? (paid > 0 ? Math.min(bill.fromPay || 0, Math.max(0, self - paid)) : bill.fromPay || 0) : 0;   // 통장으로 받은 돈만큼은 급여에서 공제하지 않은 것으로 본다
+    const due = bill ? Math.max(0, self - cut) : 0, left = Math.max(0, due - paid), rc = ((box.receipts || {})[c.id] || {}).no || '';
     return `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 본인부담금</h3>
-      ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${bill && bill.fromPay ? `<div><dt>급여에서 공제</dt><dd>${won(bill.fromPay)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
+      ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${cut ? `<div><dt>급여에서 공제</dt><dd>${won(cut)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
         <div><dt>미납액</dt><dd${left ? ' class="neg"' : ''}>${won(left)}</dd></div><div><dt>현금영수증 승인번호</dt><dd>${esc(rc) || (paid ? '<span class="neg">없음</span>' : '–')}</dd></div></dl>` : '<p class="hint">이달에 청구할 본인부담금이 없습니다.</p>'}
       <p class="hint">입금과 승인번호는 <a href="${LTC.ui.link('copay')}">본인부담금</a>에서 넣고 고칩니다.</p></section>
       <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>

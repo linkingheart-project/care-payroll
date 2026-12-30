@@ -236,14 +236,47 @@
   document.addEventListener('pointerup', release, true);
   document.addEventListener('pointercancel', release, true);
 
+  /* 다시 그려도 보던 자리에: 화면 안에서 따로 움직이는 상자(표·명단·창)의 위치를 기억했다가 되돌린다.
+     목록상자·찾기·탭·명단에서 다른 것을 골라 내용이 바뀐 때만 그 바깥 상자를 처음부터 보여 준다 */
+  const moved = new Set(), sign = (x) => (x.id ? `#${CSS.escape(x.id)}` : x.tagName.toLowerCase() + (x.classList.length ? '.' + CSS.escape(x.classList[0]) : '')), under = (x) => x.closest('dialog') || $('#app');
+  document.addEventListener('scroll', (e) => { if (e.target.nodeType === 1) moved.add(e.target); }, true);
+  let cause = null; const NAV = '.bd-bar select, .bd-bar input, .fsel, .find, nav, .subtabs, .bd-stat, .cl-list li, .tabs, .month';
+  ['pointerdown', 'keydown', 'input', 'change'].forEach((k) => document.addEventListener(k, (e) => { const el = e.target; if (el && el.closest) cause = { el, nav: !!el.closest(NAV), at: Date.now() }; }, true));
+  // 화면 밖 줄의 높이는 나중에 재므로 숫자만으로는 자리가 밀린다. 맨 위에 보이던 줄을 기억한다. x가 없으면 쪽 전체
+  const rowsOf = (x) => (x || $('#app')).querySelectorAll('tbody tr, li'), topOf = (x) => (x ? x.getBoundingClientRect().top : 0);
+  const tagOf = (r) => r.dataset.id || Array.from(r.children).slice(0, 5).map((c) => { const k = c.querySelector('[data-ck]'); return k ? k.dataset.ck : /^순번$/.test(c.dataset.no || '') || c.classList.contains('no') ? '' : c.textContent; }).join('|');
+  // 저장해서 줄이 빠지거나 늘었으면 그 아래 남아 있는 줄을 기준으로 삼는다
+  function same(x, e) { const r = rowsOf(x); if (r.length === e.len) return { r: r[e.n], off: e.off }; const at = new Map(); Array.from(r).forEach((y) => { const t = tagOf(y); at.set(t, at.has(t) ? null : y); }); const hit = e.near.find((q) => at.get(q.t)); return hit ? { r: at.get(hit.t), off: hit.off } : null; }
+  function eye(x) {
+    const rs = rowsOf(x), y = topOf(x) + 60; let a = 0, z = rs.length - 1; if (z < 0) return null;
+    while (a < z) { const m = (a + z) >> 1; if (rs[m].getBoundingClientRect().bottom > y) z = m; else a = m + 1; }
+    return { n: a, len: rs.length, off: rs[a].getBoundingClientRect().top - topOf(x), near: Array.from(rs).slice(a, a + 15).map((r) => ({ t: tagOf(r), off: r.getBoundingClientRect().top - topOf(x) })) };
+  }
+  function hold(x, top, e, times) {
+    const set = (v) => { if (x) x.scrollTop = v; else window.scrollTo(window.scrollX, v); }, get = () => (x ? x.scrollTop : window.scrollY); if (Math.abs(get() - top) > 1) set(top);
+    const fix = (left) => { const s = e && (!x || x.isConnected) && same(x, e); if (!s) return; const d = s.r.getBoundingClientRect().top - topOf(x) - s.off; if (Math.abs(d) > 1) set(get() + d); if (left) requestAnimationFrame(() => { if (touched === mark) fix(left - 1); }); }, mark = touched; fix(times);
+  }
+  let touched = 0; ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((k) => document.addEventListener(k, () => { touched += 1; }, { capture: true, passive: true }));
+  function spots(box) {
+    const out = []; if (!box) return out;
+    Array.from(moved).forEach((x) => { if (!x.isConnected) { moved.delete(x); return; } if (!box.contains(x) || under(x) !== box || (!x.scrollTop && !x.scrollLeft)) return; const s = sign(x); out.push({ x, s, i: Array.from(box.querySelectorAll(s)).indexOf(x), top: x.scrollTop, left: x.scrollLeft, eye: eye(x), fresh: !!(cause && cause.nav && Date.now() - cause.at < 4000 && cause.el.isConnected && !x.contains(cause.el)) }); });
+    return out;
+  }
+  const back = (box, list) => list.forEach((p) => { const y = p.x.isConnected ? p.x : box.querySelectorAll(p.s)[p.i]; if (!y) return; y.scrollLeft = p.left; if (p.fresh) { if (y !== p.x) y.scrollTop = 0; } else hold(y, p.top, p.eye, 3); moved.add(y); });
+  // 창 안에서 누르거나 고쳐 내용을 새로 그릴 때도 같다. 상자가 새것으로 바뀐 때만 되돌린다
+  ['click', 'change'].forEach((k) => document.addEventListener(k, (e) => {
+    const d = e.target.closest && e.target.closest('dialog[open]'); if (!d) return; const name = () => ($('h2', d) || {}).textContent, was = name(), list = spots(d).filter((p) => !p.fresh); if (!list.length) return;
+    setTimeout(() => { if (d.open && name() === was) back(d, list.filter((p) => !p.x.isConnected)); }, 0);
+  }, true));
+
   function flush() {
     if (pointerDown) return;
     pending = false;
     const a = document.activeElement;
     const key = a && a.dataset ? a.dataset.key : null;
-    const scrollers = $$('.scroll').map((x) => x.scrollLeft);
+    const page = $('#app'), list = spots(page), y0 = window.scrollY, e0 = y0 ? eye(null) : null;
     draw();
-    $$('.scroll').forEach((x, i) => { x.scrollLeft = scrollers[i] || 0; });
+    back(page, list); if (y0) hold(null, y0, e0, 3);
     if (key && !(document.activeElement === a && a.isConnected)) {
       const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (el) { el.focus({ preventScroll: true }); if (el.select && el.tagName === 'INPUT' && el.type === 'text') el.select(); }

@@ -18,6 +18,13 @@ test('달 한 줄: 계산 금액과 공단 확정 금액, 입금 상태', () => 
   [a] = B.monthRows(d, '2026-10'); assert.deepEqual([a.left, a.state, B.howOf(a.pays[1])], [0, 'paid', '카드']);
 });
 
+test('급여에서 공제하기로 한 달에 통장으로 받으면 받은 만큼은 공제하지 않은 것으로 본다', () => {
+  const m = { bills: [{ client: { id: 'a', name: '가온' }, total: 1000, nhis: 850, selfPay: 150, fromPay: 150 }] }, row = (pays) => { const [r] = B.monthRows({ months: { '2026-10': { copay: { pays: pays.map((amount) => ({ clientId: 'a', date: '2026-11-05', amount })) } } } }, '2026-10', m); return [r.fromPay, r.due, r.left, r.can, r.state]; };
+  assert.deepEqual(row([]), [150, 0, 0, 150, 'zero']);      // 미납은 아니지만 입금이 오면 맞출 수 있다
+  assert.deepEqual(row([150]), [0, 150, 0, 0, 'paid']);
+  assert.deepEqual(row([50]), [100, 50, 0, 100, 'paid']);
+});
+
 test('미납은 이달 앞의 달만, 오래된 달부터', () => {
   const d = data({ '2026-09': month({ visits: [visit({})] }), '2026-10': month({ visits: [visit({})], copay: { fixed: { a: 70000 }, pays: [{ clientId: 'a', date: '2026-11-01', amount: 10000 }] } }), '2026-12': month({ visits: [visit({})] }) });
   const [x, ...rest] = B.unpaid(d, '2026-12'), sep = LTC.computeMonth(d, '2026-09').bills[0].selfPay;
