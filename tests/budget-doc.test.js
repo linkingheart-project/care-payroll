@@ -1,0 +1,62 @@
+/* 예산서 작성·출력·희망이음 불러오기. 이름과 금액은 모두 지어낸 것이다 */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+global.localStorage = global.localStorage || { getItem() { return null; }, setItem() {}, removeItem() {} };
+['tax-table', 'rates', 'engine', 'pack', 'store', 'sheet', 'budget', 'budget-fill', 'budget-forms', 'budget-plan', 'budget-doc', 'budget-guide', 'budget-out', 'budget-hope'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+const L = globalThis.LTC, B = L.budget, D = L.bdoc, O = L.bout, H = L.bhope, CODE = '31234567890';
+const total = (p, s) => B.total(p, s), one = (d) => D.calculate(d), sheet = (name, text) => ({ name, rows: text.trim().split('\n').map((l) => l.split('|')) });
+
+test('예시 예산: 수가·보험료·퇴직적립을 셈한 값이 바뀌지 않는다', () => {
+  const c = one(D.demo(D.blank(2026, 0)));
+  assert.deepEqual([c.income, c.expense, c.balance], [421113600, 421113600, 0]);
+  assert.deepEqual(c.groups.map((g) => [g.unit, g.total]), [[57020, 328435200], [25320, 30384000], [34120, 62234400]]);
+  assert.deepEqual(c.staff.map((p) => p.total), [267228000, 35688040, 30420000, 69358200]);
+});
+
+test('기관 유형 8가지 모두 예시로 셈하고, 과목 합계와 예산서 합계가 같다', () => {
+  for (let t = 0; t < 8; t += 1) [CODE, '11234567890'].forEach((code) => { const d = D.demo(Object.assign(D.blank(2026, t), { code })), c = one(d), { plan, whys } = D.planOf(d); assert.equal(total(plan, 'i'), c.income, `${t}`); assert.equal(total(plan, 'o'), c.expense, `${t}`); assert.ok(Object.values(whys).every((v) => v.length <= 300)); });
+});
+
+test('예전 화면에서 적은 예산을 예산서로 열어도 과목별 금액이 하나도 바뀌지 않는다', () => {
+  const plan = { i112: 5000000, i611: 28000000, i612: 1200000, i911: 700000, o111: 20000000, o112: 3000000, o115: 1500000, o116: 2100000, o136: 6000000, o132: 1100000, o811: 1200000 }, v = { plan, whys: { o132: '사무용품' }, lines: { o136: [{ name: '사무실', price: 500000, months: 12, qty: 1 }] }, round: 0 };
+  const d = D.fromPlan(v, { year: 2026, biz: 'care', name: '가상센터', code: CODE }), back = D.planOf(d);
+  assert.deepEqual(back.plan, plan); const rent = d.cost.find((r) => r.cat === '임차료'); assert.deepEqual([rent.price, rent.times, rent.memo], [500000, 12, '사무실']);
+  const odd = D.fromPlan({ plan: Object.assign({}, plan, { o136: 6000001 }), lines: v.lines, whys: {}, round: 0 }, { year: 2026, biz: 'bath', code: CODE }); assert.equal(D.planOf(odd).plan.o136, 6000001); assert.equal(odd.type, 1);
+});
+
+test('추경: 저장한 예산의 경정액이 다음 추경의 기정액이 되고, 바꾸기 전에는 증감이 없다', () => {
+  const d = D.demo(Object.assign(D.blank(2026, 0), { code: CODE, name: '가상센터' })), r = D.revise(d), c = one(r); assert.deepEqual([r.kind, r.round], [1, 1]); assert.equal(D.prevSum ? c.incoming.reduce((a, x) => a + (x.prev || 0), 0) : 0, 421113600); assert.ok(c.incoming.concat(c.outgoing).every((x) => x.amount === x.prev));
+  r.cost[0].price += 100000; const c2 = one(r); assert.equal(c2.expense - 421113600, 1200000); const again = D.revise(r); assert.equal(again.round, 2); assert.equal(one(again).outgoing.reduce((a, x) => a + (x.prev || 0), 0), c2.expense);
+  const old = D.basePlan(D.fromPlan({ plan: { i611: 900, o111: 500, o136: 400 }, whys: {}, round: 1 }, { year: 2026, biz: 'care', code: CODE }), { i611: 1000, o111: 600, o132: 400 }, '본예산'), c3 = one(old), sum = (l) => l.reduce((a, x) => a + (x.prev || 0), 0); assert.deepEqual([sum(c3.incoming), sum(c3.outgoing), c3.income, c3.expense], [1000, 1000, 900, 900]);
+});
+
+test('저장하면 과목별 예산으로도 남아 한눈에·결산이 그대로 읽는다', () => {
+  const data = { budget: {} }, d = D.demo(Object.assign(D.blank(2026, 0), { code: CODE })), b = B.book(data, '2026', 'care'); D.put(b, d, true, '2026-01-02T00:00:00Z'); assert.equal(total(b.main, 'o'), 421113600); assert.equal(B.filled(b), true);
+  const e = D.put({ id: 'x', date: '2026-05-01' }, D.revise(d), false); b.extras.push(e); const vs = B.versions(b); assert.deepEqual(vs.map((v) => v.name), ['본예산', '1차 추가경정예산']); assert.equal(B.current(b).round, 1); assert.equal(B.staffOf(vs[0]).reduce((a, p) => a + p.pay.reduce((x, y) => x + y, 0), 0), 402694240);
+  b.loose = { o116: 777 }; const r = B.report(b, { auto: {}, staff: [{ id: 's', name: '가', role: '요양보호사', kind: 'care', direct: true, pay: [100, 0, 0, 0, 10] }], rule: 1 }); assert.equal(r.o.rows.find((x) => x.key === 'o116').done.total, 787); assert.deepEqual([r.loose[4], r.listed], [777, 110]);
+});
+
+test('청구 자료로 이용 그룹을, 급여 자료로 인력을 만든다', () => {
+  const v = (id, code, count, service) => ({ clientId: id, service: service || 'care', code: String(code), count }), data = { clients: [{ id: 'a', grade: '3', copay: 'general' }, { id: 'b', grade: '3', copay: 'general' }, { id: 'c', grade: '4', copay: 'general' }], months: { '2026-01': { visits: [v('a', 180, 20), v('b', 180, 10), v('c', 60, 20, 'family'), v('a', 60, 4, 'bath')] }, '2026-02': { visits: [v('a', 180, 20)] } } };
+  const g = D.groupsFrom(data, ['2026-01', '2026-02'], 0); assert.deepEqual(g.map((x) => [x.tier, x.grade, x.count, x.freq]), [[5, 2, 1.5, 16.67], [8, 3, 0.5, 20]]);
+  const part = { staff: { s1: { id: 's1', name: '가가', role: '요양보호사', job: 'caregiver', w: { care: 60 }, amounts: [{ care: 600000 }, { care: 180000 }, {}, { care: 65000 }, { care: 80000 }] } } }, out = D.staffFrom({ staff: [{ id: 's1' }] }, ['2026-01'], [part], 0, 0); assert.equal(out.rows.length, 1); assert.deepEqual([out.rows[0].basis, out.rows[0].hours, out.rows[0].targetHourly], ['시급', 60, 13000]);
+});
+
+const IN = sheet('세입', '관|항|목|당초예산액\n입소자부담금수입|입소비용수입|본인부담금수입|15\n요양급여수입|요양급여수입|장기요양급여수입|85\n합계|||100'), OUT = sheet('세출', '관|항|목|당초예산액\n사무비|인건비|급여|80\n사무비|운영비|공공요금|15\n사무비|운영비|제세공과금|5\n합계|||100');
+test('희망이음 파일: 세입·세출 두 파일을 함께 읽고, 급여는 직접비·간접비로 나눠야 한다', () => {
+  const f = H.read([IN, OUT]).list[0], a = H.amounts(f, { unit: 1, rule: 1, type: 0 }); assert.deepEqual([a.income, a.cost, a.incomeOk, a.costOk], [100, 100, true, true]); const i = a.rows.findIndex((r) => r.pay); assert.ok(i >= 0 && !a.rows[i].cat);
+  a.rows[i].cat = 'split'; const rows = H.spread(a.rows, { [i]: 60 }); assert.deepEqual(rows.filter((r) => /급여\(/.test(r.cat)).map((r) => r.amount), [60, 20]); assert.throws(() => H.spread(a.rows, { [i]: 81 }), /./);
+  const d = H.revision(null, { year: 2026, type: 0, round: 0, code: CODE, name: '가상센터' }, rows); assert.deepEqual([d.kind, d.round], [1, 1]); const c = one(d); assert.equal(c.outgoing.reduce((s, x) => s + (x.prev || 0), 0), 100); assert.deepEqual([total(H.planFrom(rows), 'i'), total(H.planFrom(rows), 'o')], [100, 100]);
+});
+
+test('희망이음 파일: 단위 천원과 경정 열을 알아보고, 합계가 다르면 알린다', () => {
+  const s = sheet('세입', '세입예산서\n단위: 천원\n관|항|목|기정예산액|경정예산액|증감액\n입소자부담금수입|입소비용수입|본인부담금수입|1|2|1\n요양급여수입|요양급여수입|장기요양급여수입|1|2|1\n합계|||2|4|2'), o = sheet('세출', '단위: 천원\n관|항|목|기정예산액|경정예산액|증감액\n사무비|운영비|임차료|1|4|3\n합계|||1|4|3'), x = H.read([s, o]).list[0], a = H.amounts(x, { unit: x.units[0], rule: 1, type: 0 }); assert.deepEqual([x.units[0], a.income, a.cost], [1000, 4000, 4000]);
+  const bad = H.read([IN, sheet('세출', '관|항|목|예산액\n사무비|운영비|임차료|90\n합계|||100')]).list[0], b = H.amounts(bad, { unit: 1, rule: 1, type: 0 }); assert.equal(b.costOk, false); assert.throws(() => H.read([sheet('아무 표', '이름|나이\n가|3')]), (e) => e.friendly === true);
+});
+
+test('출력물: 만든 엑셀을 다시 읽으면 합계가 같고 직원 이름은 가져오지 않는다', async () => {
+  const d = D.demo(Object.assign(D.blank(2026, 0), { code: CODE, name: '가상센터' })), c = one(d); d.staff[0].nickname = '가상이름'; const list = []; for (const i of [1, 2, 3]) { const u = L.sheet.writeBook([O.official(d, one(d), i, { now: '2026-12-30 10:00' })]); (await L.sheet.readSheets(u.buffer ? u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) : u)).forEach((s) => list.push(s)); }
+  const r = D.revise(d); r.cost[0].price += 1250; const cr = one(r), u2 = L.sheet.writeBook([O.official(r, cr, 1, { now: '2026-12-30 10:00' })]), back = H.read(await L.sheet.readSheets(u2.buffer ? u2.buffer.slice(u2.byteOffset, u2.byteOffset + u2.byteLength) : u2)).list[0], ar = H.amounts(back, { unit: 1, rule: 1, type: 0 }); assert.equal(back.parts[0].pick[0].label, '경정예산액'); assert.deepEqual([ar.income, ar.cost], [cr.income, cr.expense]);
+  const f = H.read(list).list[0], a = H.amounts(f, { unit: 1, rule: 1, type: 0 }); assert.deepEqual([a.income, a.cost, a.totalOk], [c.income, c.expense, true]); assert.ok(!JSON.stringify(a.rows).includes('가상이름'));
+});

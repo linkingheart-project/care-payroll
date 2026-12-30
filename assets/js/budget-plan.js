@@ -76,7 +76,10 @@
 
   /* ---------- 직원별 인건비 ----------
      직원 줄: {name, role, kind, direct, month: [급여, 수당, 일용잡급, 퇴직적립금, 사회보험] 한 달 금액, months, hand 직접 고침, own 직접 넣음, off 뺌} */
-  const staffOf = (v) => Object.keys((v || {}).staff || {}).filter((id) => !v.staff[id].off).map((id) => { const p = v.staff[id], month = PAY.map((_, i) => Math.round(num((p.month || [])[i]))), months = one(p.months); return Object.assign({}, p, { id, month, months, pay: month.map((m) => Math.round(m * months)) }); })
+  // 예산서(doc)가 있으면 그 인력을, 없으면 예전 화면에서 넣은 직원별 금액을 쓴다
+  const kindOf = (role) => (/요양보호사/.test(role) ? 'care' : /사회복지사/.test(role) ? 'social' : 'etc');
+  const staffOf = (v) => (v && v.doc && LTC.bdoc ? LTC.bdoc.calculate(v.doc).staff.filter((p) => p.total).map((p, i) => ({ id: `d${i}`, name: `${p.nickname || ''}${p.count === 1 ? '' : `${p.nickname ? ' ' : ''}(${show(p.count)}명)`}`, role: p.role, kind: kindOf(p.role), direct: p.direct, months: p.months, month: p.values.map((x) => Math.round(x / (p.months || 1))), pay: p.values.slice() })) : oldStaff(v));
+  const oldStaff = (v) => Object.keys((v || {}).staff || {}).filter((id) => !v.staff[id].off).map((id) => { const p = v.staff[id], month = PAY.map((_, i) => Math.round(num((p.month || [])[i]))), months = one(p.months); return Object.assign({}, p, { id, month, months, pay: month.map((m) => Math.round(m * months)) }); })
     .sort((a, b) => B.KINDS.findIndex(([k]) => k === a.kind) - B.KINDS.findIndex(([k]) => k === b.kind) || String(a.name).localeCompare(String(b.name), 'ko'));
   // 예산 과목의 산출 줄: 직종과 개월이 같은 직원을 한 줄로 묶는다(이름은 적지 않는다)
   function staffLines(rows, i) {

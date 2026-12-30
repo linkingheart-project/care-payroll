@@ -61,11 +61,11 @@
   const KINDS = [['care', '요양보호사'], ['social', '사회복지사'], ['etc', '기타']];
 
   /* ---------- 사업마다 따로 짜는 예산 ---------- */
-  const BIZ = [['care', '방문요양'], ['bath', '방문목욕'], ['nurse', '방문간호'], ['day', '주·야간보호'], ['short', '단기보호'], ['home', '노인요양시설'], ['group', '노인요양공동생활가정']];
+  const BIZ = [['care', '방문요양'], ['bath', '방문목욕'], ['nurse', '방문간호'], ['day', '주·야간보호'], ['short', '단기보호'], ['home', '노인요양시설'], ['group', '노인요양공동생활가정'], ['equip', '복지용구']];
   const bizName = (id) => (BIZ.find(([k]) => k === id) || [])[1] || id;
   const projectOf = (id) => (['home', 'group'].includes(id) ? bizName(id) : `재가노인복지시설 ${bizName(id)}`);
   const blank = () => ({ main: {}, extras: [], actual: {} });
-  const filled = (b) => !!b && (['main', 'actual'].some((k) => Object.keys(b[k] || {}).length) || (b.extras || []).length > 0);
+  const filled = (b) => !!b && (['main', 'actual'].some((k) => Object.keys(b[k] || {}).length) || !!b.doc || (b.extras || []).length > 0);
   const slot = (year, biz) => `${year}:${biz}`;
 
   /* 사업을 나누기 전에는 budget['2026'] 하나였다. 어느 사업인지 알 수 없어 방문요양에 두고 one 표시를 남긴다.
@@ -94,9 +94,9 @@
 
   // 지금 쓰는 예산(마지막 추경, 없으면 본예산)과 그 앞 예산들
   function versions(b) {
-    const more = (x) => ({ lines: x.lines || {}, staff: x.staff || null, income: x.income || null, rules: x.rules || '' });
-    return [Object.assign({ id: 'main', name: '본예산', plan: b.main || {}, whys: b.whys || {} }, more(b))]
-      .concat((b.extras || []).map((e, i) => Object.assign({ id: e.id, round: i + 1, name: `${i + 1}차 추가경정예산`, plan: e.plan || {}, whys: e.whys || {}, why: e.why || '', date: e.date || '' }, more(e))));
+    const more = (x) => ({ lines: x.lines || {}, staff: x.staff || null, income: x.income || null, rules: x.rules || '', doc: x.doc || null });
+    return [Object.assign({ id: 'main', name: b.baseName || '본예산', plan: b.main || {}, whys: b.whys || {} }, more(b))]
+      .concat((b.extras || []).map((e, i) => Object.assign({ id: e.id, round: e.round || i + 1, name: `${e.round || i + 1}차 추가경정예산`, plan: e.plan || {}, whys: e.whys || {}, why: e.why || '', date: e.date || '' }, more(e))));
   }
   const current = (b) => versions(b).slice(-1)[0];
 
@@ -129,7 +129,7 @@
   function report(b, o) {
     const opt = o || {}, rule = opt.rule || 1, plan = current(b).plan || {}, info = b.info || {}, hand = b.actual || {};
     const staff = staffRows(b, opt.staff), auto = autoOf(b, opt.auto);
-    if (opt.staff) PAY.forEach((k, i) => { auto[k] = sum(staff, (p) => p.pay[i]); });
+    if (opt.staff) PAY.forEach((k, i) => { auto[k] = sum(staff, (p) => p.pay[i]) + n((b.loose || {})[k]); }); // loose: 직원별로 나누지 않은 인건비
     const line = (a) => {
       const x = info[a.key] || {}, src = sourceOf(a.key), cost = a.side === 'o', was = hand[a.key], manual = was !== undefined && was !== '' && was !== null;
       const of = (all, aid, gift) => (cost ? split(all, n(aid), n(gift)) : split(all, src === 'aid' ? all : 0, src === 'gift' ? all : 0));
