@@ -40,11 +40,12 @@
     Object.keys(now).forEach((k) => { if (!has(was, k) || was[k] !== hash(now[k])) put(set, k, now[k]); });
     return Object.keys(set).length || del.length ? { set, del } : null;
   }
+  const NONE = hash([]); // 비어 있던 목록에 새로 넣는 것도 목록으로 보내야 나눠 올릴 수 있다
   function diff(base, data) {
     const d = clean(data), p = { v: 1, keys: {}, drop: Object.keys(base).filter((k) => !has(d, k)), lists: {}, maps: {}, deep: {} };
     let any = p.drop.length > 0;
     Object.keys(d).forEach((k) => {
-      const v = d[k], b = has(base, k) ? base[k] : null; let t = kindOf(k, v);
+      const v = d[k]; let b = has(base, k) ? base[k] : null, t = kindOf(k, v); if (b && b.t === 'k' && b.v === NONE && t === 'l') b = { t: 'l', v: [] };
       if (b && b.t === 'l' && Array.isArray(v) && !v.length) t = 'l'; // 목록을 다 비운 때
       if (!b || b.t !== t) { put(p.keys, k, v); any = true; return; }
       if (t === 'k') { if (b.v !== hash(v)) { put(p.keys, k, v); any = true; } return; }
@@ -78,7 +79,7 @@
   }
   function advance(base, p) {
     const r = Object.assign({}, base);
-    Object.keys(p.lists).forEach((k) => { const m = new Map(r[k].v); p.lists[k].set.forEach((x) => m.set(x.id, hash(x))); put(r, k, { t: 'l', v: Array.from(m) }); });
+    Object.keys(p.lists).forEach((k) => { const m = new Map(r[k].t === 'l' ? r[k].v : []); p.lists[k].set.forEach((x) => m.set(x.id, hash(x))); put(r, k, { t: 'l', v: Array.from(m) }); });
     return r;
   }
 

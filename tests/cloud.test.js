@@ -75,9 +75,15 @@ test('첫 로그인: 서버가 비어 있으면 통째로 올리고, 예시 자�
 });
 test('한꺼번에 많이 넣으면 나눠 올리고, 중간에 끊겨도 이어서 올린다', async () => {
   const [sv, a, b] = await both(), many = (k) => Array.from({ length: 700 }, (_, i) => ({ id: k + i, clientId: 'c1', text: '나'.repeat(2000) })); sv.sizes = [];
+  const seen = []; a.document.dispatchEvent = () => { const x = a.st().step; if (x) seen.push(`${x.n}/${x.of}`); };
   a.edit((d) => { d.notes = d.notes.concat(many('m')); d.org.name = '바꾼 센터'; }); for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); }
-  assert.equal(sv.row.data.notes.length, 1100); assert.equal(sv.row.data.org.name, '바꾼 센터'); assert.ok(sv.sizes.length >= 3 && Math.max(...sv.sizes) < 620000, String(sv.sizes)); await b.sync(); assert.equal(b.d().notes.length, 1100);
+  assert.equal(sv.row.data.notes.length, 1100); assert.equal(sv.row.data.org.name, '바꾼 센터'); assert.deepEqual([...new Set(seen)].slice(0, 3), ['1/3', '2/3', '3/3'], '몇 묶음 가운데 몇 번째인지 알린다'); assert.equal(a.st().step, null); assert.ok(sv.sizes.length >= 3 && Math.max(...sv.sizes) < 620000, String(sv.sizes)); await b.sync(); assert.equal(b.d().notes.length, 1100);
   const real = sv.fetch; let cut = 0; a.fetch = async (u, o) => { if (o && o.method === 'PATCH') { cut += 1; if (cut === 2) throw Error('net'); } return real(u, o); };
   a.edit((d) => { d.notes = d.notes.concat(many('k')); });
   for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); } assert.equal(sv.row.data.notes.length, 1800); assert.equal(new Set(sv.row.data.notes.map((x) => x.id)).size, 1800); assert.ok(cut > 3, '끊긴 뒤 이어서 올린다');
+});
+test('서버에 한 건도 없던 기록을 한꺼번에 넣어도 나눠 올린다', async () => {
+  const [sv, a, b] = await both(); a.edit((d) => { d.snotes = []; d.notes = []; }); await a.sync(); sv.sizes = [];
+  a.edit((d) => { d.notes = Array.from({ length: 900 }, (_, i) => ({ id: 'z' + i, clientId: 'c1', text: '나'.repeat(2000) })); }); for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); }
+  assert.equal(sv.row.data.notes.length, 900); assert.deepEqual(sv.row.data.notes.map((x) => x.id), a.d().notes.map((x) => x.id)); assert.ok(sv.sizes.length >= 3 && Math.max(...sv.sizes) < 620000, String(sv.sizes)); await b.sync(); assert.equal(b.d().notes.length, 900);
 });

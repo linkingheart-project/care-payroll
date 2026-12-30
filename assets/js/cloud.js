@@ -10,7 +10,7 @@
   const DOWN = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 1분마다 다시 올립니다.';
   const read = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
   const write = () => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { /* 무시 */ } changed(); };
-  let s = read(), quiet = false, timer = null, busy = null, lastError = '', busyNow = false;
+  let s = read(), quiet = false, timer = null, busy = null, lastError = '', busyNow = false, step = null; // step: 나눠 올릴 때 지금 몇 번째인지 {n, of}
   const listeners = [];
   const changed = () => listeners.forEach((f) => { try { f(); } catch (e) { /* 무시 */ } });
   // 저장 상태가 바뀌면 왼쪽 아래 표시만 고친다(화면은 다시 그리지 않는다)
@@ -114,6 +114,7 @@
       if (!force && !hasData(doc) && ['staff', 'clients'].some((k) => base[k] && base[k].t === 'l')) return fail('이 컴퓨터의 자료가 비어 있어 서버에 올리지 않았습니다. 설정·백업에서 서버 자료 불러오기를 눌러 주세요.');
       let patch = S.diff(base, doc);
       if (!patch) return done(at, null, when);
+      const at_ = (n) => { step = { n, of: n + Math.max(0, Math.ceil(JSON.stringify(patch).length / PIECE) - 1) }; tell(); }; let turn = 1; at_(turn);
       // 한꺼번에 많이 넣었을 때는 서버가 버겁지 않게 나눠 올린다. 중간에 끊겨도 올린 데까지는 남고 다음에 이어서 올린다
       for (let part = S.piece(patch, PIECE); part; part = S.piece(patch, PIECE)) {
         r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
@@ -121,13 +122,14 @@
         if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
         at = r.body[0].updated_at; base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
         patch = S.diff(base, doc); if (!patch) return done(at, null, when);
+        turn += 1; at_(turn);
         await new Promise((ok) => setTimeout(ok, 400));
       }
       r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch }), headers: { Prefer: 'return=representation' } }, t);
       if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
       if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
       return done(r.body[0].updated_at, doc, when);
-    } finally { busyNow = false; tell(); }
+    } finally { busyNow = false; step = null; tell(); }
   }
   // 올리는 사이에 또 고쳤으면 아직 다 올린 것이 아니다
   function done(at, doc, when) { if (doc) keepBase(at, doc); lastError = ''; s.at = at; s.dirty = s.changedAt !== when; s.pending = false; write(); return true; }
@@ -244,7 +246,7 @@
   }
   // 서버에 닿지 못하면 1분을 기다리지 않고 3초, 10초, 30초 뒤에 다시 해 본다(컴퓨터를 막 켠 때)
   let tries = 0; const again = () => { if (!lastError || !s.access) { tries = 0; return; } if (lastError !== DOWN || tries >= 3) return; setTimeout(() => { if (lastError === DOWN && s.access) run(check); }, [3000, 10000, 30000][tries]); tries += 1; };
-  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
+  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; step = null; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
 
   async function signIn(email, password) {
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
@@ -361,6 +363,6 @@
     restoreBackup, dropBackup,
     get backup() { const b = readBackup(); return b && b.data ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
-    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, busy: busyNow }; },
+    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, busy: busyNow, step }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

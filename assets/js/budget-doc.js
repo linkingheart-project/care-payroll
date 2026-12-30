@@ -344,7 +344,10 @@
     });
     if (!d.groups.length) d.groups = [newGroup(d.type)]; if (!d.staff.length) d.staff = [newPerson(d.type)]; return d;
   }
-  const isAuto = (d) => !!d.auto && d.auto.text === JSON.stringify(d.groups);   // 저절로 채운 뒤 아직 손대지 않은 이용 그룹
+  // 서버에 다녀오면 칸 순서가 바뀌므로 순서와 상관없이 견준다
+  const flat = (v) => (Array.isArray(v) ? `[${v.map(flat).join()}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${k}:${flat(v[k])}`).join()}}` : JSON.stringify(v));
+  const sameAs = (text, v) => { const now = JSON.stringify(v); if (text === now) return true; try { return flat(JSON.parse(text)) === flat(JSON.parse(now)); } catch (e) { return false; } };
+  const isAuto = (d) => !!d.auto && sameAs(d.auto.text, d.groups);   // 저절로 채운 뒤 아직 손대지 않은 이용 그룹
   const isAutoAdd = (d, r) => !!d.autoAdd && !!d.autoAdd.uid && r.uid === d.autoAdd.uid && d.autoAdd.text === addText(r);
   const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && ((!all && isAutoStaff(d)) || !d.staff.some((p) => p.fix || p.wage)) && !d.income.some((r) => all || !isAutoAdd(d, r)) && !d.cost.length;
   /* 추경인데 기정예산이 없으면(예전 화면에서 만든 추경) 앞 예산의 과목별 금액을 기정예산으로 놓는다 */
@@ -454,7 +457,7 @@
     });
     return { rows: bundle(f.rows, f.deals), each: f.rows, months: yms, low: here.filter((s) => low.has(s.id) && f.ids.includes(s.id)).map((s) => s.name), none: here.filter((s) => !all.has(s.id)).map((s) => s.name), min };
   }
-  const isAutoStaff = (d) => !!d.autoStaff && d.autoStaff.text === JSON.stringify(d.staff);   // 저절로 채운 뒤 아직 손대지 않은 인력
+  const isAutoStaff = (d) => !!d.autoStaff && sameAs(d.autoStaff.text, d.staff);   // 저절로 채운 뒤 아직 손대지 않은 인력
   /* 인력을 아직 적지 않은 예산서에 지금 급여계약을 넣는다. 고치지 않은 동안 연도를 바꾸면 그 연도 기준으로 다시 넣는다 */
   function autoStaff(d, data, today, force) {
     const fresh = isAutoStaff(d) && (d.autoStaff.year !== d.year || d.autoStaff.v !== 3),   // v: 채우는 셈을 고치면 올려서, 손대지 않은 인력은 새 셈으로 다시 채운다

@@ -378,7 +378,7 @@ body[data-page="payroll"] { page: ledger; }
 body[data-page="report"] { page: filing; }
 @media print {
   body { display: block; background: #fff; font-size: 12px; }
-  #rail, .bar, #status, .find, .actions, .notice, .no-print, #toast, .skip { display: none !important; }
+  #rail, .bar, #status, .find, .actions, .notice, .no-print, #toast, #savecard, .skip { display: none !important; }
   .only-print { display: inline; }
   main { padding: 0; display: block; min-height: 0; } #app { padding: 0; }
   thead th, thead td { background: none; color: #000; border-bottom: 1.5px solid #000; } .ledger thead .grp th { border-bottom: 1px solid #999; }
@@ -2075,6 +2075,17 @@ tbody tr:has(> td:nth-child(-n+2) > input[type="checkbox"]:checked) > :is(td, th
   dialog[open] > .wm-out { display: block; position: absolute; right: 48px; top: 9px; z-index: 4; height: 32px; padding: 0 10px; border: 1px solid #a9c3e8; border-radius: 4px; background: #fff; color: #174a8c; font: inherit; font-size: 14px; font-weight: 600; line-height: 30px; cursor: pointer; } .wm-out:hover, .wm-out:focus-visible { background: #eaf1fb; } .wm-out:disabled { opacity: .5; }
   dialog:has(> .wm-out) .body > h2:first-of-type { padding-right: 124px !important; } #pp-dlg > .wm-out { right: 14px; top: 14px; } #pp-dlg:has(> .wm-out) .ppw-top { padding-right: 90px; } dialog.viewer > .wm-out, #detaildlg > .wm-out, #bankdlg > .wm-out { right: 14px; }
 }
-body.solo { display: block; background: #fff; } body.solo > :not(dialog):not(main):not(#toast):not(#solo-say):not(#pp-out) { display: none; }
+body.solo { display: block; background: #fff; } body.solo > :not(dialog):not(main):not(#toast):not(#savecard):not(#solo-say):not(#pp-out) { display: none; }
 @media screen { body.solo main { padding: 0; } body.solo #app { height: 0; overflow: hidden; } body.solo dialog[open]:not(.ask):not(#lk-ask):not(#nt-pick) { position: fixed; inset: 0; width: 100vw !important; max-width: none; height: 100vh; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; } body.solo dialog[open] > form:not([class*=ask]), body.solo dialog[open] > .sheet, body.solo dialog[open] > .ppw { height: 100vh !important; max-height: 100vh !important; } body.solo dialog[open].ask > form, body.solo #lk-ask > form { height: auto; } body.solo dialog .body { flex: 1; } body.solo.solo-wait dialog { visibility: hidden; } }
 #solo-say { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 17px; background: #fff; }
+/* 저장 진행 표시 */
+#savecard { position: fixed; inset: auto 22px 22px auto; margin: 0; width: 316px; padding: 14px 16px; border: 1px solid #c3d3ea; border-radius: 10px; background: #fff; color: var(--ink); box-shadow: 0 8px 26px rgba(23, 46, 84, .18); display: flex; gap: 12px; z-index: 30; pointer-events: none; font-size: 15px; line-height: 1.5; }
+#savecard[hidden] { display: none; } #savecard > div { flex: 1; min-width: 0; } #savecard b { display: block; font-size: 16px; } #savecard span { display: block; color: #445064; font-size: 14.5px; }
+#savecard .sc-i { flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; border: 3px solid #d5e2f4; border-top-color: #1c62c4; animation: sc-turn .9s linear infinite; }
+#savecard.ok { border-color: #b9d3bf; } #savecard.ok .sc-i { animation: none; border: 0; background: #1c5232; clip-path: polygon(14% 52%, 26% 40%, 43% 57%, 76% 22%, 88% 34%, 43% 80%); border-radius: 0; }
+#savecard.bad { border-color: #d3a199; background: #fdf5f3; } #savecard.bad .sc-i { animation: none; border: 0; background: #a2352b; position: relative; } #savecard.bad .sc-i::after { content: '!'; position: absolute; inset: 0; color: #fff; font: 700 14px/20px inherit; text-align: center; font-style: normal; } #savecard.bad b { color: #5a140d; }
+#savecard p { display: flex; gap: 8px; margin: 10px 0 0; } #savecard button { pointer-events: auto; }
+.sc-bar { height: 6px; margin-top: 9px; border-radius: 3px; background: #e3ebf6; overflow: hidden; } .sc-bar i { display: block; height: 100%; border-radius: 3px; background: #1c62c4; transition: width .4s; } .sc-bar.run i { animation: sc-run 1.3s ease-in-out infinite; }
+@keyframes sc-turn { to { transform: rotate(360deg); } } @keyframes sc-run { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (max-width: 760px) { #savecard { inset: auto 12px 76px 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { #savecard .sc-i, .sc-bar.run i { animation-duration: 4s; } }
