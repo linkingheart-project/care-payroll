@@ -118,7 +118,7 @@
   }
   /* 이름 찾는 방식이 바뀌면 아직 수급자를 못 찾은 입금만 한 번 더 찾는다 */
   function again() {
-    const D = store.data; if (D.sample || D.org.depRule >= 4 || !(D.deposits || []).some((d) => !d.clientId && !d.out && !d.hold)) return; D.org.depRule = 4; runMatch(); store.save();
+    const D = store.data; if (D.sample || LTC.ui.level(4) < 2 || D.org.depRule >= 4 || !(D.deposits || []).some((d) => !d.clientId && !d.out && !d.hold)) return; D.org.depRule = 4; runMatch(); store.save();
   }
   /* 아직 맞추지 못한 입금의 수급자를 이름으로 찾는다. 급여 월은 화면에 체크만 해 두고 넣지 않는다. 결과 건수를 돌려준다 */
   function runMatch() {

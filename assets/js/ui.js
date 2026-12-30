@@ -37,7 +37,7 @@
     { group: '기관 운영', items: [['office', '기관 할 일', ''],
       '기관 자료', ['office?v=info', '기관정보·보험', ''], ['desk', '공지·자료실', ''], ['forms', '서식 모음', ''], ['desk?v=goods', '비품', ''], ['desk?v=bath', '목욕장비 소독', ''],
       '회의·인계·예산', ['meetings', '회의록', ''], ['desk?v=hand', '업무 인계', ''], ['budget', '예산·결산', ''],
-      '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '시스템 옮겨 오기', ''], ['settings', '설정·백업', ''], ['desk?v=sent', '발송 내역', '']] },
+      '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '시스템 옮겨 오기', ''], ['access', '직원 계정·권한', ''], ['settings', '설정·백업', ''], ['desk?v=sent', '발송 내역', '']] },
     { group: '평가 준비', items: [['eval', '지표별 현황', ''],
       '서류 확인', ['office?v=client', '수급자 서류', ''], ['office?v=staff', '직원 서류', ''], ['office?v=docs', '기관 서류', ''],
       '자료', ['office?v=pre', '사전 준비자료', ''], ['monitor', '모니터링 자가진단', '']] },
@@ -81,6 +81,14 @@
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
+  /* 직원 계정: 메뉴마다 안 보임(0)·보기(1)·고치기(2). 대표 계정은 모두 2. 실제로 가리고 막는 일은 서버가 한다(roles.js) */
+  const MENU = ['client', 'staff', 'plan', 'claim', 'copay', 'pay', 'office', 'eval'], OWNER = ['entry', 'carefor', 'access', 'settings']; // OWNER: 대표 계정에만 있는 화면(설정은 '내 계정'으로 따로 연다)
+  const NEEDPAY = ['labor', 'budget']; // 직원마다의 급여가 들어 있어 '직원 급여'를 볼 수 있을 때만 여는 화면
+  const me = () => (LTC.cloud && LTC.cloud.state.member) || null, level = (i) => { const m = me(); return m ? Number((m.perm || {})[MENU[i]] || 0) : 2; };
+  const itemsOf = (g, i) => (!me() ? g.items : !level(i) ? [] : g.items.filter((x) => !Array.isArray(x) || !(OWNER.includes(x[0]) || (NEEDPAY.includes(x[0]) && !level(5))))).filter((x, n, l) => Array.isArray(x) || Array.isArray(l[n + 1]));
+  // 이 화면으로 갈 수 있는지, 달 안의 이 자료가 보이는지. 안 보이는 자료로 '빠졌다'고 알리지 않게 쓴다
+  const canOpen = (id) => { if (me() && !level(5) && NEEDPAY.includes(id.split('?')[0])) return false; const i = PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))); return !me() || i < 0 || itemsOf(PAGES[i], i).some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id))); };
+  const mayMonth = (k) => !me() || LTC.roles.can(me().perm, LTC.roles.RULES.month[k].see, 1);
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
   const filePage = location.protocol === 'file:';
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
@@ -111,7 +119,7 @@
     try {
       LTC.computeMonth(store.data, ym).warnings.forEach((w) => {
         const p = pageOf(w);
-        if (!p) return;
+        if (!p || (!level(5) && ['staff', 'contracts', 'work', 'report'].includes(p))) return; // 급여를 볼 수 없는 계정에는 급여 자료가 비어 와서, 빠졌다는 알림이 맞지 않는다
         const x = out[p] = out[p] || { n: 0, error: false };
         x.n += 1; x.error = x.error || w.level === 'error';
       });
@@ -121,24 +129,27 @@
 
   /* ---------- 왼쪽 메뉴, 위쪽 줄, 아래 요약 줄 ---------- */
   function renderRail() {
+    document.body.classList.toggle('member', !!me()); // 직원과 수급자를 지우는 단추는 대표 계정에만 보인다
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
       <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '장기요양기관 통합관리')}</small></span></a>
       <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
-          const ids = g.items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
-          const n = ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = g.items.some((x) => Array.isArray(x) && isHere(x));
-          let no = 0;
-          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
-          <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${g.items.map((x) => {
+          const items = itemsOf(g, i); if (!items.length) return '';
+          const ids = items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
+          const n = level(i) === 1 ? 0 : ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = items.some((x) => Array.isArray(x) && isHere(x));
+          // 번호는 메뉴가 가려져도 바뀌지 않게 전체 메뉴에서의 차례로 매긴다
+          const nos = g.items.filter(Array.isArray);
+          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${level(i) === 1 ? '<i class="rsee">보기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
+          <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${items.map((x) => {
             if (!Array.isArray(x)) return `<p>${x}</p>`;
-            const [id, label, dot, also] = x; no += 1;
+            const [id, label, dot, also] = x, no = nos.indexOf(x) + 1;
             return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${flag(id)}${(also || []).map(flag).join('')}</a>`;
           }).join('')}</div></div>`;
         }).join('')}
       </nav>
-      <div class="railfoot"><small id="railsave"></small></div>`;
+      <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<small id="railsave"></small></div>`;
     railSave(); showHere();
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
@@ -212,12 +223,12 @@
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];
   function bar(given, actions) {
-    const title = !hereItem || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
+    const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
+    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['access', 'index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
     const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
@@ -227,12 +238,12 @@
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
     // 같은 자료의 다른 모습은 메뉴를 늘리지 않고 화면 위에서 오간다
-    const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), tabs = twin ? `<nav class="vmode twin" aria-label="함께 보는 화면">${twin.map(([id, l, t]) => `<a href="${link(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
+    const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), open = twin ? twin.filter(([id]) => canOpen(id)) : [], tabs = open.length > 1 ? `<nav class="vmode twin" aria-label="함께 보는 화면">${open.map(([id, l, t]) => `<a href="${link(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
     if (LTC.up) actions = LTC.up.btn(here === 'index' ? 'home' : here) + (actions || '');
     if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<div class="pagehead slim pay"><h1>${title}</h1>${tabs}${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
-      <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll|work)$/.test(here) ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${/^(payroll|payslip|labor|contracts)$/.test(here) ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
+      <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll|work)$/.test(here) || !canOpen('claims') ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${/^(payroll|payslip|labor|contracts)$/.test(here) || !level(5) ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
@@ -243,7 +254,7 @@
     if (!el) { el = document.createElement('footer'); el.id = 'status'; $('main').appendChild(el); }
     const m = LTC.computeMonth(store.data, ym);
     const working = m.pays.filter((p) => p.workedHours > 0).length;
-    el.hidden = !store.data.staff.length && !store.data.clients.length;
+    el.hidden = (!store.data.staff.length && !store.data.clients.length) || !level(5); // 매출·인건비는 급여를 볼 수 있을 때만
     el.innerHTML = `<span>${monthLabel(ym)}</span><span>${working ? `일한 직원 ${working}명` : `직원 ${m.pays.length}명`}</span>${m.hasData
       ? `<span>매출 ${won(m.revenue.total)}</span><span>인건비 ${won(m.cost.labor)}</span>${m.noPay ? `<a class="strong neg" href="${link('contracts')}">급여가 빠진 직원 ${m.noPay}명</a>` : ''}${unready(m) ? '' : `<span class="strong${m.profit < 0 ? ' neg' : ''}">${m.profit < 0 ? '모자라는 돈' : '남는 돈'} ${won(Math.abs(m.profit))}${m.margin === null ? '' : ` (${pct(m.margin)})`}</span>`}`
       : '<span>입력한 실적 없음</span>'}`;
@@ -337,12 +348,25 @@
 
   /* 보호자 칸이 빈 가족요양 수급자는 자료가 새로 들어올 때마다 가족요양 요양보호사로 채운다 */
   let filled = null;
-  function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample) return; filled = d; try { if (F.guardFill(d)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
+  function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample || level(0) < 2) return; filled = d; try { if (F.guardFill(d)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
   /* 따로 보관한 지난 달: 불러오는 동안은 누르지 못하게 하고, 다 오면 다시 그린다 */
   function archState() { const A = LTC.arch, page = $('#app'); if (!A) return; const st = A.need(ym); A.need(store.shiftMonth(ym, -1)); page.inert = st === 'wait';
     if (st) page.insertAdjacentHTML('afterbegin', st === 'wait' ? `<p class="notice" role="status">${monthLabel(ym)} 방문 기록을 불러오는 중입니다.</p>` : `<p class="notice error">${monthLabel(ym)} 방문 기록을 불러오지 못해 방문 일정과 기록이 비어 보입니다. 인터넷과 <a href="${link('settings')}">서버 로그인</a>을 확인한 뒤 다시 불러오세요. <button type="button" class="btn small" id="arch-again">다시 불러오기</button></p>`); }
   document.addEventListener('click', (e) => { if (e.target.id === 'arch-again') { LTC.arch.again(); render(); } });
-  function draw() { fillGuard(); renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+  const hereMenu = hereQ !== here && ['clients', 'staff'].includes(here) ? ['clients', 'staff'].indexOf(here) : PAGES.findIndex((g) => g.items.includes(hereItem));
+  // 볼 수 없는 화면이면 볼 수 있는 첫 화면으로 안내한다. 자료는 서버가 이미 가려서 준다
+  const shut = () => !!me() && here !== 'settings' && (OWNER.includes(here) || (NEEDPAY.concat('pays').includes(here) && !level(5)) || (hereMenu >= 0 && (!level(hereMenu) || (hereQ === here && OWNER.includes(hereItem[0])))));
+  function shutPage() {
+    const i = PAGES.findIndex((g, n) => itemsOf(g, n).length), first = i < 0 ? 'settings' : itemsOf(PAGES[i], i).find(Array.isArray)[0];
+    if (here === 'index') { location.replace(link(first)); return; }
+    $('#app').innerHTML = `<div class="pagehead slim"><h1>볼 수 없는 화면</h1></div>${empty(`이 계정에서는 볼 수 없는 화면입니다. 필요하면 기관 대표에게 권한을 부탁하세요. <a href="${link(first)}">${i < 0 ? '내 계정' : PAGES[i].group}으로 가기</a>`)}`;
+  }
+  function draw() { if (shut()) { shutPage(); return; } fillGuard(); renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+  // 보기만 할 수 있는 메뉴에서는 저장 단추를 눌러도 저장하지 않는다
+  document.addEventListener('submit', (e) => {
+    if (!me() || here === 'settings' || hereMenu < 0 || level(hereMenu) !== 1 || !e.target.closest('dialog')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); toast('보기만 할 수 있는 메뉴입니다. 저장하지 않았습니다.');
+  }, true);
 
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
      명세서처럼 순서에 뜻이 있는 표와 창 안의 표는 빼고, 급여대장은 따로 정렬한다 */
@@ -952,6 +976,7 @@
 
   LTC.ui = {
     pages: PAGES,
+    me, noPay: () => !level(5), canOpen, mayMonth, level, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
     sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },

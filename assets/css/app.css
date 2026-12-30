@@ -2348,3 +2348,19 @@ html[data-practice] .wm-out, html[data-practice] #railnew { display: none; }
   /* 옆으로 밀어도 이름 칸은 남는다 */
   #app .bd-wrap table.numd tbody .n0, #app .scroll table.numd tbody .n0 { position: sticky; left: 0; z-index: 2; background-color: #fff; box-shadow: 1px 0 0 #cdd5e2; } #app .bd-wrap table.numd thead .nh, #app .scroll table.numd thead .nh { position: sticky; left: 0; z-index: 4; }
 }
+/* 직원 계정·권한 */
+.rsee { margin-left: auto; font-style: normal; font-size: 12px; line-height: 18px; font-weight: 500; padding: 0 7px; border-radius: 999px; background: #e6e8ec; color: #3a4453; }
+.rsee + .rn { margin-left: 6px; }
+.railfoot .railme { height: 32px; padding: 0 8px; font-size: 13px; font-weight: 600; border-radius: 6px; } .railfoot .railme[aria-current] { background: #dbe7f6; }
+.ac-h { margin: 22px 0 8px; font-size: 17px; }
+#app table.ac1 td, #app table.ac1 th, #app table.ac2 th { text-align: center; } #app table.ac2 td.l { text-align: left; }
+table.ac-p { width: 100%; border-collapse: collapse; margin: 0 0 8px; } table.ac-p th, table.ac-p td { border: 1px solid var(--line); padding: 0; text-align: center; height: 34px; font-size: 15px; } table.ac-p thead th { background: #e9eff8; font-weight: 600; } table.ac-p tbody th { width: 34%; font-weight: 500; }
+table.ac-p td label { display: flex; align-items: center; justify-content: center; height: 34px; margin: 0; cursor: pointer; } table.ac-p td:has(:checked) { background: #dbe7f6; } table.ac-p tr td:nth-child(2):has(:checked) { background: #eef0f3; }
+.ac-sets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; } .ac-sets .hint { margin: 0 0 0 4px; }
+.ac-pw { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 14px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: #f6f9fd; } .ac-pw dt { color: #445064; } .ac-pw dd { margin: 0; font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+table.ac-mine { border-collapse: collapse; width: auto !important; min-width: 320px; }
+body.member[data-page="settings"] #app input[type=password] { display: block; max-width: 320px; margin-top: 4px; } body.member[data-page="settings"] #cloud { display: none; } body.member #pv-pick { display: none !important; } table.ac-mine th, table.ac-mine td { border: 1px solid var(--line); padding: 7px 18px; text-align: center; font-weight: 500; }
+@media (max-width: 760px) { .railfoot:has(.railme) { display: block; padding: 4px 8px; margin: 0; } .railfoot:has(.railme) small { display: none; } }
+body #app > .scroll > table.bd.v2.lk.ac1 > thead th, body #app > .scroll > table.bd.v2.lk.ac1 > tbody td, body #app > .scroll > table.bd.v2.lk.ac1 > tbody td.bd-click { padding-left: 6px; padding-right: 6px; min-width: 0; }
+@media (max-width: 760px) { #app table.bd.ac1 { min-width: 980px; } }
+body.member [data-pick-del="staff"], body.member [data-pick-del="clients"], body.member[data-page="staff"] #remove, body.member[data-page="clients"] [data-del], body.member #d-del { display: none !important; }

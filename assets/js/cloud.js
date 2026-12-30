@@ -6,7 +6,7 @@
   const LTC = root.LTC, store = LTC.store;
   if (typeof document === 'undefined' || typeof fetch !== 'function') return;
   const BASE = 'https://kcoqugnxunsfjfcrronp.supabase.co', API_KEY = 'sb_publishable_yO3tJ_jJWJDmu7Hzz7VWvQ_RyDSmszs';
-  const TABLE = '/rest/v1/care_payroll_data', SKEY = LTC.big ? LTC.big.SKEY : 'ltc-pay.cloud2', BKEY = 'ltc-pay.cloud.backup', DKEY = LTC.big ? LTC.big.KEY : 'ltc-pay.v2', HKEY = 'ltc-pay.cloud.base', S = LTC.sync;
+  const TABLE = '/rest/v1/care_payroll_data', SKEY = LTC.big ? LTC.big.SKEY : 'ltc-pay.cloud2', BKEY = 'ltc-pay.cloud.backup', DKEY = LTC.big ? LTC.big.KEY : 'ltc-pay.v2', HKEY = 'ltc-pay.cloud.base', WKEY = 'ltc-pay.cloud.who', S = LTC.sync;
   const DOWN = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 1분마다 다시 올립니다.';
   // 서버의 자료 크기 한도(care_payroll_data_size)를 넘으면 다시 올려도 받지 않는다. 서버만 버거워지므로 10분에 한 번만 다시 해 본다
   const BIG = '자료가 서버 저장 한도를 넘어 서버가 받지 않습니다. 고친 내용은 이 컴퓨터에만 있습니다. 한도를 늘릴 때까지 설정·백업에서 백업 파일을 받아 두고, 브라우저 기록을 지우지 마세요.', REST = 600000;
@@ -17,7 +17,9 @@
   const changed = () => listeners.forEach((f) => { try { f(); } catch (e) { /* 무시 */ } });
   // 저장 상태가 바뀌면 왼쪽 아래 표시만 고친다(화면은 다시 그리지 않는다)
   const tell = () => { try { document.dispatchEvent(new Event('ltc-saving')); } catch (e) { /* 무시 */ } };
-  const plain = () => { const { loadError, ...rest } = store.data; return rest; };
+  // 직원 계정이면 그 직원에게 보이는 것만 다룬다(화면이 기본값으로 채운 안 보이는 칸은 올리지 않는다)
+  const seen = (d) => (s.member ? LTC.roles.view(d, s.member.perm) : d);
+  const plain = () => { const { loadError, ...rest } = store.data; return seen(rest); };
   const hasData = (d) => !!d && !d.sample && ((d.staff || []).length > 0 || (d.clients || []).length > 0
     || Object.keys(d.months || {}).some((k) => ['visits', 'stays', 'expenses'].some((f) => (d.months[k][f] || []).length > 0)));
   const say = (text) => { if (LTC.ui && LTC.ui.toast) LTC.ui.toast(text); };
@@ -43,7 +45,7 @@
     const other = read(); if (other.access && other.refresh !== s.refresh && other.exp - Date.now() > 60000) { s = other; return s.access; } // 다른 탭이 방금 새로 받은 것
     const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh }) });
     if (r.ok && r.body && r.body.access_token) { keep(r.body); return s.access; }
-    if ([400, 401, 403].includes(r.status)) { s = Object.assign({ email: s.email, expired: true }, unsent()); write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
+    if ([400, 401, 403].includes(r.status)) { s = Object.assign({ email: s.email, expired: true }, s.member ? { member: s.member, at: s.at, dirty: s.dirty } : {}, unsent()); write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
     return null;
   }
   const message = (r) => {
@@ -56,6 +58,25 @@
     if (r.status === 429) return '잠시 뒤에 다시 해 주세요. 짧은 시간에 너무 여러 번 시도했습니다.';
     return `서버가 요청을 받지 않았습니다 (${r.status}${m ? `: ${m}` : ''}).`;
   };
+
+  /* ---------- 직원 계정 ----------
+     직원은 표를 직접 읽지 않는다. 서버가 권한에 맞는 것만 추려 주고(open), 고친 것도 서버가 권한을 보고 받는다(save) */
+  const rpc = (name, body, t) => call(`/rest/v1/rpc/care_payroll_${name}`, { method: 'POST', body: JSON.stringify(body) }, t);
+  const who = () => { try { return localStorage.getItem(WKEY) || ''; } catch (e) { return ''; } };
+  // 이 컴퓨터에 받아 둔 자료를 모두 지운다: 저장 칸, 큰 저장소의 기록, 보관한 지난 달, 주간 기록 사본, 덮인 쪽 사본
+  async function wipe() {
+    quiet = true; try { store.reset(); } finally { quiet = false; } mem = null; [HKEY, BKEY].forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* 무시 */ } });
+    await Promise.all([LTC.big && LTC.big.clear && LTC.big.clear(), LTC.arch && LTC.arch.clear(), root.indexedDB && box.drop(), root.indexedDB && new Promise((ok) => { try { const q = root.indexedDB.open('ltc-pay-weekly', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onerror = q.onblocked = ok; q.onsuccess = () => { try { const x = q.result.transaction('kv', 'readwrite'); x.objectStore('kv').clear(); x.oncomplete = x.onerror = x.onabort = () => { q.result.close(); ok(); }; } catch (e) { q.result.close(); ok(); } }; setTimeout(ok, 5000); } catch (e) { ok(); } })].map((x) => Promise.resolve(x).catch(() => 0)));
+  }
+  const redraw = () => { if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); } };
+  async function leave() { s = { email: s.email }; lastError = ''; await wipe(); write(); say('이 계정은 쓸 수 없게 되었습니다. 기관 대표에게 물어보세요.'); redraw(); }
+  // moved: 대표가 권한을 바꿨다. 새 권한의 자료를 다시 받을 때까지는 아무것도 올리지 않는다
+  function perms(b) { const m = s.member; if (S.text(b.perm) !== S.text(m.perm) || b.name !== m.name) { s.member = Object.assign({}, m, { name: b.name, perm: b.perm, moved: m.moved || S.text(b.perm) !== S.text(m.perm) }); write(); } }
+  async function open(p) {
+    const t = await token(); if (!t) return { fail: true };
+    const r = await rpc('open', p, t); if (!r.ok || !r.body) return { fail: true, r };
+    if (r.body.off) { await leave(); return { fail: true }; } if (r.body.perm) perms(r.body); return { row: r.body };
+  }
 
   async function row(select) {
     const t = await token();
@@ -71,19 +92,20 @@
   const col = () => (s.split ? { at: 'main_at', patch: 'mpatch', data: 'main' } : { at: 'updated_at', patch: 'patch', data: 'data' });
   // 옮긴 뒤인지 본다. 아직이면 새 길이 열려 있는지까지 함께 두드려 본다
   async function where() {
-    if (s.split || !s.access) return;
+    if (s.split || !s.access || s.member) return;
     const got = await row(`main_at,ids,${RECS}(box,id)&${RECS}.at=gt.2000-01-01&${RECS}.order=box,id&${RECS}.limit=1&${RECS}.offset=0`);
     if (!got.fail && (!got.row || got.row.main_at)) { s.split = true; write(); }
   }
-  async function stamp() { await where(); const c = col(), got = await row(c.at); return got.fail || !got.row ? got : { row: { updated_at: got.row[c.at] } }; }
+  async function stamp() { if (s.member) { const g = await open({ p_at: s.at || '2000-01-01T00:00:00Z' }); return g.fail ? g : { row: { updated_at: s.member.moved ? '*' : g.row.at } }; } await where(); const c = col(), got = await row(c.at); return got.fail || !got.row ? got : { row: { updated_at: got.row[c.at] } }; }
   /* 서버 자료 한 벌. 나눠 담은 것은 차례(ids)와 마지막으로 맞춘 뒤 바뀐 기록만 받고, 나머지는 이 컴퓨터에 있는 같은 기록을 쓴다.
      읽는 사이에 다른 기기가 저장해 빠진 것이 있으면 처음부터 다시 읽는다 */
   async function whole() {
     await where();
-    if (!s.split) return row('data,updated_at');
+    if (!s.split && !s.member) return row('data,updated_at');
+    const mem_ = !!s.member;
     for (let turn = 0; turn < 3; turn += 1) {
-      const got = await row('main,main_at,ids'); if (got.fail || !got.row) return got;
-      const head = got.row, data = head.main, at = head.main_at, base = baseOf(s.at), have = {}; let known = 0, total = 0;
+      const got = mem_ ? await open({}) : await row('main,main_at,ids'); if (got.fail || !got.row) return got;
+      const head = got.row, data = mem_ ? head.data : head.main, at = mem_ ? head.at : head.main_at, base = baseOf(s.at), have = {}; let known = 0, total = 0;
       if (!data || !at) return { fail: true };
       KEPT.forEach((b) => {
         const ids = (head.ids || {})[b], m = have[b] = new Map(); if (!ids) return; total += ids.length;
@@ -92,13 +114,13 @@
       });
       const upto = `${RECS}.at=lte.${encodeURIComponent(at)}`, take = (l) => l.forEach((x) => { if (have[x.box]) have[x.box].set(x.id, x.rec); });
       for (let n = 0; total; n += PAGE) {
-        const g = await row(`${RECS}(box,id,rec)&${upto}${known ? `&${RECS}.at=gt.${encodeURIComponent(s.at)}` : ''}&${RECS}.order=box,id&${RECS}.limit=${PAGE}&${RECS}.offset=${n}`);
-        if (g.fail || !g.row || !Array.isArray(g.row[RECS])) return { fail: true, r: g.r }; take(g.row[RECS]); if (g.row[RECS].length < PAGE) break;
+        const g = mem_ ? await open({ p_to: at, p_since: known ? s.at : null, p_page: n / PAGE }) : await row(`${RECS}(box,id,rec)&${upto}${known ? `&${RECS}.at=gt.${encodeURIComponent(s.at)}` : ''}&${RECS}.order=box,id&${RECS}.limit=${PAGE}&${RECS}.offset=${n}`);
+        const l = g.row && g.row[mem_ ? 'recs' : RECS]; if (g.fail || !Array.isArray(l)) return { fail: true, r: g.r }; take(l); if (l.length < PAGE) break;
       }
       const lack = () => KEPT.flatMap((b) => ((head.ids || {})[b] || []).filter((id) => !have[b].has(id)).map((id) => [b, id]));
       for (let left = known ? lack() : [], i = 0; i < left.length; i += 60) {
-        const g = await row(`${RECS}(box,id,rec)&${upto}&${RECS}.id=in.(${left.slice(i, i + 60).map((x) => encodeURIComponent(JSON.stringify(x[1]))).join(',')})`);
-        if (g.fail || !g.row || !Array.isArray(g.row[RECS])) return { fail: true, r: g.r }; take(g.row[RECS]);
+        const g = mem_ ? await open({ p_to: at, p_ids: left.slice(i, i + 60).map((x) => x[1]) }) : await row(`${RECS}(box,id,rec)&${upto}&${RECS}.id=in.(${left.slice(i, i + 60).map((x) => encodeURIComponent(JSON.stringify(x[1]))).join(',')})`);
+        const l = g.row && g.row[mem_ ? 'recs' : RECS]; if (g.fail || !Array.isArray(l)) return { fail: true, r: g.r }; take(l);
       }
       if (lack().length) continue;
       KEPT.forEach((b) => { const ids = (head.ids || {})[b]; if (ids && ids.length) data[b] = ids.map((id) => have[b].get(id)); });
@@ -113,7 +135,7 @@
     const raw = S.clean(data); if (!(Number(raw.version) >= 2)) return raw;
     const n = S.clean(store.normalize(S.clean(raw))); Object.keys(n).forEach((k) => { if (!(k in raw)) delete n[k]; }); return n;
   }
-  function keepBase(at, data, mark) { const h = mark || S.digest(norm(data)); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
+  function keepBase(at, data, mark) { const h = mark || S.digest(seen(norm(data))); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
   let mem = null, full = '', emptyTry = false, later = false;
   function baseOf(at) {
     if (!at) return null;
@@ -131,8 +153,8 @@
     if (!swap(found.data)) { full = found.updated_at; return false; }
     full = '';
     keepBase(found.updated_at, found.data); lastError = '';
-    s.at = found.updated_at; s.dirty = false; s.pending = false; write();
-    if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
+    s.at = found.updated_at; s.dirty = false; s.pending = false; delete s.stale; if (s.member) { s.member = Object.assign({}, s.member); delete s.member.moved; } write();
+    redraw();
     return true;
   }
   const fail = (text) => { lastError = text; changed(); return false; };
@@ -140,6 +162,7 @@
   const refuse = (r) => { const b = r.body || {}; if (!(b.code === '23514' && /_size/.test(b.message || ''))) return fail(message(r)); s.block = Date.now(); write(); return fail(BIG); };
   // 고친 부분을 서버에 올린다. force면 서버 자료를 이 기기 자료와 똑같게 만든다
   async function push(force) {
+    if (s.member && s.access && (force || s.member.moved)) return settle();
     if (store.lost && s.access) return regain();
     if (!s.access || (s.pending && !force) || store.data.sample || store.data.loadError) return false;
     if (s.block && Date.now() - s.block < REST) { fail(BIG); tell(); return false; }
@@ -148,7 +171,7 @@
     busyNow = true; tell();
     try {
       await where();
-      const doc = S.clean(plain()), when = s.changedAt, c = col(), saved = (x) => x.body[0][c.at];
+      const doc = S.clean(plain()), when = s.changedAt, c = s.member ? { at: 'at' } : col(), saved = (x) => x.body[0][c.at];
       let at = s.at, base = force ? null : baseOf(at), r;
       if (!base) {
         const got = await whole();
@@ -159,27 +182,36 @@
           return done(saved(r), doc, when);
         }
         if (!force && at && got.row.updated_at !== at) { await settle(); return false; }
+        if (s.member && s.member.moved) return settle();
         at = got.row.updated_at; base = keepBase(at, got.row.data);
       }
       // 이 기기의 자료가 비어 있으면(브라우저 자료가 지워진 때) 서버 자료를 지우지 않는다
       if (!force && !hasData(doc) && ['staff', 'clients'].some((k) => base[k] && base[k].t === 'l')) return fail('이 컴퓨터의 자료가 비어 있어 서버에 올리지 않았습니다. 설정·백업에서 서버 자료 불러오기를 눌러 주세요.');
-      let patch = S.diff(base, doc);
+      // 화면이 기본값으로 채운 빈 묶음은 직원이 고친 것이 아니다
+      const diff = () => { const p = S.diff(base, doc); if (!p || !s.member) return p; Object.keys(p.keys).forEach((k) => { if (/^(\[\]|\{\}|null|"")$/.test(JSON.stringify(p.keys[k]))) delete p.keys[k]; }); return S.units(p).length || Object.keys(p.lists).length ? p : null; };
+      // 한 묶음을 올린다 → 서버 답. 직원 계정은 서버 기능을 거치고, 권한이 없어 받지 않은 수(no)를 함께 받는다
+      let no = 0; const send = async (part, t_) => {
+        if (!s.member) return call(`${TABLE}?user_id=eq.${s.uid}&${c.at}=eq.${encodeURIComponent(at)}&select=${c.at}`, { method: 'PATCH', body: JSON.stringify({ [c.patch]: part }), headers: { Prefer: 'return=representation' } }, t_);
+        const x = await rpc('save', { p_at: at, p_patch: part, p_perm: s.member.perm }, t_), b = x.body || {}; if (!x.ok) return x; if (b.off) { await leave(); return { gone: true }; } if (b.moved) { s.member = Object.assign({}, s.member, { moved: true }); write(); return { ok: true, body: [] }; } no += b.no || 0; return { ok: true, body: b.conflict ? [] : [{ [c.at]: b.at }] };
+      };
+      const end = (at2, doc2) => { done(at2, doc2, when); if (no) { s.stale = true; write(); say(`고칠 권한이 없는 것은 저장하지 않았습니다(${no}곳).`); later = true; } return true; };
+      let patch = diff();
       if (!patch) return done(at, null, when);
       const at_ = (n) => { step = { n, of: n + Math.max(0, Math.ceil(JSON.stringify(patch).length / PIECE) - 1) }; tell(); }; let turn = 1; at_(turn);
       // 한꺼번에 많이 넣었을 때는 서버가 버겁지 않게 나눠 올린다. 중간에 끊겨도 올린 데까지는 남고 다음에 이어서 올린다
       for (let part = S.piece(patch, PIECE); part; part = S.piece(patch, PIECE)) {
-        r = await call(`${TABLE}?user_id=eq.${s.uid}&${c.at}=eq.${encodeURIComponent(at)}&select=${c.at}`, { method: 'PATCH', body: JSON.stringify({ [c.patch]: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
+        r = await send(part, await token() || t); if (r.gone) return false;
         if (!r.ok || !Array.isArray(r.body)) return refuse(r);
         if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
         at = saved(r); base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
-        patch = S.diff(base, doc); if (!patch) return done(at, null, when);
+        patch = diff(); if (!patch) return end(at, null);
         turn += 1; at_(turn);
         await new Promise((ok) => setTimeout(ok, 400));
       }
-      r = await call(`${TABLE}?user_id=eq.${s.uid}&${c.at}=eq.${encodeURIComponent(at)}&select=${c.at}`, { method: 'PATCH', body: JSON.stringify({ [c.patch]: patch }), headers: { Prefer: 'return=representation' } }, t);
+      r = await send(patch, t); if (r.gone) return false;
       if (!r.ok || !Array.isArray(r.body)) return refuse(r);
       if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
-      return done(saved(r), doc, when);
+      return end(saved(r), doc);
     } finally { busyNow = false; step = null; tell(); }
   }
   // 올리는 사이에 또 고쳤으면 아직 다 올린 것이 아니다
@@ -187,9 +219,11 @@
   // 다른 기기가 먼저 저장했을 때: 서버 자료에 이 기기에서 고친 것만 얹는다. 같은 것을 서로 다르게 고쳤으면 더 나중에 고친 쪽을 쓰고 다른 쪽은 보관한다
   let turns = 0;
   async function join() {
+    if (s.member && s.member.moved) return settle();
     if (store.lost) return regain();
     const got = await whole();
     if (got.fail) return fail(got.r ? message(got.r) : DOWN);
+    if (s.member && s.member.moved) return settle();
     const base = baseOf(s.at);
     if (!got.row || !base) return settle();
     if (editing()) return fail('다른 기기에서 저장한 것이 있습니다. 열어 둔 창을 닫으면 합쳐서 올립니다.');
@@ -198,13 +232,13 @@
     if (n) {
       const late = (s.changedAt || 0) > (Date.parse(got.row.updated_at) || 0);
       if (!late && theirs) data = S.merge(data, theirs);
-      const was = s.changedAt; if (!await keepBackup(late ? 'server' : 'local', late ? got.row.data : plain(), late ? got.row.updated_at : new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; }
+      const was = s.changedAt; if (!s.member && !await keepBackup(late ? 'server' : 'local', late ? got.row.data : plain(), late ? got.row.updated_at : new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; }
       if (s.changedAt !== was || editing()) return fail('다른 기기에서 저장한 것이 있습니다. 고치던 것이 끝나면 합쳐서 올립니다.'); // 사본을 두는 사이에 고친 것이 있으면 다음에 다시 합친다
     }
     if (!swap(data)) return false;
     keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; s.dirty = !!mine; write();
     if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
-    say(n ? `다른 기기에서 고친 것과 합쳤습니다. 같은 것을 고친 ${n}곳은 더 나중에 고친 쪽으로 맞췄고, 다른 쪽은 설정·백업에서 되살릴 수 있습니다.` : '다른 기기에서 저장한 것과 합쳤습니다.');
+    say(n ? `다른 기기에서 고친 것과 합쳤습니다. 같은 것을 고친 ${n}곳은 더 나중에 고친 쪽으로 맞췄${s.member ? '습니다' : '고, 다른 쪽은 설정·백업에서 되살릴 수 있습니다'}.` : '다른 기기에서 저장한 것과 합쳤습니다.');
     if (!mine) return true;
     if (turns >= 3) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.');
     turns += 1; try { return await push(); } finally { turns -= 1; }
@@ -240,10 +274,15 @@
     const a = document.activeElement;
     return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'search';
   }
-  const same = (a, b) => S.text(S.clean(store.normalize(S.clean(a)))) === S.text(S.clean(b));
+  const same = (a, b) => S.text(seen(S.clean(store.normalize(S.clean(a))))) === S.text(S.clean(b));
   /* 서버와 이 기기의 자료가 둘 다 바뀌었을 때: 더 나중에 고친 쪽으로 맞추고, 덮인 쪽은 보관한다.
      고친 때를 모르는 예전 상태에서는 올리지 못한 변경이 있는 이 기기를 쓴다 */
   async function settle() {
+    if (s.member) {   // 직원 계정: 서버의 것으로 맞춘다. 창을 열어 고치는 중이면 닫을 때까지 기다린다
+      if (editing()) { later = true; return fail('바뀐 자료가 있습니다. 열어 둔 창을 닫으면 다시 불러옵니다.'); }
+      const g = await whole(); if (g.fail) return s.access ? fail(g.r ? message(g.r) : DOWN) : false; if (editing()) { later = true; return false; }
+      const lost_ = s.dirty, ok = apply(g.row); if (ok && lost_) say('권한이나 자료가 바뀌어 방금 고친 것은 저장하지 못했습니다. 다시 확인해 주세요.'); return ok;
+    }
     if (store.lost) return regain();
     const got = await whole();
     if (got.fail) return false;
@@ -269,6 +308,7 @@
   }
   /* 이 컴퓨터에서 기록을 다 읽지 못했을 때: 빠진 것을 지운 것으로 보지 않고 서버에서 다시 받는다. 이 컴퓨터에서 고쳐 아직 올리지 못한 것은 그 위에 얹는다 */
   async function regain() {
+    if (s.member && !LTC.big.dead) return settle();
     if (LTC.big.dead) return fail('이 브라우저의 저장 공간을 열지 못했습니다. 화면을 새로고침하세요. 그래도 같으면 브라우저를 껐다 켜세요.');
     const got = await whole(); if (got.fail) return fail(got.r ? message(got.r) : DOWN);
     if (editing()) { later = true; return fail('이 컴퓨터에 빠진 기록이 있습니다. 열어 둔 창을 닫으면 서버에서 다시 받습니다.'); }
@@ -309,6 +349,7 @@
   }
   // 로그인한 바로 뒤: 한쪽에만 자료가 있으면 그쪽을 쓰고, 둘 다 있고 서로 다르면 고르게 한다
   async function firstSync() {
+    if (s.member) { if (s.dirty && baseOf(s.at)) await check(); else await settle(); return; }
     if (store.lost) { await regain(); return; }
     const got = await whole();
     if (got.fail) return;
@@ -322,6 +363,7 @@
   async function check() {
     if (!s.access) return;
     if (store.lost) { await regain(); return; }
+    if (s.stale && !s.dirty) { if (editing()) { later = true; return; } await pull(true); return; } // 받지 않은 것이 있으면 서버의 값으로 되돌린다
     if (s.pending) { await settle(); return; } // 예전에 고르기를 기다리던 상태도 알아서 맞춘다
     const got = await stamp();
     if (got.fail) { if (s.access) fail(got.r ? message(got.r) : DOWN); return; }
@@ -340,10 +382,20 @@
   let tries = 0; const again = () => { if (!lastError || !s.access) { tries = 0; return; } if (lastError !== DOWN || tries >= 3) return; setTimeout(() => { if (lastError === DOWN && s.access) run(check); }, [3000, 10000, 30000][tries]); tries += 1; };
   const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; step = null; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
 
-  async function signIn(email, password) {
+  // ok: 이 컴퓨터에 남은 다른 계정의 자료를 지워도 되는지 물어본 뒤
+  async function signIn(name, password, ok) {
+    const email = LTC.roles ? LTC.roles.mailOf(name) : name;
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok || !r.body || !r.body.access_token) return message(r);
-    s = s.was && s.was !== email ? {} : { changedAt: s.changedAt }; keep(r.body, email);   // 다른 계정으로 로그인한 것이면 앞 계정의 자료로 덮지 않는다
+    const uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', {}, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
+    if (!me.ok && ![401, 403, 404].includes(me.status)) return message(me);
+    if (m && !m.on) return '쓸 수 없게 된 계정입니다. 기관 대표에게 물어보세요.';
+    const other = who() !== uid && (m || who());   // 이 컴퓨터에 다른 계정의 자료가 있을 수 있다
+    if (other && hasData(store.data) && !ok) return 'replace';
+    if (other) await wipe();
+    s = other || (s.was && s.was !== email) ? {} : { changedAt: s.changedAt };   // 다른 계정으로 로그인한 것이면 앞 계정의 자료로 덮지 않는다
+    if (m) { s.member = { owner: m.owner, name: m.name, perm: m.perm, fresh: !!m.fresh }; if (!other && before.member) { s.at = before.at; s.dirty = before.dirty; if (S.text(before.member.perm) !== S.text(m.perm) || before.member.moved) s.member.moved = true; } }
+    keep(r.body, email); try { localStorage.setItem(WKEY, uid); } catch (e) { /* 무시 */ }
     await firstSync();
     return '';
   }
@@ -354,7 +406,8 @@
     return 'confirm';
   }
   async function signOut() {
-    const t = s.access;
+    const mine = !!s.member; if (mine && s.dirty) { try { await push(); } catch (e) { /* 올리지 못해도 나간다 */ } }
+    const t = s.access; if (mine) { s.dirty = false; await wipe(); } // 직원 계정의 자료는 컴퓨터에 남기지 않는다
     s = unsent(); mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
     if (t) { try { await call('/auth/v1/logout?scope=local', { method: 'POST' }, t); } catch (e) { /* 이 기기에서는 이미 로그아웃했다 */ } }
   }
@@ -390,7 +443,7 @@
   root.addEventListener('online', auto);
   // 같은 브라우저의 다른 탭에서 저장하면 이 탭도 그 자료로 바꾼다
   root.addEventListener('storage', (e) => {
-    if (e.key === SKEY) { s = read(); changed(); return; }
+    if (e.key === SKEY) { const old = s; s = read(); if ((old.member || s.member) && (old.uid !== s.uid || !!old.access !== !!s.access) && root.location.reload) { root.location.reload(); return; } changed(); return; }
     if (!e.newValue || !(e.key === DKEY || (LTC.big && LTC.big.news(e.key, e.newValue)))) return;
     const swap = () => {
       if (editing()) { setTimeout(swap, 3000); return; }
@@ -400,8 +453,19 @@
     swap();
   });
 
+  async function week(p) { const t = await token(); if (!t) return null; const r = await rpc('week', p, t); return r.ok && r.body && !r.body.off ? r.body : null; }
+  const bossOnly = async () => { const t = await token(); if (!t || s.member) throw Error('대표 계정으로 로그인한 뒤에 할 수 있습니다.'); return t; };
   LTC.cloud = {
+    // 대표 계정: 직원 계정 보기·권한 바꾸기(team), 계정 만들기·새 비밀번호(member)
+    async team(p) { const t = await bossOnly(), r = await rpc('team', { p: p || {} }, t); if (!r.ok) throw Error(message(r)); return r.body; },
+    async member(p) { const t = await bossOnly(), r = await call('/functions/v1/care-payroll-member', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
+    async password(pw) {
+      const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
+      const r = await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw }) }, t); if (!r.ok) return /same|different/i.test((r.body && r.body.msg) || '') ? '지금 비밀번호와 다른 것으로 넣어 주세요.' : message(r);
+      if (s.member) { await rpc('me', { p_done: true }, t); s.member = Object.assign({}, s.member, { fresh: false }); write(); } return '';
+    },
     async delivery(payload) {
+      if (s.member) throw Error('보내기는 대표 계정에서만 할 수 있습니다.');
       const t = await token();
       if (!t || s.pending || store.data.sample) throw Error('설정에서 로그인과 동기화 상태를 확인하세요. 예시 자료는 발송할 수 없습니다.');
       const r = await call('/functions/v1/payroll-slip', {method:'POST',body:JSON.stringify(payload)}, t);
@@ -413,24 +477,25 @@
       get on() { return !!s.access && !store.data.sample && !s.expired; },
       async put(path, blob, type) {
         const t = await token(); if (!t) return { fail: true };
-        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.uid}/${path}`, { method: 'POST', headers: { apikey: API_KEY, Authorization: `Bearer ${t}`, 'Content-Type': type || 'application/octet-stream', 'x-upsert': 'true' }, body: blob }); return res.ok ? { ok: true } : { fail: true, status: res.status }; } catch (e) { return { fail: true }; }
+        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.member ? s.member.owner : s.uid}/${path}`, { method: 'POST', headers: { apikey: API_KEY, Authorization: `Bearer ${t}`, 'Content-Type': type || 'application/octet-stream', 'x-upsert': 'true' }, body: blob }); return res.ok ? { ok: true } : { fail: true, status: res.status }; } catch (e) { return { fail: true }; }
       },
       async get(path) {
         const t = await token(); if (!t) return null;
-        try { const res = await fetch(`${BASE}/storage/v1/object/authenticated/care-payroll-files/${s.uid}/${path}`, { headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok ? await res.blob() : null; } catch (e) { return null; }
+        try { const res = await fetch(`${BASE}/storage/v1/object/authenticated/care-payroll-files/${s.member ? s.member.owner : s.uid}/${path}`, { headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok ? await res.blob() : null; } catch (e) { return null; }
       },
       async remove(path) {
         const t = await token(); if (!t) return false;
-        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.uid}/${path}`, { method: 'DELETE', headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok; } catch (e) { return false; }
+        try { const res = await fetch(`${BASE}/storage/v1/object/care-payroll-files/${s.member ? s.member.owner : s.uid}/${path}`, { method: 'DELETE', headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok; } catch (e) { return false; }
       },
     },
     // 주간 상태변화 기록은 급여 자료와 따로, 서버의 weekly 칸에만 둔다
     weeklyStore: {
       get on() { return !!s.access && !store.data.sample && !s.expired; },
-      async stamp() { const g = await row('weekly_at'); return g.fail ? { fail: true } : { none: !g.row, at: (g.row && g.row.weekly_at) || '' }; },
-      async load() { const g = await row('weekly,weekly_at'); if (g.fail) throw Error('서버에서 주간 기록을 불러오지 못했습니다.'); return { none: !g.row, list: (g.row && Array.isArray(g.row.weekly) && g.row.weekly) || [], at: (g.row && g.row.weekly_at) || '' }; },
+      async stamp() { if (s.member) { const w = await week({ p_stamp: true }); return w ? { at: w.at || '' } : { fail: true }; } const g = await row('weekly_at'); return g.fail ? { fail: true } : { none: !g.row, at: (g.row && g.row.weekly_at) || '' }; },
+      async load() { if (s.member) { const w = await week({}); if (!w) throw Error('서버에서 주간 기록을 불러오지 못했습니다.'); return { list: w.list || [], at: w.at || '' }; } const g = await row('weekly,weekly_at'); if (g.fail) throw Error('서버에서 주간 기록을 불러오지 못했습니다.'); return { none: !g.row, list: (g.row && Array.isArray(g.row.weekly) && g.row.weekly) || [], at: (g.row && g.row.weekly_at) || '' }; },
       // at: 마지막으로 읽은 때. 그사이 다른 기기에서 바뀌었으면 { conflict: true }
       async save(list, at) {
+        if (s.member) { const w = await week({ p_at: at || null, p_list: list }); return !w ? { fail: true } : w.conflict ? { conflict: true } : { at: w.at || '' }; }
         const t = await token();
         if (!t) return { fail: true };
         const r = await call(`${TABLE}?user_id=eq.${s.uid}&weekly_at=${at ? 'eq.' + encodeURIComponent(at) : 'is.null'}&select=weekly_at`, { method: 'PATCH', body: JSON.stringify({ weekly: list }), headers: { Prefer: 'return=representation' } }, t);
@@ -440,6 +505,7 @@
     },
     // 주간 상태변화 기록지 시스템에서 기록을 읽어 온다 (서버가 대신 읽는다)
     async weekly(payload) {
+      if (s.member) throw Error('기록지 시스템에서 가져오기는 대표 계정에서만 할 수 있습니다.');
       const t = await token();
       if (!t || store.data.sample) throw Error('설정에서 로그인한 뒤에 가져올 수 있습니다.');
       const r = await call('/functions/v1/weekly-pull', { method: 'POST', body: JSON.stringify(payload) }, t);
@@ -454,7 +520,7 @@
       if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '지피티에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.'), { status: r.status });
       return r.body;
     },
-    signIn: (e, p) => run(() => null).then(() => signIn(e, p)),
+    signIn: (e, p, ok) => run(() => null).then(() => signIn(e, p, ok)),
     signUp,
     signOut,
     saveNow: () => run(() => { delete s.block; return push(); }).then(() => !s.dirty && !lastError),
@@ -464,6 +530,6 @@
     restoreBackup, dropBackup,
     get backup() { const b = mark(); return b && (b.data || b.db) ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
-    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, full: !!s.block, busy: busyNow, step }; },
+    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, full: !!s.block, busy: busyNow, step, member: s.member || null, unsent: !!(s.dirty || (!s.access && s.changedAt)) }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

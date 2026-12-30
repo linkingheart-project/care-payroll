@@ -106,9 +106,9 @@
         <div class="actions no-print"><button type="button" class="btn small" data-edit="${s.id}">기본정보 고치기</button><button type="button" class="btn small" data-proof="${s.id}">${s.leave ? '경력증명서' : '재직증명서'}</button>${s.leave ? `<button type="button" class="btn small" data-unleave="${s.id}">퇴사 취소</button><button type="button" class="btn small" data-again="${s.id}">재입사</button>` : `<button type="button" class="btn small" data-pause="${s.id}">${LTC.leave.pauseOn(s, t) ? '휴직·복직' : '휴직 처리'}</button><button type="button" class="btn small" data-out="${s.id}">퇴사 처리</button>`}</div></header>
       <dl class="pinfo pv-info">${kv('직종', esc(jobLabel(s.job)))}${kv('입사일', s.join ? `${esc(s.join)}${mon ? ` <span class="hint">(${mon >= 12 ? `${Math.floor(mon / 12)}년 ` : ''}${mon % 12}개월)</span>` : ''}` : need)}${s.leave ? kv('퇴사일', esc(s.leave)) : ((p) => kv('휴직', p ? `${esc(p.from)} ~ ${esc(p.to || '')} <span class="hint">(${esc(p.why)})</span>` : ''))(LTC.leave.pausesOf(s).filter((p) => !p.to || p.to >= t)[0])}
         ${kv('태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` <span class="hint">(만 ${age}세)</span>`}` : need)}${kv('휴대폰', esc(LTC.phone(s.slipPhone || s.phone || '')))}${kv('담당 급여', esc(SERVICES[s.unit || 'care'].label))}
-        ${kv('급여 형태', base ? `${payText(base)}${terms.length > 1 ? ` <span class="hint">외 ${terms.length - 1}</span>` : ''}` : '<span class="neg">계약 없음</span>')}${kv('맡은 수급자', clients ? `${clients}명` : '')}${kv('계좌', s.account ? `${esc(bank)} ${esc(s.account)}` : '')}
-        ${kv('4대보험', insText(s, at), 'w2')}${kv('계약 기간', base ? esc(periodText(base) || '') : '')}${kv('주소', esc(s.address || ''), 'wide')}${moreText(s) ? kv('그 밖의 정보', moreText(s), 'wide') : ''}${s.memo ? kv('메모', esc(s.memo), 'wide') : ''}</dl>
-      <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = k === 'base' ? [] : tabList(w, k); return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-stab="${k}" aria-pressed="${stab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
+        ${LTC.ui.noPay() ? kv('맡은 수급자', clients ? `${clients}명` : '') + kv('주소', esc(s.address || ''), 'w2') : `${kv('급여 형태', base ? `${payText(base)}${terms.length > 1 ? ` <span class="hint">외 ${terms.length - 1}</span>` : ''}` : '<span class="neg">계약 없음</span>')}${kv('맡은 수급자', clients ? `${clients}명` : '')}${kv('계좌', s.account ? `${esc(bank)} ${esc(s.account)}` : '')}
+        ${kv('4대보험', insText(s, at), 'w2')}${kv('계약 기간', base ? esc(periodText(base) || '') : '')}${kv('주소', esc(s.address || ''), 'wide')}`}${moreText(s) ? kv('그 밖의 정보', moreText(s), 'wide') : ''}${s.memo ? kv('메모', esc(s.memo), 'wide') : ''}</dl>
+      <nav class="wtabs no-print" aria-label="업무">${TABS.filter(([k]) => k !== 'pay' || !LTC.ui.noPay()).map(([k, label, hue]) => { const l = k === 'base' ? [] : tabList(w, k); return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-stab="${k}" aria-pressed="${stab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
       <div class="pv-body">${todoLine(tabList(w, stab), w.all, stab === 'base' ? 4 : 8)}${body}</div>`;
   }
 
@@ -130,7 +130,7 @@
         <div class="cl-tools"><div class="pv-two">${select(FILT.map(([k, l]) => [k, `${l} (${n[k]})`]), filt, { name: 'sfilt', 'aria-label': '상태로 골라 보기' })}${select(SVCF, svcF, { name: 'svcf', 'aria-label': '급여로 골라 보기' })}</div>${finder('staff', '이름 찾기')}</div>
         ${LTC.ui.sortHead('pv-lh', [['name', '이름'], ['job', '직종'], ['stage', '상태'], ['todo', '할 일']], ord)}
         <ul>${list.map((s) => { const w = work[s.id]; return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row pv-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${esc(jobLabel(s.job).split(' · ')[0])}</span><span class="sg${w.stage === '근무 중' ? '' : ' hi'}">${w.stage}</span><span>${w.all.length ? `<span class="tcnt ${w.all[0].u}">${w.all.length}</span>` : ''}</span></button></li>`; }).join('')}</ul>
-        <div class="pv-foot no-print"><b>${list.length}명</b><a class="btn small" href="${link('staff')}?mode=table">여러 명 고치기</a><button type="button" class="btn main small" data-edit="">직원 추가</button></div></section>
+        <div class="pv-foot no-print"><b>${list.length}명</b>${LTC.ui.noPay() ? '' : `<a class="btn small" href="${link('staff')}?mode=table">여러 명 고치기</a>`}<button type="button" class="btn main small" data-edit="">직원 추가</button></div></section>
       <section class="cl-detail" aria-label="직원 상세">${cur ? staffDetail(cur, ym, at[cur.id], m, t) : empty('왼쪽 명단에서 직원을 고르세요.')}</section></div>`;
   }
 
@@ -187,7 +187,7 @@
     m.pays.forEach((p) => { if (p.workedHours) at[p.staff.id] = p.insured; });
     // 직원 정보에서 고칠 일이 있는 직원을 위로 올리고 붉은 글씨로 알린다
     todo = {};
-    m.warnings.filter((w) => w.staffId && LTC.ui.pageOf(w) === 'staff').forEach((w) => { (todo[w.staffId] = todo[w.staffId] || []).push(w); });
+    m.warnings.filter((w) => w.staffId && !LTC.ui.noPay() && LTC.ui.pageOf(w) === 'staff').forEach((w) => { (todo[w.staffId] = todo[w.staffId] || []).push(w); });
     const everyone = store.data.staff.slice().sort((a, b) => (!!todo[b.id] - !!todo[a.id]) || (!!a.leave - !!b.leave) || a.name.localeCompare(b.name, 'ko'));
     // 퇴사일을 넣은 직원은 지우지 않고 퇴사 목록으로 옮겨 둔다. 지난 급여와 실적은 그대로 남는다
     const count = { now: everyone.filter((s) => !s.leave).length, left: everyone.filter((s) => s.leave).length, all: everyone.length };
@@ -516,7 +516,9 @@
       <div class="foot">${id ? '<button type="button" class="btn danger" id="remove">직원 삭제</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="cancel">닫기</button></div>
     </form>`;
 
-    const form = $('form', dlg);
+    const form = $('form', dlg), noPay = LTC.ui.noPay();
+    // 급여를 볼 수 없는 계정에는 계좌와 급여 조건 칸을 보이지 않는다. 저장할 때도 그 칸은 건드리지 않는다
+    if (noPay) { const hs = Array.from(form.querySelectorAll('.body > h3')), from = hs.find((h) => h.textContent.startsWith('급여 조건')); hs[0].textContent = '생일과 연락처'; ['bank', 'account'].forEach((k) => { form.elements.namedItem(k).closest('label').hidden = true; }); const cut = document.createElement('div'); cut.hidden = true; let x = from, y; while (x) { y = x.nextElementSibling; cut.append(x); x = y; } form.append(cut); }
     /* 묶음이 많은 창은 왼쪽에 묶음 이름 목록을 두고 한 묶음씩 보여 준다 */
     setTimeout(() => { const body = $('.body', dlg); if (!body || body.classList.contains('secnav')) return; const secs = Array.from(body.querySelectorAll(':scope > section.dcard'));
       if (secs.length > 3) { const nav = document.createElement('div'); nav.className = 'fk-nav sec-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '묶음');
@@ -543,7 +545,7 @@
       if (el('leave').value && el('join').value && el('leave').value < el('join').value) { el('leave').focus(); toast('퇴사일이 입사일보다 빠릅니다.'); return; }
       const account = el('account').value.replace(/[\s-]/g, '');
       if (account && !/^\d{6,20}$/.test(account)) { el('account').focus(); toast('계좌번호는 숫자만 넣어 주세요.'); return; }
-      const period = LTC.form.readPeriod(form);
+      const period = noPay ? {} : LTC.form.readPeriod(form);
       if (!period) return;
       let next = Object.assign({}, person, { id: person.id || store.id(), name });
       ['job', 'unit', 'join', 'leave', 'birth', 'longevityFrom'].forEach((k) => { next[k] = el(k).value; });
@@ -569,7 +571,7 @@
       terms.fixed = Array.from(form.querySelectorAll('[data-fixed]'))
         .map((x) => ({ nontax: x.querySelector('[data-tax]').value === 'free', name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
         .filter((f) => f.amount);
-      next = LTC.withContract(next, terms);
+      if (noPay) { const mine = LTC.roles.view({ staff: [next] }, LTC.ui.me().perm).staff[0]; next = Object.assign({}, person.id ? person : { contracts: [] }, mine); } else next = LTC.withContract(next, terms);
       const at = store.data.staff.findIndex((x) => x.id === next.id);
       if (at >= 0) store.data.staff[at] = next; else { store.data.staff.push(next); filt = 'all'; } sel = next.id;
       store.save(); dlg.close(); render(); toast('저장했습니다.');

@@ -158,5 +158,10 @@
   if (root.addEventListener) root.addEventListener('beforeunload', (e) => { if (pending) { e.preventDefault(); e.returnValue = ''; } });
   // 다른 창이 줄을 적은 알림(storage)인지: 아직 보지 못한 것이 있을 때만 참
   const news = (k, v) => { if (!on || !k || !k.startsWith(`${LOG}.`)) return false; const l = json(v), w = k.slice(LOG.length + 1); return !!l && w !== WIN && l.items.some((x) => x.n > (pos[w] || 0) && !x.wait); };
-  LTC.big = { KEY, LOG, SKEY, BOX, boot, attach, foreign, commit, found, reload, news, idle: async () => { do { await chain; await new Promise((ok) => setTimeout(ok, 5)); } while (pending || again); }, get on() { return on; }, get lost() { return lost; }, get dead() { return dead; } };
+  // 이 컴퓨터의 기록을 모두 지운다(직원 계정이 나갈 때). 줄에 남은 내용까지 지운다
+  async function clear() {
+    if (!on) return; await chain; own.items = []; last = none(); try { for (let i = root.localStorage.length - 1; i >= 0; i -= 1) { const k = root.localStorage.key(i); if (k && k.startsWith(`${LOG}.`)) root.localStorage.removeItem(k); } } catch (e) { /* 무시 */ }
+    pos = {}; await queue(() => tx('readwrite', (o) => { o.clear(); o.put({ [WIN]: own.n }, 'done'); })).catch(() => 0); own.done = own.n; lost = false; ls.set(LOG, JSON.stringify({ on: 1 }));
+  }
+  LTC.big = { clear, KEY, LOG, SKEY, BOX, boot, attach, foreign, commit, found, reload, news, idle: async () => { do { await chain; await new Promise((ok) => setTimeout(ok, 5)); } while (pending || again); }, get on() { return on; }, get lost() { return lost; }, get dead() { return dead; } };
 })(typeof window !== 'undefined' ? window : globalThis);

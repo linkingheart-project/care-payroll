@@ -20,7 +20,7 @@
   /* ---------- 기관 할 일 ---------- */
   function todoView() {
     loadWeekly();
-    const all = R.duties(store.data, { today: K.today(), ym: K.today().slice(0, 7), weekly: weekly || undefined, copay }), rows = all.filter((r) => (!f.todo || (f.todo === 'yes') === (r.u !== 'done')) && (!f.every || r.every === f.every) && (!f.where || r.where === f.where));
+    const all = R.duties(store.data, { today: K.today(), ym: K.today().slice(0, 7), weekly: weekly || undefined, copay }).filter((r) => LTC.ui.canOpen(r.page)), rows = all.filter((r) => (!f.todo || (f.todo === 'yes') === (r.u !== 'done')) && (!f.every || r.every === f.every) && (!f.where || r.where === f.where));
     const pins = LTC.desk.posts(store.data, K.today()).filter((p) => LTC.desk.pinned(p, K.today())).slice(0, 3);
     return `${pins.length ? `<div class="of-pin">${pins.map((p) => `<a href="${link(`desk?open=${encodeURIComponent(p.id)}`)}"><b>${esc(p.kind)}</b> ${esc(p.title)}</a>`).join('')}</div>` : ''}${line(`${box('todo', '할 일', TODO)}${box('every', '주기', [['', '전체']].concat(['매월', '분기', '반기', '해마다', '필요할 때'].map((x) => [x, x])))}${box('where', '어디', [['', '전체'], ['수급자', '수급자'], ['직원', '직원'], ['기관', '기관']])}`, `${rows.length}가지`)}
       ${K.table(['주기', '할 일', '어디', '지금 상태', '남은 것', '바로 가기'], rows.map((r) => `<tr><td>${r.every}</td><th scope="row">${esc(r.name)}</th><td>${r.where}</td><td>${r.u === 'done' ? cell('done', '남은 것 없음') : cell(r.u, r.names.length ? `${r.names.length}명 남음` : r.u === 'over' ? '지남' : '남음')}</td><td class="l">${esc(r.names.length ? names(r.names) : r.left) || '<span class="mut">–</span>'}</td>${go(r.page)}</tr>`),

@@ -74,7 +74,7 @@
   if (typeof document === 'undefined') { if (typeof module === 'object') module.exports = LTC; return; }
 
   /* ---------- 화면 ---------- */
-  const { store } = LTC, { esc, toast } = LTC.ui, ready = () => { const c = LTC.cloud; return !!(c && c.memo && c.state && c.state.on && !store.data.sample && !root.LTC_PRACTICE_ON); };
+  const { store } = LTC, { esc, toast } = LTC.ui, ready = () => { const c = LTC.cloud; return !!(c && c.memo && c.state && c.state.on && !c.state.member && !store.data.sample && !root.LTC_PRACTICE_ON); };
   const EX = { duty: '예) 식사량이 반 공기로 줄었음\n보호자 말로는 밤에 두 번 깬다고 함\n지팡이 짚고 마당까지 걸으심, 지난달과 비슷', review: '예) 밤에 화장실 가다 자주 휘청거리심\n식사는 전보다 잘 드심', need: '예) 무릎이 아파 오래 서 있기 힘들다고 하심\n딸이 저녁마다 전화한다고 함' };
   /* 로그인한 때에만 나온다. 지피티 없이도 아래 칸에 직접 적으면 글은 똑같이 만들어진다 */
   function box(S, kind) {

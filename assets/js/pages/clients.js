@@ -402,8 +402,9 @@
   });
 
   /* 이미 서비스를 시작했거나 종결한 수급자인데 상담·접수 날짜가 비어 있으면 계약 시작일(없으면 서비스 시작일)로 채운다 */
+  const canFill = LTC.ui.level(0) > 1;   // 고칠 권한이 있는 계정에서만 저절로 채운다
   (function fillConsult() {
-    let n = 0;
+    if (!canFill) return; let n = 0;
     store.data.clients.forEach((c) => {
       const f = c.flow || {};
       if ((f.consult || {}).date || !(f.service || f.end)) return;
@@ -413,8 +414,8 @@
     });
     if (n) store.save();
   })();
-  try { if (F.famFill(store.data.clients)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ }
-  try { const n = F.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, today(), LTC.COPAY); if (n) { store.save(); setTimeout(() => toast(`청구자료에서 본인부담 구분이 바뀐 수급자 ${n}명을 찾아 이력에 넣었습니다.`), 300); } } catch (err) { /* 훑지 못해도 화면은 연다 */ }
+  try { if (canFill && F.famFill(store.data.clients)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ }
+  try { const n = canFill && F.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, today(), LTC.COPAY); if (n) { store.save(); setTimeout(() => toast(`청구자료에서 본인부담 구분이 바뀐 수급자 ${n}명을 찾아 이력에 넣었습니다.`), 300); } } catch (err) { /* 훑지 못해도 화면은 연다 */ }
   start(() => {
     const m = LTC.ui.month();
     const todo = (c) => !c.grade || !c.copay;

@@ -1,7 +1,7 @@
 /* 서버 저장: 가상 서버 하나에 컴퓨터 두 대를 붙여, 고친 부분만 올라가고 서로의 것이 남는지 본다 */
 const T = require('node:test'), assert = require('node:assert'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
-const S = require('../assets/js/sync.js');
-const src = ['tax-table', 'rates', 'engine', 'pack', 'store', 'sync', 'cloud'].map((f) => [f, fs.readFileSync(path.join(__dirname, `../assets/js/${f}.js`), 'utf8')]);
+const S = require('../assets/js/sync.js'), R = require('../assets/js/roles.js');
+const src = ['tax-table', 'rates', 'engine', 'pack', 'store', 'roles', 'sync', 'cloud'].map((f) => [f, fs.readFileSync(path.join(__dirname, `../assets/js/${f}.js`), 'utf8')]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let NEW = false; // 켜면 기록을 나눠 담는 서버
 function server(data) {
@@ -12,6 +12,7 @@ function server(data) {
     sv.calls.push(m); if (sv.slow) await wait(sv.slow);
     if (sv.broken === 'net') throw Error('net');
     if (url.includes('/auth/')) return res(200, { access_token: 'x', refresh_token: 'y', expires_in: 3600, user: { id: 'u' } });
+    if (url.includes('/rpc/')) return res(404, { code: 'PGRST202' });
     if ((q.get('select') || '').startsWith('main')) return res(400, { message: 'column does not exist' });
     if (m === 'GET') return res(200, sv.row ? [q.get('select') === 'updated_at' ? { updated_at: sv.row.updated_at } : sv.row] : []);
     if (sv.broken) return res(500, { message: 'canceling statement due to statement timeout' });
@@ -32,7 +33,17 @@ function split(data) {
     const res = (status, body) => ({ ok: status < 300, status, json: async () => JSON.parse(JSON.stringify(body)) }), q = new URL(url).searchParams, m = (o && o.method) || 'GET', sel = q.get('select') || '';
     sv.calls.push(m); if (sv.slow) await wait(sv.slow);
     if (sv.broken === 'net') throw Error('net');
-    if (url.includes('/auth/')) return res(200, { access_token: 'x', refresh_token: 'y', expires_in: 3600, user: { id: 'u' } });
+    if (url.includes('/auth/')) { const b = JSON.parse((o && o.body) || '{}'); if (b.refresh_token && sv.over) return res(400, { msg: 'Invalid Refresh Token' }); const id = /^m@/.test(b.email || '') || b.refresh_token === 'm' ? 'm' : 'u'; return res(200, { access_token: id, refresh_token: id, expires_in: 3600, user: { id } }); }
+    if (url.includes('/rpc/')) {   // 직원 계정: 서버의 care_payroll_open·save와 같은 일을 한다
+      if (!sv.perm) return res(404, { code: 'PGRST202' });
+      const b = JSON.parse(o.body), f = url.split('care_payroll_')[1], mem = o.headers.Authorization === 'Bearer m', box = ['notes', 'snotes'].filter((k) => R.can(sv.perm, R.RULES.keys[k].see, 1)); (sv.rpc = sv.rpc || []).push(f);
+      if (f === 'me') return res(200, mem ? { member: true, on: !sv.off, name: '홍길동', perm: sv.perm, owner: 'u' } : { member: false });
+      if (sv.off) return res(200, { off: true });
+      if (f === 'open' && b.p_to) { const l = sv.recs.filter((x) => box.includes(x.box) && x.at <= b.p_to && (!b.p_since || x.at > b.p_since) && (!b.p_ids || b.p_ids.includes(x.id))).sort((x, y) => (x.box + x.id < y.box + y.id ? -1 : 1)).slice((b.p_page || 0) * 500, (b.p_page || 0) * 500 + 500); sv.got += l.length; return res(200, { recs: l.map(({ box: x, id, rec }) => ({ box: x, id, rec })) }); }
+      if (f === 'open') { const h = { at: sv.at, perm: sv.perm, name: '홍길동' }; return res(200, b.p_at ? h : Object.assign(h, { ids: Object.fromEntries(Object.entries(sv.ids).filter(([k]) => box.includes(k))), data: R.view(sv.main, sv.perm) })); }
+      if (f === 'save') { if (sv.broken) return res(500, { message: 'x' }); if (S.text(b.p_perm) !== S.text(sv.perm)) return res(200, { moved: true }); if (b.p_at !== sv.at) return res(200, { conflict: true }); sv.last = b.p_patch; const p = JSON.parse(JSON.stringify(b.p_patch)), no = (p.lists.staff || { set: [] }).set.length; delete p.lists.staff; sv.put(S.merge(sv.row.data, p)); return res(200, { at: sv.at, no }); }
+    }
+    if (o && o.headers && o.headers.Authorization === 'Bearer m') return res(200, []); // 직원은 표를 직접 읽지 못한다
     if (/updated_at|(^|,)data|patch/.test(sel)) return res(403, { code: '42501', message: 'permission denied for table care_payroll_data' });
     if (m === 'GET') {
       if (!sv.at) return res(200, []); const r = { main_at: sv.at }; sv.asks.push(sel); if (/(^|,)main(,|$)/.test(sel)) r.main = sv.main; if (/(^|,)ids(,|$)/.test(sel)) r.ids = sv.ids;
@@ -141,4 +152,37 @@ T('기록을 받는 사이에 다른 기기가 저장해도 빠진 기록이 없
   NEW = true; const [sv, a, b] = await both(); a.edit((d) => { for (let i = 0; i < 30; i += 1) d.notes[i].text = `가${i}`; }); await a.sync(); let once = true;
   sv.hook = () => { if (!once) return; once = false; const d = sv.row.data; d.notes[1].text = '사이에'; d.notes.splice(10, 1); d.notes.push({ id: 'late', text: '새것' }); sv.put(d); }; await b.sync(); sv.hook = null; await b.sync(); assert.equal(b.d().notes[1].text, '사이에'); assert.equal(b.d().notes.length, 400); assert.ok(b.d().notes.some((x) => x.id === 'late')); assert.equal(b.d().notes[0].text, '가0');
   const c = pc(sv); sv.got = 0; await login(c); assert.equal(c.d().notes.length, 400); assert.equal(sv.got, 400, '처음 여는 컴퓨터는 모두 받는다');
+});
+
+/* ---------- 직원 계정 ---------- */
+const PERM = { client: 2, staff: 1, plan: 0, claim: 0, copay: 0, pay: 0, office: 0, eval: 0 };
+const crew = () => { const d = DATA(); d.staff.forEach((x) => { x.account = '계좌'; x.contracts = [{ a: 1 }]; }); d.deposits = [{ id: 'd1' }]; d.snotes = [{ id: 'k1', t: 1 }]; d.arch = { visits: { '2025-01': { n: 1, h: 'v' } }, wage: { '2025-01': { n: 1, h: 'WAGEX' } } }; d.months = { '2026-12': { visits: [{ id: 'v' }], work: { s1: { a: 1 } }, copay: {} } }; const sv = split(d); sv.perm = PERM; return sv; };
+const enter = async (w, ok) => { const r = await w.LTC.cloud.signIn('m@example.invalid', 'x', ok); if (!r) await w.sync(); return r; };
+T('직원으로 로그인하면 볼 수 있는 자료만 컴퓨터에 남고, 고친 것은 서버에 들어간다', async () => {
+  const sv = crew(), w = pc(sv); assert.equal(await enter(w), ''); assert.equal(w.d().staff.length, 60); assert.equal(w.d().notes.length, 400); assert.equal(w.d().staff[0].account, undefined); assert.equal(w.d().deposits, undefined); assert.equal(w.d().months['2026-12'].work.s1, undefined); assert.ok(w.d().arch.visits && !w.d().arch.wage);
+  assert.equal(w.st().dirty, false); assert.equal(sv.last, undefined); // 들어오기만 해서는 아무것도 올리지 않는다
+  const got = sv.got; w.edit((d) => { d.notes[3].text = '직원이 고침'; }); await w.sync(); assert.equal(sv.row.data.notes[3].text, '직원이 고침'); assert.deepEqual(S.units(sv.last), ['notes/n3']); assert.equal(sv.row.data.staff[0].account, '계좌'); assert.equal(sv.row.data.deposits.length, 1); assert.equal(sv.row.data.arch.wage['2025-01'].h, 'WAGEX'); assert.equal(sv.got, got);
+});
+T('권한이 없는 것을 고치면 서버 값으로 되돌아온다', async () => {
+  const sv = crew(), w = pc(sv); await enter(w); w.edit((d) => { d.staff[0].name = '바꿈'; }); await w.sync(); await w.sync(); await w.sync(); assert.equal(w.d().staff[0].name, '예시 s0'); assert.equal(sv.row.data.staff[0].name, '예시 s0'); assert.equal(w.st().dirty, false);
+});
+T('대표와 직원이 함께 고쳐도 둘 다 남고, 바뀐 기록만 다시 받는다', async () => {
+  const sv = crew(), a = pc(sv), w = pc(sv); await login(a); await enter(w); a.edit((d) => { d.notes[1].text = '대표'; }); await a.sync(); const got = sv.got; w.edit((d) => { d.notes[2].text = '직원'; }); await w.sync(); assert.ok(sv.got - got <= 2, String(sv.got - got)); await a.sync();
+  assert.equal(sv.row.data.notes[1].text, '대표'); assert.equal(sv.row.data.notes[2].text, '직원'); assert.equal(w.d().notes[1].text, '대표'); assert.equal(a.d().notes[2].text, '직원'); assert.equal(a.d().staff[0].account, '계좌');
+});
+T('권한을 바꾸면 곧바로 보이는 것이 바뀌고, 계정을 멈추면 자료가 지워진다', async () => {
+  const sv = crew(), w = pc(sv); await enter(w); sv.perm = Object.assign({}, PERM, { client: 0, copay: 2 }); await w.sync(); assert.equal((w.d().notes || []).length, 0); assert.equal(w.d().deposits.length, 1); assert.equal(w.st().member.perm.copay, 2); assert.equal(sv.last, undefined);
+  sv.off = 1; await w.sync(); assert.equal(w.d().staff.length, 0); assert.equal(w.st().on, false); assert.equal(w.st().member, null);
+});
+T('고치는 사이에 권한이 바뀌면 올리지 않고 서버 자료로 맞춘다', async () => {
+  const sv = crew(); sv.perm = Object.assign({}, PERM, { staff: 2 }); const w = pc(sv); await enter(w); sv.perm = Object.assign({}, PERM, { staff: 2, pay: 2 }); w.edit((d) => { d.staff[0].name = '바꿈'; }); await w.sync(); await w.sync(); assert.equal(sv.row.data.staff[0].account, '계좌'); assert.equal(sv.last, undefined); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(w.st().dirty, false);
+});
+T('대표 자료가 있던 컴퓨터에서 직원이 로그인하면 먼저 묻고, 나가면 자료를 남기지 않는다', async () => {
+  const sv = crew(), w = pc(sv); await login(w); await w.LTC.cloud.signOut(); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(await enter(w), 'replace'); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(w.st().on, false);
+  assert.equal(await enter(w, true), ''); assert.equal(w.d().staff[0].account, undefined); w.edit((d) => { d.notes[0].text = '나가기 전'; }); await w.LTC.cloud.signOut(); assert.equal(sv.row.data.notes[0].text, '나가기 전'); assert.equal(w.d().staff.length, 0); assert.equal([...w.mem.values()].some((v) => String(w.LTC.pack.dec(v)).includes('나가기 전')), false);
+});
+T('직원 로그인이 풀렸다가 같은 사람이 다시 들어오면 못 올린 것을 마저 올리고, 대표가 들어오면 대표 자료를 덮지 않는다', async () => {
+  const cut = async () => { const sv = crew(), w = pc(sv); await enter(w); sv.broken = 1; w.edit((d) => { d.notes[0].text = '못 올림'; }); sv.over = 1; const k = JSON.parse(w.mem.get('ltc-pay.cloud2')); k.exp = 0; k.dirty = true; const w2 = pc(sv, [...w.mem].map(([a, b]) => [a, a === 'ltc-pay.cloud2' ? JSON.stringify(k) : b])); await w2.sync(); assert.equal(w2.st().expired, true); sv.over = 0; sv.broken = 0; return [sv, w2]; };
+  { const [sv, w] = await cut(); assert.equal(await enter(w), ''); await w.sync(); assert.equal(sv.row.data.notes[0].text, '못 올림'); assert.equal(sv.row.data.staff[0].account, '계좌'); }
+  const [sv, w2] = await cut(), n = sv.n; assert.equal(await w2.LTC.cloud.signIn('a@example.invalid', 'x'), 'replace'); assert.equal(await w2.LTC.cloud.signIn('a@example.invalid', 'x', true), ''); await w2.sync(); assert.equal(sv.row.data.staff[0].account, '계좌'); assert.equal(w2.d().staff[0].account, '계좌'); assert.ok(sv.n - n <= 1); assert.equal(sv.row.data.deposits.length, 1); assert.equal(sv.row.data.notes[0].text.includes('못 올림'), false);
 });

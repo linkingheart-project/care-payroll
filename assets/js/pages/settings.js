@@ -11,11 +11,20 @@
     if (!cloud) return '';
     const c = cloud.state;
     const note = cloudNote ? `<p class="notice${cloudNote.bad ? ' error' : ''}" role="status">${esc(cloudNote.text)}</p>` : '';
+    if (c.on && c.member) {
+      return `<h2 id="cloud">내 계정</h2>
+      <p><strong>${esc(c.member.name)}</strong> (${esc(LTC.roles.idOf(c.email))}) 계정으로 로그인했습니다. 고칠 때마다 서버에 저장합니다.</p>${note}${c.error ? `<p class="notice error">${esc(c.error)}</p>` : ''}
+      ${c.member.fresh ? '<p class="notice">처음 받은 비밀번호를 나만 아는 것으로 바꿔 주세요.</p>' : ''}
+      <form id="cloud-pwform" class="cloudform"><label class="f"><span>새 비밀번호</span><input type="password" id="cloud-new" autocomplete="new-password" required minlength="8"></label><label class="f"><span>새 비밀번호 한 번 더</span><input type="password" id="cloud-new2" autocomplete="new-password" required minlength="8"></label>
+      <div class="actions"><button type="submit" class="btn main">비밀번호 바꾸기</button><button type="button" class="btn" id="cloud-out">로그아웃</button></div></form>
+      <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l]) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td></tr>`).join('')}</tbody></table>
+      <p class="hint">다른 메뉴가 필요하면 기관 대표에게 말씀해 주세요. 로그아웃하면 이 컴퓨터에 받아 둔 자료가 지워집니다.</p>`;
+    }
     if (!c.on) {
       return `<h2 id="cloud">서버 저장</h2>
       <p>로그인하면 자료를 서버에도 저장합니다. 다른 컴퓨터나 휴대폰에서 같은 계정으로 로그인하면 이어서 쓸 수 있습니다. 자료는 로그인한 본인만 볼 수 있습니다.</p>
       ${c.expired ? '<p class="notice error">서버 로그인이 끝났습니다. 다시 로그인하세요. 자료는 이 기기에 그대로 있습니다.</p>' : ''}${note}
-      <form id="cloud-form" class="cloudform"><label class="f"><span>이메일</span><input type="email" id="cloud-email" autocomplete="username" required value="${esc(c.email)}"></label>
+      <form id="cloud-form" class="cloudform"><label class="f"><span>아이디 또는 이메일</span><input type="text" id="cloud-email" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(LTC.roles.idOf(c.email))}"></label>
       <label class="f"><span>비밀번호</span><input type="password" id="cloud-pw" autocomplete="current-password" required minlength="8"></label>
       <div class="actions"><button type="submit" class="btn main" id="cloud-in">로그인</button></div></form>
       <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 비밀번호는 다른 곳에서 쓰지 않는 것으로 8자 이상 넣으세요.</p>`;
@@ -95,6 +104,7 @@
   window.addEventListener('hashchange', () => { const h = partOf(); if (h && h !== part) { part = h; render(); } });
   app.addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (!b) return; part = b.dataset.goto; try { history.replaceState(null, '', `#${part}`); } catch (err) { /* 주소를 못 바꿔도 화면은 바뀐다 */ } render(); const m = document.querySelector('.st-main'); if (m) m.scrollTop = 0; });
   start(() => {
+    if (LTC.ui.me()) { app.innerHTML = bar('내 계정') + cloudBox(); return; } // 직원 계정에는 기관 설정과 백업을 두지 않는다
     const { org } = store.data;
     if (!year) year = String(LTC.ratesFor(LTC.ui.ym, {}).year);
     const changed = Object.keys(store.data.rateOverrides[year] || {}).length > 0;
@@ -279,14 +289,24 @@
       done(await cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
     }
     if (id === 'cloud-drop') { if (await LTC.links.ask({ title: '보관한 자료를 지울까요?', note: '지금 쓰는 자료에는 영향이 없습니다.' })) { await cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
-    if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
+    if (id === 'cloud-out') { const mine = !!cloud.state.member; cloud.signOut().then(() => { done(mine ? '로그아웃했습니다. 이 컴퓨터에 받아 둔 자료를 지웠습니다.' : '로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'); renderRail(); }); }
   });
   app.addEventListener('submit', (e) => {
+    if (e.target.id === 'cloud-pwform') {
+      e.preventDefault(); const a = document.getElementById('cloud-new').value, say = (text, bad) => { cloudNote = { text, bad }; render(); };
+      if (a !== document.getElementById('cloud-new2').value) { say('두 칸의 비밀번호가 서로 다릅니다.', true); return; }
+      cloud.password(a).then((r) => say(r || '비밀번호를 바꿨습니다.', !!r)).catch(() => say('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true)); return;
+    }
     if (e.target.id !== 'cloud-form') return;
     e.preventDefault();
     const email = document.getElementById('cloud-email').value.trim(), pw = document.getElementById('cloud-pw').value;
     const b = document.getElementById('cloud-in'); b.disabled = true;
     const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); renderRail(); };
-    cloud.signIn(email, pw).then((r) => done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r)).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
+    const go = async (ok) => {
+      const r = await cloud.signIn(email, pw, ok);
+      if (r !== 'replace') return r;
+      return (await LTC.ui.ask('이 컴퓨터에 다른 계정의 자료가 남아 있습니다. 지우고 이 계정의 자료를 불러올까요? 서버에 있는 자료는 지워지지 않습니다.')) ? go(true) : '로그인하지 않았습니다. 이 컴퓨터의 자료는 그대로 있습니다.';
+    };
+    go().then((r) => done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r)).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
   });
 })();
