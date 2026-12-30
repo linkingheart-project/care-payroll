@@ -1763,6 +1763,15 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .rgroup > .tabs.fly p { height: auto; margin: 3px 6px 0; padding: 3px 2px 0; border-top: 1px solid #dbe4f0; } .rgroup > .tabs.fly p:first-child { margin-top: 0; border-top: 0; }
   .rgroup > .tabs.fly a { height: 27px; padding: 0 9px; } .rgroup > .tabs.fly a:hover { background: #e8f0fb; } .rgroup > .tabs.fly a[aria-current]:hover { background: #1c62c4; }
 }
+/* 왼쪽 메뉴 글자 크게 */
+@media screen and (min-width: 1024px) {
+  body:not(.embed) { grid-template-columns: 212px minmax(0, 1fr); }
+  #rail .brand { height: 54px; } #rail .brand img { height: 28px; } #rail .brand strong { font-size: 18px; line-height: 22px; } #rail .brand small { font-size: 13px; line-height: 17px; max-width: 150px; }
+  .rgroup > .rbtn { height: 42px; padding: 0 14px; font-size: 18px; } .rgroup > .rbtn .rn { font-size: 14px; line-height: 20px; }
+  .rgroup > .tabs.fly a { height: 31px; font-size: 16px; } .rgroup > .tabs.fly p { font-size: 14px; }
+}
+@media screen and (min-width: 1024px) and (max-height: 960px) { .rgroup > .rbtn { height: 38px; } .rgroup > .tabs.fly a { height: 28px; } .rgroup > .tabs.fly p { margin-top: 1px; padding-top: 1px; } }
+@media screen and (max-width: 1023px) { #rail .rbtn { height: 38px; padding: 0 12px; font-size: 17px; } #rail .tabs.fly a { font-size: 16px; } }
 @media screen and (max-width: 1023px) { .tabs.fly { padding: 5px 6px; border: 1px solid #a9c2e6; border-radius: 8px; background: #f6f9fd; } }
 
 /* 찾기 칸 안내 글자도 또렷하게 */
