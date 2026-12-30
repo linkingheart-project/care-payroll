@@ -125,3 +125,11 @@ test('낙상·욕창·인지: 항목별 점수의 합이 총점이 된다', () =
   assert.equal(K.total(SP, form), 23); assert.equal(K.total(SP, {}), null);
   assert.match(K.scoreText(K.SPECS.fall, { [K.keyOf(K.SPECS.fall, /^연령$/)]: 3 }), /연령 3점/);
 });
+test('인지선별검사: 쓴 사람은 검사자 칸에서 읽고, 이름이 빠져 있던 기록은 다시 올리면 채운다', () => {
+  const rows = (who) => HEAD('인지선별검사 (CIST)').concat([['검사일자', '', '2026년 03월 11일 수요일', '', '검사자', '', who], ['결과요약표'], ['인지영역', '지남력', '총점'], ['점수', '3 / 5', '13 / 30'], ['판정', '□ 정상', '■ 인지저하 의심']]);
+  const it = F.readSheet(rows('한도담')); assert.equal(it.writer, '한도담');
+  const first = F.apply([], [F.readSheet(rows(''))], CL, ST, id, false); assert.equal(first.list[0].staffId, '');
+  const r = F.apply(first.list, [it], CL, ST, id, false, true);
+  assert.deepEqual([r.list.length, r.list[0].staffId, r.named, r.dup, r.pairs.length], [1, 's2', 1, 0, 0]);
+  assert.deepEqual([F.apply(r.list, [it], CL, ST, id, false).named, F.apply(r.list, [it], CL, ST, id, false).dup], [0, 1]);
+});

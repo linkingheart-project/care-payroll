@@ -231,6 +231,11 @@
   // 명단을 서비스 종류로 골라 보기 (아무것도 안 고르면 전체)
   const SVCF = [['', '급여 전체'], ['care', '요양'], ['family', '요양(가족)'], ['bath', '목욕']];
   let svcF = '';
+  /* 명단의 서비스 표시: 방문요양 요, 가족요양 가, 방문목욕 목, 방문간호 간, 복지용구 용. 여러 가지를 쓰면 모두 보인다 */
+  const MARK = [['care', '요', '방문요양'], ['family', '가', '가족요양'], ['bath', '목', '방문목욕'], ['nurse', '간', '방문간호'], ['equip', '용', '복지용구']];
+  const kindsOf = (c) => { const i = svcOfClient(c), on = new Set((i ? i.items : []).map((g) => (g.service === 'cognitive' ? 'care' : g.service))); if ((c.fam || {}).type) on.add('family'); return MARK.filter(([k]) => on.has(k)); };
+  const ord = { k: 'name', d: 1 }; // 명단 차례: 맨 윗줄을 누르면 바뀐다
+  LTC.ui.onSort('pv-lh', ord);
   function listView(m, list) {
     const t = today(), opts = { today: t, copay };
     work = {}; list.forEach((c) => { work[c.id] = B.workOf(c, store.data, opts); });
@@ -238,14 +243,16 @@
     const n = {}; FILT.forEach(([k, , fn]) => { n[k] = list.filter(fn).length; });
     if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const svcHit = (c) => { const i = svcF ? svcOfClient(c) : null; return !svcF || (i ? i.items : []).some((g) => g.service === svcF) || (svcF === 'family' && !!(c.fam || {}).type); };
-    const shown = list.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || a.name.localeCompare(b.name, 'ko'));
+    const shown = list.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => a.name.localeCompare(b.name, 'ko')), keyBy = {};
+    if (ord.k !== 'name') shown.forEach((c) => { const s = kindsOf(c).map(([k]) => MARK.findIndex((x) => x[0] === k)); keyBy[c.id] = ord.k === 'grade' ? String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '') || '힣' : ord.k === 'svc' ? s.join('') || '9' : String(['초기상담', '시작 준비', '이용 중', '종결 중', '종결'].indexOf(work[c.id].stage)); });
+    shown.sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || ord.d * (ord.k === 'name' ? a.name.localeCompare(b.name, 'ko') : keyBy[a.id].localeCompare(keyBy[b.id], 'ko', { numeric: false })));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
     return `<div class="cl2 pv" data-list><section class="cl-list${picking ? ' picking' : ''}" aria-label="수급자 명단">
         <div class="cl-tools"><div class="pv-two">${select(FILT.map(([k, l]) => [k, `${l} (${n[k]})`]), filt, { name: 'cfilt', 'aria-label': '상태로 골라 보기' })}${select(SVCF, svcF, { name: 'svcf', 'aria-label': '급여로 골라 보기' })}</div>${finder('clients', '이름 찾기')}
           ${picking ? `<div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두</label>${LTC.ui.pickDel('clients', '명')}</div>` : ''}</div>
-        <div class="pv-lh" aria-hidden="true"><span>수급자</span><span>등급</span><span>상태</span><span>할 일</span></div>
-        <ul>${shown.map((c) => { const w = work[c.id]; return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${picking ? LTC.ui.pickBox('clients', c.id, c.name) : ''}<button type="button" class="cl-row pv-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '–').replace('등급', '')) || '–'}</span><span class="sg${w.stage === '이용 중' ? '' : ' hi'}">${w.stage}</span><span>${w.all.length ? `<span class="tcnt ${w.all[0].u}">${w.all.length}</span>` : ''}</span></button></li>`; }).join('')}</ul>
+        ${LTC.ui.sortHead('pv-lh', [['name', '수급자'], ['grade', '등급'], ['svc', '서비스'], ['stage', '상태']], ord)}
+        <ul>${shown.map((c) => { const w = work[c.id]; return `<li data-name="${esc(c.name)}"${c.id === sel ? ' class="on"' : ''}>${picking ? LTC.ui.pickBox('clients', c.id, c.name) : ''}<button type="button" class="cl-row pv-row" data-sel="${c.id}"${c.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(c.name || '이름 없음')}</span><span class="gr">${esc(String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '–').replace('등급', '')) || '–'}</span><span class="sv">${kindsOf(c).map(([k, t, l]) => `<i class="sv-${k}" title="${l}" role="img" aria-label="${l}">${t}</i>`).join('') || '–'}</span><span class="sg${w.stage === '이용 중' ? '' : ' hi'}">${w.stage}</span></button></li>`; }).join('')}</ul>
         <div class="pv-foot no-print"><b>${shown.length}명</b><button type="button" class="btn small" id="pv-pick" aria-pressed="${picking}">${picking ? '고르기 끝' : '여러 명 삭제'}</button><button type="button" class="btn main small" id="add">수급자 추가</button></div></section>
       <section class="cl-detail" aria-label="수급자 상세">${cur ? detail(cur, m, t) : empty('왼쪽 명단에서 수급자를 고르세요.')}</section></div>`;
   }

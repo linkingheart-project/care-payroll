@@ -120,7 +120,7 @@
         }
       }
       const fileSay = FS && FS.on ? (lost ? `(엑셀 원본 보관: ${kept}개 됨, ${lost}개 안 됨. 기록 내용에는 영향 없음)` : `(엑셀 원본 ${kept}개도 서버에 보관)`) : '';
-      const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}${r.filed ? `(그중 ${r.filed}건에 원본 파일 붙임)` : ''}`;
+      const say = (r) => `${r.add}건 추가${r.fill ? `, ${r.fill}건 내용 채움` : ''}${r.named ? `, ${r.named}건 작성자 채움` : ''}${r.dup ? `, ${r.dup}건은 이미 있음` : ''}${r.filed ? `(그중 ${r.filed}건에 원본 파일 붙임)` : ''}`;
       const cl = forms.filter((x) => x.kind !== 'talk'), st = forms.filter((x) => x.kind === 'talk');
       const pairs = [];
       if (cl.length) { const r = F.apply(Array.isArray(store.data.notes) ? store.data.notes : [], cl, store.data.clients, store.data.staff, store.id, over, true); r.pairs.forEach((p) => pairs.push(Object.assign(p, { key: 'notes' }))); store.data.notes = r.list; r.touched.forEach((rec) => { const c = store.data.clients.find((y) => y.id === rec.clientId); if (c) LTC.notes.touchFlow(c, rec); }); parts.push(`수급자 기록 ${say(r)}`); }

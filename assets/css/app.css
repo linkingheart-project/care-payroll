@@ -1795,3 +1795,11 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .nt-form.nt-form .fk-T textarea { height: 205px; min-height: 205px; } .nt-consult .nt-texts textarea, .nt-talk .nt-texts textarea, .nt-grief .nt-texts textarea { min-height: 205px !important; }
   #paste { white-space: pre; overflow: auto; } form.win textarea[name=text][rows="5"] { min-height: 205px; }
   .nt-form.nt-form .fk-g .scroll { padding-bottom: 1px; } .nt-form.nt-form .fk-t tbody tr:last-child td { border-bottom: 1px solid #dfe4ec; }
+  /* 왼쪽 명단: 머리줄과 줄이 같은 자리에 서고, 어느 칸도 두 줄이 되지 않게 폭을 넉넉히 둔다 */
+  #app .cl2.pv { grid-template-columns: 344px minmax(0, 1fr); } #app .cl2.pv.st { grid-template-columns: 344px minmax(0, 1fr); }
+  .pv-lh, .pv .pv-row { grid-template-columns: minmax(0, 1fr) 50px 92px 76px; } .pv.st .pv-lh, .pv.st .pv-row { grid-template-columns: minmax(0, 1fr) 92px 74px 54px; }
+  .pv-lh, .pv .cl-list ul { scrollbar-gutter: stable; } .pv-lh { overflow: hidden; padding: 0 8px 0 13px; } .pv-row > span { white-space: nowrap; }
+  .pv-lh button { height: 34px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; } .pv-lh button:hover { color: #1c62c4; } .pv-lh button:first-child { text-align: left; } .pv-lh button i { display: inline-block; width: 0; margin-left: 2px; font-style: normal; font-size: 10px; color: #1c62c4; vertical-align: 1px; }
+  .pv-row .sv { display: flex; justify-content: center; gap: 3px; } .pv-row .sv i { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border-radius: 5px; font-style: normal; font-size: 13px; font-weight: 700; }
+  .sv-care { background: #dbe7f6; color: #174a8c; } .sv-family { background: #f3e3c4; color: #5a3d05; } .sv-bath { background: #d5eae6; color: #14514a; } .sv-nurse { background: #eadff0; color: #573068; } .sv-equip { background: #e6e8ec; color: #3a4453; }
+  #app .pv-lh, #app .pv .pv-row { gap: 0; }

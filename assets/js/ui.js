@@ -722,7 +722,12 @@
   }
   document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
 
+  /* 왼쪽 명단의 맨 윗줄: 누르면 그 칸 차례로, 다시 누르면 거꾸로 */
+  const sortHead = (cls, cols, ord) => `<div class="${cls}">${cols.map(([k, l]) => `<button type="button" data-ord="${k}" title="${l} 차례로 보기" aria-pressed="${ord.k === k}">${l}<i aria-hidden="true">${ord.k === k ? (ord.d > 0 ? '▲' : '▼') : ''}</i></button>`).join('')}</div>`;
+  const onSort = (cls, ord) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord) ord.d = -ord.d; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
+
   LTC.ui = {
+    sortHead, onSort,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,

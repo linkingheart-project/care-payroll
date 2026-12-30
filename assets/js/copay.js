@@ -56,9 +56,21 @@
   }
 
   const before = (ym) => { const i = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 2; return `${Math.floor(i / 12)}-${p2((i % 12) + 1)}`; };
-  /* 달을 나누지 않고 입금 전체를 맞춘다. 본인부담금은 다음 달에 들어오므로 입금한 달보다 앞선 급여 월에서 찾는다.
+  /* 입금한 분 칸이나 메모에 적힌 급여 월('박자녀11월분'). 입금한 달까지 가운데 가장 가까운 해로 읽는다. 두 달이 적혀 있으면 정하지 않는다 */
+  function monthIn(d) {
+    const at = String(d.date).slice(0, 7), m = Array.from(new Set((`${d.name || ''} ${d.memo || ''}`.match(/(?<!\d)(1[0-2]|0?[1-9])\s*월/g) || []).map((x) => p2(parseInt(x, 10))))); if (m.length !== 1) return '';
+    const y = Number(at.slice(0, 4)), same = `${y}-${m[0]}`; return same <= at ? same : `${y - 1}-${m[0]}`;
+  }
+  /* 예전에 금액만 보고 정한 것을 찾는다: 수급자를 금액으로 골랐거나, 바로 앞 달도 적힌 달도 아닌 급여 월에 붙은 은행 입금. 직접 고른 것(by)은 두고, 나눠 붙은 입금은 한 묶음으로 본다
+     list [{p, ym}] → 풀어야 할 입금 번호(dep) */
+  function forced(list) {
+    const out = new Set(); list.forEach(({ p, ym }) => { if (p.src === 'bank' && p.dep && !p.by && (p.why === 'amount' || (ym !== before(String(p.date).slice(0, 7)) && ym !== monthIn(p)))) out.add(p.dep); });
+    return out;
+  }
+  /* 달을 나누지 않고 입금 전체를 맞춘다. 수급자는 이름으로만 찾는다. 금액이 같다고 다른 분이나 다른 달에 붙이지 않는다.
+     급여 월은 적혀 있으면 그 달, 없으면 입금한 달의 바로 앞 달이고, 그 달에 남은 돈과 같을 때만 정한다. 아니면 급여 월을 묻는다.
      people [{id, names}] · bills [{id, ym, left}] 청구한 달마다 남은 돈 · paid [{name, clientId}] 전에 맞춘 이름
-     → 입금마다 {dep, clientId?, parts: [{id, ym, amount}], why: name|alias|amount|'', skip, wait: month|nodata|''} */
+     → 입금마다 {dep, clientId?, parts: [{id, ym, amount}], why: name|alias|'', skip, wait: month|nodata|''} */
   function matchAll(deps, people, bills, o) {
     const opt = o || {}, by = {}, months = new Set(), alias = {};
     bills.forEach((b) => { (by[b.id] = by[b.id] || []).push({ ym: b.ym, left: b.left }); months.add(b.ym); });
@@ -67,12 +79,9 @@
     const list = people.map((p) => ({ id: p.id, own: names(p.names.slice(0, 1)), all: names(p.names) }));
     const take = (x, amount) => { x.left = Math.max(0, x.left - amount); };
     function assign(id, d) {
-      const at = d.date.slice(0, 7), prev = before(at), mine = by[id] || [], owed = mine.filter((x) => x.ym < at && x.left > 0), part = (x, amount) => { take(x, amount); return { id, ym: x.ym, amount }; };
-      const one = owed.find((x) => x.left === d.amount); if (one) return { parts: [part(one, d.amount)] };
-      let s = 0; for (let i = 0; i < owed.length && s < d.amount; i++) { s += owed[i].left; if (s === d.amount) return { parts: owed.slice(0, i + 1).map((x) => part(x, x.left)) }; }
-      const near = owed[0]; if (near && (d.amount < near.left || d.amount - near.left < 1000 || owed.length === 1 && d.amount < near.left * 1.5)) return { parts: [part(near, d.amount)] };
-      if (!owed.length) { const now = mine.find((x) => x.ym === at && x.left === d.amount); if (now) return { parts: [part(now, d.amount)] }; }
-      return { parts: [], wait: !owed.length && !months.has(prev) ? 'nodata' : 'month' };
+      const said = monthIn(d), ym = said || before(d.date.slice(0, 7)), x = (by[id] || []).find((y) => y.ym === ym && y.left > 0);
+      if (x && (Math.abs(x.left - d.amount) <= 10 || (said && d.amount < x.left))) { take(x, d.amount); return { parts: [{ id, ym, amount: d.amount }] }; } // 10원 아래 끝수 차이는 같은 금액으로 본다
+      return { parts: [], wait: months.has(ym) ? 'month' : 'nodata' };
     }
     return deps.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((d) => {
       const base = { dep: d, clientId: d.clientId || '', parts: [], why: '', skip: '', wait: '' };
@@ -83,9 +92,7 @@
       if (hit.length > 1) { const own = hit.filter((p) => p.own.some((n) => t.includes(n))); if (own.length === 1) hit = own; }
       if (!hit.length && alias[key(d.name)]) { hit = list.filter((p) => p.id === alias[key(d.name)]); why = 'alias'; }
       if (!hit.length) {
-        const skip = skipOf(d.name, opt.org, opt.more); if (skip) return Object.assign(base, { skip });
-        const same = Object.keys(by).filter((id) => by[id].some((x) => x.ym === prev && x.left === d.amount));
-        return same.length === 1 ? Object.assign(base, { clientId: same[0], why: 'amount' }, assign(same[0], d)) : base;
+        const skip = skipOf(d.name, opt.org, opt.more); return skip ? Object.assign(base, { skip }) : base;
       }
       if (hit.length === 1) return Object.assign(base, { clientId: hit[0].id, why }, assign(hit[0].id, d));
       // 한 보호자가 두 분 몫을 낼 때: 금액이 같은 한 분, 아니면 두 분 몫을 더한 금액
@@ -134,6 +141,6 @@
   const sameDep = (a, b) => a.date === b.date && a.amount === b.amount && String(a.name || '') === String(b.name || '');
   const receiptOk = (no) => /^\d{9}$/.test(String(no || '').trim());
 
-  LTC.copay = { parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
+  LTC.copay = { monthIn, forced, parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

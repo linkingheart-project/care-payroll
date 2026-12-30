@@ -103,17 +103,20 @@
   const SVCF = [['', '급여 전체'], ['care', '방문요양'], ['family', '가족요양'], ['bath', '방문목욕']];
   document.addEventListener('change', (e) => { if (e.target.name === 'svcf') svcF = e.target.value; else if (e.target.name === 'sfilt') filt = e.target.value; else return; render(); });
 
+  const ord = { k: 'name', d: 1 }; // 명단 차례: 맨 윗줄을 누르면 바뀐다
+  LTC.ui.onSort('pv-lh', ord);
   function staffList(everyone, ym, at, m) {
     const t = today(); work = {}; everyone.forEach((s) => { work[s.id] = workOf(s, t); });
     const FILT = [['on', '근무·준비 중', (s) => work[s.id].stage !== '퇴사'], ['todo', '할 일 있음', (s) => work[s.id].all.length > 0], ['ready', '입사 준비', (s) => work[s.id].stage === '입사 준비'], ['now', '근무 중', (s) => work[s.id].stage === '근무 중'], ['left', '퇴사', (s) => work[s.id].stage === '퇴사'], ['all', '전체', () => true]], n = {};
     FILT.forEach(([k, , fn]) => { n[k] = everyone.filter(fn).length; }); if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const svcHit = (s) => !svcF || (s.unit || 'care') === svcF || ((m && m.visits) || []).some((x) => { const v = x.v || x; return v.service === svcF && (v.staffId === s.id || (v.service === 'bath' && v.staffId2 === s.id)); });
     const list = everyone.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    { const v = { name: (s) => s.name, job: (s) => jobLabel(s.job), stage: (s) => work[s.id].stage }[ord.k]; list.sort((a, b) => ord.d * (v ? v(a).localeCompare(v(b), 'ko') : work[b.id].all.length - work[a.id].all.length)); }
     if (!list.some((s) => s.id === sel)) sel = list.length ? list[0].id : '';
     const cur = list.find((s) => s.id === sel);
     return `<div class="cl2 pv st" data-list><section class="cl-list" aria-label="직원 명단">
         <div class="cl-tools"><div class="pv-two">${select(FILT.map(([k, l]) => [k, `${l} (${n[k]})`]), filt, { name: 'sfilt', 'aria-label': '상태로 골라 보기' })}${select(SVCF, svcF, { name: 'svcf', 'aria-label': '급여로 골라 보기' })}</div>${finder('staff', '이름 찾기')}</div>
-        <div class="pv-lh" aria-hidden="true"><span>직원</span><span>직종</span><span>상태</span><span>할 일</span></div>
+        ${LTC.ui.sortHead('pv-lh', [['name', '직원'], ['job', '직종'], ['stage', '상태'], ['todo', '할 일']], ord)}
         <ul>${list.map((s) => { const w = work[s.id]; return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row pv-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${esc(jobLabel(s.job).split(' · ')[0])}</span><span class="sg${w.stage === '근무 중' ? '' : ' hi'}">${w.stage}</span><span>${w.all.length ? `<span class="tcnt ${w.all[0].u}">${w.all.length}</span>` : ''}</span></button></li>`; }).join('')}</ul>
         <div class="pv-foot no-print"><b>${list.length}명</b><a class="btn small" href="${link('staff')}?mode=table">여러 명 고치기</a><button type="button" class="btn main small" data-edit="">직원 추가</button></div></section>
       <section class="cl-detail" aria-label="직원 상세">${cur ? staffDetail(cur, ym, at[cur.id], m, t) : empty('왼쪽 명단에서 직원을 고르세요.')}</section></div>`;
