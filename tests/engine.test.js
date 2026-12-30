@@ -285,3 +285,11 @@ test('시뮬레이션: 제시한 최대 시급을 넣으면 목표 수익률에 
     assert.ok(Math.abs(at.price - at.wage - at.insurance - at.severance - at.expenses - at.profit) < 1e-6);
   }
 });
+
+test('지난해 기준값: 그 달에 시행하던 수가·요율을 쓴다', () => {
+  const X = globalThis.LTC, r = (ym) => X.ratesFor(ym);
+  assert.deepEqual(['2022-06', '2022-07', '2023-01', '2024-01', '2025-01', '2026-01', '2027-01'].map((m) => [r(m).fallback, r(m).care[180], r(m).ei]), [[false, 50400, 0.8], [false, 50400, 0.9], [false, 52880, 0.9], [false, 54320, 0.9], [false, 55350, 0.9], [false, 57020, 0.9], [false, 59190, 1]]);
+  assert.deepEqual(['2022-06', '2022-07', '2024-06', '2025-07'].map((m) => r(m).npMax), [5240000, 5530000, 5900000, 6370000]); assert.equal(r('2022-07').changes, undefined);
+  const day = (ym, code) => X.visitRevenue({ service: 'care', code, count: 1, staffId: 's' }, { grade: '1', copay: 'general' }, {}, r(ym)).severe; assert.deepEqual([day('2025-12', '180'), day('2025-12', '120'), day('2026-01', '180'), day('2026-01', '120')], [3000, 0, 6000, 4000]);
+  assert.equal(X.longevityOf(r('2025-12')).visit.find((t) => 20 >= t[0]), undefined); assert.equal(X.longevityOf(r('2026-01')).visit.find((t) => 20 >= t[0])[1], 50000);
+});

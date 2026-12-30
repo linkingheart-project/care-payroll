@@ -30,7 +30,7 @@
   };
   // 장기요양보험료율(보수월액 기준). 건강보험료에 이 값 ÷ 건강보험료율을 곱한다
   const CARE_RATE = { 2026: 0.9448, 2027: 0.9994 }, FACILITY2 = { 2026: [88520, 82120, 77540] };
-  const YEARS = () => Object.keys(LTC.YEARS).concat(Object.keys(PAST)).map(Number).sort((a, b) => b - a), yearDays = (y) => (y % 4 === 0 ? 366 : 365);
+  const YEARS = () => Object.keys(LTC.YEARS).map(Number).filter((y) => y > 2022).sort((a, b) => b - a), yearDays = (y) => (y % 4 === 0 ? 366 : 365);
   // 그해 기준값. 설정에서 고친 값(rateOverrides)이 있으면 그 값을 쓴다
   function rates(d) {
     const y = d.year; if (PAST[y]) return PAST[y];

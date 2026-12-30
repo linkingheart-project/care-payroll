@@ -191,9 +191,9 @@
         + floor10(price * r.add.night / 100) * num(v.night);
     }
     const heavy = client && (client.grade === '1' || client.grade === '2');
-    if (heavy && v.service === 'care') severe = LTC.SEVERE.care(Number(v.code)) * count;
+    if (heavy && v.service === 'care') severe = LTC.severeOf(r).care(Number(v.code)) * count;
     if (heavy && v.service === 'bath') {
-      severe = Math.min(LTC.SEVERE.dailyMax, LTC.SEVERE.bathPerWorker * workers.length) * count;
+      const sv = LTC.severeOf(r); severe = Math.min(sv.dailyMax, sv.bathPerWorker * workers.length) * count;
     }
     const who = staffById[v.staffId];
     if (v.service === 'nurse' && who && who.job === 'nurse') nurse = r.add.nurseVisit * count;
@@ -723,7 +723,7 @@
     const longJob = job.longevity || (v3 && !!job.longevitySince && ym >= job.longevitySince);
     if (staff.longevity !== 'none' && longJob && ratio > 0) {
       const kind = LTC.SERVICES[staff.unit || 'care'].kind === 'visit' && staff.payType !== 'monthly' ? 'visit' : 'facility';
-      const tier = LTC.LONGEVITY[kind].find((t) => months >= t[0]);
+      const tier = LTC.longevityOf(r)[kind].find((t) => months >= t[0]);
       if (tier && longHours >= LTC.LONGEVITY.minHours[kind]) {
         const amount = tier[1];
         // 장려금은 기관부담분을 떼지 않고 전액 준다. 계산 방식을 바꾸기 전에 마감한 달만 설정대로 뗀다
@@ -1195,7 +1195,7 @@
     const c = codeOf(o.service, o.code);
     const base = visitPrice(o.service, o.code, r);
     const pct = o.dayType === 'sunday' ? r.add.sunday : o.dayType === 'holiday' ? r.add.holiday : o.dayType === 'night' ? r.add.night : 0;
-    const severe = o.heavy && o.service === 'care' ? LTC.SEVERE.care(Number(o.code)) : 0;
+    const severe = o.heavy && o.service === 'care' ? LTC.severeOf(r).care(Number(o.code)) : 0;
     const addable = o.service === 'care' ? floor10(base * pct / 100) : 0;
     const price = base + addable + severe;
     const ins = insuranceOf({ ins: o.ins });
