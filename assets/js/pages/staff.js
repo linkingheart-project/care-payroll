@@ -474,7 +474,7 @@
         <div class="grid">
           <label class="f">생일(일)<input type="number" min="1" max="31" name="birthDay" value="${esc(s.birthDay || '')}"><span class="hint">태어난 달과 함께 명세서 열람에 사용합니다.</span></label>
           <label class="f">명세서 수신 휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(LTC.phone(s.slipPhone))}"></label>
-          <label class="f">은행${select([['', '고르기']].concat(LTC.BANKS.map((b) => [b[0], `${b[1]} (${b[0]})`])), s.bank || '', { name: 'bank' })}</label>
+          <label class="f">은행<select name="bank"><option value="">고르기</option>${['은행', '증권', '그 밖'].map((k) => `<optgroup label="${k}">${LTC.BANKS.filter((b) => b[2] === k).map((b) => `<option value="${b[0]}"${b[0] === s.bank ? ' selected' : ''}>${esc(b[1])} (${b[0]})</option>`).join('')}</optgroup>`).join('')}</select></label>
           <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
         </div>
         <label class="f" style="display:block;margin-top:14px">주소<input type="text" name="address" autocomplete="off" value="${esc(s.address || '')}" style="width:100%"><span class="hint">근로계약서의 근로자 주소에 적습니다.</span></label>

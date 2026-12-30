@@ -584,6 +584,13 @@
       syncPicks(t.dataset.pickAll);
     }
   });
+  /* 체크박스가 있는 줄은 줄 아무 데나 눌러도 체크된다. 이름 링크, 단추, 입력 칸, 눌러서 창을 여는 칸은 원래 동작을 그대로 둔다 */
+  const rowBox = (tr) => { if (!tr || tr.closest('thead, tfoot, [data-m], .ff-cal')) return null; for (const td of Array.from(tr.cells).slice(0, 2)) { const b = td.querySelector('input[type="checkbox"]'); if (b) return b.disabled || (b.closest('label') && b.closest('label').textContent.trim()) ? null : b; } return null; };
+  document.addEventListener('click', (e) => {
+    const t = e.target; if (e.defaultPrevented || e.button || !t.closest || !t.isConnected || t.closest('a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"], [draggable="true"]')) return;
+    if (String(window.getSelection ? window.getSelection() : '').trim()) return; // 글자를 끌어 고르는 중
+    const b = rowBox(t.closest('tr')); if (b) b.click();
+  });
   const picked = (key) => Array.from(picksOf(key));
   const clearPicks = (key) => picksOf(key).clear();
 

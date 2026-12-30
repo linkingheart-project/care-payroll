@@ -346,6 +346,7 @@
     const b = e.target.closest('[data-sel], [data-cfilt], [data-ctab], [data-cview], [data-stage], [data-todo], #pv-pick');
     if (!b) return;
     if (b.dataset.todo) { doTodo((work[sel] || { all: [] }).all[Number(b.dataset.todo)]); return; }
+    if (picking && b.dataset.sel && b.closest('.cl-list')) { const x = b.closest('li').querySelector('input[data-pick]'); if (x) x.click(); return; } // 고르는 중에는 줄을 누르면 체크된다
     if (b.id === 'pv-pick') { picking = !picking; if (!picking) LTC.ui.clearPicks('clients'); }
     else if (b.dataset.sel) sel = b.dataset.sel;
     else if (b.dataset.cfilt) filt = b.dataset.cfilt;
