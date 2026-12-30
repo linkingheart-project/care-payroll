@@ -126,6 +126,30 @@
   }
   const NOTE = '공단 자료에서 옮김';
 
+  /* 달마다 나눠 받은 같은 종류 파일을 하나로 잇는다. files [{name, kind, …read 결과}] → 종류마다 한 건(names: 파일 이름들).
+     같은 사람은 뒤 달 파일의 값이 이긴다. 청구확정내역은 같은 달 파일이 둘이면 뒤의 것만 쓴다(더하지 않는다) */
+  function join(files) {
+    const when = (f) => (/(20\d{2})[-_.]?(0[1-9]|1[0-2])/.exec(f.name || '') || []).slice(1).join(''), sorted = files.map((f, i) => [f, i]).sort((a, b) => when(a[0]).localeCompare(when(b[0])) || a[1] - b[1]).map((x) => x[0]), out = [];
+    sorted.forEach((f) => { const g = out.find((x) => x.kind === f.kind); if (g) g.all.push(f); else out.push({ kind: f.kind, all: [f] }); });
+    return out.map(({ kind, all }) => {
+      let list;
+      if (all.length === 1) list = all[0].list;
+      else if (kind === 'fixed') { const last = {}; all.forEach((f, i) => f.list.forEach((x) => { last[x.ym] = i; })); list = all.flatMap((f, i) => f.list.filter((x) => last[x.ym] === i)); }
+      else if (KINDS[kind].who === 'visits') list = all.flatMap((f) => f.list);
+      else {
+        const by = new Map(), key = (x) => (x.no !== undefined && kind !== 'deal' ? x.no || x.name : `${x.name}|${x.birth || (x.set || {}).birth || ''}`);
+        all.forEach((f) => f.list.forEach((x) => { const k = key(x), old = by.get(k); by.set(k, old ? x.merge(old, x) : x); }));
+        list = [...by.values()].map((x) => {
+          const y = Object.assign({}, x);
+          if (y.log) y.log = [...new Map(y.log.map((l) => [`${l.field}|${l.at}|${l.to}`, l])).values()];
+          if (y.terms) y.terms = [...new Map(y.terms.map((t) => [t.join, t])).values()];   // 같은 입사일은 뒤 달 파일의 퇴사일
+          return y;
+        });
+      }
+      return Object.assign({}, all[0], { names: all.map((f) => f.name), rows: all.reduce((a, f) => a + f.rows, 0), list });
+    });
+  }
+
   /* 여러 파일에서 읽은 수급자를 한 사람으로 모은다 (인정번호, 없으면 이름+생년월일) */
   function gather(files) {
     const out = [];
@@ -315,5 +339,5 @@
     return { add, done, visits, fixed };
   }
 
-  LTC.nhis = { KINDS, kindOf, read, preview, apply, planVisits, applyVisits, day };
+  LTC.nhis = { KINDS, kindOf, read, join, preview, apply, planVisits, applyVisits, day };
 })(typeof window !== 'undefined' ? window : globalThis);

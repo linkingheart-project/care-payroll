@@ -135,3 +135,14 @@ test('옛 엑셀(.xls)도 읽고, 쪽마다 나뉜 시트는 이어 붙인 것�
   const sheets = await L.sheet.readSheets(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
   assert.deepEqual(sheets[0].rows.slice(0, 2), [['이름', '금액'], ['가나다', '1000']]);
 });
+test('공단 자료: 달마다 나눠 받은 같은 종류 파일을 함께 올리면 모두 들어간다', () => {
+  const H = ['처리상태', '청구년월', '수급자명', '수급자인정번호', '서비스구분', '총액', '공단부담금', '수급자부담금', '가산금'], row = (ym, self) => ['지급', ym, '강보리', 'L0000001234', '방문요양', '100000', '0', String(self), '0'];
+  const f = (name, rows) => Object.assign(N.read(rows, TODAY), { name });
+  const j = N.join([f('청구확정내역_202611.xlsx', [H, row('202611', 300), row('202611', 50)]), f('청구확정내역_202610.xlsx', [H, row('202610', 200)]), f('청구확정내역_202611 (1).xlsx', [H, row('202611', 310)])]);
+  assert.deepEqual([j.length, j[0].names.length, j[0].rows], [1, 3, 4]);
+  const plan = N.planVisits(j, { clients: [{ id: 'c1', name: '강보리', no: 'L0000001234' }], staff: [] }, () => [], () => 'x');
+  assert.deepEqual(plan.fixed, { '2026-10': { c1: 200 }, '2026-11': { c1: 310 } });   // 같은 달 파일이 둘이면 뒤의 것만
+  const W = ['성명', '생년월일', '보유자격증', '근무기간'], w = (term) => [W, ['윤새봄', '1970-05-10', '요양보호사 1급', term]];
+  const s = N.join([f('요양보호사정보_202611.xlsx', w('2025-01-02~2026-11-30')), f('요양보호사정보_202501.xlsx', w('2025-01-02~'))]);
+  assert.deepEqual(s[0].list.map((x) => x.terms), [[{ join: '2025-01-02', leave: '2026-11-30' }]]);   // 뒤 달 파일의 퇴사일
+});

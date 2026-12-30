@@ -2,7 +2,7 @@
 (() => {
   const LTC = window.LTC, { store } = LTC, N = LTC.nhis;
   const { app, bar, esc, start, render, toast, link } = LTC.ui;
-  let files = [], skipped = [], over = false, addNew = true, done = null;
+  let picked = [], files = [], skipped = [], over = false, addNew = true, done = null;
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const STATE = { new: ['등록 안 됨', 'gray'], fill: ['채움', 'warn'], same: ['바뀔 것 없음', 'gray'], many: ['확인 필요', 'err'] };
   const view = () => N.preview(files, store.data, over);
@@ -57,8 +57,8 @@
           <tr><td class="l">기타 → 엑셀다운로드</td><td class="l">청구확정내역</td><td class="l">본인부담금의 확정 청구액</td></tr>
           <tr><td class="l">RFID → 단말기 통합관리</td><td class="l">요양요원 재가 단말기 목록</td><td class="l">직원 생년월일, 입사일, 휴대전화</td></tr></tbody></table></div>
         <div class="actions" style="margin-top:12px"><button type="button" class="btn main" id="nh-pick">공단 파일 고르기</button><input type="file" id="nh-file" accept=".xlsx,.xls,.zip" multiple hidden></div>
-        <p class="hint">여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다. 청구내역상세는 <a href="${link('claims')}">청구내역 올리기</a>에 올리세요.</p></section>
-      ${files.length ? `<ul class="cl-todo plain">${files.map((f) => `<li>${esc(f.name)}: ${esc(f.label)} · ${LTC.fmt(f.rows)}줄${f.who === 'visits' ? '' : `, ${LTC.fmt(f.list.length)}명`}</li>`).join('')}</ul>` : ''}
+        <p class="hint">달마다 나눠 받은 파일을 모두 한꺼번에 골라도 됩니다. 일정계획과 RFID 전송내용은 한 번에 석 달까지 받습니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다. 청구내역상세는 <a href="${link('claims')}">청구내역 올리기</a>에 올리세요.</p></section>
+      ${files.length ? `<ul class="cl-todo plain">${files.map((f) => `<li>${f.names.length > 1 ? `파일 ${f.names.length}개` : esc(f.names[0])}: ${esc(f.label)} · ${LTC.fmt(f.rows)}줄${f.who === 'visits' ? '' : `, ${LTC.fmt(f.list.length)}명`}</li>`).join('')}</ul>` : ''}
       ${skipped.length ? `<ul class="cl-todo">${skipped.map((s) => `<li class="warn">${esc(s)}</li>`).join('')}</ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a> · <a href="${link('schedule')}">일정·기록</a>에서 확인하세요.</li></ul>` : ''}
       ${files.length ? `<section class="dcard"><label class="check"><input type="checkbox" id="nh-over"${over ? ' checked' : ''}> 이미 적어 둔 내용도 공단 자료로 바꾸기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
@@ -76,16 +76,18 @@
         if (!hit && LTC.up.inside !== true) lost.push(file);
         else if (!hit) skipped.push(`${file.name}: 알아보지 못한 파일입니다.`);
         else if (hit.other) skipped.push(`${file.name}: ${hit.other}.`);
-        else files = files.filter((f) => f.kind !== hit.kind).concat(Object.assign(hit, { name: file.name }));
+        else picked = picked.filter((f) => !(f.kind === hit.kind && f.name === file.name)).concat(Object.assign(hit, { name: file.name }));
       } catch (err) { if (LTC.up.inside !== true) { lost.push(file); continue; } skipped.push(`${file.name}: ${err.friendly ? err.message : '파일을 읽지 못했습니다.'}`); }
     }
-    render(); LTC.up.other(lost);
+    // 일정계획·RFID는 줄이 많아 저장 한도를 넘는다: 한 번에 석 달까지
+    ['sched', 'rfid'].forEach((k) => { const l = picked.filter((f) => f.kind === k), yms = new Set(l.flatMap((f) => f.list.map((x) => x.date.slice(0, 7)))); if (yms.size > 3) { picked = picked.filter((f) => f.kind !== k); skipped.push(`${N.KINDS[k].label} ${yms.size}개월은 넣지 않았습니다. 양이 많아 한 번에 석 달까지만 받습니다. 나머지 파일은 그대로 넣을 수 있습니다.`); } });
+    files = N.join(picked); render(); LTC.up.other(lost);
   }
 
   app.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.id === 'nh-pick') { const f = document.getElementById('nh-file'); f.value = ''; f.click(); return; }
-    if (t.id === 'nh-clear') { files = []; skipped = []; render(); return; }
+    if (t.id === 'nh-clear') { files = []; picked = []; skipped = []; render(); return; }
     if (t.id !== 'nh-go') return;
     if (store.data.sample) {
       if (!await LTC.ui.ask('지금은 예시 자료입니다. 예시 자료에 공단 자료를 채울까요?')) return;
@@ -95,7 +97,7 @@
     const vr = N.applyVisits(store.data, N.planVisits(files, store.data, plansOf, store.id), (ym) => store.monthOf(ym));
     let turned = 0; try { turned = LTC.clientFlow.scanCopay(store.data, (ym) => LTC.computeMonth(store.data, ym).bills, new Date().toISOString().slice(0, 10), LTC.COPAY); } catch (err) { turned = 0; }
     if (!store.save()) { store.replaceAll(JSON.parse(before)); render(); return; }
-    files = []; done = `${turned ? `본인부담 구분이 바뀐 수급자 ${turned}명을 이력에 넣었습니다. ` : ''}넣었습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staffAdd}명 추가, ${r.staff}명 채움${vr.add + vr.done + vr.fixed + vr.visits ? ` · 일정 ${LTC.fmt(vr.add)}건 추가, ${LTC.fmt(vr.done)}건 기록함, 확정 본인부담금 ${vr.fixed}명, 방문상담 ${vr.visits}명` : ''}.`; render(); toast('공단 자료를 채웠습니다.');
+    files = []; picked = []; done = `${turned ? `본인부담 구분이 바뀐 수급자 ${turned}명을 이력에 넣었습니다. ` : ''}넣었습니다: 수급자 ${r.add}명 추가, ${r.fix}명 채움 · 직원 ${r.staffAdd}명 추가, ${r.staff}명 채움${vr.add + vr.done + vr.fixed + vr.visits ? ` · 일정 ${LTC.fmt(vr.add)}건 추가, ${LTC.fmt(vr.done)}건 기록함, 확정 본인부담금 ${vr.fixed}명, 방문상담 ${vr.visits}명` : ''}.`; render(); toast('공단 자료를 채웠습니다.');
   });
   app.addEventListener('change', (e) => {
     const t = e.target;
