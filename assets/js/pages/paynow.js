@@ -63,7 +63,7 @@
     });
   }
   const openTodo = () => { const m = LTC.ui.month(); K.win(`${monthLabel(m.ym)} 확인할 일`, warningsHtml(m.warnings)); };
-  K.clicks({ slip: (id) => LTC.openSlip(id), out: openOut, deal: () => { location.href = link('contracts'); } }, { 'pv-todo': openTodo, 'pv-out': () => openOut('') });
+  K.clicks({ slip: (id) => LTC.openSlip(id), out: openOut, deal: () => { LTC.ui.goTo(link('contracts')); } }, { 'pv-todo': openTodo, 'pv-out': () => openOut('') });
 
   start(() => (store.data.staff.length || store.data.clients.length ? overview() : welcome()));
 

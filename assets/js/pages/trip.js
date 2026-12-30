@@ -432,7 +432,7 @@
       });
     });
   }
-  const goPlan = (d, w) => { location.href = `${link('trip')}${d ? `?d=${d}${w ? `&w=${encodeURIComponent(w)}` : ''}` : ''}`; };
+  const goPlan = (d, w) => { LTC.ui.goTo(`${link('trip')}${d ? `?d=${d}${w ? `&w=${encodeURIComponent(w)}` : ''}` : ''}`); };
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-ask],[data-rec],[data-note],[data-brk],#tr-copy,#tr-tidy,#tr-fix,#tr-auto,#tr-best,#tr-brk,#tr-swap,#tr-unfix,#tr-clear,#tr-putsel,#tr-print,#tr-paper-go,#tr-xlsx,#tr-hist,#tr-asknew,#tr-askx,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;

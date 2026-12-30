@@ -263,6 +263,6 @@
 
   start(VIEW === 'plan' ? planView : VIEW === 'holi' ? holiView : view);
   app.addEventListener('change', (e) => { if (e.target.id === 'at-date') move(e.target.value); });
-  K.clicks({ pcal: (id) => { one = id; render(); }, fill: openFill, cell: (v) => openCell(...v.split('|')), use: (v) => openUse(...v.split('|')), holi: openHoli, set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { location.href = link('schedule?v=staff'); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
+  K.clicks({ pcal: (id) => { one = id; render(); }, fill: openFill, cell: (v) => openCell(...v.split('|')), use: (v) => openUse(...v.split('|')), holi: openHoli, set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { LTC.ui.goTo(link('schedule?v=staff')); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
     { 'at-prev': () => move(A.plus(at, -1)), 'at-next': () => move(A.plus(at, 1)), 'at-today': () => move(K.today()), 'at-many': openMany, 'at-print': () => (VIEW === 'plan' ? printPlan() : VIEW === 'holi' ? printHoli() : openPrint()), 'ro-leave': pickLeave, 'ro-fill': () => openFill(''), 'ho-add': () => openHoli('') });
 })();

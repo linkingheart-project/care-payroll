@@ -25,7 +25,7 @@ test('입금 맞추기: 금액이 같다고 다른 분이나 먼 달에 붙이�
   const bills = [{ id: 'c', ym: '2026-04', left: 5000 }, { id: 'c', ym: '2026-11', left: 7000 }, { id: 'a', ym: '2026-11', left: 9000 }];
   assert.deepEqual(run([dep('2026-12-05', '도라지', 5000)], bills), [['c', '', 'month']]);   // 4월과 금액이 같아도 묻는다
   assert.deepEqual(run([dep('2026-12-05', '도라지', 3000)], bills), [['c', '', 'month']]);
-  assert.deepEqual(run([dep('2026-12-05', '도라지', 6995)], bills), [['c', 'c:2026-11:6995', '']]); // 끝수
+  assert.deepEqual(run([dep('2026-12-05', '도라지', 6995)], bills), [['c', '', 'month']]); // 금액이 똑같아야 한다
   assert.deepEqual(run([dep('2026-12-05', '모르는분', 9000)], bills), [['', '', '']]);
 });
 test('입금 맞추기: 급여 월이 적혀 있으면 그 달에 맞춘다', () => {
@@ -41,7 +41,7 @@ test('입금 맞추기: 한 보호자가 두 분 몫을 낼 때', () => {
   const bills = [{ id: 'a', ym: '2026-11', left: 100 }, { id: 'b', ym: '2026-11', left: 200 }];
   assert.deepEqual(run([dep('2026-12-05', '김보호', 300)], bills), [['a', 'a:2026-11:100 b:2026-11:200', '']]);
   assert.deepEqual(run([dep('2026-12-05', '김보호', 200)], bills), [['b', 'b:2026-11:200', '']]);
-  assert.deepEqual(run([dep('2026-12-05', '김보호', 150)], bills), [['', '', '']]);
+  assert.deepEqual(run([dep('2026-12-05', '김보호', 150)], bills), [['a', '', 'month']]); // 두 분을 함께 보여 주고 묻는다
   assert.deepEqual(run([dep('2026-12-05', '나들꽃(김보호)', 150)], bills), [['b', '', 'month']]);
 });
 test('입금 맞추기: 전에 맞춘 이름을 기억하고, 은행 이름은 기억하지 않는다', () => {
@@ -74,7 +74,7 @@ test('입금내역: 이름이 빠진 채 올라간 입금은 같은 파일을 �
 });
 test('배포 번호: 화면마다 적힌 번호와 version.js가 같다', () => {
   const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
-  const v = /LATEST = '(\w+)'/.exec(fs.readFileSync(path.join(root, 'assets/js/version.js'), 'utf8'))[1], html = fs.readFileSync(path.join(root, 'board.html'), 'utf8');
+  const v = /NEWEST = '(\w+)'/.exec(fs.readFileSync(path.join(root, 'assets/js/version.js'), 'utf8'))[1], html = fs.readFileSync(path.join(root, 'board.html'), 'utf8');
   assert.ok(html.includes(`ui.js?v=${v}`));
 });
 test('입금 하나를 고른 달에 나눈다: 오래된 달부터, 남으면 마지막 달에', () => {
@@ -87,4 +87,20 @@ test('미리 체크: 입금액과 같은 가장 가까운 앞 달(석 달 안), 
   assert.deepEqual(run([by({ n: 5000 }), by({ n: 6000 }), by({ n: 9000 }), by({ n: 5000 })], bills), [['c', 'c:2026-10:5000', ''], ['c', 'c:2026-09:6000', ''], ['c', '', 'month'], ['c', '', 'month']]); // 이달과 넉 달 전은 고르지 않는다
   assert.deepEqual(run([dep('2027-01-05', '도라지', 5000)], bills.slice(0, 3)), [['c', '', 'nodata']]);   // 바로 앞 달 청구자료가 없으면 묻는다
   assert.deepEqual(run([dep('2026-12-05', '김보호', 300, { clientId: 'a', also: ['b'] })], [{ id: 'a', ym: '2026-11', left: 100 }, { id: 'b', ym: '2026-11', left: 200 }]), [['a', 'a:2026-11:100 b:2026-11:200', '']]);
+});
+test('수급자·보호자·달이 함께 적힌 입금: 금액이 똑같은 달만', () => {
+  const people = [{ id: 'a', names: ['강보리', '김보호'] }, { id: 'b', names: ['나들꽃', '이보호'] }, { id: 'e', names: ['이보호', ''] }, { id: 'z', names: ['강보리', ''] }, { id: 'y', names: ['한솔', '정이'] }];
+  const bills = [['a', '2026-05', 700], ['a', '2026-06', 500], ['a', '2026-07', 500], ['a', '2026-08', 900], ['b', '2026-06', 300], ['b', '2026-07', 400], ['y', '2026-06', 100]].map(([id, ym, left]) => ({ id, ym, left }));
+  const go = (date, name, n, o) => { const r = C.matchAll([Object.assign({ date, name, amount: n }, o)], people, bills.map((x) => Object.assign({}, x)), {})[0]; return [r.clientId, r.parts.map((p) => `${p.ym}:${p.amount}`).join(' '), (r.also || []).join()]; };
+  assert.deepEqual(go('2026-08-05', '강보리7월김보호', 500), ['a', '2026-07:500', '']);   // 이름이 같은 z는 보호자가 달라 아니다
+  assert.deepEqual(go('2026-07-10', '강보리7월김보호', 500), ['a', '2026-06:500', '']);   // 낸 달(7월)을 적은 분: 앞 달
+  assert.deepEqual(go('2026-07-10', '이보호7월나들꽃', 300), ['b', '2026-06:300', '']);
+  assert.deepEqual(go('2026-07-10', '이보호7월나들꽃', 400), ['b', '2026-07:400', '']);   // 이달 것을 미리 낸 것
+  assert.deepEqual(go('2026-08-05', '강보리7월김보호', 450), ['a', '', '']);              // 금액이 다르면 체크하지 않는다
+  assert.deepEqual(go('2026-07-10', '이보호', 300), ['b', '2026-06:300', '']);            // 이름이 같은 다른 분(e)은 그 무렵 청구가 없다
+  assert.deepEqual(go('2026-07-10', '강보리', 500), ['a', '2026-06:500', '']);            // 이름이 두 줄로 든 분: 청구가 있는 쪽
+  assert.deepEqual(go('2026-09-05', '강보리6,7월', 1000), ['a', '2026-06:500 2026-07:500', '']);
+  assert.deepEqual(go('2026-09-05', '강보리2606김보호', 500), ['a', '2026-06:500', '']);
+  assert.deepEqual([go('2026-07-10', '정이', 100)[0], go('2026-07-10', '정이슬', 100)[0]], ['y', '']);   // 두 글자 이름은 똑같을 때만
+  assert.deepEqual([C.payMonth({ date: '2026-07-10', name: '가7월' }), C.payMonth({ date: '2026-08-10', name: '가7월' }), C.payMonth({ date: '2026-07-10', name: '가' }), C.monthIn({ date: '2026-01-05', name: '가2025년12월' })], ['2026-06', '2026-07', '2026-06', '2025-12']);
 });

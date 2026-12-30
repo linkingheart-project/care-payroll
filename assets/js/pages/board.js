@@ -33,7 +33,7 @@
     const d = td.dataset;
     if (d.note) { const [who, pid, type, id, kind] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
     if (d.act) { openGrant(d.go); return; }
-    if (d.page) { location.href = link(d.page); return; }
+    if (d.page) { LTC.ui.goTo(link(d.page)); return; }
     const [page, q] = d.week !== undefined && d.week ? ['weekly', ''] : d.tab ? [gid[0] === 'c' ? 'clients' : 'staff', `tab=${d.tab}`] : FRAME[gid] || ['clients', ''];
     frame(page, `sel=${encodeURIComponent(d.go)}${q ? '&' + q : ''}`);
   }

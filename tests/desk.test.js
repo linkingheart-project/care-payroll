@@ -36,3 +36,12 @@ test('소독과 인계가 지표와 기관 할 일에 이어진다', () => {
   const d = base(), O = { today: T, year: '2026', weekly: [] }, it = LTC.ready.items('bath', d, O).find((r) => r.it.name === '목욕장비'); assert.deepEqual(it.cr[1].a.miss, [{ name: '12월 2번' }]); assert.equal(it.page, 'desk?v=bath');
   d.hands = [{ id: 'h', date: '2026-12-20', from: 's', to: 't', text: '없음', clients: [] }]; const l = LTC.ready.duties(d, O); assert.equal(l.find((r) => r.name === '목욕장비 소독 기록').left, '12월 2번'); assert.equal(l.find((r) => r.name === '업무 인계 확인').left, '확인 전 1건');
 });
+
+test('복지·포상: 제공한 날의 분기로 보고, 인정하지 않는 것과 대표만 받은 것은 뺀다', () => {
+  const d = base(); d.staff.push({ id: 'o', name: '대표님', ins: { owner: true } }); const g = (id, date, kind, ids, o) => Object.assign({ id, date, kind, ids, item: 'x' }, o);
+  d.welfares = [g('1', '2026-02-10', '명절선물', ['s', 't'], { buy: '2025-12-30', signed: true, proof: '서류철' }), g('2', '2026-05-01', '회식', ['s']), g('3', '2026-06-30', '상품권·현물', ['o']), g('4', '2026-09-20', '명절선물', ['s'], { signed: true })];
+  const Q = D.giftYear(d, '2026', T); assert.deepEqual(Q.map((q) => [q.list.length, q.ok, q.full, q.lack.join()]), [[1, true, true, ''], [2, false, false, ''], [1, true, false, '관련자료'], [0, false, false, '']]);
+  assert.deepEqual(D.giftYear(d, '2026', '2026-06-30').map((q) => q.due), [true, true, false, false]); assert.deepEqual(D.giftsTo(d, 's', '2026').map((r) => r.id), ['1', '2', '4']);
+  const it = LTC.ready.items('care', d, { today: T, year: '2026' }).find((r) => r.it.no === 7); assert.deepEqual([it.cr[2].a.need, it.cr[2].a.done, it.cr[2].st], [4, 2, 'no']);
+  const du = LTC.ready.duties(d, { today: T }).find((r) => r.name === '직원 복지·포상'); assert.deepEqual([du.every, du.left], ['분기', '2분기, 4분기']);
+});

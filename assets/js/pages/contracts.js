@@ -411,7 +411,7 @@
   }
 
   /* ---------- 누르기 ---------- */
-  K.clicks({ deal: (id) => openStaff(id), go: (v) => { location.href = link(v); } });
+  K.clicks({ deal: (id) => openStaff(id), go: (v) => { LTC.ui.goTo(link(v)); } });
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button');

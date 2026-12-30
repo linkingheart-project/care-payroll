@@ -124,7 +124,7 @@
   const PRINT = '<button type="button" class="btn" id="of-xlsx">엑셀로 받기</button><button type="button" class="btn" id="of-print">인쇄</button>', ONLY = '<button type="button" class="btn" id="of-print">인쇄</button>';
   const VIEWS = { todo: ['기관 할 일', todoView, ONLY], info: ['기관정보·보험', infoView, `<a class="btn" href="${link('settings')}">설정·백업</a>`], client: ['수급자 서류', clientView, PRINT], staff: ['직원 서류', staffView, PRINT], docs: ['기관 서류', docsView, ONLY], pre: ['사전 준비자료', preView, ''] };
   start(() => { if (!f.year) f.year = K.today().slice(0, 4); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act)}${view()}${K.DIALOG}`; });
-  K.clicks({ doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { location.href = link(`meetings?open=${encodeURIComponent(id)}`); }, go: (v) => { location.href = link(v); },
+  K.clicks({ doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { LTC.ui.goTo(link(`meetings?open=${encodeURIComponent(id)}`)); }, go: (v) => { LTC.ui.goTo(link(v)); },
     make: (id) => { const s = R.sheets(store.data, opts()).find((x) => x.id === id); xlsx(s.name, s.rows); toast(`${s.name}을 만들었습니다.`); } },
   { 'of-print': () => LTC.print.table({ title: (VIEWS[VIEW] || [''])[0], left: `${K.today().replace(/-/g, '.')} 기준` }), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
 })();

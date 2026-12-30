@@ -57,6 +57,10 @@
     const year = t.slice(0, 4), recs = LTC.notesUI.recsOf('staff').filter((r) => r.clientId === s.id && r.type === 'talk'), at = `data-nwho="staff" data-npid="${s.id}"`, Q = B.quarters(year);
     return `<section class="dcard"><h3>${year}년 분기 상담</h3><table class="nt-g edu-g"><thead><tr>${Q.map((q) => `<th scope="col">${q[2]}</th>`).join('')}</tr></thead><tbody><tr>${Q.map((q) => { const r = recs.filter((x) => x.date >= q[0] && x.date <= q[1]).sort((a, b) => b.date.localeCompare(a.date))[0]; return `<td>${r ? `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>${r.date.slice(5).replace('-', '.')}</b><small>${esc(r.method || '')}</small></button>` : B.talkDue(s, q, t) && !(s.leave && s.leave <= t) ? `<button type="button" class="nt-cell no ${B.urgent(q[1], t)}" data-nnew="talk" ${at}>쓰기</button>` : `<span class="nt-cell na">${(s.job || 'caregiver') === 'caregiver' ? '–' : '대상 아님'}</span>`}</td>`; }).join('')}</tr></tbody></table></section>`;
   }
+  function giftCard(s, t) {   // 그해에 받은 복지·포상
+    if (!LTC.desk) return ''; const year = t.slice(0, 4), l = LTC.desk.giftsTo(store.data, s.id, year);
+    return `<section class="dcard"><h3>${year}년 받은 복지·포상</h3>${l.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">받은 날</th><th scope="col">종류</th><th scope="col">내용</th><th scope="col" class="r">금액</th></tr></thead><tbody>${l.map((r) => `<tr><th scope="row" class="nw"><a href="${link(`desk?v=gift&open=${encodeURIComponent(r.id)}`)}">${r.date.slice(5).replace('-', '.')}</a></th><td>${esc(r.kind)}</td><td class="l">${esc(r.item || '')}</td><td class="r">${r.price ? LTC.ui.won(r.price) : '–'}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">받은 것이 없습니다. <a href="${link('desk?v=gift')}">복지·포상</a>에서 씁니다.</p>`}</section>`;
+  }
   function planCard(s, m, t) {
     const list = ((store.data.months[m.ym] || {}).plans || []).filter((p) => p.staffId === s.id || p.staffId2 === s.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))), DAY = ['일', '월', '화', '수', '목', '금', '토'];
     const st = (p) => (p.done ? ['done', '기록함'] : p.date < t ? ['over', '기록 없음'] : ['todo', '예정']);
@@ -87,7 +91,7 @@
     const terms = Object.values(LTC.termsAt(s, ym)).filter((c) => LTC.contractKey(c) !== 'base' || num(c.hourly) || num(c.monthly)), base = terms.find((c) => LTC.contractKey(c) === 'base') || terms[0], mon = s.join || s.longevityFrom ? LTC.serviceMonths(s, ym) : 0;
     const kv = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v || '–'}</dd></div>`, need = '<span class="neg">넣어 주세요</span>', bank = (LTC.BANKS.find((x) => x[0] === s.bank) || [])[1] || s.bank || '';
     const body = stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert']) : stab === 'edu' ? eduCard(s, t) + LTC.notesUI.card(s, 'staff', ['edu', 'health'])
-      : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) + LTC.notesUI.card(s, 'staff', ['log']) : stab === 'talk' ? talkCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
+      : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) + LTC.notesUI.card(s, 'staff', ['log']) : stab === 'talk' ? talkCard(s, t) + giftCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
     return `<header class="pv-bar"><h2>${esc(s.name || '이름 없는 직원')}</h2>
         <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => `<li${x === w.stage ? ' class="on" aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}

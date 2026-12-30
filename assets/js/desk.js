@@ -1,4 +1,4 @@
-/* 기관 운영: 공지·자료실(data.posts), 업무 인계(data.hands), 비품(data.goods), 목욕장비 소독(data.cleans). 화면과 무관한 순수 함수만 둔다 */
+/* 기관 운영: 공지·자료실(data.posts), 업무 인계(data.hands), 비품(data.goods), 목욕장비 소독(data.cleans), 직원 복지·포상(data.welfares). 화면과 무관한 순수 함수만 둔다 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
   const KINDS = ['공지', '평가 매뉴얼', '고시·세부사항', '서식', '그 밖'], TO = [['all', '모든 직원'], ['admin', '관리자'], ['guard', '보호자'], ['pick', '고른 직원']];
@@ -56,6 +56,18 @@
   // 청구에는 방문목욕이 있는데 날짜가 든 일정이 없는 달: 청구 횟수
   const bathClaimed = (data, ym) => { const m = (data.months || {})[ym] || {}; return (m.plans || []).some(isBath) ? 0 : (m.visits || []).filter((v) => isBath(v) && !v.rejected).reduce((a, v) => a + (Number(v.count) || 0), 0); };
 
-  LTC.desk = { KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
+  /* ---------- 직원 복지·포상: 분기마다 한 번 이상. 분기는 산 날이 아니라 제공한 날로 본다 ---------- */
+  const WKIND = ['명절선물', '상품권·현물', '도서', '포상금', '포상휴가', '교육·훈련비', '의료비·예방접종비', '교통비·피복비·휴가비', '단체(상해)보험', '동호회', '특별수당', '그 밖'], WNOT = ['회식', '상장·상패만', '후원품 증정'];
+  const isOwner = (s) => !!(s && s.ins && s.ins.owner);
+  // 평가에서 인정하는 제공인가: 종류가 맞고 대표가 아닌 직원이 받았다
+  const giftLack = (data, r) => { const got = (r.ids || []).filter((id) => !isOwner((data.staff || []).find((s) => s.id === id))); return { ok: !WNOT.includes(r.kind) && got.length > 0, l: WNOT.includes(r.kind) ? ['평가에서 인정하지 않는 종류'] : !got.length ? [(r.ids || []).length ? '대표자만 받음' : '받은 직원'] : [!r.signed && '수령인 서명', !(r.files || []).length && !r.proof && '관련자료'].filter(Boolean) }; };
+  const giftsOf = (data, a, b) => (data.welfares || []).filter((r) => r.date >= a && r.date <= b).sort((x, y) => x.date.localeCompare(y.date) || String(x.id).localeCompare(String(y.id)));
+  function giftYear(data, year, today) {
+    return [1, 2, 3, 4].map((q) => { const p = (n) => String(n).padStart(2, '0'), from = `${year}-${p(q * 3 - 2)}-01`, to = last(`${year}-${p(q * 3)}`), list = giftsOf(data, from, to), good = list.map((r) => giftLack(data, r)).filter((x) => x.ok), full = good.some((x) => !x.l.length); return { q, name: `${q}분기`, from, to, list, due: from <= today, ok: good.length > 0, full, lack: good.length && !full ? good[0].l : [] }; });
+  }
+  // 그해에 그 직원이 받은 것
+  const giftsTo = (data, id, year) => giftsOf(data, `${year}-01-01`, `${year}-12-31`).filter((r) => (r.ids || []).includes(id));
+
+  LTC.desk = { WKIND, WNOT, isOwner, giftLack, giftYear, giftsTo, KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

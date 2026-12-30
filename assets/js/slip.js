@@ -47,7 +47,7 @@
       <div class="foot"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" data-only>이 직원만 보기 (인쇄·발송)</button></div></div>`;
     dlg.onclick = (e) => {
       if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
-      else if (e.target.closest('[data-only]')) { dlg.close(); if (only) only(sid); else { const u = link('payslip'); location.href = `${u}${u.includes('?') ? '&' : '?'}id=${encodeURIComponent(sid)}`; } }
+      else if (e.target.closest('[data-only]')) { dlg.close(); if (only) only(sid); else { const u = link('payslip'); LTC.ui.goTo(`${u}${u.includes('?') ? '&' : '?'}id=${encodeURIComponent(sid)}`); } }
       else if (e.target.dataset.fixOpen) { dlg.close(); LTC.ui.openFix(e.target.dataset.fixOpen); }
     };
     dlg.showModal();

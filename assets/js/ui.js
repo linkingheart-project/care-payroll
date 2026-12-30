@@ -1,5 +1,6 @@
 /* 모든 페이지가 함께 쓰는 화면 부품: 왼쪽 메뉴, 위쪽 줄(월 선택·제목·버튼), 아래 요약 줄, 띠 그래프, 입력 처리 */
 (function () {
+  if (/[?&]ver=/.test(location.search)) { const u = new URL(location.href); u.searchParams.delete('ver'); history.replaceState(history.state, '', u.pathname + u.search.replace(/%3A/g, ':') + u.hash); }
   const LTC = window.LTC;
   const store = LTC.store;
   const { fmt, num } = LTC;
@@ -15,7 +16,7 @@
       '종결', ['board?g=c-end', '종결 관리', 'close']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
-      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'],
+      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'], ['desk?v=gift', '복지·포상', 'case'],
       '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
@@ -75,13 +76,15 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|day|client|staff|home|month|block|log|ask|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|day|client|staff|home|month|block|log|ask|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
   const filePage = location.protocol === 'file:';
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
+  const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
+  const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
 
   const $ = (sel, el) => (el || document).querySelector(sel);
@@ -141,6 +144,7 @@
   function railSave() {
     const el = $('#railsave'), c = LTC.cloud;
     if (!el) return;
+    const add = el.parentElement.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) el.insertAdjacentHTML('afterend', '<button type="button" id="railnew">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
@@ -150,11 +154,12 @@
     el.textContent = store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#railnew')) { const u = new URL(location.href); u.searchParams.set('ver', `${LTC.NEWEST}-${Date.now()}`); location.href = u.href; } });
   document.addEventListener('ltc-saving', railSave);
   document.addEventListener('click', (e) => {
     if (!(e.target.closest && e.target.closest('#railfix'))) return;
     const c = LTC.cloud, s = c.state;
-    if (!s.on || s.pending) { location.href = 'settings.html#cloud'; return; }
+    if (!s.on || s.pending) { goTo('settings.html#cloud'); return; }
     c.syncNow().then((ok) => toast(ok ? '서버에 저장했습니다.' : c.state.error || '아직 올리지 못했습니다.'));
   });
   // 묶음을 누르면 제자리에서 펼치고, 펼쳐 있던 묶음은 접는다
@@ -823,8 +828,7 @@
   const isTel = (el) => el && el.tagName === 'INPUT' && (el.type === 'tel' || /^(tel|fax|phone|slipPhone|guardianTel)$/.test(el.name || el.dataset.org || el.dataset.f || ''));
   document.addEventListener('change', (e) => { if (isTel(e.target)) e.target.value = LTC.phone(e.target.value); }, true);
 
-  /* 켜 둔 화면이 예전 것이면 새로 연다. 창을 열어 쓰는 중에는 하지 않고, 같은 번호로는 한 번만 한다 */
-  const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
+  /* 저절로 다시 여는 일은 하지 않는다. 새 판이 올라오면 메뉴를 누를 때 주소에 번호(ver)를 붙여, 브라우저가 기억해 둔 옛 화면 대신 처음부터 새 화면을 연다. 번호는 화면이 열리자마자 주소에서 뗀다 */
   // 지금 무엇을 적는 중인지: 창이 열려 있거나, 적은 글이 아직 들어가지 않았거나, 방금 칸을 눌렀을 때. 목록상자·찾기·달 고르기를 누른 채 둔 것은 적는 중이 아니다
   const isField = (el) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|search|button|submit)$/.test(el.type); let editAt = null, editMs = 0;
   document.addEventListener('focusin', (e) => { if (isField(e.target)) editMs = Date.now(); });
@@ -835,17 +839,16 @@
   function lookNew() {
     if (document.visibilityState === 'hidden' || Date.now() - looked < 60000 || /[?&]link=1\b/.test(location.search)) return; looked = Date.now();
     const x = document.createElement('script'); x.src = `assets/js/version.js?t=${looked}`;
-    x.onload = () => {
-      x.remove(); const now = LTC.LATEST; if (!now || !verOf() || now === verOf()) return;
-      if (typing() || document.body.dataset.unsaved || document.querySelector('td input[type=checkbox]:checked:not([data-due])')) { looked = Date.now() - 50000; setTimeout(lookNew, 10500); return; }
-      // 화면마다 세 번까지만 새로 연다(옛 화면이 중간에 남아 있을 때 끝없이 열지 않게)
-      const key = `ltc-newer:${now}:${location.pathname}`; try { const n = Number(sessionStorage.getItem(key)) || 0; if (n >= 3) return; sessionStorage.setItem(key, n + 1); } catch (e) { return; }
-      location.reload();
-    };
-    x.onerror = () => x.remove(); document.head.appendChild(x);
+    x.onload = () => { x.remove(); railSave(); }; x.onerror = () => x.remove(); document.head.appendChild(x);
   }
   document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
-  window.addEventListener('pageshow', (e) => { if (e.persisted) looked = 0; lookNew(); }); // 다시 접속하면 바로 본다
+  window.addEventListener('pageshow', (e) => { if (e.persisted) looked = 0; lookNew(); });
+  const fresh = (url) => { const u = new URL(url, location.href), n = newest(); if (n && u.origin === location.origin && /(\/|\.html)$/.test(u.pathname) && !/\/view\.html$/.test(u.pathname)) u.searchParams.set('ver', n); return u.href; };
+  const goTo = (url) => { location.href = fresh(url); };
+  document.addEventListener('click', (e) => {   // 다른 처리가 끝난 뒤, 그대로 넘어가는 링크만
+    const a = e.target.closest ? e.target.closest('a[href]') : null; if (!a || a.hasAttribute('download') || /^(#|blob:|data:|mailto:|tel:|javascript:)/.test(a.getAttribute('href')) || (a.pathname === location.pathname && a.search === location.search && a.hash)) return;
+    const was = a.getAttribute('href'), to = fresh(a.href); if (to === a.href) return; a.href = to; setTimeout(() => a.setAttribute('href', was), 0);
+  }, true);
 
   /* 왼쪽 명단의 맨 윗줄: 누르면 그 칸 차례로, 다시 누르면 거꾸로 */
   /* 명단 폭: 칸마다 글자가 들어가는 만큼만 쓴다. 첫 칸은 이름. 화면이 넓어져도 늘어나지 않는다. more: 고르기 칸 */
@@ -855,7 +858,7 @@
   const onSort = (cls, ord, base = { k: ord.k, d: ord.d }) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord && ord.d < 0) { ord.k = base.k; ord.d = base.d; } else if (ord.k === b.dataset.ord) ord.d = -1; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
-    sortHead, onSort, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
+    sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
