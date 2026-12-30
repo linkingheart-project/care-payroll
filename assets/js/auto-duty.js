@@ -165,6 +165,8 @@
     const out = [], add = (src, date, text) => cuts(text).forEach((s) => { if (s.length > 3 && !out.some((r) => r.t === s)) out.push({ src, date, t: s, guess: guess(s) }); });
     if (g.visits) g.visits.memos.forEach((m) => add('급여제공기록', m.date, m.text)); (g.weekly || []).forEach((w) => add('상태변화기록', w.written && w.written <= g.date ? w.written : w.week, w.text)); (g.talks || []).filter((x) => !x.blank).forEach((x) => add('방문상담', x.r.date, x.r.text)); return out.sort((a, b) => b.date.localeCompare(a.date));
   }
-  LTC.autoDuty = { refsOf, guess, ITEMS, rowsFor, compare, baseOf, fromNeed, write, planRows, heard, seen, tidy, plain, josa };
+  /* 다른 서류에서 쓸 상태 글. tail이 있으면 마지막 토막에 이어 붙인다 */
+  function stateOf(it, v, tail) { const l = SAY[it.id](v || {}, rowsFor(it)), n = l.length; if (!n) return ''; if (tail && n === 1) return `${l[0][0]} ${tail}.`; return l.map((x, i) => (i % 2 === 0 && i < n - 1 ? x[0] : `${x[1]}.`)).join(' ') + (tail ? ` ${josa(it.name, '은/는')} ${tail}.` : ''); }
+  LTC.autoDuty = { stateOf, partOf, refsOf, guess, ITEMS, rowsFor, compare, baseOf, fromNeed, write, planRows, heard, seen, tidy, plain, josa };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
