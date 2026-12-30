@@ -120,7 +120,7 @@
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
-      <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
+      <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '장기요양기관 통합관리')}</small></span></a>
       <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
           const ids = g.items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
