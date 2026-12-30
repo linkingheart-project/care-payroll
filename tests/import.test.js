@@ -320,3 +320,10 @@ test('채운 양식: 등록된 직원·수급자를 내려받아 그대로 다�
   const items = L.clientImport.build(Object.assign({ rows: crow, defaults: { copay: '' }, existing: c }, L.clientImport.detect(crow)));
   assert.deepEqual(items.map((x) => [x.old, x.client.grade, x.client.copay, x.problems.length]), [['c1', '3', 'cut40', 0], ['c2', '6', 'none', 0]]);
 });
+
+test('업무수행일지·평가지는 명단으로 보지 않고, 수급자 명단은 명단으로 본다', () => {
+  const P = globalThis.LTC.sheet.isPaper;
+  assert.equal(P([['사회복지사 업무수행일지'], [], ['가상센터'], ['연번', '수급자명', '방문일시'], ['1', '욕구사정, 급여제공계획', '']]), true);
+  assert.equal(P([['낙상위험도'], [], ['수급자', '강보리']]), true); assert.equal(P([['', '방문요양 상담일지', '']]), true);
+  assert.equal(P([['수급자 목록'], [], ['연번', '수급자명', '인정등급']]), false); assert.equal(P([['이름', '등급', '결과평가'], ['강보리', '3', 'O']]), false); assert.equal(P([['사회복지사 업무수행일지 현황'], ['연번', '수급자명']]), false); assert.equal(P([['수급자 명단', '상담일지 담당']]), false); assert.equal(P([]), false);
+});

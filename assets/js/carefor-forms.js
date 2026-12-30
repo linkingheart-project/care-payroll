@@ -99,7 +99,6 @@
       let area = '', aim = '';
       for (let i = th[0] + 1; i < end[0]; i += 1) { const r = (rows[i] || []).map(txt); if (r[ca] && r[ca] !== area) { area = r[ca]; lines.push(`[${area}]`); } if (r[cg] && r[cg] !== aim) { aim = r[cg]; lines.push(`· 세부목표: ${aim}`); }
         if (r[cn] || r[cd]) lines.push(`  - ${[r[cn], r[cd]].filter(Boolean).join(': ')}${r[cf] || r[cm] ? ` (${[r[cf], r[cm] ? r[cm] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); } }
-    const re = /재작성/.test(title(rows));
     const K = LTC.formKit, SP = K && K.SPECS.plan, form = {};
     if (SP && th) { const head = (rows[th[0]] || []).map(flat), c = (w) => head.findIndex((x) => x.startsWith(w)), cols = ['급여종류', '장기요양필요영역', '장기요양세부목표', '장기요양필요내용', '세부제공내용', '횟수', '시간', '작성자'].map(c), list = [];
       let keep = []; for (let i = th[0] + 1; i < end[0]; i += 1) { const r = (rows[i] || []).map(txt), row = cols.map((j) => (j >= 0 ? r[j] || '' : '')); if (!row.some(Boolean)) continue; keep = row.map((x, j) => (j < 3 ? x || keep[j] || '' : x)); list.push(row.map((x, j) => (j < 3 && x === (list.length ? list[list.length - 1].k[j] : null) ? '' : x))); list[list.length - 1].k = keep; }
@@ -108,7 +107,7 @@
       if (h4) form[K.keyOf(SP, /^급여제공계획 작성$/)] = [['장기요양급여종류', '장기요양급여계약일', '장기요양급여계약기간', '장기요양급여제공계획서적용기간', '작성일', '통보일'].map((w) => vr[col(w)] || '')];
       const ag = at(rows, '②'); if (ag) { const set = (re2, w) => { const v2 = val(rows, w, ag[0]); if (v2) form[K.keyOf(SP, re2)] = v2; }; set(/^수급자와의 관계$/, '수급자와의관계'); set(/^동의일$/, '동의일'); }
       const boss = val(rows, '총괄확인자'); if (boss) form[K.keyOf(SP, /^총괄 확인자$/)] = boss; }
-    return { kind, to: [re ? '결과평가 반영 재작성' : '', span].filter(Boolean).join(' · '), text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '', form: Object.keys(form).length ? form : undefined };
+    return { kind, to: span, text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '', form: Object.keys(form).length ? form : undefined };
   }
   /* 결과평가: 총평은 서식의 '사. 기타 및 종합의견' 칸에도 넣는다 */
   function readReview(rows) { const K = LTC.formKit, SP = K && K.SPECS.review, all = val(rows, '총평'), form = {}; if (SP && all) form[K.keyOf(SP, /기타 및 종합의견/)] = all;
@@ -137,7 +136,9 @@
     return { clientId: c ? c.id : '', staffId: w.length === 1 ? w[0].id : '' };
   }
   const sizeOf = (r) => [r.text, r.to, r.action, Object.values(r.areas || {}).join('')].join('').length;
-  const bodyOf = (r) => JSON.stringify([r.score, r.result, r.kind, r.method, r.to || '', r.text || '', r.action || '', Object.keys(r.areas || {}).sort().map((k) => [k, r.areas[k]])]);
+  // 케어포는 같은 계획을 '수립'과 '재작성' 두 이름으로 내보낸다. 예전에 붙인 말은 빼고 견준다
+  const toOf = (r) => String(r.to || '').replace(/^결과평가 반영 재작성( · )?/, '');
+  const bodyOf = (r) => JSON.stringify([r.score, r.result, r.kind, r.method, toOf(r), r.text || '', r.action || '', Object.keys(r.areas || {}).sort().map((k) => [k, r.areas[k]])]);
   /* 상담일지: b의 글이 a에 모두 들어 있나(머리의 상담구분·상담종류 줄은 빼고 본다). 들어 있으면 a가 더 많이 적힌 같은 기록이다 */
   const covers = (a, b) => { const body = flat(a.text), act = flat(a.action); return a.type === 'consult' && b.type === 'consult' && a.method === b.method && !!flat(b.text) && String(b.text).split('\n').filter((x) => x.trim() && !/^상담(구분|종류):/.test(x)).every((x) => body.includes(flat(x))) && (!flat(b.action) || act.includes(flat(b.action))); };
   /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 내용이 같으면 건너뛰고,
@@ -146,10 +147,11 @@
     let out = (list || []).slice(), add = 0, fill = 0, dup = 0, filed = 0, named = 0; const miss = [], touched = [], pairs = [];
     const blank = (x) => String(x.text || '').startsWith('케어포에서 옮김') && !Object.keys(x.areas || {}).length;
     // 상담과 업무수행일지는 같은 날 요양·목욕·직원변경이 따로 있을 수 있어 구분까지, 그것도 같으면 시각까지 본다. 날짜만 옮긴 기록은 먼저 만난 것으로 채운다
-    const byKind = (it) => it.kind === 'consult' || it.kind === 'duty', used = new Set(), at = new Map(), keyAt = (c, k, d) => `${c}|${k}|${d}`;
+    // 급여제공계획과 결과평가도 요양과 목욕을 같은 날 따로 쓴다. 구분을 적지 않은 옛 기록이 있으면 그것과 견준다
+    const split = (it) => it.kind === 'plan' || it.kind === 'review', byKind = (it) => it.kind === 'consult' || it.kind === 'duty' || split(it), used = new Set(), at = new Map(), keyAt = (c, k, d) => `${c}|${k}|${d}`;
     out.forEach((x) => { const k = keyAt(x.clientId, x.type, x.date); at.set(k, (at.get(k) || []).concat(x.id)); });
     const find = (it, cid) => { const ids = at.get(keyAt(cid, it.kind, it.rec.date)); if (!ids) return undefined; const same = ids.map((id) => out.find((x) => x.id === id)).filter(Boolean); if (!byKind(it)) return same[0];
-      if (it.list) return same[0]; const l = same.filter((x) => !used.has(x.id) && !blank(x) && (x.kind || '') === (it.rec.kind || '')); return l.find((x) => x.to === it.rec.to) || l[0] || same.find((x) => !used.has(x.id) && blank(x)); };
+      if (it.list) return same[0]; const l = same.filter((x) => !used.has(x.id) && !blank(x) && (x.kind || '') === (it.rec.kind || '')); return (split(it) && l.find((x) => toOf(x) === toOf(it.rec) && (x.text || '') === (it.rec.text || ''))) || l.find((x) => toOf(x) === toOf(it.rec)) || l[0] || same.find((x) => !used.has(x.id) && (blank(x) || (split(it) && !(x.kind && it.rec.kind)))); };
     items.slice().sort((a, b) => (a.list ? 1 : 0) - (b.list ? 1 : 0)).forEach((it) => {
       const m = match(it, clients, staff); if (!m.clientId) { if (!miss.includes(it.name)) miss.push(it.name); return; }
       let old = find(it, m.clientId), only = false; if (it.list && old) { dup += 1; return; } // 내용 없는 목록: 그날 기록이 있으면 넣지 않는다

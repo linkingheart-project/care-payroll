@@ -25,6 +25,12 @@
     const fail = (text) => { problem.textContent = text; problem.hidden = !text; };
     function load(list, from, raw) {
       sheets = list.filter((s) => s.rows.length); at = 0; source = from || ''; picked.clear();
+      const paper = sheets.filter((s) => LTC.sheet.isPaper(s.rows)).length; // 업무수행일지·평가지에도 이름 칸이 있어 명단으로 잘못 읽히지 않게 한다
+      if (paper && paper === sheets.length) {
+        if (raw && !LTC.up.inside) { dlg.close(); LTC.up.other(raw, o.who === '직원' ? 'staff' : 'client'); return; }
+        sheets = []; items = []; result.innerHTML = ''; count(); fail(`일지나 평가 서식이라 ${o.who} 명단으로 넣지 않습니다. ‘시스템 옮겨 오기’에 올리면 사람별로 나눠 기록에 넣습니다.`); return;
+      }
+      if (paper) { sheets = sheets.filter((s) => !LTC.sheet.isPaper(s.rows)); source = `${source} 일지·평가 서식 ${paper}장은 명단이 아니어서 뺐습니다. ‘시스템 옮겨 오기’에 올리세요.`.trim(); }
       if (!sheets.length) { result.innerHTML = ''; go.disabled = true; fail(from ? '표에 읽을 내용이 없습니다.' : ''); return; }
       // 이름 열이 있는 시트를 먼저 보여 준다
       const good = sheets.findIndex((s) => detect(s.rows).header >= 0);

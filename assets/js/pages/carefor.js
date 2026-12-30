@@ -6,21 +6,25 @@
   const copayBox = (ym) => { const m = store.monthOf(ym); if (!m.copay || typeof m.copay !== 'object') m.copay = {}; m.copay.pays = m.copay.pays || []; m.copay.pending = m.copay.pending || []; m.copay.receipts = m.copay.receipts || {}; return m.copay; };
   const names = (list) => { const u = [...new Set(list)]; return u.length ? ` 등록되지 않은 이름 ${u.length}명(${esc(u.slice(0, 8).join(', '))}${u.length > 8 ? ' 등' : ''})은 넣지 않습니다. 수급자 목록·직원목록을 함께 올리면 먼저 등록한 뒤 넣습니다.` : ''; };
   let forms = []; // 내용이 든 실제 기록 서식에서 읽은 것 [{kind, name, no, writer, rec}]
-  const F = LTC.careforForms, peopleOf = (k) => (k === 'talk' ? store.data.staff : store.data.clients);
+  const F = LTC.careforForms;
   let choice = {}; // 저절로 못 맞춘 사람을 직접 고른 것 {'종류|인정번호|이름': id}
   const side = (x) => (x.kind === 'talk' ? 'staff' : 'client'), whoKey = (x) => `${side(x)}|${x.no || ''}|${x.name}`;
+  /* 함께 올린 명단에서 곧 등록될 사람도 넣어 견준다. off: 명단에는 있지만 이용이 끝나거나 퇴사해 건너뛰는 사람 */
+  const coming = (who, off) => ((found[who === 'staff' ? 'staff' : 'clients'] || []).filter((x) => !x.old && (off ? !(inactive || x.active) : inactive || x.active)).map((x) => ({ id: `new:${x.line}`, name: x.name, no: (x.item.client || {}).no || '' })));
+  const withNew = (who) => (who === 'staff' ? store.data.staff : store.data.clients).concat(coming(who));
   /* 기록을 사람별로 묶는다. 저절로 맞지 않은 사람만 확인 목록에 남긴다 */
   function groups() {
-    const m = new Map(); forms.forEach((x) => { const k = whoKey(x); if (!m.has(k)) m.set(k, { key: k, side: side(x), name: x.name, no: x.no, n: 0, id: F.match(Object.assign({}, x, { pick: '' }), peopleOf(x.kind), []).clientId }); m.get(k).n += 1; });
+    const P = { client: withNew('client'), staff: withNew('staff') };
+    const m = new Map(); forms.forEach((x) => { const k = whoKey(x); if (!m.has(k)) m.set(k, { key: k, side: side(x), name: x.name, no: x.no, n: 0, id: F.match(Object.assign({}, x, { pick: '' }), P[side(x)], []).clientId }); m.get(k).n += 1; });
     const list = [...m.values()]; list.forEach((g) => { g.ask = !g.id; g.to = g.id || choice[g.key] || ''; }); return list;
   }
   const settle = () => { const by = new Map(groups().map((g) => [g.key, g])); forms.forEach((x) => { const g = by.get(whoKey(x)); x.pick = g && g.ask ? g.to : ''; }); };
   function askTable(l) {
-    const flat = (v) => String(v || '').replace(/\s/g, ''), P = { client: store.data.clients, staff: store.data.staff }, say = (p) => [p.name, p.no ? `인정번호 ${p.no}` : p.join ? `입사 ${p.join}` : '', p.grade && `${p.grade}등급`].filter(Boolean).join(' · ');
+    const flat = (v) => String(v || '').replace(/\s/g, ''), P = { client: store.data.clients, staff: store.data.staff }, off = { client: coming('client', true), staff: coming('staff', true) }, soon = { client: coming('client'), staff: coming('staff') }, say = (p) => [p.name, p.no ? `인정번호 ${p.no}` : p.join ? `입사 ${p.join}` : '', p.grade && `${p.grade}등급`].filter(Boolean).join(' · ');
     const all = { client: P.client, staff: P.staff }; Object.keys(all).forEach((k) => { all[k] = all[k].filter((p) => p.name).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')); });
-    return `<div class="cf-ask"><h4>누구의 기록인지 확인할 사람 ${l.length}명</h4><p class="hint">같은 이름이 여럿이거나 등록되지 않은 사람입니다. 고르지 않으면 그 사람의 기록은 넣지 않습니다. 나머지는 저절로 맞췄습니다.</p><div class="scroll cf-scroll"><table data-sort-keep><thead><tr><th scope="col">파일 속 이름</th><th scope="col">기록</th><th scope="col">까닭</th><th scope="col">누구의 기록인가요</th></tr></thead><tbody>${l.map((g) => {
-      const same = P[g.side].filter((p) => flat(p.name) === flat(g.name)), rest = all[g.side].filter((p) => !same.includes(p));
-      return `<tr><th scope="row" class="nw">${esc(g.name)}${g.no ? `<span class="sub">${esc(g.no)}</span>` : ''}</th><td class="nw">${g.n}건</td><td>${!same.length ? '등록되지 않은 이름' : same.length > 1 ? `같은 이름이 ${same.length}명` : '인정번호가 다름'}</td><td>${LTC.ui.select([['', '넣지 않음']].concat(same.concat(rest).map((p) => [p.id, say(p)])), g.to, { name: 'cf-who', 'data-who': g.key })}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+    return `<div class="cf-ask"><h4>누구의 기록인지 확인할 사람 ${l.length}명</h4><p class="hint">같은 이름이 여럿이거나 등록되지 않은 사람입니다. 고르지 않으면 그 사람의 기록은 넣지 않습니다. 나머지는 저절로 맞췄습니다.${!inactive && l.some((g) => off[g.side].some((p) => flat(p.name) === flat(g.name))) ? ' 이용이 끝난 수급자와 퇴사한 직원의 기록도 넣으려면 위의 ‘이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기’를 켜세요.' : ''}</p><div class="scroll cf-scroll"><table data-sort-keep><thead><tr><th scope="col">파일 속 이름</th><th scope="col">기록</th><th scope="col">까닭</th><th scope="col">누구의 기록인가요</th></tr></thead><tbody>${l.map((g) => {
+      const is = (p) => flat(p.name) === flat(g.name), same = P[g.side].filter(is), twin = same.length + soon[g.side].filter(is).length, rest = all[g.side].filter((p) => !same.includes(p));
+      return `<tr><th scope="row" class="nw">${esc(g.name)}${g.no ? `<span class="sub">${esc(g.no)}</span>` : ''}</th><td class="nw">${g.n}건</td><td>${twin > 1 ? `같은 이름이 ${twin}명` : twin ? '인정번호가 다름' : off[g.side].some(is) ? (g.side === 'staff' ? '퇴사해 건너뛴 직원' : '이용이 끝나 건너뛴 수급자') : '등록되지 않은 이름'}</td><td>${LTC.ui.select([['', '넣지 않음']].concat(same.concat(rest).map((p) => [p.id, say(p)])), g.to, { name: 'cf-who', 'data-who': g.key })}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   }
   function formSection() {
     if (!forms.length) return '';
@@ -49,9 +53,9 @@
   }
   function moreSection(x) {
     let body = '';
-    if (x.kind === 'pays') { const p = M.readPays(x.rows, store.data.clients), ok = p.filter((y) => y.clientId); body = `입금 ${p.length}건 가운데 ${ok.length}건(${LTC.ui.won(ok.reduce((a, y) => a + y.amount, 0))})을 넣습니다. 입금한 달의 전달 본인부담금으로 넣고, 이미 있는 입금은 건너뜁니다.${names(p.filter((y) => !y.clientId).map((y) => y.name))}`; }
-    else if (x.kind === 'ledger') { const it = M.readLedger(x.rows, store.data.staff), ok = it.filter((y) => y.id); body = `직원 ${ok.length}명의 4대보험 가입 여부(국민연금 ${ok.filter((y) => y.ins.np).length}명, 건강보험 ${ok.filter((y) => y.ins.hi).length}명, 고용보험 ${ok.filter((y) => y.ins.ei).length}명, 산재보험 ${ok.filter((y) => y.ins.wc).length}명)와 급여 계좌 ${ok.filter((y) => y.account).length}건을 넣습니다. 그 달 급여에서 뗀 보험료가 있으면 가입으로 봅니다. 급여계약 금액은 옮기지 않습니다.${names(it.filter((y) => !y.id).map((y) => y.name))}`; }
-    else { const it = M.readNotes(x.kind, x.rows, store.data.clients, store.data.staff), ok = it.filter((y) => y.id); body = `${ok.length}명의 기록 ${ok.reduce((a, y) => a + y.recs.length, 0)}건을 넣습니다. 케어포 현황 파일에는 작성한 날짜${x.kind === 'assess' ? '와 점수' : ''}만 있어 내용은 비워 둡니다. 같은 날짜의 기록이 이미 있으면 건너뜁니다.${names(it.filter((y) => !y.id).map((y) => y.name))}`; }
+    if (x.kind === 'pays') { const p = M.readPays(x.rows, withNew('client')), ok = p.filter((y) => y.clientId); body = `입금 ${p.length}건 가운데 ${ok.length}건(${LTC.ui.won(ok.reduce((a, y) => a + y.amount, 0))})을 넣습니다. 입금한 달의 전달 본인부담금으로 넣고, 이미 있는 입금은 건너뜁니다.${names(p.filter((y) => !y.clientId).map((y) => y.name))}`; }
+    else if (x.kind === 'ledger') { const it = M.readLedger(x.rows, withNew('staff')), ok = it.filter((y) => y.id); body = `직원 ${ok.length}명의 4대보험 가입 여부(국민연금 ${ok.filter((y) => y.ins.np).length}명, 건강보험 ${ok.filter((y) => y.ins.hi).length}명, 고용보험 ${ok.filter((y) => y.ins.ei).length}명, 산재보험 ${ok.filter((y) => y.ins.wc).length}명)와 급여 계좌 ${ok.filter((y) => y.account).length}건을 넣습니다. 그 달 급여에서 뗀 보험료가 있으면 가입으로 봅니다. 급여계약 금액은 옮기지 않습니다.${names(it.filter((y) => !y.id).map((y) => y.name))}`; }
+    else { const it = M.readNotes(x.kind, x.rows, withNew('client'), withNew('staff')), ok = it.filter((y) => y.id); body = `${ok.length}명의 기록 ${ok.reduce((a, y) => a + y.recs.length, 0)}건을 넣습니다. 케어포 현황 파일에는 작성한 날짜${x.kind === 'assess' ? '와 점수' : ''}만 있어 내용은 비워 둡니다. 같은 날짜의 기록이 이미 있으면 건너뜁니다.${names(it.filter((y) => !y.id).map((y) => y.name))}`; }
     return `<section class="dcard cf-sec"><h3>${MORE[x.kind]}</h3><p class="cf-sum">${body}</p></section>`;
   }
   const { app, bar, esc, start, render, toast, link } = LTC.ui;
@@ -102,7 +106,7 @@
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
         const U = LTC.careforDuty, got = [], bad = sheets.filter((s) => { if (U.kindOf(s.rows) === 'list') { got.push(...U.readList(s.rows)); return false; } const r = F.readSheet(s.rows); if (r) got.push(r); return !r && (U.kindOf(s.rows) || F.kindOf(s.rows)); }).length;
         if (bad && got.length) skipped.push(`${file.name} (이름이나 날짜가 없는 ${bad}장)`);
-        if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.kind || '', x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
+        if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.kind || '', x.rec.to || '', x.kind === 'plan' || x.kind === 'review' ? x.rec.text || '' : ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (extra) { more = more.filter((x) => x.kind !== extra[0]).concat({ kind: extra[0], rows: extra[1] }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
@@ -152,7 +156,7 @@
       if (fileSay) parts.push(fileSay);
     }
     if (!store.save() && forms.length) { full = true; store.data.notes = was.notes; store.data.snotes = was.snotes; store.save(); } // 브라우저에 다 담지 못하면 기록은 넣기 전으로 되돌린다
-    if (full) { t.disabled = false; toast('저장 공간이 모자라 기록은 넣지 않았습니다. 파일을 나눠 올리세요.'); render(); return; }
+    if (full) { t.disabled = false; toast('저장 공간이 모자라 기록은 넣지 않았습니다. 설정에서 저장 공간을 확인하세요.'); render(); return; }
     more = []; choice = {}; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
   });
   app.addEventListener('change', (e) => {

@@ -26,6 +26,7 @@
     if (some(list, (r) => r.slice(0, 15).some((x) => x.some((c) => /승인번호/.test(flat(c))) && x.some((c) => /수급자|성명|이름/.test(flat(c)))))) return { hand: 'cash' };
     if (some(list, (r) => (LTC.copay.parseDeposits(r, known) || []).length)) return { hand: 'bank' };
     if (some(list, (r) => LTC.weekly.parseExport(r, LTC.weekly.weekOf(today())))) return { hand: 'weekly' };
+    if (list.length && list.every((s) => LTC.sheet.isPaper(s.rows))) return null; // 일지·평가 서식에도 이름 칸이 있어 명단으로 잘못 읽히지 않게 한다
     const score = (d, own) => (d.header < 0 ? 0 : d.mapping.filter((m) => own.includes(m)).length), most = (f) => Math.max(0, ...list.map((s) => { try { return f(s.rows); } catch (e) { return 0; } }));
     const c = most((r) => score(LTC.clientImport.detect(r), ['tail', 'grade', 'copay'])), s = most((r) => score(LTC.staffImport.detect(r), ['job', 'join', 'hourly', 'monthly', 'bank', 'account', 'payType', 'template', 'slipPhone', 'weekly']));
     if (c || s) return { hand: c > s || (c === s && job.who !== 'staff') ? 'clients' : 'staff' };

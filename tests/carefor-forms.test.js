@@ -185,3 +185,20 @@ test('직원변경 상담일지, 그리고 내용 없는 내역 목록은 상담
   assert.equal(L.careforDuty.kindOf(rows), 'list'); const l = L.careforDuty.readList(rows); assert.deepEqual(l.map((x) => [x.name, x.rec.date]), [['강보리', '2026-02-06'], ['강보리', '2026-03-06']]);
   const r = F.apply([], l.concat(ch), CL2, ST, id, false, true); assert.deepEqual([r.add, r.dup, r.list.map((x) => x.date)], [2, 1, ['2026-02-06', '2026-03-06']]); assert.equal(r.list[0].kind, '직원변경 상담');
 });
+
+const planOf = (title, kind, aim) => F.readSheet([['■ 별지'], [title], [], ['①수급자', '성명', '강보리', '생년월일', '1940.01.01'], ['', '장기요양등급', '3등급', '장기요양인정번호', 'L1234567890'],
+  ['④ 급여제공 계획작성', '장기요양 급여종류', '장기요양급여 계약일', '장기요양급여 제공계획서 적용기간', '작성일', '통보일'], ['', kind, '2026.01.01', '2026.01.01~2026.12.31', '2026.01.02'],
+  ['⑤급여제공계획내용'], ['목표', kind, aim], ['급여종류', '장기요양 필요영역', '장기요양 세부목표', '장기요양 필요내용', '세부 제공내용', '횟수', '시간 (분)', '작성자'],
+  [kind, '신체활동지원', '청결 유지', '도움', '돕기', '일 1회', '10', '한도담'], ['종합의견', '의견'], ['', '총괄확인자', '한도담']]);
+const MADE = '급여제공 계획 수립, 통보, 제공 및 기록 (방문요양,방문목욕,방문간호)', AGAIN = '급여제공 결과평가를 반영한 급여제공계획 재작성(30일 이내)';
+
+test('같은 날 쓴 요양 계획과 목욕 계획은 따로 넣고, 이름만 다른 같은 계획은 한 번만 넣는다', () => {
+  const its = [planOf(AGAIN, '방문요양', '가'), planOf(AGAIN, '방문목욕', '나'), planOf(MADE, '방문요양', '가'), planOf(MADE, '방문목욕', '나')];
+  assert.deepEqual(its.map((x) => x.rec.to), Array(4).fill('2026.01.01~2026.12.31'));
+  const r = F.apply([], its.slice(0, 2), CL, ST, id, false, true); assert.deepEqual([r.add, r.pairs.length, r.list.map((x) => x.kind).sort()], [2, 0, ['방문목욕', '방문요양']]);
+  const again = F.apply(r.list, its.slice(2), CL, ST, id, false, true); assert.deepEqual([again.add, again.dup, again.pairs.length], [0, 2, 0]);
+  const old = r.list.map((x) => Object.assign({}, x, { to: `결과평가 반영 재작성 · ${x.to}` })); assert.deepEqual([F.apply(old, its.slice(2), CL, ST, id, false, true)].map((x) => [x.add, x.dup, x.pairs.length]), [[0, 2, 0]]); // 예전 판이 붙인 말이 있어도 같은 기록
+  const mine = r.list.map((x) => (x.kind === '방문요양' ? Object.assign({}, x, { text: '손으로 고친 계획' }) : x)), q = F.apply(mine, its.slice(2), CL, ST, id, false, true); assert.deepEqual([q.add, q.dup, q.pairs.map((p) => p.old.kind)], [0, 1, ['방문요양']]);
+  const bare = [{ id: 'z', clientId: 'c1', type: 'plan', date: '2026-01-02', kind: '', text: '구분 없이 적은 계획', staffId: '' }], b = F.apply(bare, its.slice(2), CL, ST, id, false, true); assert.deepEqual([b.add, b.pairs.length], [1, 1]);
+  const two = [planOf(MADE, '방문요양', '가'), planOf(MADE, '방문요양', '다')], t = F.apply([], two, CL, ST, id, false, true); assert.deepEqual([t.add, F.apply(t.list, two.slice().reverse(), CL, ST, id, false, true).dup], [2, 2]);
+});

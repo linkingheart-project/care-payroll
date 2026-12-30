@@ -341,6 +341,10 @@
     return zipFiles(files);
   }
 
-  LTC.sheet = { writeXlsx, writeBook, gridOf, parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
+  /* 명단이 아니라 일지·평가 같은 기록 서식인가: 윗줄에 제목만 홀로 적힌 칸으로 가린다. 명단·목록·현황은 아니다 */
+  const isPaper = (rows) => (rows || []).slice(0, 8).some((r) => { const c = (r || []).map((v) => String(v == null ? '' : v).replace(/\s/g, '')).filter(Boolean);
+    return c.length > 0 && c.length <= 2 && c[0].length <= 60 && !/명단|목록|명부|현황|대장/.test(c[0]) && /업무수행일지|상담일지|업무일지|평가지|위험도|선별검사|인지기능평가|결과평가|급여제공계획|급여제공기록|상담기록/.test(c[0]); });
+
+  LTC.sheet = { isPaper, writeXlsx, writeBook, gridOf, parseText, decodeText, parseHtml, readSheets, serialDate, clean, mapHeader, detect, toFields };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
