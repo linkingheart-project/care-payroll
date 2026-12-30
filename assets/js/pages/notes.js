@@ -9,7 +9,7 @@
   const recs = () => { if (!Array.isArray(store.data[KEY])) store.data[KEY] = []; return store.data[KEY]; };
   const sn = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
   const mine = (cid) => recs().filter((r) => r.clientId === cid && N.TYPES[r.type].tab === tab).sort((a, b) => b.date.localeCompare(a.date));
-  const full = (r) => { const T = N.TYPES[r.type]; return T.areas ? T.areas.map((a) => [a, (r.areas || {})[a] || '']).concat([['그 밖', r.text || '']]) : (T.to ? [[T.to, r.to || '']] : []).concat([[T.textLabel || '내용', r.text || '']], T.action ? [[T.action, r.action || '']] : []); };
+  const full = (r) => { const T = N.TYPES[r.type]; return T.areas ? T.areas.map((a) => [a, (r.areas || {})[a] || '']).concat([['그 밖', r.text || '']]) : (T.to ? [[T.to, r.to || '']] : []).concat(N.fieldRows(r, store.data.staff).map((x) => x.slice(0, 2)), [[T.textLabel || '내용', r.text || '']], T.action ? [[T.action, r.action || '']] : []); };
 
   start(() => {
     const clients = pool().filter((c) => all || !gone(c)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));

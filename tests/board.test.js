@@ -216,9 +216,9 @@ test('급여제공계획·결과평가·사례관리·종결 표', () => {
   assert.deepEqual([at('계획서 (방문요양)').k, at('설명·서명').t, at('공단 통보').t], ['ok', '26.12.06', '통보']);
   assert.equal(at('계획서 (방문목욕)').k, 'na');                                               // 방문목욕을 쓰지 않는 분
   assert.deepEqual(B.build('c-review', d, opts()).rows[0].cells.map((c) => c.k), ['miss', 'miss', 'warn']);
-  assert.deepEqual(B.build('c-case', d, opts()).rows[0].cells.slice(2).map((c) => c.t), ['26.05.14', '반영함', '미작성']);
+  assert.deepEqual(B.build('c-case', d, opts()).rows[0].cells.slice(3).map((c) => c.t), ['26.05.14', '반영함', '미작성']);
   const e = B.build('c-end', d, opts());
-  assert.deepEqual(e.rows.map((r) => [r.name, r.cells[1].t]), [['나들꽃', '25.01.05 ~ 26.03.01']]);
+  assert.deepEqual(e.rows.map((r) => [r.name, r.cells[0].t]), [['나들꽃', '25.01.05 ~ 26.03.01']]);
   assert.equal(B.build('c-end', d, opts({ ym: '2025-12' })).rows.length, 0);
 });
 test('직원 할 일: 단계, 분기 상담, 홀·짝수년생 보수교육, 새 직원 교육 기한', () => {

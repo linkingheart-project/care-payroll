@@ -52,12 +52,22 @@
   }
   function note(r, data, o) {
     const N = LTC.notes, T = N.TYPES[r.type], staff = T.who === 'staff', p = ((staff ? data.staff : data.clients) || []).find((x) => x.id === r.clientId) || {}, by = ((data.staff || []).find((s) => s.id === r.staffId) || {}).name || '', K = LTC.formKit, SP = K && K.SPECS[r.type], rows = [[T.dateLabel || (r.type === 'consult' ? '상담한 날' : r.type === 'guide' ? '제공한 날' : '평가한 날'), dot(r.date)]];
-    if (r.kind) rows.push(['구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
+    if (r.kind) rows.push(['구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : T.byLabel || '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
     if (T.score && r.score !== undefined && r.score !== '' && r.score !== null) rows.push(['점수', `${r.score}점, ${r.result || (T.judge ? T.judge(Number(r.score)) : '')}`]); else if (r.result) rows.push(['결과', r.result]);
+    if (r.type === 'close') return closeSheet(r, p, data);
+    if (T.fields) { const L = N.fieldRows(r, data.staff); (r.type === 'transfer' ? L : L.filter((x) => x[1])).forEach(([k, v, how]) => rows.push([k, v, how === 'area'])); }
     if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
     if (r.text || !SP) rows.push([(T.textLabel || (r.type === 'consult' ? '상담 내용' : '특이사항')).replace(/ \(.*\)$/, ''), r.text || '', true]); if (T.action) rows.push([T.action, r.action || '', true]);
-    const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록' }[r.type] || (SP ? SP.title : T.label);
-    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [['작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'talk' ? [['직원', p.name]] : []) : [] });
+    const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서' }[r.type] || (SP ? SP.title : T.label);
+    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
+  }
+  /* 종결 신청서·안내서. 공단 서식 모음집의 '장기요양기관 퇴소 신청서' 예시의 칸과 순서를 따른다 */
+  function closeSheet(r, c, data) {
+    const x = r.x || {}, WHYS = LTC.notes.TYPES.close.fields[0][3], f = c.flow || {}, from = (f.service || {}).date || (f.contract || {}).date || '', ask = r.kind === '이용자 신청', org = (data.org || {}).name || '', day = x.signed || x.asked || r.date, [y, m, d] = day.split('-').map(Number);
+    return sheet({ title: ask ? '장기요양기관 이용 종결 신청서' : '장기요양기관 이용 종결 안내서', left: '', org, body: `<ul class="pp-close">${[['성명', c.name], ['주소', c.addr], ['계약기간', [(f.contract || {}).date, r.date].filter(Boolean).map(dot).join(' ~ ')], ['이용기간', [from, r.date].filter(Boolean).map(dot).join(' ~ ')], ['주보호자', [c.guardian, c.guardianRel ? `(${c.guardianRel})` : ''].filter(Boolean).join(' ')], ['주연락처', c.guardianTel || c.tel]].map(([k, v]) => `<li><b>${k}</b> : ${esc(v || '')}</li>`).join('')}</ul>
+      <p class="pp-say">${ask ? '상기인은 아래와 같은 사유로 장기요양기관 이용 종결을 신청합니다.' : '상기인의 장기요양기관 이용이 아래와 같은 사유로 종결됨을 안내합니다.'}</p><p class="pp-say mid">- 아　래 -</p>
+      <p class="pp-say"><b>1. 종결 사유</b><br>${WHYS.map((w) => `<span class="ck">${x.why === w ? '☑' : '☐'} ${esc(w)}</span>`).join(' ')}</p><p class="pp-say"><b>2. 종결 일자</b> : ${dot(r.date)}</p>${x.where ? `<p class="pp-say"><b>3. 옮겨 가는 곳</b> : ${esc(x.where)}</p>` : ''}${r.text ? `<p class="pp-say"><b>${x.where ? 4 : 3}. 종결 전 상담 내용</b><br>${esc(r.text)}</p>` : ''}
+      <p class="pp-say mid big">${y}년　${m}월　${d}일</p>${signs(ask ? [['신청인', x.who || c.name]] : [['기관명', org], ['확인한 분', x.who || '']])}` });
   }
   /* 같은 날 같은 교육을 받은 사람을 한 번의 교육으로 묶는다 */
   function sessions(data, from, to) {

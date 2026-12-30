@@ -14,6 +14,16 @@
     duty: { label: '업무수행일지', tab: 'duty', every: 'month', kinds: ['방문요양', '방문목욕'], to: '방문 시각 · 급여 제공 직원', action: '조치한 것', dateLabel: '방문한 날', textLabel: '확인한 내용 (급여 제공, 수급자 상태)' },
     due: { label: '미납 관리', tab: 'due', every: 'once', kinds: ['전화', '문자', '방문', '우편', '조정 처리'], to: '상대 (보호자 등)', action: '약속·결과', dateLabel: '관리한 날', textLabel: '내용' },
     guide: { label: '안내사항 제공', tab: 'guide', every: 'once', kinds: ['수급자 안전관리 자료', '직원인권 보호지침'], to: '받은 사람' },
+    /* 칸이 여럿인 서류. fields: [이름, 보이는 말, 꼴(staff·select·date·text·area·checks), 고를 것]. 적은 값은 기록.x에 넣는다 */
+    assign: { label: '직원 배정·인계', tab: 'assign', every: 'once', kinds: ['처음 배정', '직원 변경'], dateLabel: '인계한 날', byLabel: '배정한 사람', textLabel: '특이사항 (주의할 점)', fields: [
+      ['svc', '급여', 'select', ['방문요양', '방문요양 (가족요양)', '방문목욕']], ['why', '바뀐 까닭', 'select', ['교체', '퇴직', '휴직', '인사발령', '휴가·병가', '기타']], ['from', '전 요양보호사', 'staff'], ['to', '맡을 요양보호사', 'staff'], ['start', '첫 급여일', 'date'],
+      ['fam', '가족요양', 'select', ['아님', '60분', '90분']], ['famWhy', '가족관계·사유', 'text'], ['body', '신체 상태', 'area'], ['ill', '질병 상태', 'area'], ['home', '가정 및 생활환경', 'area']] },
+    close: { label: '종결 신청·안내', tab: 'close', every: 'once', kinds: ['이용자 신청', '기관 안내'], dateLabel: '종결한 날', textLabel: '종결 전 상담 내용', fields: [
+      ['why', '종결 사유', 'select', ['타기관 이용', '타서비스 이용', '등급변동', '장기입원', '사망', '계약기간 종료', '기타']], ['asked', '신청·안내한 날', 'date'], ['who', '신청인 (관계)', 'text'], ['where', '옮겨 가는 곳', 'text'], ['signed', '서명 받은 날', 'date']] },
+    transfer: { label: '연계기록지', tab: 'close', every: 'once', action: '종합 소견', dateLabel: '작성일', textLabel: '특이사항 (주의할 점)', fields: [
+      ['org', '받는 기관', 'text'], ['how', '전달 방법', 'select', ['우편', '팩스', '직접 전달']], ['gave', '제공한 급여', 'area'], ['state', '현재 심신기능 상태', 'area'], ['next', '종결 후 이용계획 (희망급여)', 'area']] },
+    settle: { label: '정산·서류 확인', tab: 'close', every: 'once', dateLabel: '확인일', byLabel: '확인한 직원', textLabel: '비고', fields: [
+      ['pay', '본인부담금', 'select', ['정산 완료', '미납 있음']], ['done', '확인한 것', 'checks', ['남은 일정 정리', '공단 계약 종료 확인', '요양보호사에게 알림', '기록지 모두 회수', '서류 보관']]] },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
     edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
@@ -26,7 +36,7 @@
   const REQUIRED_EDU = LAW_EDU;
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
-  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['due', '미납 관리']];
+  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['due', '미납 관리'], ['assign', '배정·인계'], ['close', '종결 서류']];
   /* ---------- 기초평가 회차 ----------
      날짜가 달라도 같은 회차면 한 줄이다. 회차를 정하지 않은 기록은 날짜로 묶어 보여 주기만 하고, 회차를 고르거나 만들 때 비로소 적어 둔다.
      수급자.rounds = [{id, y: 연도, h: 1|2, why: 이유, at: 만든 날}], 기록.round = 회차 id */
@@ -85,6 +95,8 @@
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
     if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
+    if (T.fields) { const x = {}, from = r.x || {}; T.fields.forEach(([k, , how, list]) => { const v = from[k];
+      if (how === 'checks') { const l = list.filter((o) => (Array.isArray(v) ? v : []).includes(o)); if (l.length) x[k] = l; } else if (how === 'date' ? isDate(v) : how === 'select' ? list.includes(v) : t(v)) x[k] = t(v); }); out.x = x; }
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;
   }
@@ -94,9 +106,12 @@
     if (!c.id) c.id = newId();
     return { list: (list || []).filter((x) => x.id !== c.id).concat(c), rec: c };
   }
-  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
+  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'close' ? `${r.kind}${(r.x || {}).why ? ` · ${r.x.why}` : ''}` : r.type === 'transfer' ? (r.x || {}).org || '작성' : r.type === 'settle' ? (r.x || {}).pay || '확인' : r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
   function touchFlow(client, rec) {
+    if (rec.type === 'close') { client.flow = Object.assign({}, client.flow, { end: { date: rec.date, memo: [(rec.x || {}).why, (rec.x || {}).where].filter(Boolean).join(' · ') || rec.kind, rec: rec.id } }); return true; } // 종결 서류를 쓰면 종결한 날이 된다
+    if (rec.type === 'assign') { const d = (rec.x || {}).start; if (!d || ((client.flow || {}).service || {}).date) return false; client.flow = Object.assign({}, client.flow, { service: { date: d, memo: '배정·인계의 첫 급여일' } }); return true; }
+    if (rec.type === 'transfer' || rec.type === 'settle') return false;
     const id = { plan: 'plan', review: 'review', consult: 'visit', duty: 'visit', edu: 'train', health: 'health', talk: 'consult' }[rec.type] || (TYPES[rec.type].tab === 'assess' ? 'assess' : '');
     if (!id) return false;
     const old = (client.flow || {})[id];
@@ -105,8 +120,53 @@
     return true;
   }
 
+  /* 칸이 여럿인 서류의 적은 값 → [[보이는 말, 글]] */
+  const fieldRows = (r, staff) => ((TYPES[r.type] || {}).fields || []).map(([k, label, how]) => { const v = (r.x || {})[k]; return [label, how === 'staff' ? ((staff || []).find((s) => s.id === v) || {}).name || '' : how === 'date' ? t(v).replace(/-/g, '.') : Array.isArray(v) ? v.join(', ') : t(v), how]; }).filter((x) => x[1]);
+  /* ---------- 배정·인계와 종결 ---------- */
+  const plus = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const newest = (l) => l.slice().sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+  /* 이번 이용 기간의 종결 서류. need: 연계기록지가 필요한가(yes 써야 함 · may 필요하면 · no 해당 없음), left: 남은 서류 종류 */
+  function closing(c, notes) {
+    const end = ((c.flow || {}).end || {}).date || '', from = (Array.isArray(c.past) ? c.past : []).map((x) => x.to || '').sort().pop() || '', of = (k) => newest((notes || []).filter((r) => r.clientId === c.id && r.type === k && r.date > from)), close = of('close'), transfer = of('transfer'), settle = of('settle'), why = close ? (close.x || {}).why || '' : '';
+    const need = /^타/.test(why) ? 'yes' : why === '사망' || why === '계약기간 종료' ? 'no' : 'may';
+    return { end, close, transfer, settle, why, need, left: !end || !close ? [] : (need === 'yes' && !transfer ? ['transfer'] : []).concat(settle ? [] : ['settle']) };
+  }
+  /* 담당이 바뀌었는지: 올린 청구자료의 마지막 달에 처음 나와 그 급여의 절반 이상을 맡은 직원. 인계를 적었으면 뺀다. 60일이 지난 달은 보지 않는다 → [{svc, from, to, ym, start}] */
+  const SVC = { care: '방문요양', family: '방문요양 (가족요양)', bath: '방문목욕' };
+  function moved(c, data, today) {
+    const months = data.months || {}, of = (ym) => ((months[ym] || {}).visits || []).filter((v) => v.clientId === c.id && SVC[v.service]), keys = Object.keys(months).filter((k) => of(k).length).sort(), last = keys[keys.length - 1];
+    if (!last || last < plus(today, -62).slice(0, 7)) return [];
+    const count = (l) => { const o = {}; l.forEach((v) => [v.staffId, v.staffId2].filter(Boolean).forEach((s) => { o[s] = (o[s] || 0) + (Number(v.count) || 0); })); return o; }, out = [];
+    Object.keys(SVC).forEach((k) => { const now = of(last).filter((v) => v.service === k), before = keys.slice(0, -1).slice(-3).flatMap(of).filter((v) => v.service === k); if (!now.length || !before.length) return;
+      const n = count(now), b = count(before), sum = now.reduce((a, v) => a + (Number(v.count) || 0), 0), was = Object.keys(b).filter((s) => !n[s]).sort((x, y) => b[y] - b[x])[0] || '';
+      Object.keys(n).filter((s) => !b[s] && n[s] * 2 >= sum && !(data.notes || []).some((r) => r.type === 'assign' && r.clientId === c.id && (r.x || {}).to === s && r.date >= plus(`${last}-01`, -62))).forEach((s) => out.push({ svc: SVC[k], from: was, to: s, ym: last })); });
+    return out;
+  }
+  /* 직원이 바뀐 뒤 14일 안에 할 상담: 가장 최근에 바뀐 것만 본다(14일 안에 다시 바뀌면 앞의 것은 하지 않아도 된다) → {rec, start, by} 또는 null */
+  function talkAfter(c, notes, today) {
+    const r = (notes || []).filter((x) => x.clientId === c.id && x.type === 'assign' && x.kind === '직원 변경').map((x) => [x, (x.x || {}).start || x.date]).filter(([, d]) => d <= today).sort((a, b) => b[1].localeCompare(a[1]))[0];
+    if (!r) return null;
+    return (notes || []).some((x) => x.clientId === c.id && x.type === 'consult' && x.kind === '직원변경 상담' && x.date >= r[1]) ? null : { rec: r[0], start: r[1], by: plus(r[1], 13) };
+  }
+  /* 가장 최근 달에 그 급여를 가장 많이 맡은 직원 */
+  const mainOf = (c, data, svc) => { const m = data.months || {}, n = {}, last = Object.keys(m).sort().reverse().find((ym) => (m[ym].visits || []).some((v) => v.clientId === c.id && v.service === svc)); if (last) m[last].visits.filter((v) => v.clientId === c.id && v.service === svc && v.staffId).forEach((v) => { n[v.staffId] = (n[v.staffId] || 0) + (Number(v.count) || 0); }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
+  /* 새로 쓸 때 앞의 서류에서 미리 채우는 값 → {kind?, x} */
+  function prefill(type, c, data, today, kind) {
+    const notes = data.notes || [], mine = (k) => newest(notes.filter((r) => r.clientId === c.id && r.type === k)), need = mine('need'), area = (a) => ((need || {}).areas || {})[a] || '', x = {}, f = c.flow || {};
+    if (type === 'assign') { const last = mine('assign'), mv = moved(c, data, today)[0], fam = (c.fam || {}).type, going = !!(f.service || {}).date && f.service.date < today;
+      if (mv) Object.assign(x, { svc: mv.svc, from: mv.from, to: mv.to }); else if (last) x.from = (last.x || {}).to || ''; else if (going) x.from = mainOf(c, data, fam ? 'family' : 'care');
+      x.fam = fam ? `${fam}분` : '아님'; if (fam) x.famWhy = (c.fam || {}).rel || ''; if (!x.svc) x.svc = fam ? SVC.family : SVC.care;
+      x.body = area('신체 상태') || (last ? (last.x || {}).body : '') || ''; x.ill = area('질병') || (last ? (last.x || {}).ill : '') || ''; x.home = area('가족 및 환경') || (last ? (last.x || {}).home : '') || '';
+      return { kind: kind || (mv || last || going ? '직원 변경' : '처음 배정'), text: last ? last.text : '', x }; }
+    if (type === 'close') { if (c.guardian) x.who = c.guardian + (c.guardianRel ? ` (${c.guardianRel})` : ''); return { date: (f.end || {}).date || '', text: (f.end || {}).memo || '', x }; }
+    if (type === 'transfer') { const cl = closing(c, notes), rv = mine('review'), plan = mine('plan'); x.org = ((cl.close || {}).x || {}).where || '';
+      x.gave = [[...new Set(Object.values(data.months || {}).flatMap((m) => (m.visits || []).filter((v) => v.clientId === c.id).map((v) => SVC[v.service])).filter(Boolean))].join(', '), [(f.service || {}).date, cl.end].filter(Boolean).map((d) => d.replace(/-/g, '.')).join(' ~ ')].filter(Boolean).join(' / ');
+      x.state = ['신체 상태', '질병', '인지 상태', '영양 상태'].map((a) => (area(a) ? `[${a}] ${area(a)}` : '')).filter(Boolean).join('\n') || (rv ? rv.text : ''); x.next = plan ? plan.action || '' : ''; return { x }; }
+    return { x };
+  }
+
   /* ---------- 엑셀 ---------- */
-  const HEAD = ['수급자명', '장기요양인정번호', '종류', '날짜', '작성자', '구분', '방법', '대상', '점수', '결과', '내용', '조치·급여반영'].concat(AREAS.map((a) => `욕구사정: ${a}`));
+  const HEAD = ['수급자명', '장기요양인정번호', '종류', '날짜', '작성자', '구분', '방법', '대상', '점수', '결과', '내용', '조치·급여반영'].concat(AREAS.map((a) => `욕구사정: ${a}`), ['서류 칸']);
   const SHEAD = ['직원명', '생년월일', '종류', '날짜', '작성자', '구분', '방법', '대상·번호', '결과', '내용', '조치'];
   const typeOf = (v, who) => { const k = key(v); return Object.keys(TYPES).filter((id) => whoOf(id) === (who || 'client')).find((id) => key(TYPES[id].label) === k || (k && key(TYPES[id].label).startsWith(k.slice(0, 2)))) || ''; };
   const dayOf = (v) => { const s = t(v); if (/^\d{5}(\.\d+)?$/.test(s)) return new Date(Math.round((Number(s) - 25569) * 86400000)).toISOString().slice(0, 10); const m = /(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/.exec(s); return m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : ''; };
@@ -114,7 +174,7 @@
   function rowsOf(list, clients, staff, who) {
     if (who === 'staff') { const pn = (id) => staff.find((s) => s.id === id) || {}; return [SHEAD].concat((list || []).slice().sort((a, b) => (pn(a.clientId).name || '').localeCompare(pn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [pn(r.clientId).name || '', pn(r.clientId).birth || '', TYPES[r.type].label, r.date, pn(r.staffId).name || '', r.kind || '', r.method || '', r.to || '', r.result || '', r.text || '', r.action || ''])); }
     const cn = (id) => clients.find((c) => c.id === id) || {}, sn = (id) => (staff.find((s) => s.id === id) || {}).name || '';
-    return [HEAD].concat((list || []).slice().sort((a, b) => (cn(a.clientId).name || '').localeCompare(cn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [cn(r.clientId).name || '', cn(r.clientId).no || '', TYPES[r.type].label, r.date, sn(r.staffId), r.kind || '', r.method || '', r.to || '', r.score === undefined ? '' : r.score, r.result || '', r.text || '', r.action || ''].concat(AREAS.map((a) => (r.areas || {})[a] || ''))));
+    return [HEAD].concat((list || []).slice().sort((a, b) => (cn(a.clientId).name || '').localeCompare(cn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [cn(r.clientId).name || '', cn(r.clientId).no || '', TYPES[r.type].label, r.date, sn(r.staffId), r.kind || '', r.method || '', r.to || '', r.score === undefined ? '' : r.score, r.result || '', r.text || '', r.action || ''].concat(AREAS.map((a) => (r.areas || {})[a] || ''), [fieldRows(r, staff).map(([k, v]) => `${k}: ${v}`).join('\n')])));
   }
   /* 올린 표 → 넣을 것. 같은 수급자·종류·구분·날짜가 이미 있으면 넣지 않는다 → {list, add, same, unknown: [이름], bad} */
   function merge(list, rows, clients, staff, newId, who) {
@@ -164,7 +224,7 @@
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
-    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] },
+    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] },
     caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {
     if (!form || !req) return; let any = false;
@@ -175,7 +235,7 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

@@ -68,14 +68,14 @@
   }
 
   /* ---------- 수급자 서류 · 직원 서류 ---------- */
-  const HUE = { '초기상담': 'consult', '시작 준비': 'assess', '이용 중': 'record', '종결': 'close', '입사 준비': 'consult', '근무 중': 'record', '퇴사': 'close' }, stageCell = (s) => `<td class="nw"><i class="mdot d-${HUE[s]}"></i> ${s}</td>`;
+  const HUE = { '초기상담': 'consult', '시작 준비': 'assess', '이용 중': 'record', '종결 중': 'close', '종결': 'close', '입사 준비': 'consult', '근무 중': 'record', '퇴사': 'close' }, stageCell = (s) => `<td class="nw"><i class="mdot d-${HUE[s]}"></i> ${s}</td>`;
   const docCell = (c) => { const html = cell(c.st, c.t, c.s); return c.n ? click(`note=${[c.n.who, c.n.pid, c.n.type, c.n.id || '', c.n.kind || ''].join('|')}`, html) : c.meet ? click(`meet=${c.meet}`, html) : c.page ? click(`go=${c.page}`, html) : `<td>${html}</td>`; };
   const heads = (l) => l.map(([, name, no]) => `${name}<small>지표 ${no}</small>`), sheetRows = (l, D, first) => [[first, '상태'].concat(D.map(([, name, no]) => `${name} (지표 ${no})`))].concat(l.map((r) => [r.p.name, r.stage].concat(D.map(([k]) => [r.docs[k].t, r.docs[k].s].filter(Boolean).join(' ')))));
   let shown = [];
   function clientView() {
     loadWeekly(); const keep = K.keeperMap(), all = R.clientRows(store.data, opts()).sort((a, b) => K.byName(a.p, b.p)), lack = (r) => R.CDOCS.some(([k]) => r.docs[k].miss), who = Array.from(new Set(all.map((r) => keep[r.p.id]).filter(Boolean)));
     const rows = shown = all.filter((r) => hit(r.p.name) && (!f.todo || (f.todo === 'yes') === lack(r)) && (!f.stage || r.stage === f.stage) && (!f.who || keep[r.p.id] === f.who));
-    return `${line(`${find('수급자')}${box('year', '연도', years())}${box('todo', '할 일', TODO)}${box('stage', '상태', [['', '전체'], ['이용 중', '이용 중'], ['종결', '종결']])}${who.length ? box('who', '담당', [['', '전체']].concat(who.map((id) => [id, K.staffName(id)]))) : ''}`, `${rows.length}명`)}
+    return `${line(`${find('수급자')}${box('year', '연도', years())}${box('todo', '할 일', TODO)}${box('stage', '상태', [['', '전체'], ['이용 중', '이용 중'], ['종결 중', '종결 중'], ['종결', '종결']])}${who.length ? box('who', '담당', [['', '전체']].concat(who.map((id) => [id, K.staffName(id)]))) : ''}`, `${rows.length}명`)}
       ${K.table(['수급자', '상태'].concat(heads(R.CDOCS)), rows.map((r) => `<tr><th scope="row">${K.nameLink(r.p.id, r.p.name)}</th>${stageCell(r.stage)}${R.CDOCS.map(([k]) => docCell(r.docs[k])).join('')}</tr>`), { cls: 'rd', none: all.length ? '고른 조건에 맞는 분이 없습니다.' : `${year()}년에 이용한 수급자가 없습니다.`, hint: `종결한 분도 평가 대상으로 뽑힐 수 있어 함께 보입니다. 칸을 누르면 그 기록이 열립니다.${NOWEEK()}` })}`;
   }
   function staffView() {

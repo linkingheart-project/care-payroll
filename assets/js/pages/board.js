@@ -19,7 +19,7 @@
   const TAB = { 'c-home': '할 일', 'c-flow': '진행 단계', 'c-basic': '기본정보', 'c-docs': '서류', 'c-guide': '안내한 날', 'c-visit': '방문 기록', 'c-weekly': '주마다 상태변화', 's-home': '할 일', 's-flow': '진행 단계', 's-basic': '기본정보', 's-edu': '법정 교육', 's-edu2': '평가 교육' };
   // 연도를 고르는 표. 나머지는 오늘 기준이다
   const BYYEAR = ['c-assess', 'c-plan', 'c-consult', 'c-duty', 'c-guide', 'c-visit', 'c-copay', 'c-review', 'c-case', 'c-end', 's-notes', 's-edu', 's-edu2', 's-talk', 's-griev'];
-  const STAGES = [['초기상담', 'consult'], ['시작 준비', 'assess'], ['이용 중', 'record'], ['종결', 'close']];
+  const STAGES = [['초기상담', 'consult'], ['시작 준비', 'assess'], ['이용 중', 'record'], ['종결 중', 'close'], ['종결', 'close']];
   const SSTAGES = [['입사 준비', 'consult'], ['근무 중', 'record'], ['퇴사', 'close']];
   const SHORT = { '미작성': '쓰기', '미기록': '쓰기', '미입력': '넣기', '없음': '넣기', '할 차례': '할 차례' };
 
@@ -38,7 +38,7 @@
   }
   app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td.bd-click'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCell(td); } });
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const NOTE = { 'c-visit': '칸의 숫자는 기록한 방문 / 잡힌 일정입니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구자료를 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.', 'c-case': '사례관리 회의는 회의록에서 씁니다.', 'c-end': '고른 해에 종결한 분입니다.', 's-talk': '요양보호사는 분기마다 한 번 상담합니다. 새 직원은 입사한 다음 분기부터입니다.', 's-health': '모든 직원이 해마다 받습니다. 새 직원은 근무를 시작하는 날까지 결과가 있어야 합니다.', 's-griev': '고충이 들어오면 ‘접수’를 눌러 씁니다.' };
+  const NOTE = { 'c-visit': '칸의 숫자는 기록한 방문 / 잡힌 일정입니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구자료를 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.', 'c-case': '직원이 바뀌면 급여를 하기 전에 인계하고, 첫 급여일부터 14일 안에 수급자와 상담합니다. 사례관리 회의는 회의록에서 씁니다.', 'c-end': '고른 해에 종결한 분입니다. 다른 기관이나 다른 서비스로 옮긴 분은 연계기록지까지 씁니다.', 's-talk': '요양보호사는 분기마다 한 번 상담합니다. 새 직원은 입사한 다음 분기부터입니다.', 's-health': '모든 직원이 해마다 받습니다. 새 직원은 근무를 시작하는 날까지 결과가 있어야 합니다.', 's-griev': '고충이 들어오면 ‘접수’를 눌러 씁니다.' };
 
   const copay = B.copayer(store.data);
   let failed = false;
@@ -56,7 +56,7 @@
   const stateOf = (c) => (c.k === 'na' ? '' : c.u || (c.k === 'ok' ? 'done' : c.k === 'warn' ? 'soon' : c.k === 'err' ? 'over' : B.urgent(c.by, today())));
   function view() {
     const isC = gid[0] === 'c', isH = gid === 'c-home' || gid === 's-home', out = isC ? '종결' : '퇴사', mixed = isH || /-(flow|basic|out)$/.test(gid), S = isC ? STAGES : SSTAGES, t = B.build(gid, store.data, { today: today(), ym: ymNow(), byYear: true, all: all || mixed, weekly: weekly || (gid === 'c-home' ? null : []), copay });
-    t.rows.forEach((r) => { const p = personOf(r.id); r.p = p; r.stage = isC ? B.stageOf(p, store.data) : B.staffStage(p, today()); r.lack = r.cells.some((c) => ['over', 'soon', 'todo'].includes(stateOf(c)) && c.k !== 'ok'); });
+    t.rows.forEach((r) => { const p = personOf(r.id); r.p = p; r.stage = isC ? B.stageOf(p, store.data, today()) : B.staffStage(p, today()); r.lack = r.cells.some((c) => ['over', 'soon', 'todo'].includes(stateOf(c)) && c.k !== 'ok'); });
     const stages = {}; t.rows.forEach((r) => { stages[r.stage] = (stages[r.stage] || 0) + 1; });
     let list = t.rows.filter((r) => (!f.lack || (f.lack === 'yes') === r.lack) && (!f.grade || (isC ? r.p.grade : r.p.job) === f.grade) && (!f.look || r.cells.some((c) => c.risk === f.look)) && (!f.who || helperOf(r.id).includes(f.who)));
     if (f.stage && S.some(([x]) => x === f.stage)) list = list.filter((r) => r.stage === f.stage); else if (!all && mixed && gid !== 's-out') list = list.filter((r) => r.stage !== out);
@@ -86,7 +86,7 @@
       <div class="bd-bar"><input type="search" class="find" id="bd-q" data-key="bd-q" placeholder="${isC ? '수급자, 요양보호사' : '직원'}" aria-label="찾기" value="${esc(f.q)}">
         ${BYYEAR.includes(gid) ? `<label class="fsel"><span>연도</span>${select(years().map((y) => [y, y]), yearNow(), { name: 'bd-year' })}</label>` : ''}
         ${pickBox('lack', '할 일', [['', '전체'], ['yes', '있음'], ['no', '없음']])}
-        ${home ? pickBox('work', '할 일 종류', [['', '전체']].concat((isC ? B.WORK : B.SWORK).filter((w) => w.id !== 'end').map((w) => [w.id, w.label]))) : ''}
+        ${home ? pickBox('work', '할 일 종류', [['', '전체']].concat((isC ? B.WORK : B.SWORK).map((w) => [w.id, w.label]))) : ''}
         ${isC ? pickBox('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label]))) : pickBox('grade', '직종', [['', '전체']].concat(LTC.JOBS.map((j) => [j.id, j.label.split(' · ')[0]])))}
         ${gid === 'c-assess' ? pickBox('look', '살펴볼 분', [['', '전체'], ['고위험', '낙상·욕창 고위험'], ['위험', '낙상·욕창 위험'], ['저하의심', '인지 저하 의심'], ['치매진단', '치매 진단']]) : ''}
         ${staffNames.length ? pickBox('who', '요양보호사', [['', '전체']].concat(staffNames.map((n) => [n, n]))) : ''}

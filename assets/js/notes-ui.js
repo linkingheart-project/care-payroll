@@ -65,7 +65,7 @@
         return h;
       };
       const yShow = yOn === 'all' ? yNow : yOn, grids = who !== 'staff' ? years.map((y) => { const g = gridOf(y); return g ? `<div class="nt-grid scroll" data-y="${y}"${y === yShow ? '' : ' hidden'}>${g}</div>` : ''; }).join('') : '';
-      const inner = `<div class="actions nt-new no-print"><label class="nt-year">조회 연도 <select data-nyear aria-label="조회 연도">${years.map((y) => `<option value="${y}"${y === yOn ? ' selected' : ''}>${y}년 (${list.filter((r) => r.date.slice(0, 4) === y).length}건)</option>`).join('')}<option value="all"${yOn === 'all' ? ' selected' : ''}>전체 (${list.length}건)</option></select></label>${key === 'assess' ? `<button type="button" class="btn small main" data-nround="" ${at}>새 회차 시작</button><span class="nt-now">바로 쓰기</span>` : ''}${types.map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)}${key === 'assess' ? '' : ' 새로 쓰기'}</button>`).join('')}</div>
+      const inner = `<div class="actions nt-new no-print"><label class="nt-year">조회 연도 <select data-nyear aria-label="조회 연도">${years.map((y) => `<option value="${y}"${y === yOn ? ' selected' : ''}>${y}년 (${list.filter((r) => r.date.slice(0, 4) === y).length}건)</option>`).join('')}<option value="all"${yOn === 'all' ? ' selected' : ''}>전체 (${list.length}건)</option></select></label>${key === 'assess' ? `<button type="button" class="btn small main" data-nround="" ${at}>새 회차 시작</button><span class="nt-now">바로 쓰기</span>` : ''}${types.filter((k) => key !== 'close' || !N.closing(p, recsOf(who))[k]).map((k) => `<button type="button" class="btn small" data-nnew="${k}" data-nwho="${who}" data-npid="${p.id}">${esc(N.TYPES[k].label)}${key === 'assess' ? '' : ' 새로 쓰기'}</button>`).join('')}</div>
         ${grids}${list.length ? `${grids ? `<details class="nt-all"><summary>전체 목록 (${list.length}건)</summary>` : ''}<div class="scroll"><table class="nt-t"><thead><tr><th scope="col">날짜</th><th scope="col">종류</th><th scope="col">결과·구분</th><th scope="col">작성자</th><th scope="col" class="l">내용</th><th scope="col"></th></tr></thead>
           <tbody>${list.map((r) => `<tr class="nt-row" data-y="${r.date.slice(0, 4)}"${yOn !== 'all' && r.date.slice(0, 4) !== yOn ? ' hidden' : ''} data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}" title="누르면 열어서 보고 고칩니다"><td class="nw">${esc(r.date)}</td><td class="nw">${esc(N.TYPES[r.type].label)}</td><td>${esc(N.summaryOf(r))}${r.result === '고위험' || r.result === '치매진단' || r.result === '유소견' || r.result === '재검' || (r.type === 'grief' && !r.action) ? ' <span class="pill err">확인</span>' : ''}</td><td class="nw">${esc(sn(r.staffId)) || '–'}</td><td class="l nt-text">${esc(([r.type === 'cert' || r.type === 'edu' ? r.to : '', r.text].filter(Boolean).join(' · ') || Object.values(r.areas || {}).join(' / ') || '').slice(0, 90))}</td><td class="nw">${r.file ? `<button type="button" class="link no-print" data-nfile="${r.id}" data-nwho="${who}" title="${esc([r.file].concat(r.more || []).map((x) => x.name).join(', '))}">파일${r.more ? ' ' + (r.more.length + 1) : ''}</button> · ` : ''}<button type="button" class="link no-print" data-nedit="${r.id}" data-nwho="${who}" data-npid="${p.id}">고치기</button></td></tr>`).join('')}</tbody></table></div>${grids ? '</details>' : ''}`
         : grids ? '' : `<p class="hint">아직 적은 ${esc(label)} 기록이 없습니다.</p>`}`;
@@ -101,13 +101,36 @@
     return true;
   }
   /* 서류가 이어지는 순서: [앞에서 온 자료, 이어지는 곳]. 누르면 그 기록이 열린다 */
-  const FLOW = { fall: [['consult'], ['plan']], sore: [['consult'], ['plan']], cog: [['consult'], ['plan']], need: [['consult', 'fall', 'sore', 'cog', 'review'], ['plan']], plan: [['need', 'fall', 'sore', 'cog'], ['duty', 'review']], duty: [['plan'], ['review']], consult: [['plan'], ['need', 'plan']], review: [['plan', 'duty'], ['need', 'plan']] };
+  const FLOW = { fall: [['consult'], ['plan']], sore: [['consult'], ['plan']], cog: [['consult'], ['plan']], need: [['consult', 'fall', 'sore', 'cog', 'review'], ['plan']], plan: [['need', 'fall', 'sore', 'cog'], ['duty', 'review']], duty: [['plan'], ['review']], consult: [['plan'], ['need', 'plan']], review: [['plan', 'duty'], ['need', 'plan']],
+    assign: [['need', 'plan'], ['consult|직원변경 상담']], close: [['consult', 'review'], ['transfer', 'settle']], transfer: [['close', 'need', 'review'], ['settle']], settle: [['close', 'transfer'], []] };
   function flowBox(who, pid, ty, date) {
     if (who !== 'client' || !FLOW[ty]) return '';
     const mine = recsOf('client').filter((x) => x.clientId === pid), btn = (x) => `<button type="button" class="link" data-nlink="${x.id}">${esc(N.TYPES[x.type].label)} ${x.date.slice(2).replace(/-/g, '.')}</button>`;
     const prev = FLOW[ty][0].map((k) => mine.filter((x) => x.type === k && x.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0]).filter(Boolean);
-    const next = FLOW[ty][1].map((k) => [k, mine.filter((x) => x.type === k && x.date >= date).sort((a, b) => a.date.localeCompare(b.date))[0]]);
-    return `<div class="nt-flow no-print"><div><b>앞에서 온 자료</b>${prev.map(btn).join('') || '<span class="hint">없음</span>'}</div><div><b>이어지는 곳</b>${next.map(([k, x]) => (x ? btn(x) : `<button type="button" class="link" data-nlink="" data-ntype="${k}">${esc(N.TYPES[k].label)} 쓰기</button>`)).join('')}</div></div>`;
+    const next = FLOW[ty][1].map((v) => v.split('|')).map(([k, kind]) => [k, mine.filter((x) => x.type === k && x.date >= date && (!kind || x.kind === kind)).sort((a, b) => a.date.localeCompare(b.date))[0], kind || '']);
+    return `<div class="nt-flow no-print"><div><b>앞에서 온 자료</b>${prev.map(btn).join('') || '<span class="hint">없음</span>'}</div><div><b>이어지는 곳</b>${next.map(([k, x, kind]) => (x ? btn(x) : `<button type="button" class="link" data-nlink="" data-ntype="${k}" data-nkind="${esc(kind)}">${esc(kind || N.TYPES[k].label)} 쓰기</button>`)).join('') || '<span class="hint">없음</span>'}</div></div>`;
+  }
+  /* 배정·종결 창 위의 한 줄: 다른 화면에 있는 자료에서 지금 확인할 것 */
+  function factLine(ty, pid, old) {
+    if (ty === 'assign') return '<p class="hint">급여를 하기 전에 인계합니다. 직원이 바뀌면 첫 급여일부터 14일 안에 수급자(보호자)와 상담하고 의견을 적습니다.</p>';
+    if (ty === 'transfer') return '<p class="hint">다른 기관이나 시설로 옮길 때 지금 상태와 제공한 급여를 넘겨줍니다. 앞의 서류에서 가져온 글은 고쳐 쓰세요.</p>';
+    if (ty === 'close') return `<p class="hint">저장하면 수급자가 종결로 바뀝니다. 지난 실적과 기록은 그대로 남습니다.${old ? ' 이 기록을 지우면 다시 이용 중이 됩니다.' : ''}</p>`;
+    const left = remains(pid);
+    return `<p class="nt-facts"><span${left.owe ? ' class="neg"' : ''}>남은 본인부담금 <b>${left.owe ? LTC.fmt(left.owe) + '원' : '없음'}</b></span><span${left.after ? ' class="neg"' : ''}>종결한 뒤로 잡힌 일정 <b>${left.after}건</b></span><span${left.blank ? ' class="neg"' : ''}>기록 없는 방문 <b>${left.blank}건</b></span></p>`;
+  }
+  function remains(pid) {
+    const D = store.data, c = D.clients.find((x) => x.id === pid) || {}, end = ((c.flow || {}).end || {}).date || today(), plans = Object.values(D.months || {}).flatMap((m) => m.plans || []).filter((p) => p.clientId === pid && !p.done), pay = LTC.board && LTC.board.copayer(D); let owe = 0;
+    if (pay) Object.keys(D.months || {}).forEach((ym) => { const x = (pay(ym) || {})[pid]; if (x && x.due > x.paid) owe += x.due - x.paid; });
+    return { owe, after: plans.filter((p) => p.date > end).length, blank: plans.filter((p) => p.date <= end && p.date < today()).length };
+  }
+  /* 직원 변경을 저장한 뒤: 기본 일정과 앞으로 잡힌 일정의 담당도 바꿀지 묻는다 */
+  async function moveStaff(c, rec) {
+    const { from, to, start, svc } = rec.x || {}; if (rec.kind !== '직원 변경' || !from || !to || from === to) return;
+    const day = start || rec.date, bath = svc === '방문목욕', fit = (s) => (bath ? s === 'bath' : s !== 'bath'), has = (p) => fit(p.service) && [p.staffId, p.staffId2].includes(from) && ![p.staffId, p.staffId2].includes(to);
+    const base = (c.routine || []).filter(has), plans = Object.entries(store.data.months || {}).filter(([, m]) => !m.closed).flatMap(([, m]) => m.plans || []).filter((p) => p.clientId === c.id && !p.done && p.date >= day && has(p));
+    if (!base.length && !plans.length) return;
+    if (!(await LTC.ui.ask(`일정의 담당도 ${sn(from)}에서 ${sn(to)}(으)로 바꿀까요? ${[base.length ? `기본 이용 일정 ${base.length}줄` : '', plans.length ? `${day.slice(5).replace('-', '.')}부터 잡힌 일정 ${plans.length}건` : ''].filter(Boolean).join(', ')}`))) return;
+    base.concat(plans).forEach((p) => { if (p.staffId === from) p.staffId = to; if (p.staffId2 === from) p.staffId2 = to; }); store.save(); render(); toast('일정의 담당을 바꿨습니다.');
   }
   /* 저장된 기록 한 건을 인쇄한다. 급여제공계획은 법정 서식(별지 제11호의3)으로 뽑는다. 교육은 같은 날 같이 받은 사람을 한 장에 모은다 */
   function paper(r) {
@@ -121,6 +144,11 @@
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const prev = !old ? recs().filter((x) => x.clientId === sel && x.type === (type) && x.id).sort((a, b) => b.date.localeCompare(a.date))[0] : null; // 이전 자료 불러오기용
     const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null, round: '' }) : null) || { date: preset && preset.date !== undefined ? preset.date : today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
+    if (T.fields && !old && !(preset && preset.from)) { const p = N.prefill(ty, pool().find((x) => x.id === sel) || {}, store.data, today(), preset && preset.kind); r.x = p.x; if (ty === 'settle') r.x.pay = remains(sel).owe ? '미납 있음' : '정산 완료'; if (p.kind) r.kind = p.kind; if (p.date) r.date = p.date; if (p.text) r.text = p.text; }
+    const xs = r.x || {}, xOpts = (id) => [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === id || ty === 'assign').sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.leave ? `${s.name} (퇴사)` : s.name]));
+    const xBox = ([k, label, how, list]) => (how === 'checks' ? `<fieldset class="nt-checks"><legend>${esc(label)}</legend>${list.map((o) => `<label class="check"><input type="checkbox" name="x-${k}" value="${esc(o)}"${(xs[k] || []).includes(o) ? ' checked' : ''}> ${esc(o)}</label>`).join('')}</fieldset>`
+      : `<label class="f">${esc(label)}${how === 'staff' ? select(xOpts(xs[k]), xs[k] || '', { name: `x-${k}` }) : how === 'select' ? select([['', '고르기']].concat(list.map((o) => [o, o])), xs[k] || '', { name: `x-${k}` }) : how === 'area' ? `<textarea name="x-${k}" rows="${ty === 'transfer' ? 4 : 2}">${esc(xs[k] || '')}</textarea>` : `<input type="${how === 'date' ? 'date' : 'text'}" name="x-${k}" value="${esc(xs[k] || '')}">`}</label>`);
+    const xShort = (T.fields || []).filter((x) => x[2] !== 'area' && x[2] !== 'checks'), xLong = (T.fields || []).filter((x) => x[2] === 'area' || x[2] === 'checks');
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     const K = LTC.formKit, SP = K && K.SPECS[ty];
     // 서식 값이 없는 옛 기록은 영역별로 적어 둔 글을 그 구역의 '의견 및 판단근거'에 옮겨 보여 준다
@@ -130,12 +158,13 @@
       return goals.concat(lines).join('\n'); };
     dlg.classList.toggle('big', !!T.areas || !!SP);
     const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*,.zip" multiple>${r.file ? `<span class="nt-files">${[r.file].concat(r.more || []).map((x, i) => `<span class="nt-f1"><button type="button" class="link" data-ndl="${i}" title="내려받기">${esc(x.name)}</button><button type="button" class="link nt-rm" data-nrm="${i}" title="저장하면 이 파일을 뺍니다">빼기</button></span>`).join('')}</span>` : ''}</label>`;
-    const headN = 2 + (T.kinds ? 1 : 0) + (T.methods ? 1 : 0) + (T.to ? 1 : 0) + (T.results && !T.score ? 1 : 0) + (T.score ? 2 : 0) + (SP && SP.inline ? K.rowsOf(SP).length : 0);
+    const headN = 2 + (T.kinds ? 1 : 0) + (T.methods ? 1 : 0) + (T.to ? 1 : 0) + (T.results && !T.score ? 1 : 0) + (T.score ? 2 : 0) + (SP && SP.inline ? K.rowsOf(SP).length : 0) + xShort.length;
     dlg.innerHTML = `<form method="dialog" class="nt-form nt-${ty}" novalidate><div class="body"><h2 id="dlg-title">${esc((pool().find((x) => x.id === sel) || {}).name || '')} ${esc(T.label)} ${old ? '고치기' : '쓰기'}</h2>
-      <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${ty === 'guide' ? '제공한 직원' : '작성자'}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
+      <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${T.byLabel || (ty === 'guide' ? '제공한 직원' : '작성자')}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
       ${T.kinds || T.methods || T.to ? `<div class="grid2" style="margin-top:14px">${T.kinds ? `<label class="f">구분${select(T.kinds.map((k) => [k, k]), r.kind, { name: 'kind' })}</label>` : ''}${T.methods ? `<label class="f">방법${select(T.methods.map((k) => [k, k]), r.method, { name: 'method' })}</label>` : ''}${T.to ? `<label class="f">${esc(T.to)}<input type="text" name="to" value="${esc(r.to || '')}"></label>` : ''}${T.results && !T.score ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : ''}</div>` : ''}
-      ${ty === 'plan' ? `<div class="grid2" style="margin-top:14px"><label class="f">설명·서명한 날<input type="date" name="told" value="${esc(old ? r.told || '' : '')}"></label><label class="f">공단에 통보한 날<input type="date" name="sent" value="${esc(old ? r.sent || '' : '')}"></label></div>` : ''}${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}${SP && SP.inline ? K.rowsOf(SP).map((x) => `<label class="f">${esc(x.label)}<input type="text" name="${esc(x.key)}" value="${esc(form0[x.key] || '')}"></label>`).join('') : ''}${fileIn && headN % 4 ? fileBox : ''}${SP && !SP.inline ? `<p class="fk-title">${esc(SP.title)}${SP.note ? ` <span class="hint">${esc(SP.note)}</span>` : ''}</p>` : ''}</div>
+      ${ty === 'plan' ? `<div class="grid2" style="margin-top:14px"><label class="f">설명·서명한 날<input type="date" name="told" value="${esc(old ? r.told || '' : '')}"></label><label class="f">공단에 통보한 날<input type="date" name="sent" value="${esc(old ? r.sent || '' : '')}"></label></div>` : ''}${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}${SP && SP.inline ? K.rowsOf(SP).map((x) => `<label class="f">${esc(x.label)}<input type="text" name="${esc(x.key)}" value="${esc(form0[x.key] || '')}"></label>`).join('') : ''}${xShort.map(xBox).join('')}${fileIn && headN % 4 ? fileBox : ''}${SP && !SP.inline ? `<p class="fk-title">${esc(SP.title)}${SP.note ? ` <span class="hint">${esc(SP.note)}</span>` : ''}</p>` : ''}</div>
       ${who === 'client' && N.ROUND.includes(ty) ? `<div class="nt-rbar"><label class="fsel"><span>회차</span><select name="round"></select></label><span class="nt-rnew" hidden><label class="fsel"><span>반기</span>${select(HALF, '1', { name: 'rh' })}</label><label class="fsel"><span>이유</span>${select(N.WHY.map((v) => [v, v]), '상태 변화', { name: 'rwhy' })}</label></span></div>` : ''}
+      ${T.fields ? factLine(ty, sel, old) : ''}${xLong.length ? `<div class="nt-xs">${xLong.map(xBox).join('')}</div>` : ''}
       ${SP && !SP.inline ? K.render(SP, form0) : ''}
       ${T.areas && !SP ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
       <div class="nt-texts"><label class="f"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
@@ -170,30 +199,34 @@
     let dirty = false; form.addEventListener('input', () => { dirty = true; });
     form.addEventListener('click', async (e) => {
       const go = e.target.closest('[data-nlink]');
-      if (go) { if (dirty) { toast('쓰던 내용을 먼저 저장해 주세요.'); return; } dlg.close(); open(who, sel, go.dataset.ntype || '', go.dataset.nlink); return; }
+      if (go) { if (dirty) { toast('쓰던 내용을 먼저 저장해 주세요.'); return; } dlg.close(); open(who, sel, go.dataset.ntype || '', go.dataset.nlink, go.dataset.nkind ? { kind: go.dataset.nkind } : undefined); return; }
       if (SP && K.click(e)) return;
       if (e.target.dataset.ndl) { const x = [old.file].concat(old.more || [])[Number(e.target.dataset.ndl)]; if (x) download(x); return; }
       if (e.target.dataset.nrm) { const on = e.target.parentNode.classList.toggle('rm'); e.target.textContent = on ? '되돌리기' : '빼기'; return; }
       if (e.target.id === 'nt-prev') { dlg.close(); open(who, sel, type, '', Object.assign({}, preset, { from: prev })); return; }
       if (e.target.id === 'nt-cancel') dlg.close();
-      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); if (ty === 'close') { const c0 = pool().find((x) => x.id === sel); if (c0 && ((c0.flow || {}).end || {}).rec === old.id) { c0.flow = Object.assign({}, c0.flow); delete c0.flow.end; } } store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const date = f('date').value;
       if (!date) { toast('날짜를 넣어 주세요.'); return; }
       if (T.score && !T.results && f('score').value === '') { toast('점수를 넣어 주세요.'); return; }
+      if (ty === 'assign' && !f('x-to').value) { toast('맡을 요양보호사를 골라 주세요.'); f('x-to').focus(); return; }
+      if (ty === 'close' && !f('x-why').value) { toast('종결 사유를 골라 주세요.'); f('x-why').focus(); return; }
+      const xv = {}; (T.fields || []).forEach(([k, , how]) => { xv[k] = how === 'checks' ? Array.from(form.querySelectorAll(`[name="x-${k}"]:checked`)).map((b) => b.value) : f(`x-${k}`).value; });
       const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
       if (SP && ty === 'plan') f('text').value = planText(fm);
       const had = old ? [old.file].concat(old.more || []).filter(Boolean) : [], rmIdx = Array.from(form.querySelectorAll('.nt-f1.rm [data-nrm]')).map((b) => Number(b.dataset.nrm)), keep = had.filter((x, k) => !rmIdx.includes(k)), gone = had.filter((x, k) => rmIdx.includes(k));
       const round = roundId();
-      const got = N.put(recs(), { round, id: old ? old.id : '', clientId: sel, type: ty, date, file: keep[0] || null, more: keep.slice(1), staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm, told: f('told') ? f('told').value : '', sent: f('sent') ? f('sent').value : '' }, store.id);
+      const got = N.put(recs(), { round, id: old ? old.id : '', clientId: sel, type: ty, date, file: keep[0] || null, more: keep.slice(1), staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', method: f('method') ? f('method').value : '', to: f('to') ? f('to').value : '', score: f('score') ? f('score').value : '', result: f('result') ? f('result').value : '', text: f('text').value, action: f('action') ? f('action').value : '', areas, form: fm, x: xv, told: f('told') ? f('told').value : '', sent: f('sent') ? f('sent').value : '' }, store.id);
       if (!got) { toast('저장하지 못했습니다. 날짜를 확인해 주세요.'); return; }
       store.data[KEY] = got.list; N.touchFlow(pool().find((c) => c.id === sel), got.rec);
       const picks = f('nfile') ? Array.from(f('nfile').files) : []; let note = '';
       if (picks.length) { toast('파일을 올리는 중입니다.'); let okN = 0; attach.add = true; try { for (const pf of picks) if (await attach(who, got.rec, pf.name, pf)) okN += 1; } finally { attach.add = false; } note = okN === picks.length ? ` 파일 ${okN}개도 올렸습니다.` : ` 파일 ${picks.length}개 중 ${okN}개만 올렸습니다(20MB까지, 로그인 필요).`; }
       gone.forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); });
       store.save(); dlg.close(); render(); toast('저장했습니다.' + note);
+      if (ty === 'assign') moveStaff(pool().find((c) => c.id === sel), got.rec);
     });
     N.star(form, N.REQ[ty]);
     dlg.showModal();

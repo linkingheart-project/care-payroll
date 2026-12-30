@@ -159,8 +159,10 @@
   function endCard(c) {
     const e = (c.flow || {}).end || {}, on = F.ended(c), owe = Object.keys(store.data.months || {}).reduce((a, ym) => { const x = (copay(ym) || {})[c.id]; return a + (x && x.due > x.paid ? x.due - x.paid : 0); }, 0);
     const rv = LTC.notesUI.recsOf('client').filter((r) => r.clientId === c.id && r.type === 'review').sort((a, b) => b.date.localeCompare(a.date))[0];
-    return `<section class="dcard"><h3>종결</h3><dl class="dl2"><div><dt>종결한 날</dt><dd>${esc(e.date || '') || '–'}</dd></div><div><dt>사유·메모</dt><dd>${esc(e.memo || '') || '–'}</dd></div><div><dt>남은 본인부담금</dt><dd${owe ? ' class="neg"' : ''}>${owe ? won(owe) : '없음'}</dd></div><div><dt>마지막 결과평가</dt><dd>${rv ? esc(rv.date) : '–'}</dd></div></dl>
-      <div class="actions no-print" style="margin-top:12px"><button type="button" class="btn small${on ? '' : ' main'}" data-stage="end">${on ? '종결 내용 고치기' : '종결 처리'}</button>${on ? `<button type="button" class="btn small main" data-reopen="${c.id}">다시 이용 시작</button>` : ''}</div></section>
+    const K = LTC.notes.closing(c, LTC.notesUI.recsOf('client'));
+    return `<section class="dcard"><h3>종결</h3><dl class="dl2"><div><dt>종결한 날</dt><dd>${esc(e.date || '') || '–'}</dd></div><div><dt>종결 사유</dt><dd>${esc(K.why || e.memo || '') || '–'}</dd></div><div><dt>남은 본인부담금</dt><dd${owe ? ' class="neg"' : ''}>${owe ? won(owe) : '없음'}</dd></div><div><dt>마지막 결과평가</dt><dd>${rv ? esc(rv.date) : '–'}</dd></div></dl>
+      <div class="actions no-print" style="margin-top:12px"><button type="button" class="btn small${on ? '' : ' main'}" data-stage="end">${K.close ? '종결 내용 고치기' : on ? '종결 신청·안내 쓰기' : '종결 처리'}</button>${on && !K.close ? '<button type="button" class="btn small" data-stage="endday">종결한 날 고치기</button>' : ''}${on ? `<button type="button" class="btn small${K.left.length ? '' : ' main'}" data-reopen="${c.id}">다시 이용 시작</button>` : ''}</div></section>
+      ${on || K.close ? LTC.notesUI.card(c, 'client', ['close']) : ''}
       ${(c.past || []).length ? `<section class="dcard"><h3>이전 이용</h3><table class="flowlog" data-sort-keep><thead><tr><th scope="col">시작</th><th scope="col">종결</th></tr></thead><tbody>${c.past.map((p) => `<tr><td>${esc(p.from || '–')}</td><td>${esc(p.to || '–')}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
   }
   function baseCards(c, m, st) {
@@ -179,13 +181,13 @@
     const first = w.all[0], age = ageOf(c.birth, t), cert = c.certFrom || c.certTo ? `<span class="hint">(${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')})</span>` : '';
     const body = tab === 'start' ? stageCard('상담·계약', st, ['consult', 'contract', 'renew']) + LTC.docsUI.card(c, 'client') + LTC.notesUI.card(c, 'client', ['guide'])
       : tab === 'assess' ? LTC.notesUI.card(c, 'client', ['assess'])
-      : tab === 'staff' ? routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>`
+      : tab === 'staff' ? routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>` + LTC.notesUI.card(c, 'client', ['assign'])
       : tab === 'record' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
       : tab === 'case' ? LTC.notesUI.card(c, 'client', ['consult']) + meetCard(c)
       : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['due'])
       : tab === 'end' ? endCard(c) : baseCards(c, m, st);
     return `<header class="pv-bar"><h2>${esc(c.name || '이름 없는 수급자')}</h2>
-        <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>
+        <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '종결' && w.stage === '종결 중' ? w.stage : x)).map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}
         <div class="actions no-print"><button type="button" class="btn small" data-ctab="info">기본정보 고치기</button><button type="button" class="btn small" data-sheet="${c.id}">인쇄</button>${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : '<button type="button" class="btn small" data-stage="end">종결 처리</button>'}</div></header>
       <dl class="pinfo pv-info">${kv('생년월일', c.birth ? `${esc(c.birth)}${age !== '' ? ` (${age}세)` : ''}` : '')}${kv('인정등급', `${esc(c.grade ? labelOf(gradeList, c.grade) : '') || need('넣어 주세요')} ${cert}${chg}`, 'w2')}
@@ -232,7 +234,7 @@
   function listView(m, list) {
     const t = today(), opts = { today: t, copay };
     work = {}; list.forEach((c) => { work[c.id] = B.workOf(c, store.data, opts); });
-    const FILT = [['on', '이용·준비 중', (c) => work[c.id].stage !== '종결'], ['todo', '할 일 있음', (c) => work[c.id].all.length > 0], ['초기상담', '초기상담'], ['시작 준비', '시작 준비'], ['이용 중', '이용 중'], ['end', '종결', (c) => work[c.id].stage === '종결'], ['all', '전체', () => true]].map(([k, l, fn]) => [k, l, fn || ((c) => work[c.id].stage === k)]);
+    const FILT = [['on', '이용·준비 중', (c) => work[c.id].stage !== '종결'], ['todo', '할 일 있음', (c) => work[c.id].all.length > 0], ['초기상담', '초기상담'], ['시작 준비', '시작 준비'], ['이용 중', '이용 중'], ['종결 중', '종결 중'], ['end', '종결', (c) => work[c.id].stage === '종결'], ['all', '전체', () => true]].map(([k, l, fn]) => [k, l, fn || ((c) => work[c.id].stage === k)]);
     const n = {}; FILT.forEach(([k, , fn]) => { n[k] = list.filter(fn).length; });
     if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const svcHit = (c) => { const i = svcF ? svcOfClient(c) : null; return !svcF || (i ? i.items : []).some((g) => g.service === svcF) || (svcF === 'family' && !!(c.fam || {}).type); };
@@ -334,6 +336,8 @@
     else if (b.dataset.ctab === 'info') { openInfo(); return; }
     else if (b.dataset.ctab) tab = tabOf(b.dataset.ctab);
     else if (b.dataset.cview) view = b.dataset.cview;
+    else if (b.dataset.stage === 'end') { const c = store.data.clients.find((x) => x.id === sel), K = LTC.notes.closing(c, LTC.notesUI.recsOf('client')); LTC.notesUI.open('client', sel, 'close', K.close ? K.close.id : ''); return; }
+    else if (b.dataset.stage === 'endday') { openStage(sel, 'end'); return; }
     else { const sid = b.dataset.stage, rs = stageRecs(sel, sid);
       if (STAGE_REC[sid]) LTC.notesUI.open('client', sel, rs.length ? '' : STAGE_REC[sid][0], rs.length ? rs[0].id : ''); else openStage(sel, sid);
       return; }
