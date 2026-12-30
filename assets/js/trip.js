@@ -12,7 +12,7 @@
   const dayBefore = (d) => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
   const JOBS = [['duty', '급여관리(업무수행일지)'], ['consult', '방문상담'], ['need', '욕구사정'], ['review', '결과평가']];
 
-  const blank = () => ({ plans: [], blocks: [], prefs: {}, places: [], legs: {}, duty: {}, log: [] });
+  const blank = () => ({ plans: [], blocks: [], prefs: {}, places: [], legs: {}, duty: {}, log: [], asks: [] });
   const newPlan = (staffId, month) => ({ staffId, month, origin: '', depart: '08:00', end: '18:00', max: MAX, drive: null, days: [], visits: [] });
 
   // 주소
@@ -141,7 +141,7 @@
     const from = dayVisits(plan, v.day), at = from.findIndex((x) => x.id === id), rest = from.filter((x) => x.id !== id), fit = (n) => Math.max(0, Math.min(toIndex, n));
     if (v.day === toDay) { const i = fit(rest.length); if (i === at) return plan; rest.splice(i, 0, v); return withDay(plan, toDay, resetFrom(rest, Math.min(at, i))); }
     const left = withDay(plan, v.day, resetFrom(rest, at)), target = dayVisits(left, toDay), i = fit(target.length);
-    target.splice(i, 0, v.consent === 'ok' ? Object.assign({}, v, { consent: '' }) : v); return withDay(left, toDay, resetFrom(target, i));
+    target.splice(i, 0, v.consent ? Object.assign({}, v, { consent: '' }) : v); return withDay(left, toDay, resetFrom(target, i));
   }
   const editVisit = (plan, id, patch) => Object.assign({}, plan, { visits: plan.visits.map((v) => (v.id === id && !v.confirmedAt ? Object.assign({}, v, patch) : v)) });
   function setDay(plan, day, patch) {
@@ -168,7 +168,7 @@
   /* 두 날을 맞바꾼다. 확정과 약속은 풀리고 시각은 비워진다 */
   function swapDays(trips, plan, a, b, clients) {
     const to = (d) => (d === a ? b : d === b ? a : d), bad = plan.visits.find((v) => to(v.day) !== v.day && blockOn(trips.blocks, v.clientId, to(v.day))); if (bad) return { plan, why: `${(clients[bad.clientId] || {}).name || ''}: 방문 불가 기간입니다.` };
-    return { plan: Object.assign({}, plan, { visits: plan.visits.map((v) => (to(v.day) === v.day ? v : Object.assign(bare(v), { day: to(v.day), confirmedAt: '', consent: v.consent === 'ok' ? '' : v.consent }))), days: plan.days.map((d) => (to(d.day) === d.day ? d : Object.assign({}, d, { day: to(d.day) }))) }), why: '' };
+    return { plan: Object.assign({}, plan, { visits: plan.visits.map((v) => (to(v.day) === v.day ? v : Object.assign(bare(v), { day: to(v.day), confirmedAt: '', consent: '' }))), days: plan.days.map((d) => (to(d.day) === d.day ? d : Object.assign({}, d, { day: to(d.day) }))) }), why: '' };
   }
   /* 한꺼번에 넣기: 지역과 주소를 모아, 같은 지역이 있는 날 → 빈 날 → 들어갈 수 있는 첫날 차례로 찾는다. ids 차례를 지키려면 keep */
   function autoAssign(trips, plan, ids, clients, o) {
@@ -335,6 +335,26 @@
   }
   const addLog = (t, was, at) => { const l = diffLog(was, t, at); if (l.length) t.log = (t.log || []).concat(l).slice(-LOG_MAX); return l.length; };
 
-  LTC.trip = { diffLog, addLog, JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
+  /* 일정 수정 요청. ‘바꿔 달라고 함’을 하나씩 쌓고, 방문이 옮겨지거나 약속되면 처리로 바꾼다. 쌓인 것은 지우지 않는다
+     state: open(처리 전) · moved(옮겼고 약속 전) · done(처리함) */
+  function settleAsks(t, at, newId) {
+    const vis = {}, asks = t.asks = t.asks || []; let n = 0; (t.plans || []).forEach((p) => (p.visits || []).forEach((v) => { vis[v.id] = Object.assign({ staffId: p.staffId }, v); }));
+    const end = (a, result, v) => { Object.assign(a, { state: 'done', result, doneAt: at, to: v ? { day: v.day, start: v.start || '' } : null }); n += 1; };
+    Object.values(vis).filter((v) => v.consent === 'change').forEach((v) => {
+      const why = v.consentWhy || '', want = v.consentWant || '', mine = asks.filter((a) => a.visitId === v.id), same = mine.find((a) => a.day === v.day && a.why === why && a.want === want && (a.state === 'open' || (a.state === 'done' && a.at === (v.consentAt || a.at))));
+      if (same) return; const live = mine.find((a) => a.state === 'open' && a.day === v.day);
+      if (live) { Object.assign(live, { why, want, how: v.consentHow || '', memo: v.consentMemo || '' }); n += 1; return; }
+      mine.filter((a) => a.state !== 'done').forEach((a) => end(a, '다시 요청함', v));
+      asks.push({ id: newId(), visitId: v.id, clientId: v.clientId, staffId: v.staffId, at: v.consentAt || at, how: v.consentHow || '', day: v.day, start: v.start || '', why, want, memo: v.consentMemo || '', state: 'open', result: '', doneAt: '', to: null }); n += 1;
+    });
+    asks.filter((a) => a.state !== 'done').forEach((a) => {
+      const v = vis[a.visitId], moved = v && (v.day !== a.day || (a.start && v.start && v.start !== a.start && v.consent !== 'change')); // 시각만 달라지고 아직 ‘바꿔 달라고 함’이면 처리 전 그대로
+      if (!v) end(a, '방문을 뺌', null); else if (v.consent === 'ok') end(a, moved ? '바꿔서 약속함' : '그대로 약속함', v);
+      else if (moved && (a.state !== 'moved' || a.to.day !== v.day || a.to.start !== (v.start || ''))) { Object.assign(a, { state: 'moved', to: { day: v.day, start: v.start || '' } }); n += 1; } else if (!moved && a.state === 'moved') { Object.assign(a, { state: 'open', to: null }); n += 1; }
+    });
+    return n;
+  }
+
+  LTC.trip = { settleAsks, diffLog, addLog, JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

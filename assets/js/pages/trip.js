@@ -4,8 +4,8 @@
   const { app, bar, esc, start, render, select, toast, empty, link } = LTC.ui;
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'], REASONS = ['병원 입원', '월중 급여 종료'], CONSENT = [['', '약속 전'], ['ok', '약속함'], ['change', '바꿔 달라고 함']], JOB = { duty: '급여관리', consult: '방문상담', need: '욕구사정', review: '결과평가' };
   const p2 = (n) => String(n).padStart(2, '0'), today = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
-  const Q = new URLSearchParams(location.search), VIEW = ['home', 'month', 'block', 'log'].includes(Q.get('v')) ? Q.get('v') : 'plan';
-  const f = { q: '', who: '', region: '', show: '', reason: '', past: '', rec: '', todo: '', grade: '', mine: '', say: '', fix: '' };
+  const Q = new URLSearchParams(location.search), VIEW = ['home', 'month', 'block', 'log', 'ask'].includes(Q.get('v')) ? Q.get('v') : 'plan';
+  const f = { q: '', who: '', region: '', show: '', reason: '', past: '', rec: '', todo: '', grade: '', mine: '', say: '', fix: '', state: '', span: '' };
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '', me = Q.get('w') || sessionStorage.getItem('trip-who') || '';
 
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko'), squash = (s) => String(s || '').replace(/\s/g, '');
@@ -28,7 +28,7 @@
   const planOf = (sid, ym) => own().plans.find((p) => p.staffId === sid && p.month === ym) || Object.assign(T.newPlan(sid, ym), { origin: (store.data.org || {}).address || '' });
   /* 저장할 때마다 무엇이 바뀌었는지 함께 남긴다 */
   let before = ''; const snap = () => { const t = own(); before = JSON.stringify({ plans: t.plans, blocks: t.blocks }); };
-  const keep = () => { const t = own(); if (before) T.addLog(t, JSON.parse(before), new Date(Date.now() + 324e5).toISOString().slice(0, 16).replace('T', ' ')); store.save(); snap(); };
+  const keep = () => { const t = own(); T.settleAsks(t, today(), store.id); if (before) T.addLog(t, JSON.parse(before), new Date(Date.now() + 324e5).toISOString().slice(0, 16).replace('T', ' ')); store.save(); snap(); };
   function savePlan(plan, text) {
     const t = own(), was = t.plans.find((p) => p.staffId === plan.staffId && p.month === plan.month), C = clientMap(); if (was) t.legs = T.learn(t.legs, was, C); t.legs = T.learn(t.legs, plan, C); t.plans = t.plans.filter((p) => p !== was).concat(plan); keep(); render(); if (text) toast(text);
   }
@@ -120,6 +120,44 @@
       <p class="hint bd-legend">방문 불가를 넣어도 이미 넣은 방문은 지워지지 않고 겹침으로 알려 드립니다. 종결한 분은 저절로 나옵니다.</p>`;
   }
 
+  /* ---- 일정 수정 요청 ---- */
+  const ASK = { open: ['처리 전', 'soon'], moved: ['옮김', 'todo'], done: ['처리함', 'done'] };
+  const when = (x) => (x && x.day ? `${dayText(x.day)}${x.start ? ` ${x.start}` : ''}` : '–');
+  function askRows(ym) {
+    const C = clientMap(), W = { open: 0, moved: 1, done: 2 };
+    return own().asks.filter((a) => (f.span || (a.at || a.day).slice(0, 7) === ym || a.day.slice(0, 7) === ym || (a.state !== 'done' && (a.at || a.day).slice(0, 7) <= ym)) && (!f.who || a.staffId === f.who) && (!f.state || a.state === f.state) && hit((C[a.clientId] || {}).name, a.why, a.want, a.memo, a.note || '')).sort((x, y) => W[x.state] - W[y.state] || (y.at || y.day).localeCompare(x.at || x.day));
+  }
+  function askView(ym) {
+    const rows = askRows(ym), C = clientMap(), ids = Array.from(new Set(own().asks.map((a) => a.staffId)));
+    return `<div class="bd-bar">${find('수급자, 까닭')}${box('who', '출장자', [['', '전체']].concat(ids.map((i) => [i, staffName(i)])))}${box('state', '처리', [['', '전체'], ['open', '처리 전'], ['moved', '옮김, 약속 전'], ['done', '처리함']])}${box('span', '기간', [['', '이달'], ['all', '전체 기간']])}<b class="bd-n">${rows.length}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 tr-l tr-ask" data-sort-keep><thead><tr><th scope="col">요청한 날</th><th scope="col">수급자</th><th scope="col">출장자</th><th scope="col">원래 일정</th><th scope="col">바꿔 달라고 한 까닭</th><th scope="col">가능하다고 한 날과 시간</th><th scope="col">처리</th><th scope="col">바뀐 일정</th><th scope="col">처리한 날</th></tr></thead><tbody>${rows.map((a) => `<tr><td class="nw">${a.at ? short(a.at) : '–'}</td><th scope="row">${nameLink(a.clientId, (C[a.clientId] || {}).name)}</th><td>${esc(staffName(a.staffId))}</td><td class="nw">${when(a)}</td><td class="l">${esc(a.why) || '–'}</td><td class="l">${esc(a.want) || '–'}</td><td class="bd-click" tabindex="0" role="button" data-ask="${a.id}">${cell(ASK[a.state][1], ASK[a.state][0], a.state === 'done' ? a.result : a.state === 'moved' ? '약속 전' : '')}</td><td class="nw">${a.to ? when(a.to) : '–'}</td><td class="nw">${a.doneAt ? short(a.doneAt) : '–'}</td></tr>`).join('') || none(9, f.q || f.who || f.state ? '고른 조건에 맞는 요청이 없습니다.' : '일정을 바꿔 달라는 요청이 없습니다. ‘요청 적기’로 넣거나, 방문 약속에서 ‘바꿔 달라고 함’을 고르면 여기에 쌓입니다.')}</tbody></table></div>
+      <p class="hint bd-legend">방문 날짜나 시각을 옮기면 ‘옮김’, 약속을 받으면 ‘처리함’으로 저절로 바뀝니다. 처리한 요청도 지워지지 않고 남습니다.</p>`;
+  }
+  function openAsk(id) {
+    const a = own().asks.find((x) => x.id === id); if (!a) return; const v = visitsOf().find((x) => x.id === a.visitId), hist = own().asks.filter((x) => x.clientId === a.clientId && x.id !== a.id).sort((x, y) => (y.at || y.day).localeCompare(x.at || x.day));
+    win(`${(clientMap()[a.clientId] || {}).name || ''} 일정 수정 요청`, `<dl class="tr-askd"><div><dt>원래 일정</dt><dd>${when(a)} ${esc(staffName(a.staffId))}</dd></div><div><dt>지금 일정</dt><dd>${v ? `${when(v)} ${esc(staffName(v.staffId))}` : '방문을 뺐습니다'}</dd></div></dl>
+      <label class="f">요청한 날<input type="date" name="at" max="2099-12-31" value="${esc(a.at)}"></label><label class="f">받은 방법${select([['', '고르기'], ['전화', '전화'], ['대면', '대면'], ['기타', '기타']], a.how || '', { name: 'how' })}</label><label class="f">까닭<input type="text" name="why" maxlength="300" value="${esc(a.why)}"></label><label class="f">가능하다고 한 날과 시간<input type="text" name="want" maxlength="200" value="${esc(a.want)}"></label>
+      <h3>처리</h3><label class="f">결과${a.state === 'done' ? `<input type="text" value="${esc(a.result)}" readonly>` : select([['', a.state === 'moved' ? '옮김, 약속 전' : '처리 전'], ['바꾸지 않기로 함', '바꾸지 않기로 함'], ['방문하지 않기로 함', '방문하지 않기로 함'], ['다른 방법으로 처리함', '다른 방법으로 처리함']], '', { name: 'result' })}</label><label class="f tr-memo">처리 메모<textarea name="note" rows="3">${esc(a.note || '')}</textarea></label>
+      ${hist.length ? `<h3>이분의 다른 요청 ${hist.length}건</h3><ul class="tr-call">${hist.slice(0, 10).map((x) => `<li><b>${x.at ? short(x.at) : '–'}</b><span>${esc(x.why || x.want || '–')}</span><span>${esc(x.state === 'done' ? x.result : ASK[x.state][0])}</span></li>`).join('')}</ul>` : ''}`, `${v && a.state !== 'done' ? '<button type="button" class="btn" id="ask-go">일정 고치기</button><button type="button" class="btn" id="ask-ok">방문 약속</button>' : ''}${SAVE}`, (form, g, dlg) => {
+      form.addEventListener('click', (e) => { if (e.target.id === 'ask-go') { dlg.close(); goPlan(v.day, v.staffId); } else if (e.target.id === 'ask-ok') { dlg.close(); openOk(v.id); } });
+      form.addEventListener('submit', () => {
+        const why = g('why').value.trim(), want = g('want').value.trim(), src = own().plans.flatMap((p) => p.visits).find((x) => x.id === a.visitId); if (src && src.consent === 'change' && a.state === 'open') { src.consentWhy = why; src.consentWant = want; }
+        Object.assign(a, { at: g('at').value, how: g('how').value, why, want, note: g('note').value.trim() }); const r = g('result') && g('result').value; if (r) { Object.assign(a, { state: 'done', result: r, doneAt: today() }); if (src && src.consent === 'change') src.consent = ''; } keep(); dlg.close(); render(); toast('저장했습니다.');
+      });
+    });
+  }
+  /* 어느 방문을 바꿔 달라고 했는지 고르면 방문 약속 창이 ‘바꿔 달라고 함’으로 열린다 */
+  function newAsk() {
+    const C = clientMap(), t = today(), l = visitsOf().filter((v) => v.day >= t || v.day.slice(0, 7) === LTC.ui.ym).map((v) => Object.assign({ name: (C[v.clientId] || {}).name || '' }, v)).filter((v) => v.name).sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.day.localeCompare(b.day));
+    if (!l.length) { toast('이달과 앞으로 넣은 방문이 없습니다. 출장 짜기에서 방문을 먼저 넣으세요.'); return; }
+    win('일정 수정 요청 적기', `<label class="f">방문 <span class="req">*</span>${select([['', '고르기']].concat(l.map((v) => [v.id, `${v.name} · ${when(v)} · ${staffName(v.staffId)}`])), '', { name: 'vid' })}</label>`, '<button type="submit" class="btn main">다음</button>', (form, g, dlg) => {
+      form.addEventListener('submit', () => { const id = g('vid').value; if (!id) { toast('방문을 고르세요.'); return; } dlg.close(); openOk(id, 'change'); });
+    });
+  }
+  function askXlsx() {
+    const C = clientMap(), rows = askRows(LTC.ui.ym); LTC.ui.download(`일정수정요청_${f.span ? '전체' : LTC.ui.ym}.xlsx`, LTC.sheet.writeXlsx([['요청한 날', '수급자', '출장자', '원래 방문일', '원래 시각', '받은 방법', '까닭', '가능하다고 한 날과 시간', '처리', '결과', '바뀐 방문일', '바뀐 시각', '처리한 날', '메모']].concat(rows.map((a) => [a.at, (C[a.clientId] || {}).name || '', staffName(a.staffId), a.day, a.start, a.how, a.why, a.want, ASK[a.state][0], a.result, (a.to || {}).day || '', (a.to || {}).start || '', a.doneAt, a.note || a.memo || ''])), '일정 수정 요청'));
+  }
+
   /* ---- 확정 일정표 ---- */
   /* 방문에서 할 일마다 그날 쓴 기록. 하나라도 비면 처음 빈 것 */
   const wrote = (v) => { const need = v.jobs && v.jobs.length ? v.jobs : ['duty', 'consult'], got = need.map((k) => (store.data.notes || []).find((r) => r.clientId === v.clientId && r.type === k && r.date === v.day)); return { left: need.filter((_, i) => !got[i]), got: got.filter(Boolean) }; };
@@ -155,11 +193,12 @@
   }
 
   const TOP = { plan: ['출장 짜기', '<button type="button" class="btn" id="tr-copy">지난달 불러오기</button><button type="button" class="btn" id="tr-auto">한꺼번에 넣기</button><button type="button" class="btn main" id="tr-fix">이날 확정</button>'], month: ['출장 달력', '<button type="button" class="btn" id="tr-print">인쇄</button>'], block: ['방문 불가', '<button type="button" class="btn main" data-block="">넣기</button>'],
+    ask: ['일정 수정 요청', '<button type="button" class="btn main" id="tr-asknew">요청 적기</button><button type="button" class="btn" id="tr-askx">엑셀</button><button type="button" class="btn" id="tr-print">인쇄</button>'],
     log: ['확정 일정표', '<button type="button" class="btn" id="tr-old">옛 출장 자료 넣기</button><button type="button" class="btn" id="tr-hist">바뀐 이력</button><button type="button" class="btn" id="tr-xlsx">엑셀</button><button type="button" class="btn" id="tr-paper-go">인쇄</button>'], home: ['복지사 가정방문', '<button type="button" class="btn" id="tr-print">인쇄</button>'] };
   start(() => {
-    const ym = LTC.ui.ym; snap();
+    const ym = LTC.ui.ym; T.settleAsks(own(), '', store.id); snap();
     const who = VIEW === 'plan' && travelers(ym).length ? `<label class="fsel tr-me"><span>출장자</span>${select(travelers(ym).map((s) => [s.id, s.name]), me || travelers(ym)[0].id, { name: 'tr-me' })}</label>` : '';
-    app.innerHTML = `${bar(TOP[VIEW][0], who + TOP[VIEW][1])}${!store.data.clients.length ? empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`) : { plan: planView, month: monthView, block: blockView, log: logView, home: homeView }[VIEW](ym)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
+    app.innerHTML = `${bar(TOP[VIEW][0], who + TOP[VIEW][1])}${!store.data.clients.length ? empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`) : { plan: planView, month: monthView, block: blockView, log: logView, ask: askView, home: homeView }[VIEW](ym)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
     const nav = app.querySelector('.tr-days'), cur = nav && nav.querySelector('[aria-current]'); if (cur) { nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + 60; } // 고른 날짜가 보이게
   });
 
@@ -250,12 +289,12 @@
       draw(); form.addEventListener('change', draw);
     });
   }
-  function openOk(id) {
+  function openOk(id, pre) {
     const plan = own().plans.find((p) => p.visits.some((v) => v.id === id)), v = plan && plan.visits.find((x) => x.id === id); if (!v) return;
-    win(`${(clientMap()[v.clientId] || {}).name || ''} ${dayText(v.day)} 방문 약속`, `${callList(v)}<h3>약속 <span class="req">*</span></h3><div class="chips" role="radiogroup" aria-label="약속">${sayOf(v) === 'old' ? '<p class="tr-say over">약속한 뒤 날짜나 시각이 바뀌었습니다. 다시 확인하고 저장하세요.</p>' : ''}${CONSENT.map(([k, l]) => `<label class="check"><input type="radio" name="consent" value="${k}"${(v.consent || '') === k ? ' checked' : ''}> ${l}</label>`).join('')}</div>
-      <h3>방법</h3><div class="chips" role="radiogroup" aria-label="방법">${['전화', '대면', '기타'].map((l) => `<label class="check"><input type="radio" name="how" value="${l}"${v.consentHow === l ? ' checked' : ''}> ${l}</label>`).join('')}</div><div class="tr-want"${v.consent === 'change' ? '' : ' hidden'}><h3>바꿔 달라고 한 내용</h3><label class="f">까닭<input type="text" name="why" maxlength="300" value="${esc(v.consentWhy || '')}"></label><label class="f">가능하다고 한 날과 시간<input type="text" name="want" maxlength="200" value="${esc(v.consentWant || '')}"></label></div><label class="f tr-memo">메모<textarea name="memo" rows="4">${esc(v.consentMemo || '')}</textarea></label>`, SAVE, (form, g, dlg) => {
+    win(`${(clientMap()[v.clientId] || {}).name || ''} ${dayText(v.day)} 방문 약속`, `${callList(v)}<h3>약속 <span class="req">*</span></h3><div class="chips" role="radiogroup" aria-label="약속">${sayOf(v) === 'old' ? '<p class="tr-say over">약속한 뒤 날짜나 시각이 바뀌었습니다. 다시 확인하고 저장하세요.</p>' : ''}${CONSENT.map(([k, l]) => `<label class="check"><input type="radio" name="consent" value="${k}"${(pre || v.consent || '') === k ? ' checked' : ''}> ${l}</label>`).join('')}</div>
+      <h3>방법</h3><div class="chips" role="radiogroup" aria-label="방법">${['전화', '대면', '기타'].map((l) => `<label class="check"><input type="radio" name="how" value="${l}"${v.consentHow === l ? ' checked' : ''}> ${l}</label>`).join('')}</div><div class="tr-want"${(pre || v.consent) === 'change' ? '' : ' hidden'}><h3>바꿔 달라고 한 내용</h3><label class="f">요청한 날<input type="date" name="askat" max="2099-12-31" value="${(v.consent === 'change' && (own().asks.find((a) => a.visitId === v.id && a.state === 'open') || {}).at) || today()}"></label><label class="f">까닭<input type="text" name="why" maxlength="300" value="${esc(v.consentWhy || '')}"></label><label class="f">가능하다고 한 날과 시간<input type="text" name="want" maxlength="200" value="${esc(v.consentWant || '')}"></label></div><label class="f tr-memo">메모<textarea name="memo" rows="4">${esc(v.consentMemo || '')}</textarea></label>`, SAVE, (form, g, dlg) => {
       form.addEventListener('change', (e) => { if (e.target.name === 'consent') form.querySelector('.tr-want').hidden = e.target.value !== 'change'; });
-      form.addEventListener('submit', () => { v.consent = g('consent').value; v.consentFor = v.consent === 'ok' ? `${v.day} ${v.start || ''}` : ''; v.consentWhy = v.consent === 'change' ? g('why').value.trim() : ''; v.consentWant = v.consent === 'change' ? g('want').value.trim() : ''; v.consentHow = g('how').value; v.consentMemo = g('memo').value.trim(); keep(); dlg.close(); render(); toast('저장했습니다.'); });
+      form.addEventListener('submit', () => { v.consent = g('consent').value; v.consentFor = v.consent === 'ok' ? `${v.day} ${v.start || ''}` : ''; v.consentWhy = v.consent === 'change' ? g('why').value.trim() : ''; v.consentWant = v.consent === 'change' ? g('want').value.trim() : ''; v.consentHow = g('how').value; v.consentMemo = g('memo').value.trim(); if (v.consent === 'change') { v.consentAt = g('askat').value || today(); const a = own().asks.find((x) => x.visitId === v.id && x.state === 'open' && x.day === v.day); if (a) Object.assign(a, { at: v.consentAt, how: v.consentHow, memo: v.consentMemo }); } keep(); dlg.close(); render(); toast('저장했습니다.'); });
     });
   }
 
@@ -396,9 +435,9 @@
   const goPlan = (d, w) => { location.href = `${link('trip')}${d ? `?d=${d}${w ? `&w=${encodeURIComponent(w)}` : ''}` : ''}`; };
 
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-rec],[data-note],[data-brk],#tr-copy,#tr-tidy,#tr-fix,#tr-auto,#tr-best,#tr-brk,#tr-swap,#tr-unfix,#tr-clear,#tr-putsel,#tr-print,#tr-paper-go,#tr-xlsx,#tr-hist,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;
-    if (d.day) { day = d.day; render(); } else if (d.at) goPlan(...d.at.split('|')); else if (d.put) putMany([d.put], day, null); else if (d.brk) { const plan = planOf(me, LTC.ui.ym), l = ((T.daySetting(plan, day) || {}).breaks || []).filter((_, i) => i !== Number(d.brk)); savePlan(T.setDay(plan, day, { breaks: l }), '뺐습니다.'); } else if (d.mv) { const [id, i] = d.mv.split('|'); savePlan(T.moveVisit(planOf(me, LTC.ui.ym), id, day, Number(i))); } else if (d.cond) openCond(d.cond); else if (d.stop) openState(d.stop); else if (d.goplan) goPlan(...d.goplan.split('|')); else if (d.block !== undefined) openBlock(d.block); else if (d.ok) openOk(d.ok); else if (d.rec) openRec(d.rec);
-    else if (d.note) { const [cid, type, id] = d.note.split('|'); LTC.notesUI.open('client', cid, type, id); } else ({ 'tr-auto': openAuto, 'tr-best': openBest, 'tr-brk': openBreak, 'tr-swap': openSwap, 'tr-unfix': unfixDay, 'tr-clear': clearDay, 'tr-putsel': () => putMany(sel.slice(), day, null), 'tr-copy': copyPrev, 'tr-tidy': tidy, 'tr-fix': confirmDay, 'tr-print': () => window.print(), 'tr-paper-go': paper, 'tr-xlsx': xlsx, 'tr-hist': openHist, 'tr-old': openOld })[b.id]();
+    const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-ask],[data-rec],[data-note],[data-brk],#tr-copy,#tr-tidy,#tr-fix,#tr-auto,#tr-best,#tr-brk,#tr-swap,#tr-unfix,#tr-clear,#tr-putsel,#tr-print,#tr-paper-go,#tr-xlsx,#tr-hist,#tr-asknew,#tr-askx,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;
+    if (d.ask) openAsk(d.ask); else if (d.day) { day = d.day; render(); } else if (d.at) goPlan(...d.at.split('|')); else if (d.put) putMany([d.put], day, null); else if (d.brk) { const plan = planOf(me, LTC.ui.ym), l = ((T.daySetting(plan, day) || {}).breaks || []).filter((_, i) => i !== Number(d.brk)); savePlan(T.setDay(plan, day, { breaks: l }), '뺐습니다.'); } else if (d.mv) { const [id, i] = d.mv.split('|'); savePlan(T.moveVisit(planOf(me, LTC.ui.ym), id, day, Number(i))); } else if (d.cond) openCond(d.cond); else if (d.stop) openState(d.stop); else if (d.goplan) goPlan(...d.goplan.split('|')); else if (d.block !== undefined) openBlock(d.block); else if (d.ok) openOk(d.ok); else if (d.rec) openRec(d.rec);
+    else if (d.note) { const [cid, type, id] = d.note.split('|'); LTC.notesUI.open('client', cid, type, id); } else ({ 'tr-auto': openAuto, 'tr-best': openBest, 'tr-brk': openBreak, 'tr-swap': openSwap, 'tr-unfix': unfixDay, 'tr-clear': clearDay, 'tr-putsel': () => putMany(sel.slice(), day, null), 'tr-copy': copyPrev, 'tr-tidy': tidy, 'tr-fix': confirmDay, 'tr-print': () => window.print(), 'tr-paper-go': paper, 'tr-xlsx': xlsx, 'tr-hist': openHist, 'tr-asknew': newAsk, 'tr-askx': askXlsx, 'tr-old': openOld })[b.id]();
   });
   app.addEventListener('keydown', (e) => { const td = e.target.matches && e.target.matches('td.bd-click') ? e.target : null; if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'tr-q') { f.q = e.target.value; if (!e.isComposing) render(); } });

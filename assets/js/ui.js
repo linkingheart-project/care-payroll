@@ -19,7 +19,7 @@
       '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
-      '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''],
+      '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''], ['trip?v=ask', '일정 수정 요청', ''],
       '기관 일정', ['calendar', '기관 연간 일정', '']] },
     { group: '급여청구', items: [['billing', '청구 전체 현황', ''],
       '청구 전 확인', ['schedule?v=record', '급여기록 확인', ''], ['board?g=c-duty', '업무수행일지', ''],
@@ -75,7 +75,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|day|client|staff|home|month|block|log|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|day|client|staff|home|month|block|log|ask|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));

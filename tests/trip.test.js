@@ -149,3 +149,13 @@ test('출장 바뀐 이력: 넣음·뺌·날짜 옮김·확정·약속·방문 �
   const blk = trips({ plans: a.plans, blocks: [{ id: 'k', clientId: 'a', from: D, to: E, reason: '병원 입원' }] }); assert.deepEqual(T.diffLog(a, blk, at).map((l) => [l.act, l.more]), [['방문 불가 넣음', `병원 입원|${E}`]]); assert.equal(acts(blk, a)[0][0], '방문 불가 지움');
   const t = trips({ plans: a.plans }); assert.equal(T.addLog(t, trips(), at), 1); assert.equal(T.addLog(t, a, at), 0); assert.equal(t.log.length, 1); assert.doesNotMatch(JSON.stringify(t.log), /시험시|"가"/);
 });
+test('일정 수정 요청: 쌓이고, 옮기면 옮김, 약속하면 처리함, 다시 요청하면 새 줄', () => {
+  let n = 0; const id = () => `q${n += 1}`, E = `${M}-04`, F = `${M}-05`, set = (t, p) => Object.assign(t, { plans: [p] }), t = trips({ plans: [T.editVisit(plan('a', 'c'), 'v1', { consent: 'change', consentWhy: '병원', consentWant: '4일', start: '09:00' })] });
+  assert.equal(T.settleAsks(t, D, id), 1); assert.equal(T.settleAsks(t, D, id), 0); assert.deepEqual(t.asks.map((a) => [a.state, a.day, a.start, a.why, a.want, a.at]), [['open', D, '09:00', '병원', '4일', D]]);
+  set(t, T.editVisit(t.plans[0], 'v1', { consentWhy: '병원 진료' })); T.settleAsks(t, D, id); assert.deepEqual(t.asks.map((a) => a.why), ['병원 진료']);
+  set(t, T.moveVisit(t.plans[0], 'v1', E, 0)); T.settleAsks(t, E, id); assert.deepEqual([t.asks[0].state, t.asks[0].to.day, t.asks[0].doneAt], ['moved', E, '']);
+  set(t, T.editVisit(t.plans[0], 'v1', { consent: 'change', consentWhy: '또', consentWant: '' })); T.settleAsks(t, E, id); assert.deepEqual(t.asks.map((a) => [a.state, a.result, a.day]), [['done', '다시 요청함', D], ['open', '', E]]);
+  set(t, T.editVisit(T.moveVisit(t.plans[0], 'v1', F, 0), 'v1', { consent: 'ok', start: '10:00' })); T.settleAsks(t, F, id); assert.deepEqual([t.asks[1].result, t.asks[1].to, t.asks[1].doneAt], ['바꿔서 약속함', { day: F, start: '10:00' }, F]);
+  const u = trips({ plans: [T.editVisit(plan('a'), 'v1', { consent: 'change' })] }); T.settleAsks(u, D, id); set(u, T.editVisit(u.plans[0], 'v1', { consent: 'ok' })); T.settleAsks(u, E, id); assert.equal(u.asks[0].result, '그대로 약속함');
+  const w = trips({ plans: [T.editVisit(plan('a'), 'v1', { consent: 'change' })] }); T.settleAsks(w, D, id); set(w, T.removeVisit(w.plans[0], 'v1')); T.settleAsks(w, E, id); assert.deepEqual([w.asks[0].state, w.asks[0].result], ['done', '방문을 뺌']);
+});
