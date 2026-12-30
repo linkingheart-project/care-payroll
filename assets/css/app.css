@@ -2331,3 +2331,19 @@ html[data-practice] .wm-out, html[data-practice] #railnew { display: none; }
 @page std { size: A4; margin: 0; } @page fmdoc { size: A4; margin: 12mm 13mm; }
 @media print { #fm-paper.fm-std { page: std; max-width: none; margin: 0; } .std-pg { width: 210mm; height: 296.8mm; overflow: hidden; border: 0; margin: 0; break-after: page; } .std-pg:last-child { break-after: auto; } #fm-paper.fm-doc { page: fmdoc; padding: 0; font-size: 9.5pt; line-height: 1.5; margin: 0; } #fm-paper.fm-doc h1 { font-size: 16pt; padding-bottom: 6px; } #fm-paper.fm-doc h3 { font-size: 10.5pt; margin: 9px 0 4px; break-after: avoid; } #fm-paper.fm-doc p { margin: 4px 0; } #fm-paper.fm-doc th, #fm-paper.fm-doc td { font-size: 9pt; padding: 3px 6px; line-height: 1.4; } #fm-paper.fm-doc td:not(.fx) { height: 26px; } #fm-paper.fm-doc td.h110 { height: 90px; } #fm-paper.fm-doc td.h100 { height: 84px; } #fm-paper.fm-doc td.h56 { height: 46px; } #fm-paper.fm-doc table { margin-bottom: 5px; } #fm-paper.fm-doc tr { break-inside: avoid; } #fm-paper.fm-doc p.fm-day { margin: 10px 0 8px; } #fm-paper.fm-doc p.fm-org { font-size: 12pt; margin-top: 8px; } #fm-paper.fm-doc p.fm-ag { margin: 4px 0 6px; } #fm-paper.fm-doc .fm-sign p { margin: 5px 0; } .fm-cut { margin: 9px 0; } .ov, .ov-c { background: none; } #fm-paper.fm-std .ov.w { background: #fff !important; } body[data-page="forms"] { min-height: 0; } #fm-paper .fm-b.on i, #fm-paper .fm-t.on { color: #000 !important; } }
 @media screen and (max-width: 760px) { #fm-paper.fm-doc, #fm-paper.fm-std { min-width: 640px; } #fm-paper.fm-doc { padding: 22px 20px; } }
+
+/* 전체 눌러 보기에서 고친 것 */
+.w-ph { display: none; }
+@media screen and (min-width: 761px) { html body dialog#dlg#dlg#dlg:has(.ct-t) { width: min(780px, 96vw); max-width: none; } }
+@media screen { .cb span { white-space: nowrap; } #app table.wx tbody th { padding-left: 8px; } }
+@media screen and (min-width: 1024px) { .two-pn.lean { grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); } }
+@media screen and (min-width: 1024px) and (max-width: 1700px) { .wx-two { grid-template-columns: minmax(0, 1fr) 300px; } #app table.bd.v2.wx td, #app table.bd.v2.wx thead th { padding-left: 5px; padding-right: 5px; } }
+@media screen and (max-width: 760px) {
+  dialog .ct-t :is(th, td):nth-child(4) { display: none; } dialog .ct-t.ct-t :is(th, td) { white-space: normal; padding: 7px 5px; font-size: 14px; word-break: keep-all; } dialog .ct-t.ct-t .n0, dialog .ct-t.ct-t .nh { padding-left: 42px !important; } dialog .ct-t td .link { display: block; padding: 5px 0; margin: 0 auto; }
+  .w-pc { display: none; } .w-ph { display: inline; }
+  #app .bd-stat.three { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  thead th .sort { padding-top: 7px; padding-bottom: 7px; } #app .cal-n { width: 100%; min-height: 30px; padding: 2px 6px; text-align: left; font-size: 15px; }
+  .cal-n i, .sc-day b > i { display: none; } .cal-d.today .cal-n, .cal-d.today .sc-day > b { color: #1c62c4; font-weight: 800; } .cal-d.today { box-shadow: inset 0 0 0 2px #1c62c4; } .sc-day .sc-h { display: block; margin: 0; font-size: 11px; line-height: 1.2; word-break: keep-all; white-space: nowrap; letter-spacing: -.04em; }
+  /* 옆으로 밀어도 이름 칸은 남는다 */
+  #app .bd-wrap table.numd tbody .n0, #app .scroll table.numd tbody .n0 { position: sticky; left: 0; z-index: 2; background-color: #fff; box-shadow: 1px 0 0 #cdd5e2; } #app .bd-wrap table.numd thead .nh, #app .scroll table.numd thead .nh { position: sticky; left: 0; z-index: 4; }
+}

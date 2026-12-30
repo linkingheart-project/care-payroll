@@ -347,7 +347,7 @@
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
      명세서처럼 순서에 뜻이 있는 표와 창 안의 표는 빼고, 급여대장은 따로 정렬한다 */
   const sorts = {}, collator = new Intl.Collator('ko', { numeric: true });
-  const SKIP = '.ledger, .paysplit, .bulk, .by, [data-nosort]';
+  const SKIP = '.ledger, .paysplit, .bulk, .by, #fm-paper *, [data-nosort]';
   const cellValue = (td) => {
     if (!td) return '';
     const field = td.querySelector('select, input:not([type=checkbox]):not([type=hidden])');
@@ -473,7 +473,7 @@
 
   /* 순번: 목록 표의 맨 앞에 늘 1부터 매긴 번호를 보인다. 숫자는 화면에서 위에서부터 세므로 정렬하거나 골라 보아도 1, 2, 3… 그대로다.
      인쇄물, 달력·반기 표, 이미 연번·순서가 있는 표에는 넣지 않는다 */
-  const NO_NUM = '.nt-g, .ledger, .paysplit, .by, .cal, .papers *, .paper, .paper *, .pp *, .slip *, .static *, .print-only *, .fk-t, .fm-paper *, #lg-paper *, [data-nonum]';
+  const NO_NUM = '.nt-g, .ledger, .paysplit, .by, .cal, .papers *, .paper, .paper *, .pp *, .slip *, .static *, .print-only *, .fk-t, #fm-paper *, #lg-paper *, [data-nonum]';
   function numberTable(t) {
     if (!t.tHead || !t.tHead.rows.length || !t.tBodies.length || t.matches(NO_NUM)) return;
     const h = t.tHead.rows[0].cells[0]; if (!h || h.colSpan > 1 || /^(연번|순번|순서|번호|회차)$/.test(h.textContent.replace(/[▲▼\s]/g, ''))) return;
@@ -483,7 +483,7 @@
     add.forEach((c) => c.classList.add('n0'));
   }
   /* 표의 칸 너비: 제목 줄의 칸 사이를 끌면 왼쪽 칸이 넓어지고 좁아진다. 두 번 누르면 원래대로 */
-  const NO_SIZE = '.ff-cal, .papers *, .paper, .paper *, .pp *, .print-only *, .fm-paper *, #lg-paper *', kept = new WeakMap();
+  const NO_SIZE = '.ff-cal, .papers *, .paper, .paper *, .pp *, .print-only *, #fm-paper *, #lg-paper *', kept = new WeakMap();
   const colKey = (t) => `${document.body.dataset.page || ''}${(/[?&]v=(\w+)/.exec(location.search) || ['', ''])[1]}|${Array.from(t.tHead.rows[0].cells).slice(0, 5).map((h) => h.textContent.replace(/[▲▼\s]/g, '').slice(0, 8)).join('|')}`;
   const canSize = (t) => t && t.tHead && t.tHead.rows.length && !t.tHead.querySelector('[rowspan]') && t.tHead.rows[0].cells.length > 1 && !Array.from(t.tHead.rows[0].cells).some((h) => h.colSpan > 1) && !t.matches(NO_SIZE);
   function sizeTable(t, set) {
@@ -806,7 +806,7 @@
     const open = $$('dialog[open]').pop(), body = open && !open.classList.contains('ask') && $('.body', open);
     if (body && !/했습니다\.?$|됐습니다\.?$|불러왔습니다\.?$/.test(text)) {
       let warn = $('.dlg-err', body);
-      if (!warn) { warn = document.createElement('p'); warn.className = 'notice error dlg-err'; warn.setAttribute('role', 'alert'); const h = $('h2', body); body.insertBefore(warn, h ? h.nextSibling : body.firstChild); }
+      if (!warn) { warn = document.createElement('p'); warn.className = 'notice error dlg-err'; warn.setAttribute('role', 'alert'); const h = $('h2', body); if (h) h.after(warn); else body.insertBefore(warn, body.firstChild); }
       warn.textContent = text; body.scrollTop = 0;
       // 안내 글에 이름이 나온 칸에 붉은 테두리를 친다. 그 칸을 고치면 지운다
       $$('label.f.bad', body).forEach((l) => l.classList.remove('bad'));
