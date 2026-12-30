@@ -89,7 +89,7 @@
     const any = found.clients || found.staff || more.length || forms.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
     app.innerHTML = `${bar('시스템 옮겨 오기', '')}
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
-        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 방문상담일지, 직원변경 상담일지, 업무수행일지, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
+        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 방문상담일지, 직원변경 상담일지, 업무수행일지, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
         <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 방문 일정과 청구 실적은 케어포 파일에 없으니 <a href="${link('nhis')}">공단 자료 올리기</a>에서 넣으세요. 본인부담금 입금내역은 통장내역과 견주어 확인한 뒤에만 저장합니다.</p></section>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
@@ -101,23 +101,24 @@
   });
 
   async function read(files) {
-    skipped = []; done = null; const lost = [];
+    skipped = []; done = null; const lost = []; let bare = 0;   // bare: 날짜만 있는 현황·내역 목록. 읽지도 보여 주지도 않는다
     /* 압축파일은 안의 엑셀 파일을 모두 꺼내 함께 읽는다 */
     { const all = []; for (const file of files) { if (/\.zip$/i.test(file.name) && LTC.pdfText) { try { const list = (await LTC.pdfText.zipList(file)).filter((z) => /\.(xlsx?|csv)$/i.test(z.name)); for (const z of list) all.push(new File([await z.bytes()], z.name)); if (!list.length) skipped.push(file.name + ' (엑셀 파일 없음)'); } catch (err) { skipped.push(file.name + ' (압축파일을 열지 못함)'); } } else all.push(file); } files = all; }
     for (const file of files) {
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
-        const U = LTC.careforDuty, got = [], bad = sheets.filter((s) => { if (U.kindOf(s.rows) === 'list') { got.push(...U.readList(s.rows)); return false; } const r = F.readSheet(s.rows); if (r) got.push(r); return !r && (U.kindOf(s.rows) || F.kindOf(s.rows)); }).length;
+        const U = LTC.careforDuty, got = [], bad = sheets.filter((s) => { if (U.kindOf(s.rows) === 'list') return false; const r = F.readSheet(s.rows); if (r) got.push(r); return !r && (U.kindOf(s.rows) || F.kindOf(s.rows)); }).length;
         if (bad && got.length) skipped.push(`${file.name} (이름이나 날짜가 없는 ${bad}장)`);
         if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.kind || '', x.rec.to || '', x.kind === 'plan' || x.kind === 'review' ? x.rec.text || '' : ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
+        if (!extra && sheets.some((s) => U.kindOf(s.rows) === 'list') || extra && ['consult', 'duty', 'assess', 'talk'].includes(extra[0])) { bare += 1; continue; }
         if (extra) { more = more.filter((x) => !(x.kind === extra[0] && x.name === file.name)).concat({ kind: extra[0], rows: extra[1], name: file.name }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (!hit) { if (LTC.up.inside) skipped.push(file.name); else lost.push(file); continue; }
         if (hit[0] === 'clients') { lists = lists.filter((x) => x.name !== file.name).concat({ name: file.name, list: K.readClients(hit[1], store.data.clients) }); found.clients = K.joinClients(lists.map((x) => x.list)); } else found.staff = K.readStaff(hit[1], store.data.staff, ctx());
       } catch (err) { skipped.push(file.name + (err.friendly ? ` (${err.message})` : '')); }
     }
-    render(); LTC.up.other(lost);
+    render(); LTC.up.other(lost); if (bare && bare === files.length) toast('날짜만 있는 현황·내역 목록이라 넣을 내용이 없습니다. 상담일지나 평가지를 내용까지 받은 파일을 올려 주세요.');
   }
 
   app.addEventListener('click', async (e) => {

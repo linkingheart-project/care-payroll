@@ -109,7 +109,7 @@
     })));
     info.names = Object.values(names).sort((a, b) => (a.side < b.side ? 1 : a.side > b.side ? -1 : b.amount - a.amount));
     // 은행 입금내역에서 본 공단 입금. 결산액과 견주어 보라고 보여 준다
-    info.bank = (data.deposits || []).filter((d) => d.out && /요양|재가장기|건강보험/.test(d.out) && String(d.date || '').startsWith(String(y))).reduce((a, d) => a + n(d.amount), 0);
+    info.bank = (data.deposits || []).filter((d) => d.out && /요양|재가장기|건강보험|건보공단|공단부담금/.test(d.out) && String(d.date || '').startsWith(String(y))).reduce((a, d) => a + n(d.amount), 0);
     return { by, info };
   }
   const empty = () => ({ auto: {}, from: {}, staff: [] });

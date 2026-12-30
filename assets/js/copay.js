@@ -46,7 +46,8 @@
   }
 
   /* 본인부담금이 아닌 입금: 공단 급여비용, 전입금, 할인, 이자, 우리 기관 이름. more는 기관이 더 적어 둔 말 */
-  const SKIP = ['재가장기', '장기요양', '국민건강보험', '건강보험공단', '전입금', '할인', '예금이자', '결산이자', '이자지급'];
+  const SKIP = ['재가장기', '장기요양', '국민건강보험', '건강보험공단', '전입금', '할인', '예금이자', '결산이자', '이자지급', '건강보험', '건보공단', '공단부담금', '대표전입', '대표전출', '전출금', '오입금'];
+  const NEVER = /대표전[입출]|오입금/;   // 이름이 함께 적혀 있어도 본인부담금이 아닌 것
   const orgWord = (org) => { const w = String(org || '').replace(/주식회사|사회복지법인|의료법인|사단법인|재단법인|유한회사|\(주\)|㈜/g, ' ').trim(); return { all: key(w), first: (w.split(/\s+/)[0] || '') }; };
   function skipOf(name, org, more) {
     const n = key(name); if (!n) return '';
@@ -112,6 +113,7 @@
     return deps.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((d) => {
       const base = { dep: d, clientId: d.clientId || '', parts: [], why: '', skip: '', wait: '' };
       if (d.hold || d.out) return base;
+      if (!d.clientId && NEVER.test(key(d.name))) return Object.assign(base, { skip: skipOf(d.name, '', []) });
       let ids = d.clientId ? [d.clientId].concat(d.also || []) : who(d), why = 'name';
       if (!ids.length && alias[key(d.name)]) { ids = [alias[key(d.name)]]; why = 'alias'; }
       if (!ids.length) { const skip = skipOf(d.name, opt.org, opt.more); return skip ? Object.assign(base, { skip }) : base; }
