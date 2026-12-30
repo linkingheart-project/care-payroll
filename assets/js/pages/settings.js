@@ -29,7 +29,16 @@
       : `<p>${c.at ? `서버에 마지막으로 저장한 때: <strong>${esc(when(c.at))}</strong>` : '아직 서버에 저장한 자료가 없습니다.'}${c.dirty ? ' · 올리지 못한 변경이 있습니다.' : ''}${store.data.sample ? ' · 예시 자료는 서버에 올리지 않습니다.' : ''}</p>`;
     return `<h2 id="cloud">서버 저장</h2>
       <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에 저장하고, 다른 기기에서 고친 것은 1분 안에 알아서 불러옵니다.</p>${note}${pending}${kept}${status}
-      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>`;
+      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>${aiBox()}`;
+  }
+  /* 자동작성의 지피티 연결: 동의서 문구를 확인한 날과 이번 달 쓴 횟수 */
+  let ai = null;
+  function aiBox() {
+    if (!cloud.memo || store.data.sample || window.LTC_PRACTICE_ON) return ''; const ok = store.data.org.aiOk;
+    if (!ai) { ai = {}; cloud.memo({ action: 'status' }).then((r) => { ai = r; render(); }).catch((e) => { ai = { error: e.message }; render(); }); }
+    return `<h2 id="ai">지피티 연결</h2><p>자동작성 창의 ‘메모 한 번에 넣기’에서 메모를 항목별로 나누는 데만 씁니다. 이름·번호·주소는 가리고 보냅니다.</p>
+      <p>${ai.error ? `<span class="neg">${esc(ai.error)}</span>` : ai.limit ? `${ai.ready ? '연결됨' : '<span class="neg">서버에 열쇠가 등록되지 않았습니다</span>'} · 이번 달 ${ai.n}번 씀 (한 달 ${ai.limit}번까지)` : '연결을 확인하는 중입니다.'}</p>
+      <p>${ok ? `동의서 문구 확인: ${esc(String(ok.at).replace(/-/g, '.'))} <button type="button" class="btn small" id="ai-stop">그만 쓰기</button>` : '동의서 문구 확인: 아직 안 함. 처음 쓸 때 확인 창이 나옵니다.'}</p>`;
   }
   if (cloud) cloud.onChange(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('#cloud-form'))) render(); });
 
@@ -245,6 +254,7 @@
       (on ? cloud.signOut() : Promise.resolve()).then(async () => { if (LTC.arch) await LTC.arch.clear(); store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
     }
     const id = e.target.id;
+    if (id === 'ai-stop') { delete store.data.org.aiOk; store.save(); render(); toast('지피티 연결을 껐습니다. 다시 쓸 때 확인 창이 나옵니다.'); return; }
     if (!cloud || !/^cloud-/.test(id)) return;
     const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); };
     if (id === 'cloud-up') {

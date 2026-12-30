@@ -11,9 +11,9 @@
   /* o {client, date, not, form, type} */
   function need(o, done) {
     const SP = K.SPECS.need, S = start(), had = JSON.parse(JSON.stringify(o.form || {})), g = N.gather(store.data, { clientId: o.client.id, date: o.date, not: o.not, type: 'need' }); S.cmp = !!g.last;
-    return U.stage({ title: `${o.client.name} 욕구사정 판단근거 자동작성`, sub: dot(o.date), SP, S, had, done, steps: ['더 적을 것', '만든 글과 근거'], load: async () => {},
-      two: () => `<p class="au-say">서식에 체크한 것으로 글을 만듭니다. 면담에서 들은 말이나 본 것이 있으면 적어 주세요. 비워 두어도 됩니다.</p>${g.last ? `<label class="nd-c"><input type="checkbox" data-cmp${S.cmp ? ' checked' : ''}> 지난 욕구사정(${dot(g.last.date)})과 견주어 달라진 도움을 종합의견에 넣기</label>` : ''}
-        ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const l = N.done(had, n); return `<section class="nd-s${l.length ? '' : ' no'}"><div><h3>${n + 1}. ${N.NAME[n]}</h3>${l.length ? `<ul>${brief(l, had)}</ul>` : '<p>체크한 것이 없어 만들지 않음</p>'}</div>${l.length ? box(S, n, EX[n]) : ''}</section>`; }).join('')}
+    return U.stage({ title: `${o.client.name} 욕구사정 판단근거 자동작성`, sub: dot(o.date), SP, S, had, done, ai: { kind: 'need', client: o.client, names: Object.fromEntries(Object.entries(N.NAME).map(([n, t]) => [`z${n}`, t])) }, steps: ['더 적을 것', '만든 글과 근거'], load: async () => {},
+      two: () => `<p class="au-say">서식에 체크한 것으로 글을 만듭니다. 면담에서 들은 말이나 본 것이 있으면 적어 주세요. 비워 두어도 됩니다.</p>${LTC.autoAI ? LTC.autoAI.box(S, 'need') : ''}${g.last ? `<label class="nd-c"><input type="checkbox" data-cmp${S.cmp ? ' checked' : ''}> 지난 욕구사정(${dot(g.last.date)})과 견주어 달라진 도움을 종합의견에 넣기</label>` : ''}
+        ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const l = N.done(had, n); return `<section class="nd-s${l.length || (S.memo[n] && S.memo[n].t) ? '' : ' no'}"><div><h3>${n + 1}. ${N.NAME[n]}</h3>${l.length ? `<ul>${brief(l, had)}</ul>` : `<p>${S.memo[n] && S.memo[n].t ? '체크한 것 없이 메모로만 만듦' : '체크한 것이 없어 만들지 않음'}</p>`}</div>${l.length || (S.memo[n] && S.memo[n].t) ? box(S, n, EX[n]) : ''}</section>`; }).join('')}
         <section class="nd-s"><div><h3>10. 종합의견</h3><p>위에 체크한 것을 모아 씁니다.</p></div>${box(S, 9, '')}</section>`,
       keep: (b) => { take(S, b); const c = b.querySelector('[data-cmp]'); if (c) S.cmp = c.checked; },
       make: () => N.write(had, { memo: memoOf(S), grade: gradeOf(o.client), last: S.cmp && g.last ? g.last.form : null, fall: g.fall && g.fall.form }) });

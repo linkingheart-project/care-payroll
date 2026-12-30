@@ -62,7 +62,7 @@
         return `<section class="au-i" data-it="${it.id}"><h3>${esc(it.name)}${was ? `<small>${esc(base.name === '욕구사정' ? '욕구사정' : '직전')} ${dot(base.date).slice(5)} ${esc(was)}</small>${shut ? '' : `<button type="button" class="btn small" data-same="${it.id}">직전과 같음</button>`}` : ''}</h3>${shut ? `<p class="au-have">${R.map((r) => esc(K.say(r, S.now))).join(', ')} <button type="button" class="link" data-open="${it.id}">고치기</button></p>` : R.map((r) => choice(r, S.now)).join('')}
           <div class="au-m"><label>변화${select([['', R.length && base ? '직전과 자동 비교' : '고르기']].concat(TREND), S.trend[it.id] || '', { 'data-tr': it.id })}</label><label class="au-by">메모${select([['본 것', '직접 본 것'], ['수급자', '수급자가 한 말'], ['보호자', '보호자가 한 말']], m.by || '본 것', { 'data-by': it.id })}</label><textarea rows="1" data-mm="${it.id}" aria-label="${esc(it.name)} 메모" placeholder="${HINT[it.id]}">${esc(m.t || '')}</textarea></div></section>`; };
       const names = [['', '항목 고르기']].concat(A.ITEMS.map((it) => [it.id, it.name]));
-      return `<p class="au-say">이번 방문에서 확인한 것만 고르세요. 고르지 않은 항목은 글을 만들지 않습니다.</p>${need.length ? `<section class="au-i"><h3>방문과 질환</h3>${need.map((r) => choice(r, S.now)).join('')}</section>` : ''}${A.ITEMS.map(card).join('')}
+      return `<p class="au-say">이번 방문에서 확인한 것만 고르세요. 고르지 않은 항목은 글을 만들지 않습니다.</p>${LTC.autoAI ? LTC.autoAI.box(S, 'duty') : ''}${need.length ? `<section class="au-i"><h3>방문과 질환</h3>${need.map((r) => choice(r, S.now)).join('')}</section>` : ''}${A.ITEMS.map(card).join('')}
         ${refs.length ? `<section class="au-i"><h3>글에 넣을 기록 <small>체크한 문장만 고른 항목에 넣습니다</small></h3><ul class="au-r">${refs.map((r, i) => `<li><label><input type="checkbox" data-ref="${i}"${S.refs[i].on ? ' checked' : ''}><span><b>${esc(r.src)} ${dot(r.date).slice(5)}</b> ${esc(r.t)}</span></label>${select(names, S.refs[i].to, { 'data-rto': i, 'aria-label': '넣을 항목' })}</li>`).join('')}</ul></section>` : ''}
         <section class="au-i"><h3>상담한 내용</h3><label class="au-f">수급자가 한 말<textarea rows="2" data-tk="client">${esc(S.talk.client || '')}</textarea></label><label class="au-f">보호자가 한 말<textarea rows="2" data-tk="keeper">${esc(S.talk.keeper || '')}</textarea></label><label class="au-f">안내하고 조치한 것<textarea rows="2" data-tk="told">${esc(S.talk.told || '')}</textarea></label><label class="au-f">종합의견에 더할 것<textarea rows="2" data-etc>${esc(S.etc)}</textarea></label></section>
         <section class="au-i"><h3>향후계획</h3><div class="au-c"><span class="au-l">새로 바라는 급여</span><div class="au-o"><label class="au-p"><input type="checkbox" data-want${S.want ? ' checked' : ''}><span>있음</span></label><input type="text" data-wantt value="${esc(S.wantText)}" aria-label="새로 바라는 급여" placeholder="예: 방문목욕 주 1회"></div></div><div class="au-c"><span class="au-l">급여제공계획</span><div class="au-o">${[['0', '유지'], ['1', '욕구조사 다시 하고 재작성']].map(([v, l]) => `<label class="au-p"><input type="radio" name="au-re" value="${v}"${S.replan === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div></section>`;
@@ -99,7 +99,7 @@
         if (!fields.length) { toast('넣을 칸을 체크해 주세요.'); return; } dlg.close(); done({ values, fields, auto: { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), why } });
       }
     });
-    draw(true);
+    if (LTC.autoAI) LTC.autoAI.wire(dlg, { S, kind: 'duty', client: o.client, keep, draw }); draw(true);
   }
   /* 넣은 곳과 빈 칸. 누르면 그 칸으로 간다 */
   function placed(spec, fields, left, go) {

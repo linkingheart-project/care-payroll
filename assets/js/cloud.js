@@ -446,6 +446,14 @@
       if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '기록지 시스템에서 가져오지 못했습니다.'), { status: r.status });
       return r.body;
     },
+    // 자동작성의 메모 나누기: 이름과 번호를 가린 메모만 보낸다. 지피티 열쇠는 서버에만 있다
+    async memo(payload) {
+      const t = await token();
+      if (!t || store.data.sample) throw Error('설정에서 로그인한 뒤에 쓸 수 있습니다.');
+      const r = await call('/functions/v1/care-memo-split', { method: 'POST', body: JSON.stringify(payload) }, t);
+      if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '지피티에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.'), { status: r.status });
+      return r.body;
+    },
     signIn: (e, p) => run(() => null).then(() => signIn(e, p)),
     signUp,
     signOut,

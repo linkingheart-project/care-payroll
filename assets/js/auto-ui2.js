@@ -19,7 +19,7 @@
       if (S.step === last - 1 && x.act && x.act(e, keep)) { draw(); return; }
       if (e.target.closest('[data-ok]')) { const got = U.gathered({ S, had: x.had, SP: x.SP, out }); if (!got.fields.length) { toast('넣을 칸을 체크해 주세요.'); return; } dlg.close(); x.done({ values: got.values, fields: got.fields, auto: { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), why: got.why } }); }
     });
-    draw(true);
+    if (x.ai && LTC.autoAI) LTC.autoAI.wire(dlg, Object.assign({ S, keep, draw }, x.ai)); draw(true);
   }
   /* 지난 달 방문이 보관함에 있으면 먼저 불러온다 */
   const bring = async (from, to) => { if (LTC.arch) for (const ym of G.months(from, to)) if (LTC.arch.waiting('visits', ym)) { try { await LTC.arch.get('visits', ym); } catch (e) { /* 못 불러오면 없는 것으로 둔다 */ } } };
@@ -30,7 +30,7 @@
     { const k = K.keyOf(SP, /^평가종류$/), n = K.keyOf(SP, /^향후계획$/); if (had[k] !== undefined) S.type = String(had[k]); if (had[n]) { S.next = [].concat(had[n]).map(Number); S.keep = had[`${n}:0`] || ''; } }
     const now = () => { const h = Object.assign({}, g); if (S.off.includes('duty')) h.duties = []; if (S.off.includes('plan')) h.plan = null; if (S.off.includes('fall')) h.fall = null; if (S.off.includes('sore')) h.sore = null; return h; }, bath = G.isBath(o.kind), NEXT = K.rowsOf(SP).find((r) => r.label === '향후계획').opts.map((q) => q.label.replace(/\(.*\)$/, ''));
     const goalN = () => R.goals(now()), say = (r) => (r ? `${r.score}점${r.level ? ` (${r.level})` : ''}` : '');
-    return stage({ title: `${o.client.name} 급여제공 결과평가 자동작성`, sub: `${dot(o.date)} ${o.kind}`, SP, S, had, done, steps: ['불러온 자료', '목표와 상태 확인', '만든 글과 근거'],
+    return stage({ title: `${o.client.name} 급여제공 결과평가 자동작성`, sub: `${dot(o.date)} ${o.kind}`, SP, S, had, done, ai: { kind: 'review', client: o.client }, steps: ['불러온 자료', '목표와 상태 확인', '만든 글과 근거'],
       load: async () => { g = R.gather(store.data, ask()); await bring(g.from, o.date); g = R.gather(store.data, ask()); },
       one: () => { const V = g.visits, gl = g.plan ? R.goals(g) : []; return `<p class="au-say">평가 기간의 ${esc(o.kind)} 기록입니다. 쓰지 않을 자료는 체크를 푸세요.</p><p class="rv-span"><label>평가 기간 시작 <input type="date" data-from value="${g.from}" max="${o.date}"></label> <span>~ ${dot(o.date)}</span></p>${table([
         line('plan', '급여제공계획', g.plan ? dot(g.plan.date) : '', g.plan ? (gl.length ? `세부목표 ${gl.length}개, 필요내용 ${gl.reduce((n, q) => n + q.items.length, 0)}줄` : '표 내용이 없음') : '', gl.map((q) => `${q.area} · ${q.goal || '세부목표 없음'}: ${q.items.map((t) => t.what).join(', ')}`), S.off),
@@ -38,7 +38,7 @@
         line('fall', '낙상위험도', g.fall ? dot(g.fall.date) : '', say(g.fall), [], S.off), line('sore', '욕창위험도', g.sore ? dot(g.sore.date) : '', say(g.sore), [], S.off), line('', '인지기능평가', g.cog ? dot(g.cog.date) : '', say(g.cog), [], S.off),
         line('', '급여제공기록', V.n ? `${dot(g.from)} ~ ${md(o.date)}` : '', V.n ? `방문 ${V.n}회 (제공 여부를 미리 고르는 데만 씀)` : '', [], S.off), line('', '방문상담', g.talks.length ? dot(g.talks[0].date) : '', g.talks.length ? `${g.talks.length}건 (참고)` : '', g.talks.map((r) => `${dot(r.date)} ${r.text}`), S.off), line('', '직전 결과평가', g.last ? dot(g.last.date) : '', g.last ? '참고' : '', g.last && g.last.text ? [g.last.text] : [], S.off)])}`; },
       two: () => { const h = now(), GL = goalN(), items = A.ITEMS.filter((it) => !bath || ['walk', 'body', 'wash', 'mind', 'act', 'home'].includes(it.id));
-        return `<p class="au-say">세부목표 달성률과 향후계획은 직접 정해 주세요. 나머지는 기록에 있는 대로 골라 두었습니다.</p>
+        return `<p class="au-say">세부목표 달성률과 향후계획은 직접 정해 주세요. 나머지는 기록에 있는 대로 골라 두었습니다.</p>${LTC.autoAI ? LTC.autoAI.box(S, 'review') : ''}
         <div class="rv-top"><b>평가종류</b><span class="au-seg">${pill('radio', 'rv-type', '0', '정기', S.type === '0')}${pill('radio', 'rv-type', '1', '수시', S.type === '1')}</span><b>평가 기간</b><span>${dot(g.from)} ~ ${dot(o.date)}</span></div>
         <h3 class="rv-h">급여제공계획 목표 <small>${GL.length}개</small></h3>${GL.map((q, i) => `<section class="rv-g"><div class="rv-gh"><b>${esc(q.area || '필요영역 없음')}</b><span>${esc(q.goal || '세부목표 없음')}</span><span class="rv-rate"><input type="number" min="0" max="100" inputmode="numeric" data-rate="${i}" aria-label="${esc(q.area)} 달성률" value="${esc(S.goal[i] === undefined ? '' : S.goal[i])}"> %<span class="au-seg">${[100, 80, 60, 40].map((n) => `<button type="button" data-rset="${i}" data-n="${n}" aria-pressed="${String(S.goal[i]) === String(n)}">${n}</button>`).join('')}</span></span></div>
           ${q.items.map((t, j) => { const id = `${i}-${j}`, v = S.give[id] || t.give; return `<div class="rv-gi"><span>${esc(t.what)}</span>${v === '미제공' ? `<input type="text" data-no="${id}" value="${esc(S.why[id] || '')}" aria-label="${esc(t.what)} 미제공 사유" placeholder="미제공 사유 (예: 병원동행 일정 없음)">` : '<span></span>'}<span class="au-seg">${pill('radio', `rv-g${id}`, '제공', '제공', v === '제공')}${pill('radio', `rv-g${id}`, '미제공', '미제공', v === '미제공', ' t1')}</span></div>`; }).join('')}</section>`).join('') || '<p class="au-warn">급여제공계획에 표 내용이 없어 목표를 보여 주지 못합니다.</p>'}
