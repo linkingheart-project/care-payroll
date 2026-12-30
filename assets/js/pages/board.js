@@ -18,7 +18,7 @@
   // 해마다 보는 표(연도 고르기). 주마다 상태변화는 달마다(월 고르기), 나머지는 오늘 기준이다
   const BYYEAR = ['c-assess', 'c-plan', 'c-consult', 'c-duty', 'c-guide', 'c-visit', 'c-copay', 'c-review', 'c-case', 'c-end', 's-health', 's-notes', 's-edu', 's-edu2', 's-talk', 's-griev', 's-leave'];
   const STAGES = [['초기상담', 'consult'], ['시작 준비', 'assess'], ['이용 중', 'record'], ['종결 중', 'close'], ['종결', 'close']];
-  const SSTAGES = [['입사 준비', 'consult'], ['근무 중', 'record'], ['퇴사', 'close']];
+  const SSTAGES = [['입사 준비', 'consult'], ['근무 중', 'record'], ['휴직 중', 'plan'], ['퇴사', 'close']];
   const SHORT = { '미작성': '쓰기', '미기록': '쓰기', '미입력': '넣기', '없음': '넣기', '할 차례': '할 차례' };
 
   function frame(page, q) {

@@ -18,7 +18,7 @@
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
       '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'], ['desk?v=gift', '복지·포상', 'case'],
-      '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
+      '퇴사', ['board?g=s-out', '휴직·퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
       '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''], ['trip?v=ask', '일정 수정 요청', ''],
@@ -308,7 +308,10 @@
     return false;
   }
 
-  function draw() { renderPage(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+  /* 보호자 칸이 빈 가족요양 수급자는 자료가 새로 들어올 때마다 가족요양 요양보호사로 채운다 */
+  let filled = null;
+  function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample) return; filled = d; try { if (F.guardFill(d)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
+  function draw() { fillGuard(); renderPage(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
 
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
      명세서처럼 순서에 뜻이 있는 표와 창 안의 표는 빼고, 급여대장은 따로 정렬한다 */

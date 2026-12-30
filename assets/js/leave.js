@@ -44,6 +44,20 @@
   }
   /* 휴가 기간에 아직 이 직원 이름으로 남은 방문. 마감한 달은 뺀다 */
   const visitsOn = (data, r) => Object.values(data.months || {}).filter((m) => !m.closed).flatMap((m) => m.plans || []).filter((p) => !p.done && covers(r, p.date) && [p.staffId, p.staffId2].includes(r.clientId));
-  LTC.leave = { of, periodOf, daysOf, costs, lastOf, recsOf, visitsOn, weekly };
+  /* 휴직: 직원 s.pauses = [{ from, to 끝나는 날(비면 복직일을 아직 모름), why, memo }]. 이 기간에는 근무일정이 '휴직'으로 나오고 새 방문을 넣지 않는다 */
+  const PAUSE_WHY = ['육아휴직', '출산전후휴가', '가족돌봄휴직', '질병휴직', '산재 요양', '개인 사정', '그 밖'];
+  const pausesOf = (s) => ((s || {}).pauses || []).filter((p) => isDay(p.from)).slice().sort((a, b) => a.from.localeCompare(b.from));
+  const pauseOn = (s, d) => pausesOf(s).find((p) => d >= p.from && (!p.to || d <= p.to)) || null;
+  // from~to를 모두 쉬었나
+  const pauseAll = (s, from, to) => { let d = from; for (const p of pausesOf(s)) { if (p.from > d) return false; if (!p.to || p.to >= to) return true; if (p.to >= d) d = plus(p.to, 1); } return false; };
+  /* 넣어도 되는 기간인가 → 안 되는 까닭. not: 지금 고치는 것 */
+  function pauseBad(s, x, not) {
+    if (!isDay(x.from)) return '휴직을 시작하는 날을 넣어 주세요.'; if (x.to && x.to < x.from) return '끝나는 날이 시작하는 날보다 빠릅니다.';
+    if (s.join && x.from < s.join) return `입사일(${s.join})보다 빠릅니다.`; if (s.leave && x.from > s.leave) return `퇴사일(${s.leave})보다 늦습니다.`;
+    const hit = pausesOf(s).find((p) => p !== not && x.from <= (p.to || '9999') && (x.to || '9999') >= p.from); return hit ? `이미 넣은 휴직(${hit.from} ~ ${hit.to || '복직일 미정'})과 겹칩니다.` : '';
+  }
+  /* 휴직 기간에 아직 이 직원 이름으로 남은 방문. 마감한 달은 뺀다 */
+  const pauseVisits = (data, s, p) => Object.values(data.months || {}).filter((m) => !m.closed).flatMap((m) => m.plans || []).filter((v) => !v.done && v.date >= p.from && (!p.to || v.date <= p.to) && [v.staffId, v.staffId2].includes(s.id));
+  LTC.leave = { PAUSE_WHY, pausesOf, pauseOn, pauseAll, pauseBad, pauseVisits, dayAfter: plus, of, periodOf, daysOf, costs, lastOf, recsOf, visitsOn, weekly };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

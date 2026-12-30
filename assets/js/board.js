@@ -5,7 +5,7 @@
     ['c-basic', 'clients', '기본·인정'], ['c-flow', 'clients', '진행 단계'], ['c-docs', 'clients', '서류'], ['c-assess', 'clients', '기초평가'], ['c-consult', 'clients', '상담일지'], ['c-duty', 'clients', '업무수행일지'], ['c-guide', 'clients', '안내사항'], ['c-weekly', 'clients', '주간 기록'], ['c-visit', 'clients', '일정·기록'], ['c-copay', 'clients', '본인부담금'],
     ['c-home', 'clients', '전체 현황'], ['c-plan', 'clients', '급여제공계획'], ['c-case', 'clients', '직원변경·사례관리'], ['c-review', 'clients', '결과평가'], ['c-end', 'clients', '종결 관리'],
     ['s-basic', 'staff', '기본·근무'], ['s-flow', 'staff', '진행 단계'], ['s-docs', 'staff', '서류'], ['s-edu', 'staff', '법정 교육'], ['s-edu2', 'staff', '평가 교육'], ['s-notes', 'staff', '자격·검진·상담'],
-    ['s-home', 'staff', '전체 현황'], ['s-health', 'staff', '건강검진'], ['s-talk', 'staff', '직원상담'], ['s-griev', 'staff', '고충처리'], ['s-leave', 'staff', '연차·휴가'], ['s-out', 'staff', '퇴사 관리'],
+    ['s-home', 'staff', '전체 현황'], ['s-health', 'staff', '건강검진'], ['s-talk', 'staff', '직원상담'], ['s-griev', 'staff', '고충처리'], ['s-leave', 'staff', '연차·휴가'], ['s-out', 'staff', '휴직·퇴사 관리'],
   ].map(([id, who, label]) => ({ id, who, label }));
   const p2 = (n) => String(n).padStart(2, '0');
   const md = (d) => (d ? `${d.slice(2, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}` : '');
@@ -86,13 +86,13 @@
     WORK.forEach((w) => sort(out[w.id].list));
     return { stage, by: out, all: sort(WORK.flatMap((w) => out[w.id].list.map((x) => Object.assign(x, { g: w.id })))) };
   }
-  /* 직원: 입사 준비 · 근무 중 · 퇴사, 그리고 묶음마다 마지막에 한 날과 남은 일. 모양은 workOf와 같다 */
-  const staffStage = (s, today) => (s.leave && s.leave <= today ? '퇴사' : s.join && s.join > today ? '입사 준비' : '근무 중');
+  /* 직원: 입사 준비 · 근무 중 · 휴직 중 · 퇴사, 그리고 묶음마다 마지막에 한 날과 남은 일. 모양은 workOf와 같다 */
+  const staffStage = (s, today) => (s.leave && s.leave <= today ? '퇴사' : s.join && s.join > today ? '입사 준비' : LTC.leave && LTC.leave.pauseOn(s, today) ? '휴직 중' : '근무 중');
   const SWORK = [['docs', '입사 서류', 'consult'], ['edu', '교육', 'assess'], ['health', '건강검진', 'plan'], ['talk', '직원상담', 'case'], ['work', '근무 일정', 'record'], ['pay', '급여', 'copay']].map(([id, label, hue]) => ({ id, label, hue }));
   const isCarer = (s) => (s.job || 'caregiver') === 'caregiver', dayOn = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   const quarters = (year) => [1, 2, 3, 4].map((q) => [`${year}-${p2(q * 3 - 2)}-01`, lastDay(`${year}-${p2(q * 3)}`), `${q}분기`]);
   // 분기 상담 대상: 요양보호사. 새 직원은 입사한 다음 분기부터
-  const talkDue = (s, qt, today) => isCarer(s) && qt[0] <= today && !(s.join && s.join >= qt[0]) && !(s.leave && s.leave < qt[0]);
+  const talkDue = (s, qt, today) => isCarer(s) && qt[0] <= today && !(s.join && s.join >= qt[0]) && !(s.leave && s.leave < qt[0]) && !(LTC.leave && LTC.leave.pauseAll(s, qt[0], today < qt[1] ? today : qt[1])); // 분기 내내 휴직이면 뺀다
   // 보수교육 대상: 홀수년에는 홀수년생, 짝수년에는 짝수년생 요양보호사
   const bosuDue = (s, year, data) => isCarer(s) && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 === Number(year) % 2 && !((data.bosu || {})[year] || {})[s.id];
   // 노인인권교육 대상: 그해 12월에 입사한 직원은 그해 대상이 아니다. 다음 해부터 대상
@@ -123,11 +123,14 @@
         quarters(year).forEach((q) => { if (talkDue(s, q, today) && !got('talk', q[0], q[1])) add('talk', '쓰기', `${q[2]} 직원상담 쓰기`, q[1], rec('talk')); });
         const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.staffId === s.id || p.staffId2 === s.id), late = plans.filter((p) => !p.done && p.date < today);
         if (LTC.leave) LTC.leave.recsOf(data, s.id).filter((r) => LTC.leave.lastOf(r) >= today).forEach((r) => { const l = LTC.leave.visitsOn(data, r); if (l.length) add('work', '정하기', `휴가 동안 방문 ${l.length}건 대신 갈 직원 정하기`, l.map((p) => p.date).sort()[0], rec('leave', '', r.id)); });
+        if (LTC.leave) LTC.leave.pausesOf(s).filter((p) => !p.to || p.to >= today).forEach((p) => { const l = LTC.leave.pauseVisits(data, s, p); if (l.length) add('work', '정하기', `휴직 동안 방문 ${l.length}건 대신 갈 직원 정하기`, l.map((v) => v.date).sort()[0], { tab: 'work' });
+          if (p.to && p.from <= today && LTC.leave.dayAfter(today, 14) >= p.to) add('work', '챙기기', '복직할 날의 근무일정 정하기', LTC.leave.dayAfter(p.to, 1), { tab: 'work' }); });
         if (late.length) add('work', '쓰기', `기록 없는 방문 ${late.length}건 쓰기`, late.map((p) => p.date).sort()[0], { tab: 'work' });
         out.work.last = plans.filter((p) => p.done).map((p) => p.date).sort().pop() || '';
       }
       const terms = Object.values(LTC.termsAt(s, ym)).filter((c) => (Number(c.hourly) || Number(c.monthly)) && !LTC.isEnded(c, ym));
       if (!terms.length) add('pay', '정하기', '급여계약 정하기', ready ? s.join : '', Object.assign({ tab: 'pay' }, ready ? {} : { u: 'soon' })); else out.pay.done = '정함';
+      if (stage === '휴직 중' && terms.some((c) => c.payType === 'monthly' && Number(c.monthly))) add('pay', '확인', '휴직 중인데 월급이 그대로인지 확인하기', '', { tab: 'pay', u: 'soon' });
     }
     notes.filter((r) => r.type === 'grief' && !String(r.action || '').trim()).forEach((r) => add('talk', '처리', '고충 처리 결과 쓰기', '', Object.assign(rec('grief', '', r.id), { u: 'soon' })));
     const RANK = { over: 0, soon: 1, todo: 2 }, sort = (l) => l.sort((a, b) => RANK[a.u] - RANK[b.u] || (a.by || '9').localeCompare(b.by || '9'));
@@ -291,9 +294,9 @@
       } else if (id === 's-griev') { cols = ['최근 접수', '고충 내용', '처리 결과', `${year}년 접수`];
         cellsOf = (s) => { const l = pick(s, 'grief', Y[0], Y[1]), r = l[0]; if (!r) return [to(NA('접수'), s, 'grief'), NA(), NA(), NA()];
           return [to(cell(md(r.date), 'ok'), s, 'grief', r), to(cell(String(r.text || '').slice(0, 24) || '–', 'ok'), s, 'grief', r), String(r.action || '').trim() ? to(cell('처리함', 'ok'), s, 'grief', r) : to(Object.assign(cell('미작성', 'miss'), { u: 'soon' }), s, 'grief', r), cell(`${l.length}건`, 'ok')]; };
-      } else { cols = ['입사일', '근속', '맡은 수급자', '이전 근무', '퇴사 처리'];
+      } else { cols = ['입사일', '근속', '맡은 수급자', '이전 근무', '휴직', '퇴사 처리'];
         cellsOf = (s) => { const info = F.staffInfo(s.id, data.months, ym), n = info ? Array.from(new Set(info.items.map((i) => i.clientId))).length : 0, mon = s.join ? LTC.serviceMonths(s, s.leave ? s.leave.slice(0, 7) : ym) : 0, go = (x, tab) => Object.assign(x, { tab });
-          return [go(has(s.join, md(s.join)), 'info'), s.join ? cell(mon >= 12 ? `${Math.floor(mon / 12)}년 ${mon % 12}개월` : `${Math.max(0, mon)}개월`, 'ok') : NA(), go(n && !s.leave ? cell(`${n}명`, 'ok') : NA(), 'base'), (s.past || []).length ? go(cell(`${s.past.length}번`, 'ok'), 'base') : NA(), go(s.leave ? cell(md(s.leave), 'ok', '퇴사') : NA('퇴사 처리'), 'retire')]; }; }
+          return [go(has(s.join, md(s.join)), 'info'), s.join ? cell(mon >= 12 ? `${Math.floor(mon / 12)}년 ${mon % 12}개월` : `${Math.max(0, mon)}개월`, 'ok') : NA(), go(n && !s.leave ? cell(`${n}명`, 'ok') : NA(), 'base'), (s.past || []).length ? go(cell(`${s.past.length}번`, 'ok'), 'base') : NA(), (() => { const l = LTC.leave ? LTC.leave.pausesOf(s) : [], p = l.find((x) => !x.to || x.to >= today) || l[l.length - 1]; return go(p ? cell(`${md(p.from)} ~ ${p.to ? md(p.to) : ''}`, 'ok', p.why) : NA('휴직 처리'), 'pause'); })(), go(s.leave ? cell(md(s.leave), 'ok', '퇴사') : NA('퇴사 처리'), 'retire')]; }; }
     } else if (id === 's-leave') {
       const V = LTC.leave, at = year < today.slice(0, 4) ? `${year}-12-31` : today, days = (n) => `${LTC.fmt(n)}일`;
       cols = ['입사일', '발생', '사용', '남은 날', '없어지는 날', '최근 휴가'];

@@ -192,7 +192,7 @@
         <div class="actions no-print"><button type="button" class="btn small" data-ctab="info">기본정보 고치기</button><button type="button" class="btn small" data-sheet="${c.id}">인쇄</button>${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : '<button type="button" class="btn small" data-stage="end">종결 처리</button>'}</div></header>
       <dl class="pinfo pv-info">${kv('생년월일', c.birth ? `${esc(c.birth)}${age !== '' ? ` (${age}세)` : ''}` : '')}${kv('인정등급', `${esc(c.grade ? labelOf(gradeList, c.grade) : '') || need('넣어 주세요')} ${cert}${chg}`, 'w2')}
         ${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('본인부담', `${COPAY[c.copay] ? esc(COPAY[c.copay].label) : need('넣어 주세요')}${chg}`)}${kv('급여 시작일', esc((flow.service || {}).date || (flow.contract || {}).date || ''))}
-        ${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', esc(c.guardianTel || '')].filter(Boolean).join(' ') + (c.contacts || []).map((x) => `<br>${esc([x.name, x.rel && `(${x.rel})`, x.tel].filter(Boolean).join(' '))}`).join('') : '', 'w2')}
+        ${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', esc(c.guardianTel || ''), c.guardianBy ? '<span class="hint">가족요양 요양보호사</span>' : ''].filter(Boolean).join(' ') + (c.contacts || []).map((x) => `<br>${esc([x.name, x.rel && `(${x.rel})`, x.tel].filter(Boolean).join(' '))}`).join('') : '', 'w2')}
         ${kv('급여 종류', svcText(c, info).map(esc).join(', ') || '<span class="hint">청구내역을 올리면 채워집니다</span>')}${kv('요양보호사', `${staffText(info) || '–'}${fam && fam.rel ? ` · ${esc(fam.rel)}` : ''}${fw ? ` <button type="button" class="link err" data-ctab="info">${esc(fw)}</button>` : ''}`, 'w2')}
         ${kv('주소', esc(c.addr || ''), 'wide')}${c.memo ? kv('메모', esc(c.memo), 'wide') : ''}</dl>
       <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = (w.by[k] || { list: [] }).list; return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-ctab="${k}" aria-pressed="${tab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
@@ -214,7 +214,7 @@
             <label class="f">본인부담${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>
             ${text('certFrom', '유효기간 시작', 'date')}${text('certTo', '유효기간 끝', 'date', `끝나기 ${F.RENEW_DAYS}일 전부터 알려 드립니다`)}
             <label class="f">변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"><span class="hint">바뀐 등급·본인부담이 적용되는 날</span></label></div>
-          <h3>보호자</h3><div class="grid">${text('guardian', '이름')}<label class="f">관계${select([['', '고르기']].concat(F.GUARD_REL.map((r) => [r, r]), c.guardianRel && !F.GUARD_REL.includes(c.guardianRel) ? [[c.guardianRel, `${c.guardianRel} (적어 둔 글자)`]] : []), c.guardianRel || '', { name: 'guardianRel' })}</label>${text('guardianTel', '연락처', 'tel')}</div>
+          <h3>보호자${c.guardianBy ? ' <small class="hint">가족요양 요양보호사로 넣었습니다</small>' : ''}</h3><div class="grid">${text('guardian', '이름')}<label class="f">관계${select([['', '고르기']].concat(F.GUARD_REL.map((r) => [r, r]), c.guardianRel && !F.GUARD_REL.includes(c.guardianRel) ? [[c.guardianRel, `${c.guardianRel} (적어 둔 글자)`]] : []), c.guardianRel || '', { name: 'guardianRel' })}</label>${text('guardianTel', '연락처', 'tel')}</div>
             <div class="chips cl-call">${callBox('guardianCall', c.guardianCall)}<label class="ck"><input type="checkbox" name="telCall"${c.telCall ? ' checked' : ''}> 수급자 본인도 연락할 분</label></div>
             <div id="ct-rows">${(c.contacts || []).map(moreRow).join('')}</div><button type="button" class="btn small" id="ct-add">연락처 더하기</button> <span class="hint">다섯 분까지 적을 수 있습니다</span>
           <h3>가족요양 <span class="hint">가족인 요양보호사가 돌보는 경우</span></h3>
@@ -338,6 +338,7 @@
       fam.relFrom = (c.fam || {}).relFrom || '';
       if (F.FAM_REL.includes(c.guardianRel) && (fam.relFrom !== c.guardianRel || !fam.rel)) { fam.rel = c.guardianRel; fam.relFrom = c.guardianRel; } // 보호자 관계를 넣거나 바꾸면 요양보호사와의 관계도 따라간다
       fam.seeded = true; c.fam = fam; }
+    { const by = store.data.staff.find((s) => s.id === c.guardianBy); if (c.guardianBy && (!by || by.name !== c.guardian)) delete c.guardianBy; F.guardFill(store.data); } // 직접 고친 보호자는 그대로 두고, 비우면 가족요양 요양보호사를 넣는다
     fresh = ''; store.save(); render(); toast('저장했습니다.');
   });
   app.addEventListener('click', (e) => {

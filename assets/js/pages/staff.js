@@ -17,8 +17,8 @@
   let mode = 'list', sel = '', stab = 'base', filt = 'on', svcF = '';
   let work = {}; // 직원마다 남은 일(board.js staffWork)
   { const q = new URLSearchParams(location.search), t = q.get('tab'), later = (fn) => window.addEventListener('load', () => setTimeout(fn, 0));
-    if (q.get('sel')) { sel = q.get('sel'); filt = 'all'; } if (t) stab = tabOf(t); if (q.get('mode') === 'table') mode = 'table';
-    if (t === 'info') later(() => open(sel)); if (t === 'retire') later(() => { const s = store.data.staff.find((x) => x.id === sel); if (s) (s.leave ? openRehire : openRetire)([sel]); }); if (q.get('add')) later(() => open(''));
+    if (q.get('sel')) { sel = q.get('sel'); filt = 'all'; } if (t && t !== 'pause') stab = tabOf(t); if (q.get('mode') === 'table') mode = 'table';
+    if (t === 'info') later(() => open(sel)); if (t === 'retire') later(() => { const s = store.data.staff.find((x) => x.id === sel); if (s) (s.leave ? openRehire : openRetire)([sel]); }); if (t === 'pause') later(() => { if (sel) openPause(sel); }); if (q.get('add')) later(() => open(''));
     if (q.get('many')) window.addEventListener('load', () => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const modeChips = () => `<span class="chips no-print" role="group" aria-label="보는 방식" style="margin:0 0 0 auto" hidden><button type="button" class="btn small" data-smode="list" aria-pressed="${mode === 'list'}">명단과 상세</button><button type="button" class="btn small" data-smode="table" aria-pressed="${mode === 'table'}">표로 보기 · 여러 명 고치기</button></span>`;
@@ -93,10 +93,10 @@
     const body = stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert']) : stab === 'edu' ? eduCard(s, t) + LTC.notesUI.card(s, 'staff', ['edu', 'health'])
       : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) + LTC.notesUI.card(s, 'staff', ['log']) : stab === 'talk' ? talkCard(s, t) + giftCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
     return `<header class="pv-bar"><h2>${esc(s.name || '이름 없는 직원')}</h2>
-        <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => `<li${x === w.stage ? ' class="on" aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
+        <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '근무 중' && w.stage === '휴직 중' ? w.stage : x)).map((x) => `<li${x === w.stage ? ' class="on" aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}
-        <div class="actions no-print"><button type="button" class="btn small" data-edit="${s.id}">기본정보 고치기</button><button type="button" class="btn small" data-proof="${s.id}">${s.leave ? '경력증명서' : '재직증명서'}</button>${s.leave ? `<button type="button" class="btn small" data-unleave="${s.id}">퇴사 취소</button><button type="button" class="btn small" data-again="${s.id}">재입사</button>` : `<button type="button" class="btn small" data-out="${s.id}">퇴사 처리</button>`}</div></header>
-      <dl class="pinfo pv-info">${kv('직종', esc(jobLabel(s.job)))}${kv('입사일', s.join ? `${esc(s.join)}${mon ? ` <span class="hint">(${mon >= 12 ? `${Math.floor(mon / 12)}년 ` : ''}${mon % 12}개월)</span>` : ''}` : need)}${kv('퇴사일', esc(s.leave || ''))}
+        <div class="actions no-print"><button type="button" class="btn small" data-edit="${s.id}">기본정보 고치기</button><button type="button" class="btn small" data-proof="${s.id}">${s.leave ? '경력증명서' : '재직증명서'}</button>${s.leave ? `<button type="button" class="btn small" data-unleave="${s.id}">퇴사 취소</button><button type="button" class="btn small" data-again="${s.id}">재입사</button>` : `<button type="button" class="btn small" data-pause="${s.id}">${LTC.leave.pauseOn(s, t) ? '휴직·복직' : '휴직 처리'}</button><button type="button" class="btn small" data-out="${s.id}">퇴사 처리</button>`}</div></header>
+      <dl class="pinfo pv-info">${kv('직종', esc(jobLabel(s.job)))}${kv('입사일', s.join ? `${esc(s.join)}${mon ? ` <span class="hint">(${mon >= 12 ? `${Math.floor(mon / 12)}년 ` : ''}${mon % 12}개월)</span>` : ''}` : need)}${s.leave ? kv('퇴사일', esc(s.leave)) : ((p) => kv('휴직', p ? `${esc(p.from)} ~ ${esc(p.to || '')} <span class="hint">(${esc(p.why)})</span>` : ''))(LTC.leave.pausesOf(s).filter((p) => !p.to || p.to >= t)[0])}
         ${kv('태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` <span class="hint">(만 ${age}세)</span>`}` : need)}${kv('휴대폰', esc(LTC.phone(s.slipPhone || s.phone || '')))}${kv('담당 급여', esc(SERVICES[s.unit || 'care'].label))}
         ${kv('급여 형태', base ? `${payText(base)}${terms.length > 1 ? ` <span class="hint">외 ${terms.length - 1}</span>` : ''}` : '<span class="neg">계약 없음</span>')}${kv('맡은 수급자', clients ? `${clients}명` : '')}${kv('계좌', s.account ? `${esc(bank)} ${esc(s.account)}` : '')}
         ${kv('4대보험', insText(s, at), 'w2')}${kv('계약 기간', base ? esc(periodText(base) || '') : '')}${kv('주소', esc(s.address || ''), 'wide')}</dl>
@@ -111,7 +111,7 @@
   LTC.ui.onSort('pv-lh', ord);
   function staffList(everyone, ym, at, m) {
     const t = today(); work = {}; everyone.forEach((s) => { work[s.id] = workOf(s, t); });
-    const FILT = [['on', '근무·준비 중', (s) => work[s.id].stage !== '퇴사'], ['todo', '할 일 있음', (s) => work[s.id].all.length > 0], ['ready', '입사 준비', (s) => work[s.id].stage === '입사 준비'], ['now', '근무 중', (s) => work[s.id].stage === '근무 중'], ['left', '퇴사', (s) => work[s.id].stage === '퇴사'], ['all', '전체', () => true]], n = {};
+    const FILT = [['on', '근무·준비 중', (s) => work[s.id].stage !== '퇴사'], ['todo', '할 일 있음', (s) => work[s.id].all.length > 0], ['ready', '입사 준비', (s) => work[s.id].stage === '입사 준비'], ['now', '근무 중', (s) => work[s.id].stage === '근무 중'], ['pause', '휴직 중', (s) => work[s.id].stage === '휴직 중'], ['left', '퇴사', (s) => work[s.id].stage === '퇴사'], ['all', '전체', () => true]], n = {};
     FILT.forEach(([k, , fn]) => { n[k] = everyone.filter(fn).length; }); if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const svcHit = (s) => !svcF || (s.unit || 'care') === svcF || ((m && m.visits) || []).some((x) => { const v = x.v || x; return v.service === svcF && (v.staffId === s.id || (v.service === 'bath' && v.staffId2 === s.id)); });
     const list = everyone.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -154,12 +154,12 @@
   }
   app.addEventListener('click', (e) => {
     if (LTC.docsUI.click(e) || LTC.notesUI.click(e)) return;
-    const b = e.target.closest('[data-ssel], [data-smode], [data-sstage], [data-stab], [data-todo], [data-etype], [data-out], [data-again], [data-unleave]');
+    const b = e.target.closest('[data-ssel], [data-smode], [data-sstage], [data-stab], [data-todo], [data-etype], [data-out], [data-pause], [data-again], [data-unleave]');
     if (!b) return; const d = b.dataset;
     if (d.sstage) { openStage(sel, d.sstage); return; }
     if (d.todo) { doTodo((work[sel] || { all: [] }).all[Number(d.todo)]); return; }
     if (d.etype) { LTC.notesUI.open('staff', sel, d.etype, '', d.ekind ? { kind: d.ekind } : null); return; }
-    if (d.out) { openRetire([d.out]); return; } if (d.again) { openRehire([d.again]); return; } if (d.unleave) { unleave([d.unleave]); return; }
+    if (d.out) { openRetire([d.out]); return; } if (d.pause) { openPause(d.pause); return; } if (d.again) { openRehire([d.again]); return; } if (d.unleave) { unleave([d.unleave]); return; }
     if (d.stab) stab = d.stab; else if (d.ssel) sel = d.ssel; else { mode = d.smode; LTC.ui.clearPicks('staff'); }
     render();
   });
@@ -250,6 +250,32 @@
     });
     dlg.classList.remove('big');
     dlg.showModal();
+  }
+
+  /* 휴직과 복직: 기간을 넣으면 근무일정에 '휴직'으로 나오고, 끝나는 날이 지나면 저절로 근무 중으로 돌아온다. at: 고칠 기간의 번호 */
+  function openPause(id, at) {
+    const V = LTC.leave, s = store.data.staff.find((x) => x.id === id), dlg = $('#dlg'), t = today(); if (!s) return; if (s.leave && at === undefined && !V.pausesOf(s).length) { toast('퇴사한 직원입니다.'); return; }
+    const all = V.pausesOf(s), now = V.pauseOn(s, t), old = at === undefined ? now : all[at] || null, back = !!old && old === now && !old.to, p = old || { from: t, to: '', why: '', memo: '' }, monthly = Object.values(LTC.termsAt(s, LTC.ui.ym)).some((c) => c.payType === 'monthly' && num(c.monthly));
+    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} ${old ? '휴직 고치기' : '휴직 처리'}</h2>
+      ${all.length ? `<table class="bd v2 ps-l" data-nosort><thead><tr><th scope="col">휴직 기간</th><th scope="col">까닭</th><th scope="col">메모</th></tr></thead><tbody>${all.map((x, i) => `<tr${x === old ? ' class="on"' : ''}><td><button type="button" class="link" data-pi="${i}">${md(x.from)} ~ ${x.to ? md(x.to) : '복직일 미정'}</button></td><td>${esc(x.why)}</td><td class="l">${esc(x.memo || '') || '–'}</td></tr>`).join('')}</tbody></table>${old ? '<p><button type="button" class="btn small" data-pi="new">새 휴직 넣기</button></p>' : ''}` : ''}
+      <div class="grid"><label class="f"><span>휴직 시작 <b class="req">*</b></span><input type="date" name="from" value="${esc(p.from)}" max="2099-12-31"></label><label class="f">복직하는 날<input type="date" name="back" value="${p.to ? V.dayAfter(p.to, 1) : ''}" max="2099-12-31"></label>
+      <label class="f"><span>까닭 <b class="req">*</b></span>${select([['', '고르기']].concat(V.PAUSE_WHY.map((w) => [w, w])), p.why, { name: 'why' })}</label></div><label class="f">메모<textarea name="memo" rows="2">${esc(p.memo || '')}</textarea></label>
+      <p class="hint" id="ps-say" role="status"></p>
+      <ul class="plain"><li>복직하는 날은 정해지면 넣습니다. 그날이 되면 저절로 근무 중으로 바뀝니다.</li><li>휴직하는 동안 근무일정에 ‘휴직’으로 나오고, 새 방문을 넣을 수 없습니다. 분기 내내 쉬면 직원상담 대상에서 빠집니다.</li>${monthly ? '<li><b>월급은 저절로 줄지 않습니다.</b> 휴직하는 달의 금액을 <a href="' + link('contracts') + '">급여계약</a>에서 고쳐 주세요.</li>' : '<li>급여는 서비스 실적과 급여계약대로 계산합니다.</li>'}<li>국민연금 납부예외, 건강보험 납입고지 유예, 고용·산재보험 휴직 신고는 공단에 따로 합니다.</li></ul>
+      <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('forms')}">휴직·복직 신청서</a></div><div><b>이어지는 곳</b><a href="${link('attend?v=plan')}">근무일정</a><a href="${link('schedule')}">월 달력</a></div></div></div>
+      <div class="foot">${old ? '<button type="button" class="btn danger" id="ps-del">지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="cancel">닫기</button></div></form>`;
+    const form = $('form', dlg), el = (n) => form.elements.namedItem(n), val = () => ({ from: el('from').value, to: el('back').value ? V.dayAfter(el('back').value, -1) : '', why: el('why').value, memo: el('memo').value.trim() });
+    const say = () => { const x = val(), n = V.pauseBad(s, x, old) ? 0 : V.pauseVisits(store.data, s, x).length; $('#ps-say', form).innerHTML = n ? `<span class="neg">이 기간에 잡힌 방문이 ${n}건 있습니다. 저장한 뒤 <a href="${link('schedule')}">월 달력</a>에서 대신 갈 직원으로 바꿔 주세요.</span>` : ''; };
+    form.addEventListener('change', say); say(); if (back) el('back').focus();
+    form.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-pi]'); if (b) { dlg.close(); openPause(id, b.dataset.pi === 'new' ? -1 : Number(b.dataset.pi)); return; }
+      if (e.target.id === 'cancel') dlg.close();
+      if (e.target.id === 'ps-del') { if (!(await LTC.links.ask({ title: `${old.from} ~ ${old.to || '복직일 미정'} 휴직 기록을 지울까요?`, note: '지우면 그 기간은 근무한 것으로 나옵니다.' }))) return; save(all.filter((x) => x !== old), '지웠습니다.'); }
+    });
+    const save = (list, text) => { store.data.staff = store.data.staff.map((x) => (x.id === id ? Object.assign({}, x, { pauses: list }) : x)); store.save(); dlg.close(); render(); toast(text); };
+    form.addEventListener('submit', (e) => { e.preventDefault(); const x = val(), bad = V.pauseBad(s, x, old) || (!x.why ? '까닭을 골라 주세요.' : ''); if (bad) { toast(bad); return; }
+      save(all.filter((y) => y !== old).concat(x).sort((a, b) => a.from.localeCompare(b.from)), '저장했습니다.'); });
+    dlg.classList.remove('big'); dlg.showModal();
   }
 
   /* 퇴사 처리: 퇴사일만 넣는다. 직원 정보, 지난 급여, 방문 실적은 지우지 않는다 */

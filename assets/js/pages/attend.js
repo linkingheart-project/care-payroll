@@ -142,7 +142,7 @@
   }
   /* 칸 하나: 휴가는 휴가 기록, 방문은 그날 방문, 나머지는 그날 근무를 정하는 창 */
   function openCell(id, d) {
-    const s = staffOf(id), x = A.day(s, store.data, d, K.today()); if (x.leave && x.st === 'leave') { LTC.notesUI.open('staff', id, 'leave', x.leave.id); return; } if (x.visit) { openVisits(s, d); return; }
+    const s = staffOf(id), x = A.day(s, store.data, d, K.today()); if (x.leave && x.leave.pause && x.st === 'leave') { LTC.ui.goTo(`${LTC.ui.link('staff')}?sel=${encodeURIComponent(id)}&tab=pause`); return; } if (x.leave && x.st === 'leave') { LTC.notesUI.open('staff', id, 'leave', x.leave.id); return; } if (x.visit) { openVisits(s, d); return; }
     const ch = A.changeOf(store.data, id, d), w = A.planFor(store.data, id, d) || A.setOf(store.data, id) || { from: '09:00', to: '18:00', rest: 60 }, on = !!A.planFor(store.data, id, d), rest = String(w.rest), opts = REST.some(([k]) => k === rest) ? REST : REST.concat([[rest, `${rest}분`]]);
     K.win(`${s.name} ${K.dayText(d)} 근무`, `<dl class="cp-sum"><div><dt>정한 시간</dt><dd>${x.from ? `${x.from} ~ ${x.to}` : esc(x.why || '없음')}</dd></div><div><dt>출퇴근</dt><dd>${x.in ? `${x.in} ~ ${x.out || ''}` : '적기 전'}</dd></div>${x.leave ? `<div><dt>휴가</dt><dd>${esc(x.leave.kind)}</dd></div>` : ''}${A.holiday(d) ? `<div><dt>유급휴일</dt><dd>${esc(A.holiday(d))}</dd></div>` : ''}</dl>
       ${K.radios('on', [['1', '일하는 날'], ['', '쉬는 날']], on || !ch ? '1' : '', '근무')}

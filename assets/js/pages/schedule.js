@@ -171,12 +171,12 @@
       e.preventDefault();
       const d = g('date').value, base = { time: g('time').value, clientId: g('clientId').value, staffId: g('staffId').value, staffId2: g('service').value === 'bath' ? g('staffId2').value : '', service: g('service').value, code: g('code').value };
       if (!d || d.slice(0, 7) !== ym) { toast(`${LTC.ui.monthLabel(ym)} 안의 날짜를 넣어 주세요.`); return; }
+      const dates = old ? [d] : S.repeatDates(d, Array.from(form.querySelectorAll('[name=wd]:checked')).map((y) => y.value)), rest = old && g('done').checked ? null : resting([base.staffId, base.staffId2], dates); if (rest) { toast(rest); return; }
       if (old) {
         const diff = g('diff').value === '1', why = g('why').value.trim();
         if (g('done').checked && diff && !why) { toast('다르게 제공한 사유를 적어 주세요.'); g('why').focus(); return; }
         Object.assign(old, base, { date: d, done: g('done').checked, from: g('from').value, to: g('to').value, diff, why: diff ? why : '', note: g('note').value.trim() });
       } else {
-        const dates = S.repeatDates(d, Array.from(form.querySelectorAll('[name=wd]:checked')).map((y) => y.value));
         if (!dates.length) { toast('고른 요일이 이달 남은 날에 없습니다.'); return; }
         dates.forEach((y) => plans.push(Object.assign({ id: store.id(), date: y, done: false, note: '' }, base)));
       }
@@ -191,9 +191,12 @@
     if (plans.length && !(await LTC.ui.ask(`${LTC.ui.monthLabel(ym)}에 이미 일정 ${plans.length}건이 있습니다. 지난달 일정을 더 넣을까요? 있던 일정은 그대로 둡니다.`))) return;
     const alive = new Map(store.data.clients.map((c) => [c.id, endOf(c)])), gone = new Set(store.data.staff.filter((s) => s.leave && s.leave < `${ym}-01`).map((s) => s.id));
     const next = S.copyMonth(src.filter((p) => alive.has(p.clientId)), ym, store.id).filter((p) => !alive.get(p.clientId) || p.date <= alive.get(p.clientId));
-    next.forEach((p) => { if (gone.has(p.staffId)) p.staffId = ''; if (gone.has(p.staffId2)) p.staffId2 = ''; plans.push(p); });
-    store.save(); render(); toast(`지난달 일정 ${next.length}건을 같은 주·같은 요일로 넣었습니다.`);
+    next.forEach((p) => { if (gone.has(p.staffId)) p.staffId = ''; if (gone.has(p.staffId2)) p.staffId2 = ''; }); const n = freeRest(next); next.forEach((p) => plans.push(p));
+    store.save(); render(); toast(`지난달 일정 ${next.length}건을 같은 주·같은 요일로 넣었습니다.${n ? ` 휴직 중인 직원의 ${n}건은 담당을 비웠습니다.` : ''}`);
   }
+  /* 그날 휴직 중인 직원에게는 방문을 넣지 않는다 */
+  const resting = (ids, dates) => { for (const id of ids.filter(Boolean)) { const s = store.data.staff.find((x) => x.id === id), d = s && dates.find((y) => LTC.leave.pauseOn(s, y)); if (d) return `${s.name} 님은 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일에 휴직 중입니다. 다른 직원을 골라 주세요.`; } return ''; };
+  const freeRest = (list) => { let n = 0; list.forEach((p) => { let hit = false; ['staffId', 'staffId2'].forEach((k) => { const s = p[k] && store.data.staff.find((x) => x.id === p[k]); if (s && LTC.leave.pauseOn(s, p.date)) { p[k] = ''; hit = true; } }); if (hit) n += 1; }); return n; };
   /* 모든 수급자의 기본 이용 일정으로 그달을 채운다. 이미 있는 일정은 그대로 둔다 */
   async function fillAll() {
     const ym = LTC.ui.ym, plans = plansOf(ym), have = store.data.clients.filter((c) => (c.routine || []).length); let add = [];
@@ -201,7 +204,7 @@
     have.forEach((c) => { const end = endOf(c), from = (((c.flow || {}).service || {}).date) || ''; add = add.concat(S.fromRoutine(c.routine, c.id, ym, plans, store.id).filter((p) => (!end || p.date <= end) && (!from || p.date >= from))); });
     if (!add.length) { toast('넣을 일정이 없습니다. 이미 모두 들어 있습니다.'); return; }
     if (!(await LTC.ui.ask(`${LTC.ui.monthLabel(ym)}에 수급자 ${new Set(add.map((p) => p.clientId)).size}명의 일정 ${add.length}건을 넣을까요? 이미 있는 일정은 그대로 둡니다.`))) return;
-    add.forEach((p) => plans.push(p)); store.save(); render(); toast(`일정 ${add.length}건을 넣었습니다.`);
+    const n = freeRest(add); add.forEach((p) => plans.push(p)); store.save(); render(); toast(`일정 ${add.length}건을 넣었습니다.${n ? ` 휴직 중인 직원의 ${n}건은 담당을 비웠습니다.` : ''}`);
   }
   function step(n) {
     const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); goDay(d.toISOString().slice(0, 10));

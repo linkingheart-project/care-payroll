@@ -1999,3 +1999,4 @@ table.bd.v2.up-t td.l { text-align: left; } .up-t input.need { border-color: #a2
 /* 화면이 낮으면 펼친 메뉴 안에서 스크롤한다 */
 @media screen and (min-width: 1024px) { .rgroup > .rbtn[aria-expanded="true"] + .tabs.fly { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; } }
 @media screen and (min-width: 1024px) and (max-height: 890px) { .rgroup > .tabs.fly a { margin: 0; min-height: 25px; } .rgroup > .tabs.fly p { margin-top: 0; padding-top: 0; font-size: 13px; line-height: 15px; } .rgroup > .tabs.fly { padding: 2px 5px 3px; } }
+.plain + .nt-flow { margin-top: 12px; } #ps-say { margin: 6px 0 10px; } .ps-l { width: 100%; margin: 0 0 12px; } .ps-l tr.on td { background: #eaf1fb; }

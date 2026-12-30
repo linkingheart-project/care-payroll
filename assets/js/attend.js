@@ -66,7 +66,7 @@
   /* 하루. st: before 근무 전·퇴사 뒤 / unset 정한 시간 없음 / off 쉬는 날 / leave 휴가 / wait 앞날 / now 오늘 아직 / miss 빠짐 / in 근무 중 / noout 퇴근 빠짐 / ok 적음 */
   function day(s, data, d, today, plans) {
     const o = { d, st: '', from: '', to: '', in: '', out: '', mins: 0, need: 0, memo: '', why: '', n: 0, leave: null, visit: false }; if (!here(s, d)) { o.st = 'before'; return o; }
-    const rec = ((data.attend || {})[d] || {})[s.id], set = setOf(data, s.id); o.leave = leaveOn(data, s.id, d); if (o.leave) o.why = o.leave.kind;
+    const rec = ((data.attend || {})[d] || {})[s.id], set = setOf(data, s.id); o.leave = leaveOn(data, s.id, d) || (LTC.leave.pauseOn(s, d) ? { kind: '휴직', pause: true } : null); if (o.leave) o.why = o.leave.kind;
     if (!rec && isVisitor(s, data, d.slice(0, 7))) {
       const l = (plans || plansOf(data, s.id, d.slice(0, 7))).filter((p) => p.date === d).sort((a, b) => startOf(a).localeCompare(startOf(b))), done = l.filter((p) => p.done); o.visit = true; o.n = l.length;
       if (!l.length) { o.st = o.leave ? 'leave' : 'off'; return o; }
@@ -89,7 +89,7 @@
   const NEED = ['miss', 'noout'];
   /* 한 달. mins는 적은 시각으로 센 시간. 방문 기록이 없고 청구자료만 있으면 그 시간(src: 'claim') */
   function month(s, data, ym, today) {
-    const plans = plansOf(data, s.id, ym), days = daysIn(ym).map((d) => day(s, data, d, today, plans)), out = { days, visit: isVisitor(s, data, ym), mins: days.reduce((a, x) => a + x.mins, 0), work: days.filter((x) => x.mins > 0 || x.st === 'in').length, miss: days.filter((x) => NEED.includes(x.st)).length, leave: days.filter((x) => x.leave && x.st !== 'off' && x.st !== 'before').length, base: baseHours(ym), src: '' };
+    const plans = plansOf(data, s.id, ym), days = daysIn(ym).map((d) => day(s, data, d, today, plans)), out = { days, visit: isVisitor(s, data, ym), mins: days.reduce((a, x) => a + x.mins, 0), work: days.filter((x) => x.mins > 0 || x.st === 'in').length, miss: days.filter((x) => NEED.includes(x.st)).length, leave: days.filter((x) => x.leave && !x.leave.pause && x.st !== 'off' && x.st !== 'before').length, base: baseHours(ym), src: '' };
     if (out.visit && !out.mins && LTC.hoursByStaff && (((data.months || {})[ym] || {}).visits || []).length) { try { const h = (LTC.hoursByStaff(data, ym) || {})[s.id]; if (h) { out.mins = h * 60; out.src = 'claim'; } } catch (e) { /* 계산할 수 없는 달 */ } }
     return out;
   }

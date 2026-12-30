@@ -152,8 +152,24 @@
       if (hit) n += 1; });
     return n;
   }
+  /* 보호자 칸이 비어 있고 가족요양을 받는 분은 그 가족요양 요양보호사가 보호자다. 마지막으로 이용한 달에서 가족요양을 가장 많이 한 직원을 넣고 guardianBy에 적어 둔다.
+     직접 적은 보호자는 바꾸지 않는다. 저절로 넣은 분은 담당이나 연락처가 바뀌면 따라간다 → 바뀐 수 */
+  function guardFill(data) {
+    const open = (data.clients || []).filter((c) => String(c.name || '').trim() && (!String(c.guardian || '').trim() || c.guardianBy)); if (!open.length) return 0;
+    const need = new Set(open.map((c) => c.id)), last = {}, months = data.months || {}, by = {}; (data.staff || []).forEach((s) => { by[s.id] = s; });
+    Object.keys(months).sort().reverse().forEach((ym) => { if (!need.size) return; const m = months[ym], seen = new Set();
+      const read = (list, n) => (list || []).forEach((v) => { if (!need.has(v.clientId)) return; seen.add(v.clientId); const x = last[v.clientId] = last[v.clientId] || {}; if (v.service === 'family' && v.staffId && by[v.staffId]) x[v.staffId] = (x[v.staffId] || 0) + n(v); });
+      read(m.visits, (v) => Number(v.count) || 0.1); seen.forEach((id) => need.delete(id)); read(m.plans, () => 1); seen.forEach((id) => need.delete(id)); });
+    let n = 0;
+    open.forEach((c) => { const x = last[c.id] || {}, id = Object.keys(x).sort((a, b) => x[b] - x[a] || (a === c.guardianBy ? -1 : b === c.guardianBy ? 1 : 0))[0], s = by[id]; if (!s || !String(s.name || '').trim()) return;
+      const was = by[c.guardianBy], old = was && c.guardianTel && c.guardianTel === (was.slipPhone || was.phone || ''), tel = s.slipPhone || s.phone || '', set = {};
+      if (c.guardianBy !== id && c.guardianBy && old) c.guardianTel = '';
+      if (c.guardian !== s.name) set.guardian = s.name; if (c.guardianBy !== id) set.guardianBy = id; if (tel && !c.guardianTel) set.guardianTel = tel; if (!c.guardianRel && FAM_REL.includes((c.fam || {}).rel)) set.guardianRel = c.fam.rel;
+      if (Object.keys(set).length) { Object.assign(c, set); n += 1; } });
+    return n;
+  }
   /* 연락처: 본인, 보호자, 더 적어 둔 분(contacts). call은 방문 약속 때 연락할 분 */
   const contactsOf = (c) => [{ name: c.name, rel: '본인', tel: c.tel || '', call: !!c.telCall }, { name: c.guardian || '보호자', rel: c.guardianRel || '보호자', tel: c.guardianTel || '', call: !!c.guardianCall }].concat((c.contacts || []).map((x) => ({ name: x.name || '', rel: x.rel || '', tel: x.tel || '', call: !!x.call }))).filter((x) => x.tel);
-  LTC.clientFlow = { contactsOf, relOf, famFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

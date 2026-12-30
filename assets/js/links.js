@@ -101,7 +101,7 @@
       (p.docs || []).forEach((x) => put('서류 대장', x.date, `${x.name}${filesOf(x).length ? ` · 파일 ${filesOf(x).length}개` : ''}`));
       if (who === 'staff') (p.contracts || []).forEach((x) => put('급여 계약', x.from, `${x.name || ''}${x.to ? ` · ${x.to}까지` : ''}`));
       const ST = ((who === 'staff' ? LTC.staffFlow : LTC.clientFlow) || {}).STAGES || []; Object.keys(p.flow || {}).forEach((k) => { const x = p.flow[k]; if (x && x.date) put('진행 단계 날짜', x.date, (ST.find((s) => s.id === k) || {}).label || k); });
-      (p.history || []).forEach((x) => put('등급·부담률 변경 이력', x.at, `${x.label || x.field} ${x.from || ''} → ${x.to || ''}`)); (p.routine || []).forEach((x) => put('기본 이용 일정', '', `${x.time || ''} ${svc(x.service, x.code)}`)); (p.past || []).forEach((x) => put('지난 근무 기간', x.join, `${x.leave || ''}까지`));
+      (p.history || []).forEach((x) => put('등급·부담률 변경 이력', x.at, `${x.label || x.field} ${x.from || ''} → ${x.to || ''}`)); (p.routine || []).forEach((x) => put('기본 이용 일정', '', `${x.time || ''} ${svc(x.service, x.code)}`)); (p.pauses || []).forEach((x) => put('휴직 기록', x.from, `${x.to || '복직일 미정'}까지 ${x.why || ''}`)); (p.past || []).forEach((x) => put('지난 근무 기간', x.join, `${x.leave || ''}까지`));
     });
     const flat = (s) => String(s || '').replace(/\s/g, ''), twins = mine.filter((p) => flat(p.name)).map((p) => ({ name: p.name, n: all.filter((x) => !ids.has(x.id) && flat(x.name) === flat(p.name)).length })).filter((x) => x.n);
     return { sections: b.out(), free: mine.filter((p) => !linked.has(p.id)).map((p) => p.id), twins };

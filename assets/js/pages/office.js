@@ -96,7 +96,7 @@
   }
 
   /* ---------- 수급자 서류 · 직원 서류 ---------- */
-  const HUE = { '초기상담': 'consult', '시작 준비': 'assess', '이용 중': 'record', '종결 중': 'close', '종결': 'close', '입사 준비': 'consult', '근무 중': 'record', '퇴사': 'close' }, stageCell = (s) => `<td class="nw"><i class="mdot d-${HUE[s]}"></i> ${s}</td>`;
+  const HUE = { '초기상담': 'consult', '시작 준비': 'assess', '이용 중': 'record', '종결 중': 'close', '종결': 'close', '입사 준비': 'consult', '근무 중': 'record', '휴직 중': 'plan', '퇴사': 'close' }, stageCell = (s) => `<td class="nw"><i class="mdot d-${HUE[s]}"></i> ${s}</td>`;
   const docCell = (c) => { const html = cell(c.st, c.t, c.s); return c.n ? click(`note=${[c.n.who, c.n.pid, c.n.type, c.n.id || '', c.n.kind || '', c.n.ym || ''].join('|')}`, html) : c.meet ? click(`meet=${c.meet}`, html) : c.page ? click(`go=${c.page}`, html) : `<td>${html}</td>`; };
   const heads = (l) => l.map(([, name, no]) => `${name}<small>지표 ${no}</small>`), sheetRows = (l, D, first) => [[first, '상태'].concat(D.map(([, name, no]) => `${name} (지표 ${no})`))].concat(l.map((r) => [r.p.name, r.stage].concat(D.map(([k]) => [r.docs[k].t, r.docs[k].s].filter(Boolean).join(' ')))));
   let shown = [];
@@ -109,7 +109,7 @@
   function staffView() {
     const all = R.staffRows(store.data, opts()).sort((a, b) => K.byName(a.p, b.p)), J = (s) => LTC.JOBS.find((j) => j.id === (s.job || 'caregiver')).label.split(' · ')[0], lack = (r) => R.SDOCS.some(([k]) => r.docs[k].miss);
     const rows = shown = all.filter((r) => hit(r.p.name) && (!f.todo || (f.todo === 'yes') === lack(r)) && (!f.stage || r.stage === f.stage) && (!f.job || J(r.p) === f.job));
-    return `${line(`${find('직원')}${box('year', '연도', years())}${box('todo', '할 일', TODO)}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((r) => J(r.p)))).map((j) => [j, j])))}${box('stage', '상태', [['', '전체'], ['입사 준비', '입사 준비'], ['근무 중', '근무 중'], ['퇴사', '퇴사']])}`, `${rows.length}명`)}
+    return `${line(`${find('직원')}${box('year', '연도', years())}${box('todo', '할 일', TODO)}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((r) => J(r.p)))).map((j) => [j, j])))}${box('stage', '상태', [['', '전체'], ['입사 준비', '입사 준비'], ['근무 중', '근무 중'], ['휴직 중', '휴직 중'], ['퇴사', '퇴사']])}`, `${rows.length}명`)}
       ${K.table(['직원', '직종', '상태'].concat(heads(R.SDOCS)), rows.map((r) => `<tr><th scope="row">${K.staffLink(r.p.id, r.p.name)}</th><td>${esc(J(r.p))}</td>${stageCell(r.stage)}${R.SDOCS.map(([k]) => docCell(r.docs[k])).join('')}</tr>`), { cls: 'rd', none: all.length ? '고른 조건에 맞는 직원이 없습니다.' : `${year()}년에 근무한 직원이 없습니다.`, hint: '칸을 누르면 그 기록이 열립니다. 신규 교육은 입사한 날부터 7일 안에 합니다.' })}`;
   }
 
