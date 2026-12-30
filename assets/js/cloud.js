@@ -8,9 +8,11 @@
   const BASE = 'https://kcoqugnxunsfjfcrronp.supabase.co', API_KEY = 'sb_publishable_yO3tJ_jJWJDmu7Hzz7VWvQ_RyDSmszs';
   const TABLE = '/rest/v1/care_payroll_data', SKEY = 'ltc-pay.cloud', BKEY = 'ltc-pay.cloud.backup', DKEY = 'ltc-pay.v1', HKEY = 'ltc-pay.cloud.base', S = LTC.sync;
   const DOWN = '서버에 닿지 못했습니다. 인터넷을 확인하세요. 1분마다 다시 올립니다.';
+  // 서버의 자료 크기 한도(care_payroll_data_size)를 넘으면 다시 올려도 받지 않는다. 서버만 버거워지므로 10분에 한 번만 다시 해 본다
+  const BIG = '자료가 서버 저장 한도를 넘어 서버가 받지 않습니다. 고친 내용은 이 컴퓨터에만 있습니다. 한도를 늘릴 때까지 설정·백업에서 백업 파일을 받아 두고, 브라우저 기록을 지우지 마세요.', REST = 600000;
   const read = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } };
   const write = () => { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { /* 무시 */ } changed(); };
-  let s = read(), quiet = false, timer = null, busy = null, lastError = '', busyNow = false, step = null; // step: 나눠 올릴 때 지금 몇 번째인지 {n, of}
+  let s = read(), quiet = false, timer = null, busy = null, lastError = s.block ? BIG : '', busyNow = false, step = null; // step: 나눠 올릴 때 지금 몇 번째인지 {n, of}
   const listeners = [];
   const changed = () => listeners.forEach((f) => { try { f(); } catch (e) { /* 무시 */ } });
   // 저장 상태가 바뀌면 왼쪽 아래 표시만 고친다(화면은 다시 그리지 않는다)
@@ -32,6 +34,8 @@
     s = Object.assign({}, s, { access: body.access_token, refresh: body.refresh_token, exp: Date.now() + (body.expires_in || 3600) * 1000, uid: body.user && body.user.id ? body.user.id : s.uid, email: email || s.email, expired: false });
     write();
   }
+  // 올리지 못한 것이 있으면 로그인이 풀려도 고친 때를 남긴다. 다시 로그인했을 때 서버의 옛 자료로 덮이지 않게 한다
+  const unsent = () => (s.dirty && s.changedAt ? { changedAt: s.changedAt, was: s.email } : {});
   // 로그인 표가 곧 끝나면 새로 받는다. 다시 받지 못하면 로그인을 다시 해야 한다
   async function token() {
     if (!s.access) return null;
@@ -39,7 +43,7 @@
     const other = read(); if (other.access && other.refresh !== s.refresh && other.exp - Date.now() > 60000) { s = other; return s.access; } // 다른 탭이 방금 새로 받은 것
     const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh }) });
     if (r.ok && r.body && r.body.access_token) { keep(r.body); return s.access; }
-    if ([400, 401, 403].includes(r.status)) { s = { email: s.email, expired: true }; write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
+    if ([400, 401, 403].includes(r.status)) { s = Object.assign({ email: s.email, expired: true }, unsent()); write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
     return null;
   }
   const message = (r) => {
@@ -90,9 +94,12 @@
     return true;
   }
   const fail = (text) => { lastError = text; changed(); return false; };
+  // 서버가 올린 것을 받지 않았을 때. 크기 한도 때문이면 그때를 적어 두고 까닭을 알린다
+  const refuse = (r) => { const b = r.body || {}; if (!(b.code === '23514' && /_size/.test(b.message || ''))) return fail(message(r)); s.block = Date.now(); write(); return fail(BIG); };
   // 고친 부분을 서버에 올린다. force면 서버 자료를 이 기기 자료와 똑같게 만든다
   async function push(force) {
     if (!s.access || (s.pending && !force) || store.data.sample || store.data.loadError) return false;
+    if (s.block && Date.now() - s.block < REST) { fail(BIG); tell(); return false; }
     const t = await token();
     if (!t) return s.access ? fail('서버 로그인을 확인하지 못했습니다. 1분마다 다시 해 봅니다.') : false;
     busyNow = true; tell();
@@ -104,7 +111,7 @@
         if (got.fail) return fail(got.r ? message(got.r) : DOWN);
         if (!got.row) {
           r = await call(`${TABLE}?on_conflict=user_id&select=updated_at`, { method: 'POST', body: JSON.stringify({ data: doc }), headers: { Prefer: 'resolution=merge-duplicates,return=representation' } }, t);
-          if (!r.ok || !Array.isArray(r.body) || !r.body[0]) return fail(message(r));
+          if (!r.ok || !Array.isArray(r.body) || !r.body[0]) return refuse(r);
           return done(r.body[0].updated_at, doc, when);
         }
         if (!force && at && got.row.updated_at !== at) { await settle(); return false; }
@@ -118,7 +125,7 @@
       // 한꺼번에 많이 넣었을 때는 서버가 버겁지 않게 나눠 올린다. 중간에 끊겨도 올린 데까지는 남고 다음에 이어서 올린다
       for (let part = S.piece(patch, PIECE); part; part = S.piece(patch, PIECE)) {
         r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
-        if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
+        if (!r.ok || !Array.isArray(r.body)) return refuse(r);
         if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
         at = r.body[0].updated_at; base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
         patch = S.diff(base, doc); if (!patch) return done(at, null, when);
@@ -126,13 +133,13 @@
         await new Promise((ok) => setTimeout(ok, 400));
       }
       r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch }), headers: { Prefer: 'return=representation' } }, t);
-      if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
+      if (!r.ok || !Array.isArray(r.body)) return refuse(r);
       if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
       return done(r.body[0].updated_at, doc, when);
     } finally { busyNow = false; step = null; tell(); }
   }
   // 올리는 사이에 또 고쳤으면 아직 다 올린 것이 아니다
-  function done(at, doc, when) { if (doc) keepBase(at, doc); lastError = ''; s.at = at; s.dirty = s.changedAt !== when; s.pending = false; write(); return true; }
+  function done(at, doc, when) { if (doc) keepBase(at, doc); lastError = ''; s.at = at; s.dirty = s.changedAt !== when; s.pending = false; delete s.block; write(); return true; }
   // 다른 기기가 먼저 저장했을 때: 서버 자료에 이 기기에서 고친 것만 얹는다. 같은 것을 서로 다르게 고쳤으면 더 나중에 고친 쪽을 쓰고 다른 쪽은 보관한다
   let turns = 0;
   async function join() {
@@ -270,7 +277,7 @@
   async function signIn(email, password) {
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok || !r.body || !r.body.access_token) return message(r);
-    s = { changedAt: s.changedAt }; keep(r.body, email);
+    s = s.was && s.was !== email ? {} : { changedAt: s.changedAt }; keep(r.body, email);   // 다른 계정으로 로그인한 것이면 앞 계정의 자료로 덮지 않는다
     await firstSync();
     return '';
   }
@@ -282,7 +289,7 @@
   }
   async function signOut() {
     const t = s.access;
-    s = {}; mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
+    s = unsent(); mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
     if (t) { try { await call('/auth/v1/logout?scope=local', { method: 'POST' }, t); } catch (e) { /* 이 기기에서는 이미 로그아웃했다 */ } }
   }
 
@@ -376,13 +383,13 @@
     signIn: (e, p) => run(() => null).then(() => signIn(e, p)),
     signUp,
     signOut,
-    saveNow: () => run(() => push()).then(() => !s.dirty && !lastError),
+    saveNow: () => run(() => { delete s.block; return push(); }).then(() => !s.dirty && !lastError),
     useServer: () => run(() => pull()),
-    useLocal: () => run(() => push(true)),
-    syncNow: () => run(check).then(() => !s.dirty && !s.pending && !lastError),
+    useLocal: () => run(() => { delete s.block; return push(true); }),
+    syncNow: () => run(() => { delete s.block; return check(); }).then(() => !s.dirty && !s.pending && !lastError),
     restoreBackup, dropBackup,
     get backup() { const b = mark(); return b && (b.data || b.db) ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
-    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, busy: busyNow, step }; },
+    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, full: !!s.block, busy: busyNow, step }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

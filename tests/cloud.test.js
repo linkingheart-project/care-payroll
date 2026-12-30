@@ -87,3 +87,15 @@ test('서버에 한 건도 없던 기록을 한꺼번에 넣어도 나눠 올린
   a.edit((d) => { d.notes = Array.from({ length: 900 }, (_, i) => ({ id: 'z' + i, clientId: 'c1', text: '나'.repeat(2000) })); }); for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); }
   assert.equal(sv.row.data.notes.length, 900); assert.deepEqual(sv.row.data.notes.map((x) => x.id), a.d().notes.map((x) => x.id)); assert.ok(sv.sizes.length >= 3 && Math.max(...sv.sizes) < 620000, String(sv.sizes)); await b.sync(); assert.equal(b.d().notes.length, 900);
 });
+const LIMIT = { message: 'new row for relation "care_payroll_data" violates check constraint "care_payroll_data_size"', code: '23514' };
+test('서버 크기 한도를 넘으면 까닭을 알리고, 되풀이해 올리지 않으며, 한도가 늘면 모두 올린다', async () => {
+  const [sv, a] = await both(), real = sv.fetch; let hits = 0, shut = true; const gate = async (url, o) => { if (shut && o && o.method === 'PATCH') { hits += 1; return { ok: false, status: 400, json: async () => LIMIT }; } return real(url, o); }; a.fetch = gate;
+  a.edit((d) => { d.org.fax = '1'; }); await wait(80); assert.equal(hits, 1); assert.equal(a.st().full, true); assert.match(a.st().error, /한도/);
+  for (let i = 0; i < 5; i += 1) { a.edit((d) => { d.org.fax = `${i + 2}`; }); await wait(40); } assert.equal(hits, 1, '고칠 때마다 다시 올리지 않는다'); assert.equal(a.st().dirty, true);
+  sv.fetch = gate; const again = pc(sv, a.mem); assert.equal(again.st().full, true, '화면을 새로 열어도 알린다'); await wait(60); assert.equal(hits, 1); assert.equal(again.d().org.fax, '6');
+  await again.LTC.cloud.saveNow(); assert.equal(hits, 2, '눌러서는 다시 해 본다'); assert.equal(again.st().full, true);
+  shut = false; await again.LTC.cloud.saveNow(); assert.equal(again.st().full, false); assert.equal(again.st().dirty, false); assert.equal(again.st().error, ''); assert.equal(sv.row.data.org.fax, '6');
+});
+test('올리지 못한 채 로그아웃했다가 다시 로그인해도 이 컴퓨터에서 고친 것이 남는다', async () => {
+  const [sv, a] = await both(); sv.broken = 500; a.edit((d) => { d.org.fax = '남음'; }); await a.sync(); sv.broken = 0; await a.LTC.cloud.signOut(); await wait(10); await login(a); assert.equal(a.d().org.fax, '남음'); assert.equal(sv.row.data.org.fax, '남음');
+});

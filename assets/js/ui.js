@@ -154,9 +154,9 @@
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
-    const bad = !s || store.data.sample ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.error ? '서버에 올리지 못했습니다' : '';
+    const bad = !s || store.data.sample ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.full ? '서버 저장 한도를 넘었습니다' : s.error ? '서버에 올리지 못했습니다' : '';
     el.parentElement.classList.toggle('bad', !!bad);
-    if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
+    if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : s.full ? '이 컴퓨터에만 저장됨' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
     el.textContent = store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
@@ -164,6 +164,7 @@
   document.addEventListener('ltc-saving', () => { railSave(); saveCard(); });
   /* 저장하는 동안 오른쪽 아래에 어디까지 올렸는지 보여 준다. 다 올리면 잠깐 알리고 사라지고, 못 올리면 까닭과 '다시 저장'을 남긴다 */
   const SC = { since: 0, idle: 0, hide: 0, tick: 0, shut: '', key: '' };
+  const quietFull = (set) => { try { if (set) sessionStorage.setItem('ltc-full', String(Date.now())); return Date.now() - Number(sessionStorage.getItem('ltc-full') || 0) < 1800000; } catch (e) { return false; } };   // 한도 알림을 닫으면 30분 동안은 화면을 옮겨도 다시 띄우지 않는다(왼쪽 아래 표시는 남는다)
   function saveCard() {
     const c = LTC.cloud, s = c && !store.data.sample ? c.state : null, now = Date.now(); let el = $('#savecard'); const off = () => { clearInterval(SC.tick); SC.tick = 0; SC.key = ''; if (el) { if (el.hidePopover && el.matches(':popover-open')) el.hidePopover(); el.hidden = true; } };
     if (!s || !s.on || s.pending || s.expired) { SC.since = 0; off(); return; }
@@ -173,15 +174,15 @@
       if (SC.shut && s.error) return; if (now - SC.since < 250) return;   // 닫아 둔 알림은 저절로 다시 해 보는 동안 다시 띄우지 않는다
       const sec = Math.floor((now - SC.since) / 1000), late = !s.busy && SC.idle && now - SC.idle > 5000, p = s.step; kind = 'on'; head = late ? '저장을 기다리는 중' : '서버에 저장하는 중';
       sub = late ? '고치던 창을 닫으면 1분 안에 이어서 올립니다.' : p && p.of > 1 ? `${p.of}묶음 중 ${p.n}번째 올리는 중` : '고친 내용 올리는 중'; if (!late && sec >= 3) sub += ` · ${sec}초째`; if (!late && sec >= 6) sub += '<br>이 컴퓨터에는 이미 저장했습니다.'; bar = p && p.of > 1 ? Math.round((p.n - 1) / p.of * 100) : -1;
-    } else if (bad) { SC.since = 0; clearInterval(SC.tick); SC.tick = 0; if (SC.shut === s.error) { off(); return; } kind = 'bad'; head = '서버에 저장하지 못했습니다'; sub = `${esc(s.error)}<br>이 컴퓨터에는 저장했습니다.`; } else {
+    } else if (bad) { SC.since = 0; clearInterval(SC.tick); SC.tick = 0; if (SC.shut === s.error || (s.full && quietFull())) { off(); return; } kind = 'bad'; head = s.full ? '서버 저장 한도를 넘었습니다' : '서버에 저장하지 못했습니다'; sub = s.full ? esc(s.error) : `${esc(s.error)}<br>이 컴퓨터에는 저장했습니다.`; } else {
       const was = SC.since; SC.since = 0; SC.shut = ''; clearInterval(SC.tick); SC.tick = 0; if (SC.hide) return; if (!was && !(el && !el.hidden)) return; kind = 'ok'; head = '서버에 저장했습니다'; const d = new Date(s.at); sub = Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; SC.hide = setTimeout(() => { SC.hide = 0; el = $('#savecard'); off(); }, 2000);
     }
     if (!el) { el = document.createElement('div'); el.id = 'savecard'; el.setAttribute('role', 'status'); el.setAttribute('popover', 'manual'); document.body.appendChild(el); }
-    const top = $$('dialog[open]').length, key = kind + top, html = `<i class="sc-i" aria-hidden="true"></i><div><b>${head}</b>${sub ? `<span>${sub}</span>` : ''}${bar === null ? '' : `<div class="sc-bar${bar < 0 ? ' run' : ''}"><i style="width:${bar < 0 ? 35 : Math.max(6, bar)}%"></i></div>`}${kind === 'bad' ? '<p><button type="button" class="btn main" data-save="again">다시 저장</button><button type="button" class="btn" data-save="shut">닫기</button></p>' : ''}</div>`;
+    const top = $$('dialog[open]').length, key = kind + top, html = `<i class="sc-i" aria-hidden="true"></i><div><b>${head}</b>${sub ? `<span>${sub}</span>` : ''}${bar === null ? '' : `<div class="sc-bar${bar < 0 ? ' run' : ''}"><i style="width:${bar < 0 ? 35 : Math.max(6, bar)}%"></i></div>`}${kind === 'bad' ? `<p>${s.full ? '<button type="button" class="btn main" data-save="copy">백업 받기</button>' : ''}<button type="button" class="btn${s.full ? '' : ' main'}" data-save="again">다시 저장</button><button type="button" class="btn" data-save="shut">닫기</button></p>` : ''}</div>`;
     el.className = kind; if (el.dataset.h !== html) { if (kind === 'on' && SC.key === key && el.querySelector('.sc-bar') && el.querySelector('span')) { el.querySelector('b').textContent = head; el.querySelector('span').innerHTML = sub; const b = el.querySelector('.sc-bar'); b.className = `sc-bar${bar < 0 ? ' run' : ''}`; b.firstChild.style.width = `${bar < 0 ? 35 : Math.max(6, bar)}%`; } else el.innerHTML = html; el.dataset.h = html; }
     if (el.hidden || SC.key !== key) { el.hidden = false; if (el.showPopover) { try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch (e) { /* 띄우기를 모르는 브라우저에서는 그냥 붙여 둔다 */ } } } SC.key = key;   // 창이 새로 열리면 그 위로 다시 올린다
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-save]'); if (!b) return; if (b.dataset.save === 'shut') { SC.shut = LTC.cloud.state.error; saveCard(); } else { SC.shut = ''; LTC.cloud.saveNow(); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-save]'); if (!b) return; if (b.dataset.save === 'shut') { SC.shut = LTC.cloud.state.error; if (LTC.cloud.state.full) quietFull(true); saveCard(); } else if (b.dataset.save === 'copy') { SC.shut = LTC.cloud.state.error; quietFull(true); saveCard(); goTo('settings.html#backup'); } else { SC.shut = ''; LTC.cloud.saveNow(); } });
   document.addEventListener('click', (e) => {
     if (!(e.target.closest && e.target.closest('#railfix'))) return;
     const c = LTC.cloud, s = c.state;
