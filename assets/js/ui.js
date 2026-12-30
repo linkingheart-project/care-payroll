@@ -330,15 +330,27 @@
       const typing = Array.from(table.tBodies).some((b) => Array.from(b.rows).some((r) => r.cells[first] && r.cells[first].querySelector('input:not([type=checkbox]), select')));
       const state = sorts[key] = sorts[key] || { col: first, dir: 1, on: !typing && !table.hasAttribute('data-sort-keep') };
       if (state.col >= heads.length || !can[state.col]) { state.col = first; state.dir = 1; }
+      table.firstRows = Array.from(table.tBodies).length > 1 ? Array.from(table.tBodies) : Array.from(table.tBodies[0].rows); // 처음 순서
+      if (!('was' in state)) state.was = state.on; // 처음부터 줄을 세워 두는 표인지
       if (state.on) applySort(table, state);
     });
+  }
+  // 정렬을 풀고 처음 순서로
+  function clearSort(table, state) {
+    const rows = table.firstRows || [], many = table.tBodies.length > 1, parent = many ? table : table.tBodies[0], first = Array.from(table.tHead.rows[0].cells).findIndex((th) => th.querySelector('button.sort'));
+    state.col = first; state.dir = 1; state.on = state.was;
+    rows.forEach((r) => parent.insertBefore(r, many ? table.tFoot : null));
+    if (state.on) { applySort(table, state); return; }
+    Array.from(table.tHead.rows[0].cells).forEach((th, i) => { if (th.textContent.replace(/[▲▼\s]/g, '') === '연번') rows.forEach((u, k) => { const c = (many ? u.rows[0] : u).cells[i]; if (c) c.textContent = k + 1; }); th.removeAttribute('aria-sort'); const b = th.querySelector('button.sort'); if (b) b.lastElementChild.textContent = ''; });
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest ? e.target.closest('button.sort[data-col]') : null;
     if (!b) return;
     const table = b.closest('table'), state = sorts[table.dataset.sortKey], col = Number(b.dataset.col);
     if (!state) return;
-    if (state.on && state.col === col) state.dir = -state.dir; else { state.col = col; state.dir = 1; state.on = true; }
+    // 첫 번째는 오름차순, 두 번째는 내림차순, 세 번째는 처음 순서
+    if (state.on && state.col === col && state.dir < 0) { clearSort(table, state); return; }
+    if (state.on && state.col === col) state.dir = -1; else { state.col = col; state.dir = 1; state.on = true; }
     applySort(table, state);
   });
   function render() { pending = true; setTimeout(() => { if (pending) flush(); }, 0); }
@@ -830,7 +842,7 @@
   const listWidth = (cols, more) => `--cols:34px minmax(${cols[0]}px, 1fr) ${cols.slice(1).map((n) => `${n}px`).join(' ')};--lw:${Math.max(310, cols.reduce((a, n) => a + n, 0) + 72 + (more || 0))}px`;
   const longest = (list, least) => Math.max(least, ...list.map((t) => String(t || '').length));
   const sortHead = (cls, cols, ord) => `<div class="${cls}">${cols.map(([k, l]) => `<button type="button" data-ord="${k}" title="${l} 차례로 보기" aria-pressed="${ord.k === k}">${l}<i aria-hidden="true">${ord.k === k ? (ord.d > 0 ? '▲' : '▼') : ''}</i></button>`).join('')}</div>`;
-  const onSort = (cls, ord) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord) ord.d = -ord.d; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
+  const onSort = (cls, ord, base = { k: ord.k, d: ord.d }) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord && ord.d < 0) { ord.k = base.k; ord.d = base.d; } else if (ord.k === b.dataset.ord) ord.d = -1; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
     sortHead, onSort, listWidth, longest, dateText, has, renderNow, mode, modeBox, cal, chip, pcal,

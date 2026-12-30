@@ -126,7 +126,7 @@
     if (sorter) {
       // 같은 항목을 다시 누르면 거꾸로. 금액은 큰 것부터, 이름은 가나다순부터
       const by = sorter.dataset.sort;
-      sort = sort.by === by ? { by, dir: -sort.dir } : { by, dir: by === 'name' ? 1 : -1 };
+      sort = sort.by !== by ? { by, dir: 1 } : sort.dir > 0 ? { by, dir: -1 } : { by: 'name', dir: 1 }; // 오름차순 → 내림차순 → 처음 순서
       render();
       return;
     }

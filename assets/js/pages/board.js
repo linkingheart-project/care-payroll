@@ -94,7 +94,7 @@
     if (gid === 'c-home' && !weekly && !failed) loadWeekly(true);
     const t = view(), set = SETS.find((x) => x.includes(gid)), staffNames = isC ? Array.from(new Set(t.rows.flatMap((r) => helperOf(r.id)))).sort((a, b) => a.localeCompare(b, 'ko')) : [];
     const none = `<tr class="bd-none"><td colspan="${t.cols.length + 4}">${t.rows.length ? '고른 조건에 맞는 분이 없습니다.' : gid === 'c-end' ? '이 해에 종결한 분이 없습니다.' : isC ? '등록된 수급자가 없습니다.' : '등록된 직원이 없습니다.'}</td></tr>`;
-    app.innerHTML = `${bar('통합 현황', `<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn" id="bd-print">인쇄</button>${gid === 's-leave' ? '<button type="button" class="btn main" id="bd-leave">휴가 넣기</button>' : !home ? '' : isC ? `<a class="btn main" href="${link('intake')}">새 초기상담</a>` : `<a class="btn main" href="${link('staff')}?add=1">직원 추가</a>`}`)}
+    app.innerHTML = `${bar('통합 현황', `<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn" id="bd-print">인쇄</button>${gid === 's-edu' || gid === 's-edu2' ? '<button type="button" class="btn main" id="bd-cert">수료증 올리기</button><button type="button" class="btn main" id="bd-book">일지 올리기</button><input type="file" id="bd-certfile" data-zip="own" accept=".pdf,image/*,.zip,.xlsx,.xls,.csv" multiple hidden><input type="file" id="bd-bookfile" data-zip="own" accept=".xlsx,.xls,.csv,.pdf,image/*,.zip" multiple hidden>' : gid === 's-leave' ? '<button type="button" class="btn main" id="bd-leave">휴가 넣기</button>' : !home ? '' : isC ? `<a class="btn main" href="${link('intake')}">새 초기상담</a>` : `<a class="btn main" href="${link('staff')}?add=1">직원 추가</a>`}`)}
       ${set ? `<nav class="subtabs bd-tabs" aria-label="묶음">${set.map((x) => `<a href="${link(`board?g=${x}`)}" data-g="${x}"${x === gid ? ' aria-current="page"' : ''}>${TAB[x]}</a>`).join('')}</nav>` : ''}
       ${home ? `<div class="bd-stat" role="group" aria-label="상태">${STG.map(([s, h]) => `<button type="button" data-stage="${s}" aria-pressed="${f.stage === s}"><b>${t.stages[s] || 0}</b><span>${s}</span><i class="mdot d-${h}"></i></button>`).join('')}</div>` : ''}
       <div class="bd-bar"><input type="search" class="find" id="bd-q" data-key="bd-q" placeholder="${isC ? '수급자, 요양보호사' : '직원'}" aria-label="찾기" value="${esc(f.q)}">
@@ -136,10 +136,11 @@
   app.addEventListener('click', (e) => {
     if (e.target.id === 'bd-close') { document.getElementById('bd-frame').close(); return; }
     const c = e.target.closest('td.bd-click'); if (c) { openCell(c); return; }
-    const b = e.target.closest('[data-stage],#bd-print,#bd-xlsx,#bd-leave');
+    const b = e.target.closest('[data-stage],#bd-print,#bd-xlsx,#bd-leave,#bd-cert,#bd-book');
     if (!b) return;
     if (b.dataset.stage) { f.stage = f.stage === b.dataset.stage ? '' : b.dataset.stage; render(); }
     else if (b.id === 'bd-leave') pickLeave();
+    else if (b.id === 'bd-cert' || b.id === 'bd-book') document.getElementById(`${b.id}file`).click();
     else if (b.id === 'bd-print') openPaper();
     else if (b.id === 'bd-xlsx') {
       const t = view(), g = B.GROUPS.find((x) => x.id === gid), isC = g.who === 'clients';
@@ -147,7 +148,7 @@
       LTC.ui.download(`${isC ? '수급자' : '직원'}_${g.label}_${today()}.xlsx`, LTC.sheet.writeXlsx(rows, g.label.slice(0, 20)));
     }
   });
-  app.addEventListener('change', (e) => { const n = e.target.name || '';
+  app.addEventListener('change', (e) => { const n = e.target.name || ''; if (e.target.id === 'bd-certfile' || e.target.id === 'bd-bookfile') { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) LTC.noteUp('staff', () => {}).take(files); return; }
     if (n === 'bd-all') all = !!e.target.value; else if (n === 'bd-year') yr = e.target.value; else if (n.startsWith('f-')) f[n.slice(2)] = e.target.value; else return;
     render(); });
 })();

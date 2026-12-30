@@ -28,3 +28,8 @@ test('그 해 수료증이 있는 교육은 그 일지에 내용만 더하고 �
   const k = a.list.find((x) => x.id === 'k'); assert.equal(k.date, '2026-02-10'); assert.equal(k.to, '1시간'); assert.equal(k.text, '수료증 확인\n배운 내용'); assert.deepEqual(k.file, file); assert.equal(a.list.find((x) => x.id === 'o').text, '');
   const b = N.eduBook(s, staff, a.list, id); assert.equal(b.add + b.cert + b.fill, 0); assert.equal(b.same, 2);
 });
+test('PDF·사진에서 읽은 교육일지 글도 줄로 나누고, 수료증 글은 교육일지로 보지 않는다', () => {
+  const text = '노인인권교육 실시\n교육명 노인인권교육 교육일시 2026.05.31 일요일 (18:00 ~22:00) 작성자 한여름\n참석자명 직원 : 김하나, 한여름\n강사명 한여름 교육방법 자체교육\n교육내용 교육명: 인권의 뜻 교육내용: 존엄';
+  const r = N.eduBook([{ rows: N.eduText(text) }], staff, [], id); assert.equal(r.add, 2); assert.match(r.list[0].text, /교육명: 인권의 뜻 교육내용: 존엄$/); assert.equal(r.list[0].date, '2026-05-31');
+  assert.deepEqual(N.eduText('수료증 성명 김하나 교육과정명 노인인권교육 교육기간 2026.05.01 ~ 2026.05.31'), []);
+});

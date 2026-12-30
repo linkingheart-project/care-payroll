@@ -270,6 +270,13 @@
           out.list = got.list; if (old) out.fill += 1; else out.add += 1; }); }); });
     return seen ? out : null;
   }
+  /* PDF·사진에서 읽은 교육일지 글 → 줄. 교육일지가 아니면 빈 목록 */
+  function eduText(text) {
+    const s = String(text || '').replace(/[\u200e\u200f]/g, ''), re = /(교\s*육\s*명|교\s*육\s*일\s*[시자]|작\s*성\s*자|참\s*석\s*자\s*명?|강\s*사\s*명|교\s*육\s*방\s*법|교\s*육\s*내\s*용)(?=[\s:：|])\s*[:：|]?/g, rows = []; let m, last = null, at = 0;
+    while ((m = re.exec(s))) { if (last) rows.push([last, s.slice(at, m.index).trim()]); last = m[1].replace(/\s/g, ''); at = re.lastIndex; if (last === '교육내용' && rows.length > 2) break; } // 교육 내용 안에 같은 말이 또 나와도 자르지 않는다
+    if (last) rows.push([last, s.slice(at).trim()]);
+    const has = (k) => rows.some((r) => r[0].startsWith(k) && r[1]); return has('교육명') && has('교육일') && has('참석자') ? rows : [];
+  }
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
@@ -284,7 +291,7 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
