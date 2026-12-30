@@ -2196,3 +2196,6 @@ html[data-practice] .wm-out, html[data-practice] #railnew { display: none; }
 @media print { #tour { display: none; } }
 #tour .btn[hidden] { display: none; }
 .cl-row > .nm { padding-left: 6px; }
+/* 휴대폰에 앱으로 설치하기 */
+.btn.app-add { background: #1c62c4; border-color: #1c62c4; color: #fff; } .btn.app-add[hidden] { display: none; } #app-add { width: min(420px, calc(100vw - 24px)); } #app-add ol { margin: 0 0 14px; padding-left: 24px; font-size: 17px; line-height: 1.7; word-break: keep-all; } #app-add p { font-size: 15px; color: #445064; word-break: keep-all; }
+#app-add h2 { margin: 0; padding: 18px 20px 10px; } #app-add ol { margin: 0 20px 12px; } #app-add p { margin: 0 20px 14px; }

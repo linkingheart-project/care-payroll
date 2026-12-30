@@ -28,7 +28,7 @@
   }
 
   function first() {
-    app.innerHTML = `${bar('홈').replace('</h1>', `</h1><a class="btn hm-flow" href="${link('flow')}">업무흐름도</a>`)}<div class="empty"><p>아직 이 화면에 보여 드릴 자료가 없습니다. 이미 쓰던 자료가 있으면 로그인하세요. 서버에서 불러옵니다.</p><div class="actions"><a class="btn main" href="${link('settings')}">로그인하기</a><a class="btn" href="${link('paynow')}">처음 시작하기</a></div></div>`;
+    app.innerHTML = `${bar('홈').replace('</h1>', `</h1><a class="btn hm-flow" href="${link('flow')}">업무흐름도</a>${LTC.app ? LTC.app.btn() : ''}`)}<div class="empty"><p>아직 이 화면에 보여 드릴 자료가 없습니다. 이미 쓰던 자료가 있으면 로그인하세요. 서버에서 불러옵니다.</p><div class="actions"><a class="btn main" href="${link('settings')}">로그인하기</a><a class="btn" href="${link('paynow')}">처음 시작하기</a></div></div>`;
   }
   function home() {
     loadWeekly(); const D = store.data, t = K.today(), ym = t.slice(0, 7);
@@ -42,7 +42,7 @@
     const want = bill ? bill.reduce((a, x) => a + x.due, 0) : 0, got = bill ? bill.reduce((a, x) => a + Math.min(x.due, x.paid), 0) : 0, owe = bill ? bill.filter((x) => x.paid < x.due).length : 0;
     const box = (page, n, l, s, st) => `<a class="hm-box${st ? ` ${st}` : ''}" href="${link(page)}"><span>${l}</span><b>${n}</b><small>${s}</small></a>`;
     const side = (page, title, more, list, none) => `<section class="hm-side"><h2><a href="${link(page)}">${title}</a><small>${more}</small></h2>${list.length ? `<ul>${list.join('')}</ul>` : `<p class="mut">${none}</p>`}</section>`;
-    app.innerHTML = `${bar(`홈 <small class="hm-day">${day(t)}</small>`).replace('</h1>', `</h1><a class="btn hm-flow" href="${link('flow')}">업무흐름도</a>`)}
+    app.innerHTML = `${bar(`홈 <small class="hm-day">${day(t)}</small>`).replace('</h1>', `</h1><a class="btn hm-flow" href="${link('flow')}">업무흐름도</a>${LTC.app ? LTC.app.btn() : ''}`)}
       <div class="hm-top">${box('board?g=c-home', `${using}명`, '이용 수급자', '전체 현황')}${box('board?g=s-home', `${working}명`, '근무 직원', '전체 현황')}${box('schedule?v=day', `${plans.length}건`, '오늘 방문', plans.length ? `기록한 것 ${done}건` : '일정이 없음')}${box('trip', `${nTrip}곳`, '오늘 출장', trips.length ? esc(trips.map((x) => `${sn(x.p.staffId)} ${x.l.length}곳`).join(', ')) : '출장이 없음')}${box('office', `${late}가지`, '지난 할 일', `남은 할 일 ${jobs.length}가지`, late ? 'over' : '')}</div>
       <div class="hm-charts">${card('claims', '달마다 방문 횟수', vn, vb)}
         ${card('schedule?v=record', '이달 방문 기록', '오늘까지', gauge(pct(rec, due.length), [['기록함', `${rec}건`], ['남음', `${due.length - rec}건`, due.length - rec ? 'bad' : '']], due.length ? '' : '이달 방문 일정이 없습니다.'))}
