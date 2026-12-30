@@ -1,5 +1,5 @@
 /* 방문 출장: 복지사가 수급자 댁을 도는 하루 순서와 시각을 계산한다. 화면과 무관한 순수 함수만 둔다.
-   자료: data.trips = { plans: [출장자 한 사람의 한 달], blocks: [방문 불가], prefs: { 수급자: 방문 조건 } } */
+   자료: data.trips = { plans: [출장자 한 사람의 한 달], blocks: [방문 불가], prefs: { 수급자: 방문 조건 }, places: [자주 쓰는 출발지·도착지 {name, address}] } */
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
   const p2 = (n) => String(n).padStart(2, '0');
@@ -12,7 +12,7 @@
   const dayBefore = (d) => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
   const JOBS = [['duty', '급여관리(업무수행일지)'], ['consult', '방문상담'], ['need', '욕구사정'], ['review', '결과평가']];
 
-  const blank = () => ({ plans: [], blocks: [], prefs: {} });
+  const blank = () => ({ plans: [], blocks: [], prefs: {}, places: [] });
   const newPlan = (staffId, month) => ({ staffId, month, origin: '', depart: '08:00', end: '18:00', max: MAX, drive: null, days: [], visits: [] });
 
   // 주소
@@ -164,21 +164,24 @@
   /* ---- 옛 출장 프로그램 파일 읽기 ---- */
   const looseAddr = (a) => String(a || '').replace(/\([^)]*\)/g, '').replace(/[\s,.\-·]/g, ''), nameKey = (n) => String(n || '').replace(/\s/g, '');
   const hhmm = (t) => (typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : ''), mins = (n) => (Number.isInteger(n) && n >= 0 && n <= 999 ? n : null);
-  /* 파일이 수급자 백업이면 { people }, 달 계획이면 { month, authors }, 아니면 null */
+  /* 파일이 수급자 백업이면 { people }, 달 계획이면 { month, authors }, 방문 불가면 { entries }, 자주 쓰는 장소면 { places }, 아니면 null */
+  const isDay = (d) => typeof d === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d), plusDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   function readOld(json) {
-    if (json && Array.isArray(json.recipients)) { const ok = json.recipients.every((r) => r && typeof r.id === 'string' && typeof r.name === 'string'); return ok ? { people: json.recipients.map((r) => ({ id: r.id, name: r.name, address: String(r.address || '') })) } : null; }
+    if (json && Array.isArray(json.recipients)) { const ok = json.recipients.every((r) => r && typeof r.id === 'string' && typeof r.name === 'string'); return ok ? { people: json.recipients.map((r) => ({ id: r.id, name: r.name, address: String(r.address || ''), rule: r.constraints || {} })) } : null; }
     if (json && /^\d{4}-(0[1-9]|1[0-2])$/.test(json.month || '') && Array.isArray(json.authors) && json.authors.every((a) => a && typeof a.username === 'string' && Array.isArray(a.visits))) return { month: json.month, authors: json.authors };
+    if (json && Array.isArray(json.entries)) return json.entries.every((e) => e && typeof e.recipient_id === 'string' && isDay(e.effective_date) && ['hospitalized', 'benefit_end'].includes(e.reason)) ? { entries: json.entries } : null;
+    if (json && Array.isArray(json.presets)) return { places: json.presets.filter((p) => p && p.name && p.address).map((p) => ({ name: String(p.name).slice(0, 60), address: String(p.address).slice(0, 320) })) };
     return null;
   }
-  /* 이름과 주소가 모두 같은 사람이 꼭 하나일 때만 같은 분으로 본다 */
-  function matchOld(people, clients) {
-    const same = {}, unsure = [], none = [];
-    people.forEach((r) => { const by = clients.filter((c) => nameKey(c.name) === nameKey(r.name)), ex = by.filter((c) => looseAddr(c.addr) && looseAddr(c.addr) === looseAddr(r.address)); if (ex.length === 1) same[r.id] = ex[0].id; else if (by.length) unsure.push(r.name); else none.push(r.name); });
-    return { same, unsure, none };
+  /* 이름과 주소가 모두 같은 사람이 꼭 하나일 때만 같은 분으로 본다. 이름만 같으면 ask 에 후보를 담아 사람이 고르게 하고, 고른 것은 pick: { 옛 수급자: 수급자 id } 로 받는다 */
+  function matchOld(people, clients, pick) {
+    const same = {}, unsure = [], none = [], ask = [];
+    people.forEach((r) => { const by = clients.filter((c) => nameKey(c.name) === nameKey(r.name)), ex = by.filter((c) => looseAddr(c.addr) && looseAddr(c.addr) === looseAddr(r.address)); if (ex.length === 1) same[r.id] = ex[0].id; else if (by.length) { ask.push({ id: r.id, name: r.name, address: r.address, list: by.map((c) => ({ id: c.id, addr: c.addr })) }); const to = (pick || {})[r.id]; if (to && by.some((c) => c.id === to)) same[r.id] = to; else unsure.push(r.name); } else none.push(r.name); });
+    return { same, unsure, none, ask };
   }
   /* 미리 보기. 아무것도 저장하지 않는다. staffOf: { 옛 아이디: 직원 id }. 이미 그 달 계획이 있는 직원은 건너뛴다 */
-  function previewOld(people, months, clients, staffOf, trips, newId, now) {
-    const match = matchOld(people, clients), plans = [], skipped = [], unmapped = new Set(), taken = new Set(trips.plans.filter((p) => p.visits.length).map((p) => `${p.month}|${p.staffId}`));
+  function previewOld(people, months, clients, staffOf, trips, newId, now, pick) {
+    const match = matchOld(people, clients, pick), plans = [], skipped = [], unmapped = new Set(), taken = new Set(trips.plans.filter((p) => p.visits.length).map((p) => `${p.month}|${p.staffId}`));
     months.slice().sort((a, b) => a.month.localeCompare(b.month)).forEach((m) => m.authors.forEach((a) => {
       const use = a.visits.filter((v) => v && typeof v.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(v.day) && v.day.startsWith(m.month)), sid = staffOf[a.username], skip = (day, why) => skipped.push({ month: m.month, who: a.username, day, why });
       if (!use.length) return; if (!sid) { unmapped.add(a.username); return; }
@@ -199,6 +202,36 @@
     return { match, plans, skipped, unmapped: Array.from(unmapped).sort() };
   }
 
-  LTC.trip = { JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld };
+  /* 옛 방문 조건 → { blockedDays, windows, excluded }. 가능한 요일만 적힌 것은 나머지 요일을 '방문하지 않는 요일'로, 날마다 같은 시간은 갈 수 있는 요일마다 한 줄로 바꾼다 */
+  function oldRule(rule) {
+    const c = rule || {}, num = (l) => (Array.isArray(l) ? l.map(Number).filter((n) => n >= 0 && n <= 6) : []), off = new Set(num(c.blockedDays)), only = num(c.allowedDays), week = (Array.isArray(c.weeklyWindows) ? c.weeklyWindows : []).map((w) => ({ dow: Number((w || {}).day), kind: (w || {}).kind === 'allow' ? '가능' : (w || {}).kind === 'block' ? '불가' : '', from: hhmm((w || {}).start), to: hhmm((w || {}).end) })).filter((w) => w.kind && w.dow >= 0 && w.dow <= 6 && w.from && w.to && w.from < w.to);
+    const okDays = week.filter((w) => w.kind === '가능').map((w) => w.dow), span = (a, b) => (hhmm(a) && hhmm(b) && a < b ? [a, b] : null), every = span(c.allowedFrom, c.allowedTo), never = span(c.blockedFrom, c.blockedTo), windows = [];
+    for (let d = 0; d < 7; d += 1) {
+      if ((only.length && !only.includes(d)) || (okDays.length && !okDays.includes(d))) off.add(d); if (off.has(d)) continue;
+      let ok = week.filter((w) => w.dow === d && w.kind === '가능'); if (every) ok = (ok.length ? ok : [{ dow: d, kind: '가능', from: every[0], to: every[1] }]).map((w) => Object.assign({}, w, { from: w.from > every[0] ? w.from : every[0], to: w.to < every[1] ? w.to : every[1] })).filter((w) => w.from < w.to);
+      if (!ok.length && every) { off.add(d); continue; } windows.push(...ok, ...week.filter((w) => w.dow === d && w.kind === '불가')); if (never) windows.push({ dow: d, kind: '불가', from: never[0], to: never[1] });
+    }
+    return { blockedDays: Array.from(off).sort(), windows, excluded: Array.from(new Set((Array.isArray(c.excludedDates) ? c.excludedDates : []).filter(isDay))).sort() };
+  }
+  /* 방문 조건·방문 불가·장소 미리 보기. 우리 자료에 이미 있는 것은 그대로 두고 센다. ended: { 수급자 id: 종결일 } */
+  function previewRules(people, entries, places, same, ended, trips, newId) {
+    const prefs = {}, blocks = [], kept = { prefs: 0, blocks: 0, places: 0 }, stop = Object.assign({}, ended), had = new Set((trips.blocks || []).map((b) => `${b.clientId}|${b.reason}|${b.from}`)); let lost = 0;
+    const add = (clientId, reason, from, to) => { const k = `${clientId}|${reason}|${from}`; if (to && to < from) return; if (had.has(k)) { kept.blocks += 1; return; } had.add(k); blocks.push({ id: newId(), clientId, from, to, reason }); };
+    people.forEach((r) => {
+      const cid = same[r.id], p = oldRule(r.rule), any = p.blockedDays.length || p.windows.length || p.excluded.length, end = isDay((r.rule || {}).serviceEndDate) ? r.rule.serviceEndDate : ''; if (!cid) { if (any || end) lost += 1; return; }
+      if (any) { if ((trips.prefs || {})[cid]) kept.prefs += 1; else prefs[cid] = p; }
+      if (end && !stop[cid]) { stop[cid] = end; add(cid, '월중 급여 종료', plusDay(end, 1), ''); }
+    });
+    const seen = new Set();
+    entries.forEach((e) => {
+      const k = `${e.recipient_id}|${e.reason}|${e.effective_date}`, cid = same[e.recipient_id]; if (seen.has(k) || e.source === 'service_end') return; seen.add(k); if (!cid) { lost += 1; return; }
+      if (e.reason === 'hospitalized') add(cid, '병원 입원', e.effective_date, isDay(e.discharge_date) ? plusDay(e.discharge_date, -1) : '');
+      else if (!stop[cid] || e.effective_date <= stop[cid]) { const all = monthDates(e.effective_date.slice(0, 7)); add(cid, '월중 급여 종료', e.effective_date, all[all.length - 1]); }
+    });
+    const mine = new Set((trips.places || []).map((p) => addrKey(p.address))), fresh = places.filter((p) => { const k = addrKey(p.address); if (mine.has(k)) { kept.places += 1; return false; } mine.add(k); return true; });
+    return { prefs, blocks, places: fresh, kept, lost };
+  }
+
+  LTC.trip = { JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

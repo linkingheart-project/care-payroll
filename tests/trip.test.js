@@ -73,7 +73,8 @@ test('옛 출장 자료: 이름과 주소가 모두 같은 분만, 시각이 다
   const people = T.readOld({ recipients: [{ id: 'r1', name: '시험가', address: '시험시 시험구  시험로 1' }, { id: 'r2', name: '시험 나', address: '옛주소 3' }, { id: 'r3', name: '없는 분', address: '어딘가' }, { id: 'r4', name: '시험 다', address: '시험로 4' }] }).people;
   const clients = [{ id: 'c1', name: '시험 가', addr: '시험시 시험구 시험로 1 (101동)' }, { id: 'c2', name: '시험 나', addr: '시험로 2' }, { id: 'c4', name: '시험 다', addr: '시험로 4' }];
   assert.deepEqual([T.readOld({ recipients: [{ name: '가' }] }), T.readOld({ month: '2026-13', authors: [] }), T.readOld(null)], [null, null, null]);
-  assert.deepEqual(T.matchOld(people, clients), { same: { r1: 'c1', r4: 'c4' }, unsure: ['시험 나'], none: ['없는 분'] });
+  assert.deepEqual(T.matchOld(people, clients), { same: { r1: 'c1', r4: 'c4' }, unsure: ['시험 나'], none: ['없는 분'], ask: [{ id: 'r2', name: '시험 나', address: '옛주소 3', list: [{ id: 'c2', addr: '시험로 2' }] }] });
+  assert.deepEqual([T.matchOld(people, clients, { r2: 'c2' }).same.r2, T.matchOld(people, clients, { r2: 'c1' }).same.r2], ['c2', undefined]);
   const full = { arrival: '09:00', start: '09:00', end: '09:40', depart: '09:40' }, v = (d, recipientId, confirmed, manualTimes) => ({ day: `2026-09-${d}`, recipientId, confirmed, driveMin: 10, manualTimes });
   const months = [T.readOld({ month: '2026-09', authors: [{ username: 'kim', defaultDepartTime: '08:30', daySettings: { '2026-09-02': { origin: '센터', departTime: '09:00' }, '2026-09-20': { origin: '안 씀' } }, visits: [v('02', 'r1', true, full), v('02', 'r2', true, full), v('03', 'r4', true, { arrival: '09:00' }), v('04', 'r1')] }] })];
   let n = 0; const run = (staffOf, t) => T.previewOld(people, months, clients, staffOf, t || trips(), () => `n${++n}`, 'now');
@@ -82,4 +83,20 @@ test('옛 출장 자료: 이름과 주소가 모두 같은 분만, 시각이 다
   assert.deepEqual([p.plan.visits.map((x) => [x.day.slice(8), x.clientId, x.confirmedAt]), p.confirmed, p.plan.depart, p.plan.days.length], [[['02', 'c1', 'now'], ['03', 'c4', '']], 1, '08:30', 1]);
   assert.deepEqual(r.skipped.map((x) => x.why), ['이름과 주소가 같은 수급자를 찾지 못함', '확정이었지만 시각이 덜 적혀 확정 전으로 옮김', '한 달에 두 번째 방문']);
   assert.equal(run({ kim: 's1' }, trips({ plans: [p.plan] })).plans.length, 0);
+});
+test('옛 방문 조건: 가능한 요일은 나머지를 막고, 날마다 같은 시간은 요일마다 펼친다', () => {
+  assert.deepEqual(T.oldRule({ allowedDays: [1, 3], blockedFrom: '12:00', blockedTo: '13:00', excludedDates: ['2026-09-10', '틀림'] }), { blockedDays: [0, 2, 4, 5, 6], windows: [{ dow: 1, kind: '불가', from: '12:00', to: '13:00' }, { dow: 3, kind: '불가', from: '12:00', to: '13:00' }], excluded: ['2026-09-10'] });
+  const r = T.oldRule({ allowedFrom: '10:00', allowedTo: '15:00', weeklyWindows: [{ day: 2, kind: 'allow', start: '09:00', end: '12:00' }, { day: 4, kind: 'allow', start: '16:00', end: '18:00' }, { day: 2, kind: 'block', start: '11:00', end: '11:30' }] });
+  assert.deepEqual(r, { blockedDays: [0, 1, 3, 4, 5, 6], windows: [{ dow: 2, kind: '가능', from: '10:00', to: '12:00' }, { dow: 2, kind: '불가', from: '11:00', to: '11:30' }], excluded: [] });
+  assert.deepEqual(T.oldRule(null), { blockedDays: [], windows: [], excluded: [] });
+});
+test('옛 방문 불가: 퇴원일은 갈 수 있는 날, 달마다 되풀이된 입원은 한 건, 이미 있는 것은 그대로', () => {
+  const E = (recipient_id, reason, effective_date, o) => Object.assign({ recipient_id, reason, effective_date }, o), same = { r1: 'c1', r2: 'c2', r3: 'c3' };
+  const people = [{ id: 'r1', rule: { serviceEndDate: '2026-09-20' } }, { id: 'r2', rule: { blockedDays: [1] } }, { id: 'r3', rule: { blockedDays: [2], serviceEndDate: '2026-08-01' } }, { id: 'r9', rule: { blockedDays: [1] } }];
+  const entries = T.readOld({ entries: [E('r2', 'hospitalized', '2026-08-05', { discharge_date: '2026-09-03' }), E('r2', 'hospitalized', '2026-08-05', { discharge_date: '2026-09-03' }), E('r2', 'hospitalized', '2026-10-05'), E('r2', 'hospitalized', '2026-07-05', { discharge_date: '2026-07-05' }), E('r1', 'benefit_end', '2026-10-01', { source: 'service_end' }), E('r1', 'benefit_end', '2026-10-01'), E('r2', 'benefit_end', '2026-11-10'), E('r9', 'hospitalized', '2026-10-01')] }).entries;
+  const places = T.readOld({ presets: [{ name: '사무실', address: '시험로 1' }, { name: '집', address: '시험로 2' }, { name: '빈 곳' }] }).places; let n = 0;
+  const r = T.previewRules(people, entries, places, same, { c3: '2026-08-01' }, { plans: [], prefs: { c3: { blockedDays: [2] } }, blocks: [{ id: 'k', clientId: 'c2', reason: '병원 입원', from: '2026-10-05', to: '' }], places: [{ name: '센터', address: '시험로  1' }] }, () => `n${++n}`);
+  assert.deepEqual(r.blocks.map((b) => [b.clientId, b.reason, b.from, b.to]), [['c1', '월중 급여 종료', '2026-09-21', ''], ['c2', '병원 입원', '2026-08-05', '2026-09-02'], ['c2', '월중 급여 종료', '2026-11-10', '2026-11-30']]);
+  assert.deepEqual([Object.keys(r.prefs), r.kept, r.lost, r.places.map((p) => p.name)], [['c2'], { prefs: 1, blocks: 1, places: 1 }, 2, ['집']]);
+  assert.equal(T.readOld({ entries: [{ recipient_id: 'r1', reason: '모름', effective_date: '2026-10-01' }] }), null);
 });
