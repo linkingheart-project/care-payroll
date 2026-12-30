@@ -246,6 +246,30 @@
         if (got) { out.list = got.list; out.add += 1; } }); });
     return seen ? out : null;
   }
+  /* 그 해 같은 교육에 올려 둔 수료증이 있으면 그 일지에 교육 내용만 더하고(날짜·수료증 그대로), 없으면 교육일지를 새로 만든다.
+     교육일지 묶음(시트마다 교육명·교육일시·작성자·참석자명·강사명·교육방법·교육내용)을 참석한 직원마다 교육 기록으로 나눈다 */
+  function eduBook(sheets, staff, list, newId) {
+    const flat = (v) => String(v == null ? '' : v).replace(/[\s\u200e\u200f]/g, ''), line = (v) => String(v == null ? '' : v).replace(/[\u200e\u200f]/g, '').trim();
+    const out = { list: (list || []).slice(), add: 0, fill: 0, cert: 0, same: 0, books: 0, unknown: [], twin: [], odd: [] }; let seen = false;
+    const find = (name, date) => { const all = (staff || []).filter((s) => flat(s.name) === name); if (all.length < 2) return all; const on = all.filter((s) => (!s.join || s.join <= date) && (!s.leave || s.leave >= date)); return on.length ? on : all; };
+    (sheets || []).forEach((sh) => { const v = {}; (sh.rows || []).forEach((r) => (r || []).forEach((c, i) => { const k = flat(c); if (/^(교육명|교육일시|교육일자|작성자|참석자명?|강사명|교육방법|교육내용)$/.test(k) && !(k in v)) v[k] = line(r.slice(i + 1).find((x) => flat(x))); }));
+      const who = v['참석자명'] || v['참석자'], when = v['교육일시'] || v['교육일자']; if (!v['교육명'] || who === undefined || !when) return; seen = true; out.books += 1;
+      const d = /(20\d{2})\D+(\d{1,2})\D+(\d{1,2})/.exec(when), date = d ? `${d[1]}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}` : '', hours = (/(\d{1,2}:\d{2})\s*~\s*(\d{1,2}:\d{2})/.exec(when) || []).slice(1).join('~');
+      const title = v['교육명'], kinds = EDU_WORDS.filter(([re]) => re.test(title)).map((w) => TYPES.edu.kinds[w[1]]).filter((k, i, a) => a.indexOf(k) === i); if (/인권/.test(title) && /학대/.test(title) && !/아동|장애/.test(title) && !kinds.includes('노인학대')) kinds.push('노인학대');
+      if (!isDate(date) || !kinds.length) { out.odd.push(`${sh.name || ''} ${title}`.trim()); return; }
+      const by = find(flat(v['작성자']), date), to = [hours, v['강사명'] && `강사 ${v['강사명']}`, v['교육방법']].filter(Boolean).join(' · '), text = [title, v['교육내용']].filter(Boolean).join('\n');
+      const names = who.replace(/직원\s*:/g, '').split(/[,，、\n]/).map((n) => flat(n).replace(/\(.*?\)$/, '')).filter(Boolean).filter((n, i, a) => a.indexOf(n) === i);
+      names.forEach((name) => { const hit = find(name, date); if (hit.length !== 1) { const box = hit.length ? out.twin : out.unknown; if (!box.includes(name)) box.push(name); return; }
+        kinds.forEach((kind) => { const day = (x) => Math.abs(new Date(x.date) - new Date(date)), paper = out.list.filter((x) => x.clientId === hit[0].id && x.type === 'edu' && x.kind === kind && (x.file || /^수료증 파일:/.test(x.text || '')) && x.date.slice(0, 4) === date.slice(0, 4)).sort((a, b) => day(a) - day(b))[0];
+          if (paper) { const body = v['교육내용'] || title; if (flat(paper.text).includes(flat(body))) { out.same += 1; return; }
+            const got = put(out.list, Object.assign({}, paper, { text: [paper.text, body].filter(Boolean).join('\n') }), newId); out.list = got.list; out.cert += 1; return; }
+          const old = out.list.find((x) => x.clientId === hit[0].id && x.type === 'edu' && x.kind === kind && x.date === date), rec = { clientId: hit[0].id, type: 'edu', kind, date, staffId: by.length === 1 ? by[0].id : '', to, text };
+          if (old && old.staffId && old.to && old.text) { out.same += 1; return; }
+          const got = put(out.list, old ? Object.assign({}, old, { staffId: old.staffId || rec.staffId, to: old.to || to, text: old.text || text }) : rec, newId); if (!got) return;
+          if (old && JSON.stringify(got.rec) === JSON.stringify(clean(old))) { out.same += 1; return; } // 채울 것이 없다
+          out.list = got.list; if (old) out.fill += 1; else out.add += 1; }); }); });
+    return seen ? out : null;
+  }
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
@@ -260,7 +284,7 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
