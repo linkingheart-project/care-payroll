@@ -28,7 +28,7 @@
       '청구 뒤 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
       '따로 쓰는 급여', ['equip', '복지용구', '']] },
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
-      '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', '']] },
+      '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
     { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
       '급여 정하기', ['contracts', '급여계약', ''], ['pays?v=rule', '수당·공제 기준', '', ['guide']], ['work', '근무·수당', ''],
       '지급과 신고', ['payroll', '급여대장', ''], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
@@ -77,7 +77,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|day|client|staff|home|month|block|log|ask|record|diff|notice|match|unpaid|calc|tax|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|day|client|staff|home|month|block|log|ask|record|diff|notice|match|unpaid|calc|tax|year|retire|long|edu|ratio|report|rule|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));

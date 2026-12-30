@@ -40,6 +40,13 @@
     });
     return Object.values(rows).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
+  /* 한 해를 달마다 한 줄로: 급여비용·부담금·입금과 직원 급여 */
+  function yearSum(data, year) {
+    return Array.from({ length: 12 }, (_, i) => {
+      const ym = `${year}-${p2(i + 1)}`, m = hasWork(data, ym) ? LTC.computeMonth(data, ym) : null, rows = m ? monthRows(data, ym, m) : [], s = (k) => sum(rows, (r) => r[k]), pays = ((m && m.pays) || []).filter((p) => p.gross > 0), t = (f) => sum(pays, f);
+      return { ym, clients: rows.filter((r) => r.total > 0).length, total: s('total'), nhis: s('nhis'), self: s('self'), n: sum(rows, (r) => r.pays.length), paid: s('paid'), fromPay: s('fromPay'), left: s('left'), staff: pays.length, gross: t((p) => p.gross), net: t((p) => p.net), cut: t((p) => p.gross - p.net) };
+    });
+  }
   const HOWS = ['계좌이체', '자동이체', '카드', '현금'];
   const howOf = (p) => (HOWS.includes(p.how) ? p.how : p.src === 'bank' ? '계좌이체' : '');
 
@@ -62,6 +69,6 @@
     return { limit, cost: b ? b.total : 0, inside: b ? b.copay : 0, over: b ? b.over : 0, pay: b ? b.selfPay : 0, nhis: b ? b.nhis : 0 };
   }
 
-  LTC.billing = { monthRows, unpaid, yearRows, compare, quote, monthsWith, HOWS, howOf };
+  LTC.billing = { monthRows, unpaid, yearRows, yearSum, compare, quote, monthsWith, HOWS, howOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

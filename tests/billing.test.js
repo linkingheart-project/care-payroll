@@ -46,3 +46,10 @@ test('본인부담금 계산기는 달 계산과 같은 금액을 낸다', () =>
   assert.deepEqual([q.cost, q.limit, q.over, q.inside, q.pay], [b.total, b.limit, b.over, b.copay, b.selfPay]); assert.ok(q.over > 0);
   assert.equal(B.quote(d, '2026-10', { grade: '3', copay: 'none', visits: [] }).pay, 0);
 });
+
+test('연간 현황: 달마다 급여비용·부담금·입금과 직원 급여', () => {
+  const d = data({ '2026-10': month({ visits: [visit({}), visit({ id: 'w', clientId: 'b' })], copay: { pays: [{ clientId: 'a', date: '2026-11-05', amount: 10000 }] } }) }), y = B.yearSum(d, '2026'), m = LTC.computeMonth(d, '2026-10'), o = y[9], bill = m.bills.find((b) => b.client.id === 'a');
+  assert.deepEqual([y.length, y[0].total, y[0].clients, o.clients, o.n, o.paid], [12, 0, 0, 2, 1, 10000]);
+  assert.deepEqual([o.total, o.nhis, o.self, o.left], [LTC.sum(m.bills, (b) => b.total), LTC.sum(m.bills, (b) => b.nhis), bill.selfPay, bill.selfPay - 10000]);
+  assert.equal(o.gross - o.cut, o.net); assert.equal(o.total, o.nhis + o.self);
+});
