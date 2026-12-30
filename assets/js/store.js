@@ -21,6 +21,8 @@
     const boss = String(d.org.owner || '').replace(/\s/g, '');
     if (boss) d.staff.forEach((s) => { if (s && String(s.name || '').replace(/\s/g, '') === boss && !(s.ins && typeof s.ins.owner === 'boolean')) s.ins = Object.assign({}, s.ins, { owner: true }); });
     d.version = 2;
+    const OLD = '표준장기요양이용계획서', NEW = '개인별장기요양이용계획서'; // 서류 이름이 바뀌었다: 적어 둔 서류와 '해당 없음' 표시를 함께 옮긴다
+    d.clients.forEach((c) => { if (!c) return; if (Array.isArray(c.docs)) c.docs.forEach((x) => { if (x && x.name === OLD) x.name = NEW; }); if (Array.isArray(c.docsSkip) && c.docsSkip.includes(OLD)) c.docsSkip = c.docsSkip.filter((x) => x !== OLD && x !== NEW).concat(NEW); });
     Object.keys(d.months).forEach((ym) => { d.months[ym] = Object.assign(LTC.emptyMonth(), d.months[ym]); });
     return d;
   }

@@ -7,7 +7,8 @@
   const KINDS = {
     client: [
       K('certi', '장기요양인정서', ['장기요양인정서'], /인정서/, 'doc', { doc: ['장기요양인정서', 'in'], info: true, dates: ['발급일', '발급일자', '교부일'], span: true }),
-      K('useplan', '장기요양이용계획서', ['개인별장기요양이용계획서', '표준장기요양이용계획서', '장기요양이용계획서'], /이용계획/, 'doc', { doc: ['표준장기요양이용계획서', 'in'], info: true, dates: ['발급일', '발급일자', '작성일', '작성일자'], span: true }),
+      K('useplan', '개인별장기요양이용계획서', ['개인별장기요양이용계획서', '표준장기요양이용계획서', '장기요양이용계획서'], /이용계획/, 'doc', { marks: ['장기요양필요영역', '장기요양목표', '장기요양필요내용', '장기요양이용계획및비용', '수급자희망급여', '이용계획서로장기요양기관과'], doc: ['개인별장기요양이용계획서', 'in'], info: true, dates: ['발급일', '발급일자', '작성일', '작성일자'], span: true }),
+      K('equip', '복지용구 급여확인서', ['복지용구급여확인서'], /급여\s*확인서|복지\s*용구/, 'doc', { marks: ['연한도액적용구간', '복지용구급여내용', '구입품목', '대여품목', '사용이가능한', '사용이불필요한', '제공받은복지용구'], doc: ['복지용구 급여확인서', 'in'], info: true, paper: true, dates: ['발행일자', '발행일'], span: true }),
       K('deal', '이용계약서', ['장기요양급여이용계약서', '장기요양급여이용표준약관', '급여이용계약서', '이용계약서', '방문요양계약서', '방문목욕계약서'], /이용\s*계약|계약서/, 'doc', { doc: ['장기요양급여 이용계약서', 'deal'], dates: ['계약일', '계약체결일', '계약일자', '체결일'], span: true, flow: 'contract' }),
       K('privacy', '개인정보 동의서', ['개인정보수집이용동의서', '개인정보수집및이용동의서', '개인정보제공동의서', '개인정보활용동의서', '개인정보수집이용및제공동의서', '개인정보처리동의서'], /동의서/, 'doc', { doc: ['개인정보 수집·이용 동의서', 'deal'], dates: ['동의일', '동의일자', '작성일'] }),
       K('fall', '낙상위험도', ['낙상위험도평가', '낙상위험도측정', '낙상위험측정', '낙상위험평가', '낙상위험도'], /낙상/, 'note', { type: 'fall', dates: ['평가일', '평가일자', '평가일시', '측정일', '작성일', '작성일자'] }),
@@ -56,8 +57,9 @@
     for (let i = 0; i + n <= Math.min(body.length, 700); i += 1) { let off = 0; for (let j = 0; j < n && off <= max; j += 1) if (body[i + j] !== title[j]) off += 1; if (off <= max) return { at: i, off }; }
     return null;
   }
-  function kindsIn(body, name, who) {
-    return KINDS[who].map((k) => { let best = 0;
+  function kindsIn(raw, name, who) {
+    const body = raw.replace(/인정번호?/g, '◇◇◇'); // '장기요양인정번호'를 인정서 제목으로 보지 않는다
+    return KINDS[who].map((k) => { let best = 0; if (k.marks && k.marks.filter((m) => body.includes(m)).length >= 2) best = 96; // 제목을 못 읽었어도 그 서식에만 있는 말이 둘 이상이면 알아본다
       k.titles.forEach((t) => { const hit = seek(body, t); if (hit) best = Math.max(best, Math.max(14, 100 - hit.at / 6) - hit.off * 8 + Math.min(t.length, 12)); });
       const file = !!k.file && k.file.test(name); return { id: k.id, score: best + (file ? 45 : 0), title: best > 60, file }; }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   }
@@ -69,7 +71,7 @@
   function dates(text) { const out = [], re = new RegExp(DATE, 'g'); let m; while ((m = re.exec(text))) { const d = ymd(m[1], m[2], m[3]); if (d) out.push({ d, at: m.index, full: m[1].length === 4 }); } return out; }
   const loose = (w) => w.split('').join('\\s*');
   /* 이름표가 붙은 날짜 → 없으면 '' */
-  function labelled(text, labels) { for (const l of labels || []) { const m = new RegExp(`${loose(l)}\\s*(?:\\([^)]{0,12}\\))?\\s*[:：|]?\\s*${DATE}`).exec(text); if (m) { const d = ymd(m[1], m[2], m[3]); if (d) return d; } } return ''; }
+  function labelled(text, labels) { for (const l of labels || []) { const m = new RegExp(`${loose(l)}\\s*(?:\\([^)]{0,12}\\))?\\s*[:：|_]?\\s*${DATE}`).exec(text); if (m) { const d = ymd(m[1], m[2], m[3]); if (d) return d; } } return ''; }
   function nameDate(name) { const m = /(20\d{2})[년.\-_ ]?\s?(\d{1,2})[월.\-_ ]\s?(\d{1,2})/.exec(name) || /(?<!\d)(20\d{2})(0[1-9]|1[0-2])([0-3]\d)(?!\d)/.exec(name) || /(?<!\d)(2\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)/.exec(name); return m ? ymd(m[1], m[2], m[3]) : ''; }
 
   /* ---------- 누구 것인가 ---------- */
@@ -103,15 +105,17 @@
   const CHECK = '[☑☒■✔✓√●◉Ⅴ]', picked = (text, words) => { const l = words.filter((w) => new RegExp(`${CHECK}\\s*${loose(w)}`).test(text)); return l.length === 1 ? l[0] : ''; };
   const ISSUER = /((?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청?[남북]|충청[남북]도|전라?[남북]|전라[남북]도|전북|경상?[남북]|경상[남북]도|제주)[가-힣]{0,8}(?:도지사|시장)|보건복지부장관)/;
 
-  function values(k, text, name, today) {
+  function values(k, text, name, today, alt) {
     const body = flat(text), v = {}, all = body + flat(name);
     if (k.info) {
       const g = /(?:장기요양)?등급(?:판정)?[:：]?(인지지원|[1-5])등급/.exec(body) || /(?:장기요양)?등급[:：]([1-5])/.exec(body); let gr = g ? g[1] : '';
       if (!gr) { const l = Array.from(new Set((body.match(/(인지지원|[1-5])등급/g) || []))); if (l.length === 1) gr = l[0].replace('등급', ''); }
       if (gr) v.grade = gr === '인지지원' ? '6' : gr;
       const no = /L?(\d{10})-?(\d{3})?/.exec(String(text).replace(/\s/g, '').replace(/.*?(?=L\d{10})/, '')); if (no && /L\s*\d{10}/.test(String(text))) v.no = `L${no[1]}`;
+      if (!v.no) { const n = /인정번호[^\d]{0,4}(\d{10})(?:\d{3})?(?!\d)/.exec(body); if (n) v.no = `L${n[1]}`; }
       const r = /본인(?:일부)?부담(?:금|금액)?(?:률|율|비율)?[^\d]{0,8}(15|9|6|0)%/.exec(body); if (r) v.copay = { 15: 'general', 9: 'cut40', 6: 'cut60', 0: 'none' }[r[1]];
     }
+    if (k.paper && LTC.equip) { const e = LTC.equip.readPaper(text, alt); v.marks = e.marks; v.limits = e.limits; v.got = e.got; v.weak = e.weak; v.pfrom = e.from; v.puntil = e.until; delete v.copay; }
     if (k.type === 'fall') { const n = num(text, ['총점', '합계', '총합', '점수합계', '총점수'], 0, 40); if (n) v.score = n; }
     if (k.type === 'sore') { const n = num(text, ['총점', '합계', '총합', '총점수'], 6, 23); if (n) v.score = n; }
     if (k.type === 'cog') { const n = num(text, ['총점', '합계', '총합', '총점수'], 0, 30); if (n) v.score = n; const r = picked(text, ['정상', '인지저하의심', '저하의심', '치매진단']) || (/(?:결과|판정)[:：]?(정상|인지저하의심|저하의심|치매진단)/.exec(body) || [])[1] || ''; if (r) v.result = r.replace('인지저하', '저하'); }
@@ -140,21 +144,24 @@
     const who = person(src, nm, o.who, o.people, o.owner ? [flat(o.owner)] : []); out.pid = who.id; out.many = who.many || []; out.by = who.by;
     if (alt && (!top || alt.score > top.score + 15) && !who.id) out.other = o.who === 'client' ? 'staff' : 'client';
     if (!who.id) ask.push(out.many.length ? 'who-many' : 'who'); else if (who.by === 'text' && o.ocr) ask.push('who?');
-    const k = kindOf(o.who, out.kind) || ETC; out.v = values(k, src, nm, o.today);
+    const k = kindOf(o.who, out.kind) || ETC; out.v = values(k, src, nm, o.today, o.alt ? line(o.alt) : '');
     if (k.type && o.who === 'client') { const w = writer(src, o.staff); if (w) out.v.staffId = w; }
-    const past = (d) => d && d <= o.today && d >= '2000-01-01', sp = spans(src);
+    const past = (d) => d && d <= o.today && d >= (k.info ? '2008-04-01' : '2000-01-01') && !(k.info && d === out.until), sp = spans(src);
     if (k.span) { const near = sp.filter((s) => /유\s*효\s*기\s*간|계\s*약\s*기\s*간|인\s*정\s*기\s*간|근\s*로\s*계\s*약\s*기\s*간/.test(src.slice(Math.max(0, s.at - 40), s.at)))[0] || (k.info ? sp[0] : null); if (near) { out.from = near.from; out.until = near.to; } }
+    if (k.paper && LTC.equip) { out.from = out.v.pfrom || ''; out.until = out.v.puntil || ''; const w = out.v.weak || []; if (w.includes('until') && out.until) ask.push('until'); if (w.includes('label') || w.includes('items')) ask.push('items'); else if (o.ocr) ask.push('look'); if (w.includes('limits')) ask.push('limits'); ['weak', 'pfrom', 'puntil'].forEach((x) => { delete out.v[x]; }); }
+    // 장기요양보험이 생기기 전 날짜나 너무 긴 기간은 잘못 읽은 것이다
+    if (k.info && out.from && (out.from < '2008-04-01' || Number(out.until.slice(0, 4)) - Number(out.from.slice(0, 4)) > 10)) { out.from = out.from < '2008-04-01' ? '' : out.from; if (!ask.includes('until')) ask.push('until'); }
     let d = labelled(src, k.dates), sure = !!d; if (!past(d)) { d = ''; sure = false; }
     if (!d && k.type === 'edu' && LTC.notes) { const c = LTC.notes.certOf(src, '', [], o.today); if (past(c.date)) { d = c.date; sure = true; } }
     if (!d) { const alone = dates(src).filter((x) => past(x.d) && x.full && !sp.some((s) => x.at >= s.at && x.at < s.end) && !/생\s*년\s*월\s*일[^\n]{0,8}$|출\s*생[^\n]{0,6}$/.test(src.slice(Math.max(0, x.at - 16), x.at))); const u = Array.from(new Set(alone.map((x) => x.d)));
       if (u.length === 1) { d = u[0]; sure = true; } else if (u.length) d = alone[alone.length - 1].d; }
     if (!d && past(nameDate(nm))) d = nameDate(nm);
-    if (!d && k.info && past(out.from)) { d = out.from; sure = true; }
+    if (!d && k.info && past(out.from)) { d = out.from; sure = !o.ocr; }
     out.date = d; if (!d) ask.push('date'); else if (!sure) ask.push('date?');
     if (k.type === 'edu') { const c = LTC.notes ? LTC.notes.certOf(src, nm, [], o.today) : {}; if (c.kind) out.v.kind = c.kind; else ask.push('edu'); }
     if (k.type === 'health' && !out.v.result) ask.push('result');
     if (k.bath && !out.v.kind) ask.push('svc');
-    if (k.info && !out.until) ask.push('until');
+    if (k.info && !out.until && !ask.includes('until')) ask.push('until');
     return out;
   }
   /* 여러 쪽이면 제목과 사람이 바뀌는 곳에서 나눈다. pages: [글] → [{from, to, text}] (1쪽부터) */
@@ -172,13 +179,17 @@
   /* 바뀔 수급자 정보 → [[칸, 지금, 새것]]. 지금 유효기간보다 앞선 서류면 바꾸지 않는다 */
   function infoOf(c, r) {
     const k = kindOf(r.who, r.kind); if (!c || !k || !k.info || !isDate(r.until) || (isDate(c.certTo) && c.certTo > r.until)) return [];
-    return [['no', r.v.no], ['grade', r.v.grade], ['copay', r.v.copay], ['certFrom', r.from], ['certTo', r.until]].filter(([f, v]) => v && String(c[f] || '') !== v && !(f === 'no' && String(c.no || '').replace(/\D/g, '').slice(0, 10) === v.replace(/\D/g, '').slice(0, 10))).map(([f, v]) => [f, c[f] || '', v]);
+    if (k.paper && isDate(c.certTo) && c.certTo >= r.until) return [];   // 급여확인서는 지금 유효기간보다 새로울 때만 바꾼다
+    return [['no', k.paper ? '' : r.v.no], ['grade', r.v.grade], ['copay', r.v.copay], ['certFrom', r.from], ['certTo', r.until]].filter(([f, v]) => v && !(r.leave && r.leave[f]) && String(c[f] || '') !== v && !(f === 'no' && String(c.no || '').replace(/\D/g, '').slice(0, 10) === v.replace(/\D/g, '').slice(0, 10))).map(([f, v]) => [f, c[f] || '', v]);
   }
+  /* 수급자 정보를 바꾸지 않는 까닭: older(지금 유효기간보다 앞선 서류) · equal(급여확인서의 유효기간이 지금과 같음) */
+  const staleOf = (c, r) => (!c || !isDate(r.until) || !isDate(c.certTo) ? '' : c.certTo > r.until ? 'older' : (kindOf(r.who, r.kind) || {}).paper && c.certTo === r.until ? 'equal' : '');
   function target(data, r) {
     const p = (data[holder(r)] || []).find((x) => x.id === r.pid), k = kindOf(r.who, r.kind); if (!p || !k) return { p: null };
     if (k.to === 'note') { const T = LTC.notes.TYPES[k.type], mine = (data[bookOf(r)] || []).filter((x) => x.clientId === r.pid && x.type === k.type && (!T.kinds || !r.v.kind || x.kind === r.v.kind)); return { p, k, old: mine.find((x) => x.date === r.date), near: k.type === 'edu' ? mine.find((x) => x.date !== r.date && x.date.slice(0, 4) === r.date.slice(0, 4)) : k.type === 'cert' ? mine[0] : null }; }
     const name = k.id === 'etc' ? String(r.etc || '').trim() : k.doc[0]; return { p, k, name, old: (p.docs || []).find((d) => d.name === name && (k.doc[1] !== 'log' || d.date === r.date)) };
   }
+  const v0 = (r) => r.v || {};
   function apply(data, r, today, newId) {
     const t = target(data, r), k = t.k; if (!t.p || !isDate(r.date)) return null;
     if (hasFile(t.old, r.name)) return { act: 'same', box: null };
@@ -191,9 +202,11 @@
     const doc = t.old && !newer ? t.old : LTC.docs.put(t.p, { id: t.old && t.old.id, name: t.name, kind: k.id === 'etc' ? (r.who === 'client' ? 'log' : 'etc') : k.doc[1], date: r.date, until: k.span ? r.until || (t.old || {}).until || '' : '', sign: (t.old || {}).sign, where: (t.old || {}).where, memo: (t.old || {}).memo }, newId);
     if (info.length) { const on = r.from || r.date; info.forEach(([f, , v]) => { if (f === 'grade' || f === 'copay') F.logTerms(t.p, f, [{ at: on, to: v }], today, k.label); else { if (f === 'certTo') F.track(t.p, { certTo: v }, today); t.p[f] = v; } }); }
     if (k.flow && !((t.p.flow || {})[k.flow] || {}).date) t.p.flow = Object.assign({}, t.p.flow, { [k.flow]: { date: r.date, memo: k.label } });
+    /* 급여확인서의 품목과 적용구간: 유효기간이 남은 확인서이고 지금 것보다 앞서지 않을 때만 지금 정보로 쓴다 */
+    let paper = ''; if (k.paper) { const was = t.p.equipCert, m = v0(r).marks || {}, on = Object.keys(m); if (!isDate(r.until) || r.until < today) paper = 'past'; else if (was && isDate(was.date) && was.date > r.date) paper = 'older'; else { t.p.equipCert = { date: r.date, from: isDate(r.from) ? r.from : '', until: r.until, limits: (r.v.limits || []).filter((x) => isDate(x.from) && isDate(x.to)), can: on.filter((x) => m[x] === 'can'), no: on.filter((x) => m[x] === 'no'), got: (r.v.got || []).map((g) => ({ name: String(g.name || '').slice(0, 30), code: String(g.code || '').slice(0, 30), id: g.id || '' })), docId: doc.id }; paper = 'now'; } }
     const box = { clientId: t.p.id, id: doc.id, file: doc.file, more: doc.more };
-    return { act: t.old ? 'file' : 'new', box, info, seal() { if (box.file) doc.file = box.file; if (box.more) doc.more = box.more; } };
+    return { act: t.old ? 'file' : 'new', box, info, paper, seal() { if (box.file) doc.file = box.file; if (box.more) doc.more = box.more; } };
   }
-  LTC.docread = { target, infoOf, apply, writer, KINDS, ETC, kindOf, read, split, person, flat, isDate };
+  LTC.docread = { staleOf, target, infoOf, apply, writer, KINDS, ETC, kindOf, read, split, person, flat, isDate };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

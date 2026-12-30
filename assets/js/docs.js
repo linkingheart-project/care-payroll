@@ -4,9 +4,11 @@
   const KINDS = { client: [['in', '받은 문서'], ['deal', '계약'], ['plan', '평가'], ['log', '기록']], staff: [['hire', '채용'], ['deal', '계약'], ['care', '교육·검진'], ['etc', '기타']] };
   // 기본으로 챙기는 서류. 해당 없는 것은 사람마다 ‘해당 없음’으로 뺄 수 있다
   const BASE = {
-    client: [['장기요양인정서', 'in'], ['표준장기요양이용계획서', 'in'], ['장기요양급여 이용계약서', 'deal'], ['개인정보 수집·이용 동의서', 'deal'], ['욕구사정 평가서', 'plan'], ['급여제공계획서', 'plan']],
+    client: [['장기요양인정서', 'in'], ['개인별장기요양이용계획서', 'in'], ['장기요양급여 이용계약서', 'deal'], ['개인정보 수집·이용 동의서', 'deal'], ['욕구사정 평가서', 'plan'], ['급여제공계획서', 'plan']],
     staff: [['근로계약서', 'deal'], ['자격증 사본', 'hire'], ['범죄경력 조회 회신서', 'hire'], ['건강검진 결과서', 'care'], ['개인정보 수집·이용 동의서', 'deal']],
   };
+  // 사람에 따라 챙기는 서류: link()가 돌려주는 목록의 need에 담는다
+  const EQUIP = '복지용구 급여확인서';
   const SIGNS = [['', '해당 없음'], ['done', '서명 완료'], ['wait', '서명 대기']];
   const SOON = 30; // 유효기간이 이만큼 남으면 알린다
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
@@ -23,9 +25,10 @@
     // 대장에 적지 않았어도 프로그램의 다른 기록으로 확인되는 서류는 갖춘 것으로 본다(auto)
     const linked = (auto || []).filter((a) => !skip.includes(a.name) && !docs.some((d) => d.name === a.name));
     const have = docs.concat(linked).map((d) => ({ doc: d, name: d.name, kind: d.kind, state: statusOf(d, today) }));
-    const miss = BASE[type].filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name) && !linked.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
+    const base = BASE[type].concat((auto || {}).need || []);
+    const miss = base.filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name) && !linked.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
     const order = { miss: 0, over: 1, soon: 2, sign: 3, ok: 4 };
-    return { list: miss.concat(have).sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'ko')), skipped: BASE[type].filter(([name]) => skip.includes(name)).map(([name]) => name) };
+    return { list: miss.concat(have).sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'ko')), skipped: base.filter(([name]) => skip.includes(name)).map(([name]) => name) };
   }
   /* 요약: 전체·빠짐·기한(임박+지남)·서명 대기 건수와 가장 급한 수준 */
   function summary(person, type, today, auto) {
@@ -56,6 +59,7 @@
     if (type === 'client') {
       if (isDate(person.certTo)) add('장기요양인정서', person.certFrom, '수급자 정보의 인정 유효기간', { until: person.certTo });
       const need = last(((data && data.notes) || []).filter((r) => r.clientId === person.id && r.type === 'need')); if (need) add('욕구사정 평가서', need, '수급자 기록 (욕구사정)');
+      if (((data && data.equip) || []).some((r) => r.clientId === person.id)) out.need = [[EQUIP, 'in']];   // 복지용구를 쓰는 분만 챙긴다
       const f = form('c-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
     } else {
       const signed = ((data && data.org && data.org.laborSigned) || {}), ys = Object.keys(signed).filter((y) => signed[y] && signed[y][person.id]).sort(), y = ys.pop();
@@ -67,6 +71,6 @@
     }
     return out;
   }
-  LTC.docs = { KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip, link };
+  LTC.docs = { EQUIP, KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip, link };
   if (typeof module !== 'undefined' && module.exports) module.exports = LTC;
 })(typeof window !== 'undefined' ? window : globalThis);

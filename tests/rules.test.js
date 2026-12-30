@@ -620,8 +620,8 @@ test('서류 대장: 빠진 기본 서류, 기한, 서명 대기, 해당 없음'
   D.put(p, { name: '욕구사정 평가서', kind: 'plan', until: '2026-12-01' }, id);
   const st = (name) => D.rows(p, 'client', T).list.find((x) => x.name === name).state;
   assert.deepEqual([st('장기요양인정서'), st('장기요양급여 이용계약서'), st('욕구사정 평가서'), st('급여제공계획서')], ['soon', 'sign', 'over', 'miss']);
-  D.skip(p, '표준장기요양이용계획서', true);
-  assert.deepEqual([D.summary(p, 'client', T).miss, D.rows(p, 'client', T).skipped], [2, ['표준장기요양이용계획서']]);
+  D.skip(p, '개인별장기요양이용계획서', true);
+  assert.deepEqual([D.summary(p, 'client', T).miss, D.rows(p, 'client', T).skipped], [2, ['개인별장기요양이용계획서']]);
   const d = p.docs[0]; D.put(p, Object.assign({}, d, { until: '2028-01-01' }), id);
   assert.deepEqual([p.docs.length, st('장기요양인정서')], [3, 'ok']);
   D.remove(p, d.id); assert.equal(st('장기요양인정서'), 'miss');

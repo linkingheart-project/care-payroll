@@ -36,9 +36,9 @@
   }
   const up = LTC.up = {
     btn, AT, inside: INSIDE, busy: false, get job() { return job; },
-    /* o: { who: client·staff·'', kind, files: [File] } */
+    /* o: { who: client·staff·'', kind, pid: 서류 줄에서 올렸으면 그 사람, files: [File] } */
     open(o) { box(); job = o; queue = []; now = -1; strip(); dlg.querySelector('iframe').src = 'upload.html?embed=1'; if (!dlg.open) dlg.showModal(); },
-    pick(o) { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.dataset.zip = 'own'; inp.addEventListener('change', () => { if (inp.files.length) up.open(Object.assign({ files: Array.from(inp.files) }, o)); }); inp.click(); },
+    pick(o) { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (o.accept) inp.accept = o.accept; inp.dataset.zip = 'own'; inp.addEventListener('change', () => { if (inp.files.length) up.open(Object.assign({ files: Array.from(inp.files) }, o)); }); inp.click(); },
     /* 창 안에서 부른다: 다른 화면에서 넣을 자료를 알려 두고(queue), 그 화면으로 옮긴다(go) */
     queue(list) { queue = list; }, go,
     /* 올린 칸에서 알아보지 못한 파일: 자료 올리기 창으로 넘겨 맞는 곳을 찾는다 → 넘겼는지 */

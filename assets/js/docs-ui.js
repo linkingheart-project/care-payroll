@@ -3,6 +3,8 @@
   const LTC = window.LTC, { store } = LTC, D = LTC.docs;
   const { esc, render, toast, select } = LTC.ui;
   const ST = { miss: ['err', '빠짐'], over: ['err', '기한 지남'], soon: ['warn', '기한 임박'], sign: ['warn', '서명 대기'], ok: ['ok', '갖춤'] };
+  // 파일을 올리면 읽어서 수급자 정보에 넣는 서류
+  const UP = { 장기요양인정서: 'certi', 개인별장기요양이용계획서: 'useplan', [D.EQUIP]: 'equip' };
   const filt = { client: 'all', staff: 'all' };
   const kindLabel = (type, k) => (D.KINDS[type].find(([id]) => id === k) || ['', '기타'])[1];
   const signLabel = (v) => (D.SIGNS.find(([id]) => id === v) || D.SIGNS[0])[1];
@@ -19,10 +21,10 @@
       ${s.miss || s.over || s.soon || s.sign ? `<p class="docs-sum">${[s.miss && `<span class="neg">빠진 서류 ${s.miss}건</span>`, s.over && `<span class="neg">기한 지남 ${s.over}건</span>`, s.soon && `기한 임박 ${s.soon}건`, s.sign && `서명 대기 ${s.sign}건`].filter(Boolean).join(' · ')}</p>` : ''}
       ${shown.length ? `<div class="scroll"><table data-sort-keep class="docs-t"><thead><tr><th scope="col">서류명</th><th scope="col">종류</th><th scope="col">작성일</th><th scope="col">유효기간</th><th scope="col">서명</th><th scope="col">보관 위치</th><th scope="col">상태</th><th scope="col"><span class="sr">처리</span></th></tr></thead>
         <tbody>${shown.map((x) => { const d = x.doc; return `<tr${x.state === 'miss' || x.state === 'over' ? ' class="bad"' : ''}><th scope="row">${esc(x.name)}</th><td>${kindLabel(type, x.kind)}</td><td class="nw">${d && d.date ? d.date : '–'}</td><td class="nw">${d && d.until ? d.until : '–'}</td><td>${d ? signLabel(d.sign) : '–'}</td><td>${d ? esc(d.where) || '–' : '–'}</td><td><span class="pill ${ST[x.state][0]}">${ST[x.state][1]}</span></td>
-          <td class="r nw no-print">${d && d.file ? `<button type="button" class="link" data-dfile="${d.id}" title="${esc([d.file].concat(d.more || []).map((x) => x.name).join(', '))}">파일${d.more ? ` ${d.more.length + 1}` : ''}<span class="sr"> ${esc(x.name)}</span></button> ` : ''}${d && d.auto ? '<span class="pill gray">기록에서 확인</span>' : d ? `<button type="button" class="link" data-dedit="${d.id}">고치기<span class="sr"> ${esc(x.name)}</span></button>` : `<button type="button" class="link" data-dnew="${esc(x.name)}">넣기<span class="sr"> ${esc(x.name)}</span></button> <button type="button" class="link" data-dskip="${esc(x.name)}">해당 없음</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
+          <td class="r nw no-print">${type === 'client' && UP[x.name] && LTC.up ? `<button type="button" class="btn small up" data-dup="${UP[x.name]}">파일 올리기<span class="sr"> ${esc(x.name)}</span></button> ` : ''}${d && d.file ? `<button type="button" class="link" data-dfile="${d.id}" title="${esc([d.file].concat(d.more || []).map((x) => x.name).join(', '))}">파일${d.more ? ` ${d.more.length + 1}` : ''}<span class="sr"> ${esc(x.name)}</span></button> ` : ''}${d && d.auto ? '<span class="pill gray">기록에서 확인</span>' : d ? `<button type="button" class="link" data-dedit="${d.id}">고치기<span class="sr"> ${esc(x.name)}</span></button>` : `<button type="button" class="link" data-dnew="${esc(x.name)}">넣기<span class="sr"> ${esc(x.name)}</span></button> <button type="button" class="link" data-dskip="${esc(x.name)}">해당 없음</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="hint">해당하는 서류가 없습니다.</p>'}
       ${r.skipped.length ? `<p class="hint no-print">해당 없음으로 뺀 서류: ${r.skipped.map((n) => `${esc(n)} <button type="button" class="link" data-dback="${esc(n)}">다시 넣기</button>`).join(', ')}</p>` : ''}
-      <p class="hint">서류를 만든 날, 유효기간, 어디에 두었는지를 적어 두는 대장입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다. 인정 유효기간, 욕구사정·자격증·건강검진 기록, 서명한 근로계약서, 저장한 동의서 서식이 있으면 대장에 적지 않아도 ‘기록에서 확인’으로 갖춘 것으로 봅니다. 파일은 각 기록에 붙여 보관합니다.</p></section>`;
+      <p class="hint">서류를 만든 날, 유효기간, 어디에 두었는지를 적어 두는 대장입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다. 인정 유효기간, 욕구사정·자격증·건강검진 기록, 서명한 근로계약서, 저장한 동의서 서식이 있으면 대장에 적지 않아도 ‘기록에서 확인’으로 갖춘 것으로 봅니다. 장기요양인정서, 개인별장기요양이용계획서, 복지용구 급여확인서는 ‘파일 올리기’로 PDF나 사진을 올리면 내용을 읽어 수급자 정보에 넣습니다.</p></section>`;
   }
 
   function open(person, type, doc, name) {
@@ -55,11 +57,12 @@
 
   // 서류 탭 안의 단추. 처리했으면 true
   function click(e) {
-    const b = e.target.closest('[data-dfilt], [data-dnew], [data-dedit], [data-dskip], [data-dback], [data-dfile]'), box = b && b.closest('.docs');
+    const b = e.target.closest('[data-dfilt], [data-dnew], [data-dedit], [data-dskip], [data-dback], [data-dfile], [data-dup]'), box = b && b.closest('.docs');
     if (!b || !box) return false;
     const type = box.dataset.dtype, person = (type === 'client' ? store.data.clients : store.data.staff).find((x) => x.id === box.dataset.downer), d = b.dataset;
     if (!person) return true;
-    if (d.dfilt) { filt[type] = d.dfilt; render(); }
+    if (d.dup) LTC.up.pick({ who: 'client', kind: d.dup, pid: person.id, accept: '.pdf,image/*' });
+    else if (d.dfilt) { filt[type] = d.dfilt; render(); }
     else if (d.dnew !== undefined) open(person, type, null, d.dnew);
     else if (d.dedit) open(person, type, (person.docs || []).find((x) => x.id === d.dedit));
     else if (d.dfile) { const x = (person.docs || []).find((y) => y.id === d.dfile); if (x && x.file) [x.file].concat(x.more || []).forEach((f, i) => setTimeout(() => LTC.notesUI.download(f), i * 400)); }
