@@ -345,7 +345,7 @@
     const h = t.tHead.rows[0].cells[0]; if (!h || h.colSpan > 1 || /^(연번|순번|순서|번호|회차)$/.test(h.textContent.replace(/[▲▼\s]/g, ''))) return;
     let left = 0; const add = [];
     Array.from(t.tBodies).forEach((b) => { left = 0; Array.from(b.rows).forEach((r) => { if (left > 0) { left -= 1; return; } const c = r.cells[0]; if (!c) return; if (c.colSpan > 1 || r.classList.contains('bd-count')) return; left = c.rowSpan - 1; if (!c.classList.contains('n0')) add.push(c); }); });
-    if (!h.classList.contains('nh')) { if (!add.length) return; if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width; if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
+    if (!h.classList.contains('nh')) { if (!add.length) return; const col = t.querySelector('colgroup > col'); if (col && /px$/.test(col.style.width)) col.style.width = `${parseFloat(col.style.width) + 34}px`; else if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width; if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
     add.forEach((c) => c.classList.add('n0'));
   }
   const numberAll = () => $$('table').forEach(numberTable);

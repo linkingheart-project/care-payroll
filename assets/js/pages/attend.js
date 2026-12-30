@@ -121,10 +121,10 @@
     const ym = LTC.ui.ym, t = K.today(), rows = planRows(ym), D = A.daysIn(ym), jobs = Array.from(new Set(team(ym).map(jobOf))).map((j) => [j, j]), cls = (d) => `${A.dow(d) === 0 || A.holiday(d) ? 'sun' : A.dow(d) === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), base = A.baseHours(ym);
     const one = (r, x) => { const k = A.mark(x), hol = k && A.holiday(x.d), tip = [K.dayText(x.d), x.from && k ? `${x.from} ~ ${x.to}` : '', x.leave ? x.leave.kind : '', hol || (x.st === 'off' ? x.why : ''), x.visit && x.n ? `방문 ${x.n}회` : ''].filter(Boolean).join(', '), at2 = `data-cell="${r.s.id}|${x.d}" title="${esc(tip)}"`;
       return `<td class="dd ${cls(x.d)}">${k ? `<button type="button" class="sc-c ${k === '휴' ? 'rest' : ROS[x.st]}${hol ? ' bath' : ''}" ${at2}>${k}</button>` : x.st === 'off' && !r.visit ? `<button type="button" class="sc-add" ${at2} aria-label="${esc(r.s.name)} ${Number(x.d.slice(8))}일 근무 정하기">+</button>` : ''}</td>`; };
-    app.innerHTML = `${bar('근무일정', '<button type="button" class="btn" id="at-print">인쇄</button><button type="button" class="btn main" id="ro-leave">휴가 넣기</button>')}
+    app.innerHTML = `${bar('근무일정', '<button type="button" class="btn" id="at-print">인쇄</button><button type="button" class="btn" id="ro-leave">휴가 넣기</button><button type="button" class="btn main" id="ro-fill">근무일정 한꺼번에 넣기</button>')}
       ${line(`${find('직원')}${box('job', '직종', [['', '전체']].concat(jobs))}${box('who', '근무', [['', '전체'], ['desk', '정한 시간'], ['visit', '방문']])}`, `${rows.length}명`)}
       <div class="scroll bd-wrap"><table class="bd v2 sc-g ros" data-sort-keep><colgroup><col style="width:88px"><col style="width:96px"><col style="width:64px"></colgroup><thead><tr><th scope="col" class="bd-name">직원</th><th scope="col">직종</th><th scope="col">근무일</th>${D.map((d) => `<th scope="col" class="dd ${cls(d)}"${A.holiday(d) ? ` title="${esc(A.holiday(d))}"` : ''}>${Number(d.slice(8))}<small>${DAYS[A.dow(d)]}</small></th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr><th scope="row" class="bd-name">${K.staffLink(r.s.id, r.s.name, 'work')}</th><td class="nw">${esc(jobOf(r.s))}</td>${!r.visit && !A.setOf(store.data, r.s.id) && !A.rosterDays(r.m) ? click(`set=${r.s.id}`, cell('todo', '정하기')) : `<td class="nw">${A.rosterDays(r.m) ? `${A.rosterDays(r.m)}일` : '–'}</td>`}${r.m.days.map((x) => one(r, x)).join('')}</tr>`).join('') || `<tr class="bd-none"><td colspan="${D.length + 3}">조건에 맞는 직원이 없습니다.</td></tr>`}</tbody></table></div>
+      <tbody>${rows.map((r) => `<tr><th scope="row" class="bd-name">${K.staffLink(r.s.id, r.s.name, 'work')}</th><td class="nw">${esc(jobOf(r.s))}</td>${desk(r.s) ? click(`fill=${r.s.id}`, A.rosterDays(r.m) ? cell('done', `${A.rosterDays(r.m)}일`) : cell('todo', '정하기')) : `<td class="nw">${A.rosterDays(r.m) ? `${A.rosterDays(r.m)}일` : '–'}</td>`}${r.m.days.map((x) => one(r, x)).join('')}</tr>`).join('') || `<tr class="bd-none"><td colspan="${D.length + 3}">조건에 맞는 직원이 없습니다.</td></tr>`}</tbody></table></div>
       <p class="hint bd-legend">근: 근무, 휴: 휴가, 반: 반차, 밑줄: 유급휴일 근무. 초록은 출퇴근을 적은 날, 노랑은 적지 않은 날입니다. 요양보호사는 수급자 방문 일정에서 저절로 들어옵니다.${base === null ? '' : ` 월 기준 근무시간은 ${base}시간입니다.`}</p>${K.DIALOG}`;
   }
   /* 칸 하나: 휴가는 휴가 기록, 방문은 그날 방문, 나머지는 그날 근무를 정하는 창 */
@@ -147,6 +147,52 @@
   function openVisits(s, d) {
     const l = A.plansOf(store.data, s.id, d.slice(0, 7)).filter((p) => p.date === d).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')), name = (id) => (store.data.clients.find((c) => c.id === id) || {}).name || '';
     K.win(`${s.name} ${K.dayText(d)} 방문`, `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">시간</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">급여기록</th></tr></thead><tbody>${l.map((p) => `<tr><td class="nw">${p.time ? `${esc(p.time)} ~ ${LTC.schedule.endText(p)}` : '시간 미정'}</td><td class="nw">${K.nameLink(p.clientId, name(p.clientId))}</td><td class="nw">${esc((LTC.SERVICES[p.service] || {}).label || '')}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '기록함') : d < K.today() ? '기록 없음' : '예정'}</td></tr>`).join('')}</tbody></table>${K.flow(K.go('schedule?v=staff', '요양보호사별 일정'), `<a href="${link('schedule?v=day')}&d=${d}">하루 일정에서 고치기</a>`)}`, '');
+  }
+  /* 한 달 근무를 달력에서 한꺼번에: 근무시간을 고르고 날짜를 체크하면 그 시간이 들어간다 */
+  const desk = (s) => (s.job || 'caregiver') !== 'caregiver' || !!A.setOf(store.data, s.id);
+  function openFill(id) {
+    const pool = (m) => team(m).filter(desk).sort(K.byName); let ym = LTC.ui.ym, who = id || (pool(ym).find((s) => s.job === 'social') || pool(ym)[0] || {}).id; if (!who) { toast('근무시간을 정할 직원이 없습니다. 요양보호사 근무는 방문 일정에서 저절로 들어옵니다.'); return; }
+    const T = A.shifts(store.data).slice(0, 6), draft = {}, was = {}, text = (w) => `${w.from} ~ ${w.to}`, part = (k) => { const [from, to, rest] = k.split('|'); return { from, to, rest: Number(rest) }; };
+    const load = () => { const k = `${who}|${ym}`; if (!draft[k]) { draft[k] = {}; was[k] = {}; const s = staffOf(who); A.daysIn(ym).forEach((d) => { if (!A.here(s, d)) return; const p = A.planFor(store.data, who, d); draft[k][d] = was[k][d] = p ? { from: p.from, to: p.to, rest: p.rest } : null; }); } return draft[k]; };
+    const dirty = () => Object.keys(draft).filter((k) => Object.keys(draft[k]).some((d) => !A.same(draft[k][d], was[k][d])));
+    K.win('근무일정 한꺼번에 넣기', `<div class="ff-top"><label class="f">직원${select(pool(ym).map((s) => [s.id, `${s.name} (${jobOf(s)})`]), who, { name: 'who' })}</label><span class="at-day"><button type="button" data-ffm="-1" aria-label="앞달">‹</button><b id="ff-ym"></b><button type="button" data-ffm="1" aria-label="다음 달">›</button></span></div>
+      <fieldset class="ff-shift"><legend>넣을 근무시간</legend><div class="chips">${T.map((k, i) => { const w = part(k); return `<label class="check"><input type="radio" name="shift" value="${k}"${i ? '' : ' checked'}> ${text(w)} <small>휴게 ${w.rest}분</small></label>`; }).join('')}<label class="check"><input type="radio" name="shift" value=""> 다른 시간</label></div>
+        <div class="ff-own" hidden><label class="f">나오는 시각<input type="time" name="from" value="09:00"></label><label class="f">들어가는 시각<input type="time" name="to" value="13:00"></label><label class="f">휴게시간${select(REST, '30', { name: 'rest' })}</label></div></fieldset>
+      <div class="ff-bar"><button type="button" class="btn small" data-ffa="week">평일 모두 체크</button><button type="button" class="btn small" data-ffa="none">모두 풀기</button><b id="ff-sum" role="status"></b></div>
+      <div id="ff-cal"></div>
+      <fieldset class="nt-checks" id="ff-also"><legend>똑같이 넣을 직원</legend><div></div></fieldset>
+      <p class="hint">체크한 날에 고른 시간이 들어가고, 풀면 쉬는 날이 됩니다. 다른 시간으로 바꾸려면 시간을 고른 뒤 그날을 다시 누르세요. 이미 적은 출퇴근은 바뀌지 않습니다.</p>`, K.SAVE, (form, v, dlg) => {
+      const $f = (q) => form.querySelector(q), now = () => { const k = (form.querySelector('[name=shift]:checked') || {}).value; return k ? part(k) : { from: v('from').value, to: v('to').value, rest: Number(v('rest').value) }; };
+      const good = (w) => { if (A.isTime(w.from) && A.isTime(w.to) && w.from !== w.to) return true; toast('나오는 시각과 들어가는 시각을 넣어 주세요.'); return false; };
+      const full = (d) => { const l = A.day(staffOf(who), store.data, d, K.today()).leave; return l && l.kind !== '반차' ? l : null; };
+      function draw() {
+        const m = load(), D = A.daysIn(ym), lead = A.dow(D[0]), cells = Array.from({ length: lead }, () => '').concat(D), base = A.baseHours(ym), on = D.filter((d) => m[d] && !full(d)); while (cells.length % 7) cells.push('');
+        const live = (n) => D.filter((d) => A.dow(d) === n && m[d] !== undefined && !full(d)), box1 = (d) => { const hol = A.holiday(d), w = m[d], l = full(d), c = `${A.dow(d) === 0 || hol ? 'sun' : A.dow(d) === 6 ? 'sat' : ''}`, no = `<b class="${c}">${Number(d.slice(8))}</b>${hol ? `<small class="sun">${esc(hol)}</small>` : ''}`;
+          if (w === undefined || l) return `<td class="off"><span class="ff-d">${no}</span><span class="ff-t">${l ? esc(l.kind) : '근무 전·퇴사 뒤'}</span></td>`;
+          return `<td class="${w ? 'on' : ''}"><label><span class="ff-d"><input type="checkbox" data-ffd="${d}"${w ? ' checked' : ''} aria-label="${K.dayText(d)}">${no}</span><span class="ff-t">${w ? text(w) : ''}</span></label></td>`; };
+        $f('#ff-ym').textContent = monthLabel(ym); $f('#ff-sum').textContent = `근무 ${on.length}일, ${A.hoursText(on.reduce((a, d) => a + A.span(m[d].from, m[d].to, m[d].rest), 0))}${base === null ? '' : ` / 월 기준 ${base}시간`}`;
+        $f('#ff-cal').innerHTML = `<table class="ff-cal" data-nonum><thead><tr>${DAYS.map((n, i) => `<th scope="col" class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}"><label><input type="checkbox" data-ffw="${i}"${live(i).length && live(i).every((d) => m[d]) ? ' checked' : ''} aria-label="${n}요일 모두"> ${n}</label></th>`).join('')}</tr></thead><tbody>${Array.from({ length: cells.length / 7 }, (_, r) => `<tr>${cells.slice(r * 7, r * 7 + 7).map((d) => (d ? box1(d) : '<td class="no"></td>')).join('')}</tr>`).join('')}</tbody></table>`;
+        const more = pool(ym).filter((s) => s.id !== who), keep = Array.from(form.querySelectorAll('[name=also]:checked')).map((b) => b.value); $f('#ff-also').hidden = !more.length; $f('#ff-also div').innerHTML = more.map((s) => `<label class="check"><input type="checkbox" name="also" value="${s.id}"${keep.includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('');
+      }
+      const again = (q) => { draw(); const b = $f(q); if (b) b.focus(); };
+      form.addEventListener('change', (e) => {
+        const t = e.target, m = load(); if (t.name === 'who') { who = t.value; form.querySelectorAll('[name=also]').forEach((b) => { b.checked = false; }); draw(); return; } if (t.name === 'shift') { $f('.ff-own').hidden = !!t.value; return; }
+        const w = now();
+        if (t.dataset.ffd) { const d = t.dataset.ffd, swap = m[d] && !A.same(m[d], w); if ((!m[d] || swap) && !good(w)) { draw(); return; } m[d] = m[d] && !swap ? null : w; again(`[data-ffd="${d}"]`); return; }
+        if (t.dataset.ffw) { if (t.checked && !good(w)) { draw(); return; } Object.keys(m).forEach((d) => { if (String(A.dow(d)) === t.dataset.ffw && !full(d) && !(t.checked && A.holiday(d))) m[d] = t.checked ? w : null; }); again(`[data-ffw="${t.dataset.ffw}"]`); }
+      });
+      form.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ffm],[data-ffa]'); if (!b) return; if (b.dataset.ffm) { const x = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + Number(b.dataset.ffm), 1)).toISOString().slice(0, 7); if (!pool(x).some((s) => s.id === who)) { toast('이 직원이 근무하지 않는 달입니다.'); return; } ym = x; draw(); return; }
+        const m = load(), w = now(), week = b.dataset.ffa === 'week'; if (week && !good(w)) return; Object.keys(m).forEach((d) => { if (!full(d) && (!week || (A.dow(d) % 6 && !A.holiday(d)))) m[d] = week ? w : null; }); draw();
+      });
+      form.addEventListener('submit', () => {
+        const cur = load(), also = Array.from(form.querySelectorAll('[name=also]:checked')).map((b) => b.value), keys = dirty(), names = new Set(); let n = 0;
+        keys.forEach((k) => { const c = A.fill(store.data, k.split('|')[0], draft[k]); if (c) { n += c; names.add(k.split('|')[0]); } });
+        also.forEach((x) => { const s = staffOf(x), want = {}; Object.keys(cur).forEach((d) => { if (A.here(s, d)) want[d] = cur[d]; }); const c = A.fill(store.data, x, want); if (c) { n += c; names.add(x); } });
+        if (!n) { toast('바뀐 날이 없습니다.'); return; } store.save(); dlg.close(); render(); toast(`${names.size}명의 근무 ${n}일을 저장했습니다.`);
+      });
+      draw();
+    });
   }
   function pickLeave() {
     const l = team(LTC.ui.ym).sort(K.byName); if (!l.length) { toast('근무 중인 직원이 없습니다.'); return; }
@@ -204,6 +250,6 @@
 
   start(VIEW === 'plan' ? planView : VIEW === 'holi' ? holiView : view);
   app.addEventListener('change', (e) => { if (e.target.id === 'at-date') move(e.target.value); });
-  K.clicks({ cell: (v) => openCell(...v.split('|')), use: (v) => openUse(...v.split('|')), holi: openHoli, set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { location.href = link('schedule?v=staff'); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
-    { 'at-prev': () => move(A.plus(at, -1)), 'at-next': () => move(A.plus(at, 1)), 'at-today': () => move(K.today()), 'at-many': openMany, 'at-print': () => (VIEW === 'plan' ? printPlan() : VIEW === 'holi' ? printHoli() : openPrint()), 'ro-leave': pickLeave, 'ho-add': () => openHoli('') });
+  K.clicks({ fill: openFill, cell: (v) => openCell(...v.split('|')), use: (v) => openUse(...v.split('|')), holi: openHoli, set: openSet, time: (id) => openTime(id, at), month: (id) => openMonth(id, at.slice(0, 7)), plan: () => { location.href = link('schedule?v=staff'); }, log: (v) => { const [id, d] = v.split('|'), r = A.logOf(store.data, id, d); LTC.notesUI.open('staff', id, 'log', r ? r.id : '', { date: d }); } },
+    { 'at-prev': () => move(A.plus(at, -1)), 'at-next': () => move(A.plus(at, 1)), 'at-today': () => move(K.today()), 'at-many': openMany, 'at-print': () => (VIEW === 'plan' ? printPlan() : VIEW === 'holi' ? printHoli() : openPrint()), 'ro-leave': pickLeave, 'ro-fill': () => openFill(''), 'ho-add': () => openHoli('') });
 })();

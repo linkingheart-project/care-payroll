@@ -1881,3 +1881,12 @@ p { max-width: none; } .prose p { max-width: 68ch; }
   .bd-stat:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media screen and (max-width: 760px) { .bd-stat:has(> :nth-child(5)) { grid-template-columns: 1fr 1fr; } }
+
+/* 근무일정 한꺼번에 넣기: 달력에서 체크하면 고른 시간이 들어간다 */
+.ff-top { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; } .ff-top .f { flex: 0 1 330px; margin: 0; } .ff-top b { min-width: 110px; text-align: center; font-size: 17px; }
+.ff-shift { margin: 10px 0 0; padding: 0; border: 0; } .ff-shift legend { font-weight: 700; margin-bottom: 4px; } .ff-shift small { color: #445064; font-size: 13px; } .ff-own { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; } .ff-own[hidden] { display: none; } .ff-own .f { flex: 1 1 150px; margin: 0; }
+.ff-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 6px; } .ff-bar b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ff-cal { width: 100%; table-layout: fixed; border-collapse: collapse; } .ff-cal th { background: #e7eef8; border: 1px solid #cdd5e2; padding: 3px 0; text-align: center; } .ff-cal th label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.ff-cal td { height: 54px; padding: 0; border: 1px solid #dfe4ec; vertical-align: top; text-align: left; } .ff-cal td label { display: block; height: 100%; min-height: 53px; padding: 4px 6px; cursor: pointer; } .ff-cal td.on { background: #dbe7f6; } .ff-cal td:not(.on):not(.off):not(.no) label:hover { background: #f1f6fd; } .ff-cal td.off { padding: 4px 6px; background: #f3f4f6; color: #445064; } .ff-cal td.no { background: #fafbfc; }
+.ff-d { display: flex; align-items: center; gap: 5px; line-height: 20px; white-space: nowrap; overflow: hidden; } .ff-d small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; } .ff-t { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; color: #174a8c; white-space: nowrap; font-variant-numeric: tabular-nums; } .ff-cal td.off .ff-t { color: #445064; font-weight: 500; font-size: 13px; white-space: normal; } .ff-cal input { margin: 0; width: 17px; height: 17px; flex: none; } .ff-cal .sun { color: #a2352b; } .ff-cal .sat { color: #1c62c4; }
+@media (max-width: 760px) { .ff-cal td label { padding: 3px; } .ff-cal td.off { padding: 3px; } .ff-t { font-size: 11px; white-space: normal; line-height: 14px; } .ff-d { flex-wrap: wrap; gap: 2px; } .ff-d small { display: none; } }

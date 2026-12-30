@@ -37,9 +37,28 @@
     if (!r) { if (all[d]) { delete all[d][id]; if (!Object.keys(all[d]).length) delete all[d]; } return false; }
     if (String(rec.memo || '').trim()) r.memo = String(rec.memo).trim(); (all[d] = all[d] || {})[id] = r; return true;
   }
+  const same = (a, b) => (!a && !b) || !!(a && b && a.from === b.from && a.to === b.to && (Number(a.rest) || 0) === (Number(b.rest) || 0));
+  /* 한 달을 한꺼번에: want[날짜] = {from, to, rest} 또는 null(쉬는 날). 늘 일하는 요일과 같으면 따로 적지 않는다. 바뀐 날수를 돌려준다 */
+  function fill(data, id, want) {
+    const set = setOf(data, id), days = Object.keys(want), any = days.some((d) => want[d]); let n = 0;
+    days.forEach((d) => {
+      const now = planFor(data, id, d), w = want[d] || null, ch = changeOf(data, id, d), usual = set && d >= set.start && set.days.includes(dow(d)) && !holiday(d) ? set : null;
+      if (same(now, w)) { if (!set && !w) change(data, id, d, any ? { off: true, memo: (ch || {}).memo } : null); return; }
+      n += 1; change(data, id, d, same(usual, w) ? (set || any ? (set ? null : { off: true }) : null) : w ? { from: w.from, to: w.to, rest: w.rest } : { off: true });
+    });
+    return n;
+  }
+  /* 이미 쓰고 있는 근무시간. 많이 쓰는 차례 */
+  function shifts(data) {
+    const by = {}, add = (w, n) => { if (w && isTime(w.from) && isTime(w.to)) { const k = `${w.from}|${w.to}|${Number(w.rest) || 0}`; by[k] = (by[k] || 0) + n; } };
+    Object.values(data.workSet || {}).forEach((w) => add(w, 20)); Object.values(data.workDay || {}).forEach((o) => Object.values(o).forEach((w) => add(w, 1)));
+    const l = Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b)); if (!l.length) l.push('09:00|18:00|60'); return l;
+  }
   const plansOf = (data, id, ym) => (((data.months || {})[ym] || {}).plans || []).filter((p) => p.staffId === id || p.staffId2 === id);
   // 방문하는 시각이 곧 근무시간인 직원
-  const isVisitor = (s, data, ym) => !setOf(data, s.id) && ((s.job || 'caregiver') === 'caregiver' || plansOf(data, s.id, ym).length > 0);
+  // 사회복지사 등은 달력에서 근무를 정한 달이면 방문이 있어도 정한 시간으로 센다
+  const dayset = (data, id, ym) => Object.keys(data.workDay || {}).some((d) => d.slice(0, 7) === ym && data.workDay[d][id] && !data.workDay[d][id].off);
+  const isVisitor = (s, data, ym) => !setOf(data, s.id) && !((s.job || 'caregiver') !== 'caregiver' && dayset(data, s.id, ym)) && ((s.job || 'caregiver') === 'caregiver' || plansOf(data, s.id, ym).length > 0);
   const here = (s, d) => !(s.join && s.join > d) && !(s.leave && s.leave < d);
   const leaveOn = (data, id, d) => (data.snotes || []).find((r) => r.type === 'leave' && r.clientId === id && d >= r.date && d <= LTC.leave.lastOf(r)) || null;
   const endOf = (p) => (isTime(p.to) ? p.to : p.service !== 'bath' && Number(p.code) && LTC.schedule ? LTC.schedule.endText(p) : '');
@@ -112,6 +131,6 @@
     (data.snotes || []).forEach((r) => { if (r.staffId === s.id && r.date === d && T[r.type] && r.type !== 'log' && r.clientId !== s.id) add(T[r.type].label, name(data.staff, r.clientId)); });
     return Object.keys(by).map((k) => `${k}: ${by[k].join(', ')}`).join('\n');
   }
-  LTC.attend = { planFor, changeOf, change, mark, rosterDays, useOf, holidayRows, holidaysIn, years, plansOf, holiday, baseHours, daysIn, isTime, span, restFor, hoursText, setOf, isVisitor, here, day, month, put, logOf, before, doneOn, dow, plus, NEED };
+  LTC.attend = { fill, shifts, same, planFor, changeOf, change, mark, rosterDays, useOf, holidayRows, holidaysIn, years, plansOf, holiday, baseHours, daysIn, isTime, span, restFor, hoursText, setOf, isVisitor, here, day, month, put, logOf, before, doneOn, dow, plus, NEED };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

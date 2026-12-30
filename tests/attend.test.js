@@ -55,3 +55,12 @@ test('유급휴일 근무: 월 기준을 넘은 만큼만, 휴일마다 8시간�
   d.holwork = [{ id: 'h', staffId: 'c', date: '2026-08-17', real: 170 * 60, carry: 120 }]; const all = A.holidayRows(d, '2026', T); assert.deepEqual([all[0].s.id, all[0].st, all[0].base / 60], ['c', 'todo', A.baseHours('2026-08')]);
   const h = L.papers.holidayBook(d, '2026', all); assert.match(h, /별지 제27호서식/); assert.match(h, /2026\.11\.20/); assert.equal((h.match(/<tbody>/g) || []).length, 3); assert.equal(A.holidayRows(d, '2025', T).length, 0);
 });
+test('한 달 근무를 한꺼번에: 늘 일하는 요일과 같으면 따로 적지 않고, 정한 시간이 없는 직원은 나머지가 쉬는 날', () => {
+  const d = data(), w = { from: '09:00', to: '18:00', rest: 60 }, half = { from: '09:00', to: '13:00', rest: 30 }, want = {}; A.daysIn('2026-12').forEach((x) => { const p = A.planFor(d, 's', x); want[x] = p ? { from: p.from, to: p.to, rest: p.rest } : null; });
+  assert.equal(A.fill(d, 's', want), 0); assert.deepEqual(d.workDay || {}, {});
+  want['2026-12-26'] = half; want['2026-12-28'] = null; assert.equal(A.fill(d, 's', want), 2); assert.equal(A.planFor(d, 's', '2026-12-26').to, '13:00'); assert.equal(A.planFor(d, 's', '2026-12-28'), null);
+  want['2026-12-26'] = null; want['2026-12-28'] = Object.assign({}, w, A.setOf(d, 's') && { from: A.setOf(d, 's').from, to: A.setOf(d, 's').to, rest: A.setOf(d, 's').rest }); assert.equal(A.fill(d, 's', want), 2); assert.deepEqual(d.workDay, {});
+  const e = { id: 'n', name: '새별', job: 'social' }; d.staff.push(e); const m = {}; A.daysIn('2026-12').forEach((x) => { m[x] = x <= '2026-12-02' ? w : null; }); assert.equal(A.fill(d, 'n', m), 2);
+  assert.equal(A.isVisitor(e, d, '2026-12'), false); assert.equal(A.rosterDays(A.month(e, d, '2026-12', T)), 2); assert.equal(A.day(e, d, '2026-12-03', T).st, 'off');
+  Object.keys(m).forEach((x) => { m[x] = null; }); A.fill(d, 'n', m); assert.deepEqual(d.workDay, {}); assert.equal(A.shifts({})[0], '09:00|18:00|60');
+});

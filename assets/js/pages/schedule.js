@@ -62,7 +62,7 @@
   }
 
   const heads = (ym, t) => Array.from({ length: S.lastDay(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, hol = (LTC.attend || { holiday: () => '' }).holiday(d), w = hol ? 0 : S.weekday(d); return { d, cls: `${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), th: `<th scope="col" class="${`dd ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim()}"${hol ? ` title="${esc(hol)}"` : ''}>${i + 1}<small>${DAYS[S.weekday(d)]}</small></th>` }; });
-  const COLS = '<colgroup><col style="width:88px"><col style="width:56px"><col style="width:52px"></colgroup>'; // 날짜 칸은 남은 폭을 똑같이 나눈다
+  const COLS = '<colgroup><col style="width:108px"><col style="width:56px"><col style="width:52px"></colgroup>'; // 날짜 칸은 남은 폭을 똑같이 나눈다
   const hour = (p) => (p.time ? String(Number(p.time.slice(0, 2))) : '?');
 
   /* 수급자별: 한 줄에 한 분, 칸마다 방문 시각 */
