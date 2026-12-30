@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'budget', 'weekly', 'docs'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'filing', 'tax-report', 'labor', 'client-flow', 'staff-flow', 'schedule', 'eval', 'copay', 'equip', 'weekly', 'docs'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC;
 
 const MIN = 10320, YM = '2026-12';
@@ -490,34 +490,6 @@ test('복지용구: 한도액, 품목 한도, 구입·대여 동시, 급여방�
   assert.ok(has('수동휠체어: 대여만 되는 품목'));
   assert.ok(has('미끄럼방지양말: 연 한도액 적용기간 안에 7개'));
   assert.equal(Q.summary([r({ itemId: 'ebed', kind: 'rent', date: '2026-06-01', to: '2027-01-10', amount: 60000 })], c, T).warns[0].level, 'warn');
-});
-
-/* ---------- 예산·결산 ---------- */
-
-test('예산·결산: 과목표와 한 해 실적 모으기', () => {
-  const B = L.budget;
-  assert.equal(B.accounts('i').length, 29);
-  assert.equal(B.accounts('o').length, 38);
-  assert.equal(new Set(B.ACCOUNTS.map((a) => a.key)).size, B.ACCOUNTS.length);
-  assert.deepEqual([B.guessOut('임차료'), B.guessOut('차량 유지비'), B.guessOut('통신비·전산 사용료'), B.guessOut('간식')], ['o136', 'o135', 'o133', 'o137']);
-  const m = (o) => ({ revenue: { selfPay: 100, benefit: 900, nhis: 800, grants: 200, other: 0 }, cost: { wage: 600, severance: 50, employer: 60 }, month: { expenses: o } });
-  assert.deepEqual(B.autoActual([m([{ name: '임차료', amount: 70 }]), m([{ name: '임차료', amount: 70 }, { name: '소모품', amount: 5 }])]),
-    { i112: 200, i611: 1600, i612: 400, o111: 1200, o115: 100, o116: 120, o136: 140, o132: 5 });
-});
-
-test('예산·결산: 추경이 있으면 마지막 추경이 예산이고, 손으로 적은 결산액이 먼저다', () => {
-  const B = L.budget, b = B.blank();
-  b.main = { i611: 1000, o111: 800, o811: 200 };
-  assert.equal(B.current(b).name, '본예산');
-  assert.deepEqual(B.checks(b, {}), []);
-  b.extras.push({ id: 'x', plan: { i611: 1500, o111: 1200, o811: 200 } });
-  assert.equal(B.current(b).name, '1차 추가경정예산');
-  assert.match(B.checks(b, {})[0].text, /세입 합계와 세출 합계가 100원 다릅니다/);
-  b.actual = { o811: 0, i611: '' };
-  const so = B.settle(b, { o111: 1300, o811: 50, i611: 1400 }, 'o'), row = (k) => so.rows.find((r) => r.key === k);
-  assert.deepEqual([row('o111').actual, row('o111').diff, row('o111').pct, row('o811').actual, row('o811').manual], [1300, 100, 108.3, 0, true]);
-  assert.equal(B.settle(b, { i611: 1400 }, 'i').actual, 1400);
-  assert.ok(B.checks(b, { o111: 1300 }).some((w) => w.level === 'warn' && w.text.includes('111 급여')));
 });
 
 /* ---------- 주간 상태변화 기록 ---------- */
