@@ -94,7 +94,7 @@
     return `<section class="bw-b">${head(name, '', `ldel:${side}.${i}`)}<div class="bw-2">
       ${fld('계정과목', sel(`${p}cat`, (has ? [] : [`${D.label(side, row.cat, rule)} · 확인 필요`]).concat(list.map((n) => D.label(side, n, rule))), (has ? [] : [row.cat]).concat(list), row.cat), { path: `${p}cat` })}
       ${fld(row.detailed ? '공통 메모' : '세부 내역', txt(`${p}memo`, row.memo, { ph: '선택 입력' }))}</div>
-      ${inc && D.isAutoAdd(d, row) ? note(`${d.autoAdd.base.months.map((m) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`).join(', ')} 가산금으로 저절로 계산했습니다. 위 이용 그룹을 고치면 함께 바뀌고, 이 칸의 금액을 직접 고치면 적은 값이 그대로 남습니다.`) : ''}
+      ${inc && D.isAutoAdd(d, row) ? note(`위 이용 그룹의 급여비용(공단부담금 + 본인부담금)에 가산 비율을 곱한 금액입니다. 비율은 ${d.autoAdd.base.months.map((m) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`).join(', ')} 청구 자료의 가산금 ÷ 급여비용입니다.<br>${D.addRates(d).map((x) => `${esc(x.name)}: ${x.heavy ? '1~2등급 ' : ''}월 급여비용 ${Math.round(x.base).toLocaleString('ko-KR')}원 × ${(x.rate * 100).toFixed(2)}%`).join('<br>')}<br>이용 그룹을 고치면 함께 바뀌고, 금액을 직접 고치면 적은 값이 그대로 남습니다.`) : ''}
       <div class="bw-tip">${ico('info')}<div>${g.text}<small><b>예시</b>${g.example}</small></div></div>
       <div class="bw-modes" role="group" aria-label="금액 입력 방식">${btn(`mode:${p}0`, '기본입력', 'bw-line', { attr: ` aria-pressed="${!row.detailed}"` })}${btn(`mode:${p}1`, '세부입력', 'bw-line', { attr: ` aria-pressed="${!!row.detailed}"` })}<span>${row.detailed ? '금액을 적은 항목만 더합니다.' : (row.details || []).some((x) => x.price) ? '세부입력 값은 그대로 두고 합계에서만 뺍니다.' : '여러 항목을 나눠 적으려면 세부입력을 고르세요.'}</span></div>
       ${!row.detailed && row.cat === '가산금수입' ? `<div class="bw-chks">${chk(`${p}byPoint`, row.byPoint, '공단부담금 기준 점수로 추산')}</div>` : ''}

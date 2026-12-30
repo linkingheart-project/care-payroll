@@ -85,7 +85,9 @@ test('가산금수입을 최근 달 가산금으로 저절로 넣고 이용 그�
   const part = (ym) => ({ ym, benefit: { care: all }, grades: { care: { 1: { people: 2 }, 3: { people: 8 } } }, adds: { care: { severe: 100000, heavy: month[0], place: 500000, long: 60000 } } });
   const row = () => d.income[0].details.map((x) => [x.name, x.price, x.times]);
   assert.equal(D.autoAdds(d, data, '2026-12-30', (l) => l.map(part)), true); assert.deepEqual(row(), [['중증 수급자 가산', 100000, 12], ['사회복지사 등 배치 가산', 500000, 12], ['장기근속 장려금', 60000, 12]]); assert.equal(D.calculate(d).incoming[2].amount, 7920000); assert.equal(D.empty(d), true);
-  d.groups[0].count = 4; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); assert.deepEqual(row(), [['중증 수급자 가산', 200000, 12], ['사회복지사 등 배치 가산', 500000, 12], ['장기근속 장려금', 60000, 12]]);   // 사람이 늘면 점수를 나누는 수급자 수도 늘어 배치 가산은 그대로다
+  d.groups[0].count = 4; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); const up = (all + month[0]) / all, to10 = (v) => Math.round(v / 10) * 10; assert.deepEqual(row(), [['중증 수급자 가산', 200000, 12], ['사회복지사 등 배치 가산', to10(500000 * up), 12], ['장기근속 장려금', to10(60000 * up), 12]]);   // 모두 급여비용(공단부담금 + 본인부담금)을 따른다
+  assert.deepEqual(D.addRates(d).map((x) => Math.round(x.base)), [Math.round(month[0] * 2), Math.round(all + month[0]), Math.round(all + month[0])]);
+  d.groups = [d.groups[0], g({ grade: 2, count: 4 }), g({ grade: 2, count: 4 })]; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); assert.equal(row()[1][1], to10(500000 * up));   // 같은 급여비용이면 그룹을 나누어도 같다
   d.income[0].details[1].price = 1; d.groups[0].count = 6; D.autoAdds(d, data, '2026-12-30', () => assert.fail()); assert.equal(row()[0][1], 200000); assert.equal(d.income.length, 1);   // 직접 고친 뒤에는 건드리지 않는다
   const e = D.blank(2026, 0); e.groups = [g({ grade: 0, count: 2 }), g({ grade: 2, count: 8 })]; e.income = [Object.assign(D.newLine('가산금수입', 0, 1), { detailed: true, details: [{ name: '인력 추가배치 가산', price: 0, qty: 1, times: 12 }, { name: '그 밖의 가산', price: 0, qty: 1, times: 12 }] })];
   assert.equal(D.autoAdds(e, { months: {} }, '2026-12-30', () => []), false); assert.equal(e.autoAdd, undefined);   // 자료가 아직 없으면 다음에 다시 본다
