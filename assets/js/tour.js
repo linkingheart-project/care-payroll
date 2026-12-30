@@ -14,7 +14,7 @@
       const kind = /^([thfbwm]):(.*)$/.exec(one), k = kind ? kind[1] : '', q = kind ? same(kind[2]) : one;
       const where = dlg ? [dlg, app] : [app];
       if (k === 'w') { if (dlg) return { el: dlg.querySelector('.win') || dlg, dlg }; continue; }
-      if (k === 'm') { const el = doc.querySelector('#rail a[aria-current="page"]'); if (seen(el)) return { el }; continue; }
+      if (k === 'm') { const el = doc.querySelector('#rail a[aria-current="page"]'); if (seen(el)) return { el }; const m = doc.querySelector('#mnav [aria-current="page"], #mnav [data-mmenu]'); if (seen(m)) return { el: m }; continue; }
       if (one === 'main') { if (seen(app)) return { el: app }; continue; }
       for (const root of where) {
         if (!root) continue;

@@ -4,14 +4,16 @@
   const { app, bar, esc, start, render, toast } = LTC.ui;
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const off = {};
+  // 달력은 월요일부터
+  const weeks = (ym) => { const l = S.weeks(ym).flat().filter(Boolean), at = (new Date(`${ym}-01T00:00:00Z`).getUTCDay() + 6) % 7, a = Array(at).fill('').concat(l); while (a.length % 7) a.push(''); return Array.from({ length: a.length / 7 }, (_, i) => a.slice(i * 7, i * 7 + 7)); };
   start(() => {
     const ym = LTC.ui.ym, t = today(), all = C.events(store.data, ym, t), shown = all.filter((e) => !off[e.kind]), MAX = 4;
     const ev = (e) => (e.kind === 'memo' ? `<button type="button" class="ev cl-memo" data-memo="${e.id}">${esc(e.text)}</button>` : `<a class="ev cl-${e.kind}${e.tone ? ' cl-' + e.tone : ''}" href="${e.href}">${esc(e.text)}</a>`);
     app.innerHTML = `${bar('달력', '<button type="button" class="btn main" id="cl-print">인쇄</button>')}
       <div class="chips no-print" role="group" aria-label="보일 것">${C.KINDS.map(([k, l]) => `<button type="button" class="btn small" data-kind="${k}" aria-pressed="${!off[k]}">${l} (${all.filter((e) => e.kind === k).length})</button>`).join('')}</div>
-      <div class="cal cl" role="grid" aria-label="${esc(LTC.ui.monthLabel(ym))} 달력"><div class="cal-h" role="row">${['일', '월', '화', '수', '목', '금', '토'].map((d, i) => `<span role="columnheader"${i === 0 ? ' class="sun"' : ''}>${d}</span>`).join('')}</div>
-        ${S.weeks(ym).map((w) => `<div class="cal-w" role="row">${w.map((d, i) => { if (!d) return '<div class="cal-d off" role="gridcell"></div>'; const mine = shown.filter((e) => e.date === d);
-          return `<div class="cal-d${d === t ? ' today' : ''}" role="gridcell"><button type="button" class="cal-n${i === 0 ? ' sun' : ''}" data-day="${d}" aria-label="${Number(d.slice(8))}일에 메모 넣기">${Number(d.slice(8))}${d === t ? '<i>오늘</i>' : ''}</button>${mine.slice(0, MAX).map(ev).join('')}${mine.length > MAX ? `<button type="button" class="link cl-more" data-more="${d}">+${mine.length - MAX}건 더</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>
+      <div class="cal cl" role="grid" aria-label="${esc(LTC.ui.monthLabel(ym))} 달력"><div class="cal-h" role="row">${['월', '화', '수', '목', '금', '토', '일'].map((d, i) => `<span role="columnheader"${i === 6 ? ' class="sun"' : ''}>${d}</span>`).join('')}</div>
+        ${weeks(ym).map((w) => `<div class="cal-w" role="row">${w.map((d, i) => { if (!d) return '<div class="cal-d off" role="gridcell"></div>'; const mine = shown.filter((e) => e.date === d);
+          return `<div class="cal-d${d === t ? ' today' : ''}" role="gridcell"><button type="button" class="cal-n${i === 6 ? ' sun' : ''}" data-day="${d}" aria-label="${Number(d.slice(8))}일에 메모 넣기">${Number(d.slice(8))}${d === t ? '<i>오늘</i>' : ''}</button>${mine.slice(0, MAX).map(ev).join('')}${mine.length > MAX ? `<button type="button" class="link cl-more" data-more="${d}">+${mine.length - MAX}건 더</button>` : ''}</div>`; }).join('')}</div>`).join('')}</div>
       <p class="hint">날짜 숫자를 누르면 메모를 넣습니다. 나머지는 프로그램에 적은 내용에서 저절로 모은 것이라, 누르면 그 화면으로 갑니다. 기한은 주황, 지난 기한은 빨강으로 보입니다.</p>
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
