@@ -837,7 +837,7 @@
     const x = document.createElement('script'); x.src = `assets/js/version.js?t=${looked}`;
     x.onload = () => {
       x.remove(); const now = LTC.LATEST; if (!now || !verOf() || now === verOf()) return;
-      if (typing() || document.querySelector('td input[type=checkbox]:checked')) { looked = Date.now() - 50000; setTimeout(lookNew, 10500); return; }
+      if (typing() || document.body.dataset.unsaved || document.querySelector('td input[type=checkbox]:checked:not([data-due])')) { looked = Date.now() - 50000; setTimeout(lookNew, 10500); return; }
       // 화면마다 세 번까지만 새로 연다(옛 화면이 중간에 남아 있을 때 끝없이 열지 않게)
       const key = `ltc-newer:${now}:${location.pathname}`; try { const n = Number(sessionStorage.getItem(key)) || 0; if (n >= 3) return; sessionStorage.setItem(key, n + 1); } catch (e) { return; }
       location.reload();

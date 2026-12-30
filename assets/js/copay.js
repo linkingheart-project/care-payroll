@@ -68,7 +68,8 @@
     return out;
   }
   /* 달을 나누지 않고 입금 전체를 맞춘다. 수급자는 이름으로만 찾는다. 금액이 같다고 다른 분이나 다른 달에 붙이지 않는다.
-     급여 월은 적혀 있으면 그 달, 없으면 입금한 달의 바로 앞 달이고, 그 달에 남은 돈과 같을 때만 정한다. 아니면 급여 월을 묻는다.
+     급여 월은 적혀 있으면 그 달, 없으면 입금한 달의 바로 앞 달부터 석 달 가운데 남은 돈이 입금액과 같은 가장 가까운 달이다. 맞는 달이 없으면 급여 월을 묻는다.
+     여기서 고른 달은 화면에 미리 체크만 해 두고, 저장을 눌러야 입금으로 넣는다.
      people [{id, names}] · bills [{id, ym, left}] 청구한 달마다 남은 돈 · paid [{name, clientId}] 전에 맞춘 이름
      → 입금마다 {dep, clientId?, parts: [{id, ym, amount}], why: name|alias|'', skip, wait: month|nodata|''} */
   function matchAll(deps, people, bills, o) {
@@ -79,13 +80,20 @@
     const list = people.map((p) => ({ id: p.id, own: names(p.names.slice(0, 1)), all: names(p.names) }));
     const take = (x, amount) => { x.left = Math.max(0, x.left - amount); };
     function assign(id, d) {
-      const said = monthIn(d), ym = said || before(d.date.slice(0, 7)), x = (by[id] || []).find((y) => y.ym === ym && y.left > 0);
-      if (x && (Math.abs(x.left - d.amount) <= 10 || (said && d.amount < x.left))) { take(x, d.amount); return { parts: [{ id, ym, amount: d.amount }] }; } // 10원 아래 끝수 차이는 같은 금액으로 본다
+      const said = monthIn(d), ym = said || before(d.date.slice(0, 7)), far = before(before(ym)), l = (by[id] || []).filter((y) => y.left > 0);
+      const x = said ? l.find((y) => y.ym === ym) : months.has(ym) ? l.find((y) => y.ym <= ym && y.ym >= far && Math.abs(y.left - d.amount) <= 10) : null;
+      if (x && (Math.abs(x.left - d.amount) <= 10 || (said && d.amount < x.left))) { take(x, d.amount); return { parts: [{ id, ym: x.ym, amount: d.amount }] }; } // 10원 아래 끝수 차이는 같은 금액으로 본다
       return { parts: [], wait: months.has(ym) ? 'month' : 'nodata' };
+    }
+    // 두 분 몫을 더한 금액
+    function pair(ids, d) {
+      const prev = before(d.date.slice(0, 7)), due = ids.map((id) => ({ id, x: (by[id] || []).find((x) => x.ym === prev && x.left > 0) })).filter((y) => y.x);
+      return due.length > 1 && due.reduce((a, y) => a + y.x.left, 0) === d.amount ? due.map((y) => { const amount = y.x.left; take(y.x, amount); return { id: y.id, ym: y.x.ym, amount }; }) : null;
     }
     return deps.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map((d) => {
       const base = { dep: d, clientId: d.clientId || '', parts: [], why: '', skip: '', wait: '' };
       if (d.hold || d.out) return base;
+      if (d.clientId && (d.also || []).length) { const p = pair([d.clientId].concat(d.also), d); if (p) return Object.assign(base, { why: 'name', parts: p }); }
       if (d.clientId) return Object.assign(base, { why: 'name' }, assign(d.clientId, d));
       const t = key(`${d.name || ''} ${d.memo || ''}`), at = d.date.slice(0, 7), prev = before(at);
       let hit = list.filter((p) => p.all.some((n) => t.includes(n))), why = 'name';
@@ -98,8 +106,7 @@
       // 한 보호자가 두 분 몫을 낼 때: 금액이 같은 한 분, 아니면 두 분 몫을 더한 금액
       const due = hit.map((p) => ({ id: p.id, x: (by[p.id] || []).find((x) => x.ym === prev && x.left > 0) })).filter((y) => y.x), eq = due.filter((y) => y.x.left === d.amount);
       if (eq.length === 1) return Object.assign(base, { clientId: eq[0].id, why }, assign(eq[0].id, d));
-      if (due.length > 1 && due.reduce((a, y) => a + y.x.left, 0) === d.amount) return Object.assign(base, { clientId: due[0].id, why, parts: due.map((y) => { const amount = y.x.left; take(y.x, amount); return { id: y.id, ym: y.x.ym, amount }; }) });
-      return base;
+      const both = pair(hit.map((p) => p.id), d); return both ? Object.assign(base, { clientId: both[0].id, why, parts: both }) : base;
     });
   }
 
