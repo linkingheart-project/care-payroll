@@ -74,7 +74,7 @@
   });
 
   async function read(files) {
-    skipped = []; done = null;
+    skipped = []; done = null; const lost = [];
     /* 압축파일은 안의 엑셀 파일을 모두 꺼내 함께 읽는다 */
     { const all = []; for (const file of files) { if (/\.zip$/i.test(file.name) && LTC.pdfText) { try { const list = (await LTC.pdfText.zipList(file)).filter((z) => /\.(xlsx?|csv)$/i.test(z.name)); for (const z of list) all.push(new File([await z.bytes()], z.name)); if (!list.length) skipped.push(file.name + ' (엑셀 파일 없음)'); } catch (err) { skipped.push(file.name + ' (압축파일을 열지 못함)'); } } else all.push(file); } files = all; }
     for (const file of files) {
@@ -85,11 +85,11 @@
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (extra) { more = more.filter((x) => x.kind !== extra[0]).concat({ kind: extra[0], rows: extra[1] }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
-        if (!hit) { skipped.push(file.name); continue; }
+        if (!hit) { if (LTC.up.inside) skipped.push(file.name); else lost.push(file); continue; }
         found[hit[0]] = hit[0] === 'clients' ? K.readClients(hit[1], store.data.clients) : K.readStaff(hit[1], store.data.staff, ctx());
       } catch (err) { skipped.push(file.name + (err.friendly ? ` (${err.message})` : '')); }
     }
-    render();
+    render(); LTC.up.other(lost);
   }
 
   app.addEventListener('click', async (e) => {

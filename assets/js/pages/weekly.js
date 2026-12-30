@@ -112,15 +112,16 @@
       none: (v) => `${name(v.ym)}에 쓴 기록이 없습니다. 다른 달을 골라 주세요.` });
   }
   async function upload(files) {
-    let items = [], bad = [];
+    let items = [], bad = []; const lost = [];
     for (const file of files) {
       let got = null;
       try { const buf = await file.arrayBuffer(), sheets = LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
         got = W.parseCarefor(sheets);
         if (!got) for (const s of sheets) { got = W.parseExport(s.rows, week); if (got) break; }
       } catch (err) { got = null; }
-      if (got) items = items.concat(got); else bad.push(file.name);
+      if (got) items = items.concat(got); else { bad.push(file.name); lost.push(file); }
     }
+    if (LTC.up.other(lost)) { bad = []; if (!items.length) return; }
     const failed = bad.length ? ` 읽지 못한 파일 ${bad.length}개: ${bad.join(', ')}.` : '';
     if (!items.length) { toast(bad.length ? `수급자 이름과 기록 칸을 찾지 못했습니다. 케어포 상태변화 기록지나 기록지 시스템에서 내보낸 파일인지 확인하세요.${files.length > 1 ? failed : ''}` : '파일에 기록이 없습니다.'); return; }
     const r = W.merge(recs(), items, store.data.clients, store.data.staff, store.id, today());

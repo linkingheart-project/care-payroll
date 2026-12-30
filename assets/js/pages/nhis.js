@@ -68,17 +68,18 @@
   });
 
   async function read(list) {
-    skipped = []; done = null;
+    skipped = []; done = null; const lost = [];
     for (const file of list) {
       try {
         const sheets = await LTC.sheet.readSheets(await file.arrayBuffer());
         const hit = sheets.map((s) => N.read(s.rows, today())).find(Boolean);
-        if (!hit) skipped.push(`${file.name}: 알아보지 못한 파일입니다.`);
+        if (!hit && LTC.up.inside !== true) lost.push(file);
+        else if (!hit) skipped.push(`${file.name}: 알아보지 못한 파일입니다.`);
         else if (hit.other) skipped.push(`${file.name}: ${hit.other}.`);
         else files = files.filter((f) => f.kind !== hit.kind).concat(Object.assign(hit, { name: file.name }));
-      } catch (err) { skipped.push(`${file.name}: ${err.friendly ? err.message : '파일을 읽지 못했습니다.'}`); }
+      } catch (err) { if (LTC.up.inside !== true) { lost.push(file); continue; } skipped.push(`${file.name}: ${err.friendly ? err.message : '파일을 읽지 못했습니다.'}`); }
     }
-    render();
+    render(); LTC.up.other(lost);
   }
 
   app.addEventListener('click', async (e) => {

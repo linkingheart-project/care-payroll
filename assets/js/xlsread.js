@@ -5,7 +5,7 @@
   const fail = () => { const e = new Error('이 엑셀 파일(.xls)은 읽지 못했습니다. 엑셀에서 열어 .xlsx로 다시 저장한 뒤 올려 주세요.'); e.friendly = true; return e; };
 
   /* 묶음 파일(CFB)에서 Workbook 흐름을 꺼낸다 */
-  function workbook(buf) {
+  function workbook(buf, want) {
     const dv = new DataView(buf), u8 = new Uint8Array(buf), u32 = (o) => dv.getUint32(o, true), u16 = (o) => dv.getUint16(o, true);
     const ss = 1 << u16(30), ms = 1 << u16(32), cutoff = u32(56), off = (n) => (n + 1) * ss, END = 0xfffffffe;
     const fatSecs = [];
@@ -20,7 +20,7 @@
       const len = dd.getUint16(o + 64, true); if (!len) continue;
       let name = ''; for (let i = 0; i < len - 2; i += 2) name += String.fromCharCode(dd.getUint16(o + i, true));
       const ent = { start: dd.getUint32(o + 116, true), size: dd.getUint32(o + 120, true) };
-      if (dd.getUint8(o + 66) === 5) root = ent; else if (name === 'Workbook' || (name === 'Book' && !wb)) wb = ent;
+      if (dd.getUint8(o + 66) === 5) root = ent; else if (want ? name === want && !wb : name === 'Workbook' || (name === 'Book' && !wb)) wb = ent;
     }
     if (!wb) throw fail();
     if (wb.size >= cutoff) return stream(wb.start, wb.size);
@@ -82,5 +82,5 @@
     });
     return sheets.map((s) => ({ name: s.name, rows: s.rows }));
   }
-  LTC.xlsRead = { isXls, read };
+  LTC.xlsRead = { part: workbook, isXls, read };
 })(typeof window !== 'undefined' ? window : globalThis);

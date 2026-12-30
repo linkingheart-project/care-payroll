@@ -177,6 +177,7 @@
   async function readBank(file, say = toast) {
     let deps = null; const known = store.data.clients.flatMap((c) => [c.name, c.guardian]).filter(Boolean);
     try { const sheets = await LTC.sheet.readSheets(await file.arrayBuffer()); for (const s of sheets) { deps = C.parseDeposits(s.rows, known); if (deps) break; } } catch (err) { say(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
+    if (!deps && LTC.up.other([file], 'client')) return;
     if (!deps) { say('거래일, 입금액, 입금자명(적요·내용) 칸을 찾지 못했습니다. ‘빈 양식 받기’의 양식으로 올려 보세요.'); return; }
     const { add, fix } = C.repair(C.fresh(deps, seenDeps()), seenDeps()), pend = adopt();
     fix.forEach(({ old, dep }) => { // 이름이 빠졌던 입금: 이름을 넣고 다시 맞춘다. 금액만 보고 맞춘 것은 풀고 새로 맞춘다
@@ -209,6 +210,7 @@
         });
       });
     } catch (err) { say(err.friendly ? err.message : '파일을 읽지 못했습니다.'); return; }
+    if (!found && LTC.up.other([file], 'client')) return;
     if (!found) { say('수급자 이름과 승인번호 칸을 찾지 못했습니다. ‘엑셀로 받기’로 받은 파일에 번호를 적어 올리세요.'); return; }
     store.save(); render(); say(`승인번호 ${n}건을 넣었습니다. 이름이 같은 수급자가 여럿이거나 9자리가 아닌 번호는 건너뜁니다.`);
   }
@@ -229,7 +231,7 @@
       jobs: (v) => { const l = of(v), all = rowsOf(v.ym).filter((r) => r.total > 0); return v.kind === 'bill' ? l.map((r) => () => P.bill(r, store.data, K.today())) : v.kind === 'receipt' ? l.flatMap((r) => r.pays.map((p) => () => P.receipt(r, p, store.data))) : v.kind === 'due' ? (all.length ? [() => P.dueBook(all, v.ym, store.data)] : []) : all.some((r) => r.paid || r.fromPay) ? [() => P.paidBook(all, v.ym, store.data)] : []; },
       none: (v) => (v.kind === 'receipt' || v.kind === 'paid' ? `${monthLabel(v.ym)}분으로 받은 돈이 없습니다. 다른 달이나 수급자를 골라 주세요.` : `${monthLabel(v.ym)}에 청구한 것이 없습니다. 다른 달을 골라 주세요.`) });
   }
-  let mode = 'bank';
+  let mode = Q.get('up') === 'rc' ? 'rc' : 'bank';
   const pickFile = (m) => { mode = m; const el = document.getElementById('cp-file'); el.value = ''; el.click(); };
   K.clicks({ bill: (id) => openPaper('bill', id), pay: (v) => openPay(...v.split('|')), pend: openPend, due: (v) => { const [cid, id] = v.split('|'); LTC.notesUI.open('client', cid, 'due', id); }, stat: (v) => { f.state = f.state === v ? '' : v; render(); } },
     { 'cp-bank': () => pickFile('bank'), 'cp-rc': () => pickFile('rc'), 'cp-blank': () => sheetOut(false), 'cp-skip': openSkip, 'cp-kill': killChecked, 'cp-auto': () => { const n = runMatch(); store.save(); render(); toast(`${told(n)}.`); }, 'cp-filled': () => sheetOut(true), 'cp-new': () => openPay(''), 'cp-paper': () => openPaper('bill', ''), 'cp-print': () => LTC.print.table({ title: '미납 현황', left: `${K.today().replace(/-/g, '.')} 기준` }) });

@@ -21,13 +21,14 @@
 
   async function open(list) {
     reading = true; done = null; stmtDone = null; render();
-    const next = [];
+    const next = [], lost = [];
     for (const file of list) {
       try {
         const buffer = await file.arrayBuffer(), head = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
         // 예전 엑셀(.xls)은 공단 청구명세서로 읽는다
         if (head[0] === 0xd0 && head[1] === 0xcf) {
           const groups = LTC.statements.parse(LTC.statements.readXls(buffer));
+          if (!groups.length && !LTC.up.inside) { lost.push(file); continue; }
           if (!groups.length) throw Object.assign(new Error('청구명세서가 아닌 예전 엑셀(.xls) 파일입니다. 청구내역상세는 .xlsx로 받아 올리세요.'), { friendly: true });
           stmts = stmts.filter((x) => x.name !== file.name).concat({ name: file.name, groups });
           continue;
@@ -35,6 +36,7 @@
         const sheets = await LTC.sheet.readSheets(buffer);
         const s = sheets.map((x) => ({ rows: x.rows, found: claims.detect(x.rows) })).sort((a, b) => b.found.mapping.filter(Boolean).length - a.found.mapping.filter(Boolean).length)[0];
         if (!s) throw Object.assign(new Error('파일에 읽을 표가 없습니다.'), { friendly: true });
+        if (!LTC.up.inside && !(s.found.header >= 0 && claims.missing(s.found.mapping).length < 3)) { lost.push(file); continue; } // 청구내역이 아닌 표
         next.push(read({ name: file.name, rows: s.rows, header: Math.max(0, s.found.header), mapping: s.found.mapping }));
       } catch (err) {
         next.push({ name: file.name, error: err.friendly ? err.message : '파일을 읽지 못했습니다. 공단에서 받은 엑셀 파일인지 확인하세요.' });
@@ -42,7 +44,7 @@
     }
     files = files.filter((f) => !next.some((x) => x.name === f.name)).concat(next);
     skip.clear();
-    reading = false; render();
+    reading = false; render(); LTC.up.other(lost);
   }
 
   // 파일마다 읽은 달을 모은다. 같은 달이 두 파일에 있으면 방문이 많은 쪽을 쓴다

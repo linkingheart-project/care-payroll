@@ -23,11 +23,12 @@
     const form = $('form', dlg), result = $('#result', dlg), go = $('#go', dlg), problem = $('#problem', dlg);
 
     const fail = (text) => { problem.textContent = text; problem.hidden = !text; };
-    function load(list, from) {
+    function load(list, from, raw) {
       sheets = list.filter((s) => s.rows.length); at = 0; source = from || ''; picked.clear();
       if (!sheets.length) { result.innerHTML = ''; go.disabled = true; fail(from ? '표에 읽을 내용이 없습니다.' : ''); return; }
       // 이름 열이 있는 시트를 먼저 보여 준다
       const good = sheets.findIndex((s) => detect(s.rows).header >= 0);
+      if (good < 0 && raw && !LTC.up.inside) { dlg.close(); LTC.up.other(raw, o.who === '직원' ? 'staff' : 'client'); return; } // 명단이 아니면 맞는 곳을 찾는다
       at = Math.max(0, good);
       fail(''); sheet();
     }
@@ -82,8 +83,8 @@
       $('#paste', dlg).value = '';
       const all = Array.from(files);   // 여러 파일을 고르면 시트 목록에 모두 넣는다
       Promise.all(all.map((file) => file.arrayBuffer().then(LTC.sheet.readSheets).then((list) => (all.length > 1 ? list.map((s) => ({ name: `${file.name}${s.name ? ` · ${s.name}` : ''}`, rows: s.rows })) : list))))
-        .then((lists) => load([].concat(...lists), all.length > 1 ? `파일 ${all.length}개를 읽었습니다. ‘시트’에서 하나씩 골라 추가하세요.` : all[0].name))
-        .catch((err) => { result.innerHTML = ''; items = []; count(); fail(err.friendly ? err.message : '파일을 읽지 못했습니다. 엑셀에서 .xlsx로 다시 저장한 뒤 시도하세요.'); });
+        .then((lists) => load([].concat(...lists), all.length > 1 ? `파일 ${all.length}개를 읽었습니다. ‘시트’에서 하나씩 골라 추가하세요.` : all[0].name, all))
+        .catch((err) => { if (!LTC.up.inside) { dlg.close(); LTC.up.other(all, o.who === '직원' ? 'staff' : 'client'); return; } result.innerHTML = ''; items = []; count(); fail(err.friendly ? err.message : '파일을 읽지 못했습니다. 엑셀에서 .xlsx로 다시 저장한 뒤 시도하세요.'); });
     });
     dlg.onclick = (e) => {
       if (e.target.id === 'cancel') dlg.close();

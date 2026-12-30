@@ -57,6 +57,7 @@
     edit: '<path d="M14 3H6v18h7"/><path d="M14 3l4 4v3M14 3v4h4"/><path d="m13.5 19.5 1-3 5-5 2 2-5 5z"/>',
     rule: '<path d="M3 7h8M3 12h8M3 17h8"/><path d="m14 7 2 2 4-4M15 14l5 5M20 14l-5 5"/>',
     tune: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+    upload: '<path d="M12 15V4M7.5 8.500 12 4l4.5 4.500M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
     lock: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.3"/>',
     trend: '<path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/>',
     send: '<path d="m4 4 17 8-17 8 3-8z"/><path d="M7 12h8"/>',
@@ -188,6 +189,7 @@
         <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
+    if (LTC.up) actions = LTC.up.btn(here === 'index' ? 'home' : here) + (actions || '');
     if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<div class="pagehead slim pay"><h1>${title}</h1>${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}

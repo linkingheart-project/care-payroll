@@ -38,6 +38,8 @@
     const name = String(doc.name || '').trim();
     if (!name) return null;
     const clean = { id: doc.id || newId(), name, kind: doc.kind || '', date: isDate(doc.date) ? doc.date : '', until: isDate(doc.until) ? doc.until : '', sign: doc.sign === 'done' || doc.sign === 'wait' ? doc.sign : '', where: String(doc.where || '').trim(), memo: String(doc.memo || '').trim() };
+    const old = (Array.isArray(person.docs) ? person.docs : []).find((d) => d.id === clean.id) || {}, file = doc.file || old.file, more = doc.more || old.more; // 붙여 둔 파일은 고칠 때도 남긴다
+    if (file && file.path) { clean.file = file; if (more && more.length) clean.more = more; }
     const docs = (Array.isArray(person.docs) ? person.docs : []).filter((d) => d.id !== clean.id);
     person.docs = docs.concat(clean);
     person.docsSkip = (person.docsSkip || []).filter((x) => x !== name);

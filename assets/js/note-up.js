@@ -134,7 +134,7 @@ window.LTC.noteUp = (WHO, after) => {
     if (papers.length) await certs(papers, [say, odd && `읽지 못한 파일 ${odd}개.`].filter(Boolean).join(' '));
   }
   async function upload(files, quiet) {
-    let add = 0, same = 0, bad = 0; const unknown = [], fail = [], pairs = [], twin = [], book = { n: 0, fill: 0, cert: 0 }, bosu = { n: 0, undone: 0, exempt: 0 };
+    let add = 0, same = 0, bad = 0; const lost = [], unknown = [], fail = [], pairs = [], twin = [], book = { n: 0, fill: 0, cert: 0 }, bosu = { n: 0, undone: 0, exempt: 0 };
     const before = JSON.stringify(store.data);
     for (const file of files) {
       try {
@@ -144,7 +144,7 @@ window.LTC.noteUp = (WHO, after) => {
         const eb = STAFF ? N.eduBook(sheets, store.data.staff, recs(), store.id) : null;
         if (eb) { store.data[KEY] = eb.list; add += eb.add; same += eb.same; book.n += eb.books; book.fill += eb.fill; book.cert += eb.cert; eb.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); }); eb.twin.forEach((n) => { if (!twin.includes(n)) twin.push(n); }); eb.odd.forEach((n) => fail.push(n)); continue; }
         const r = N.merge(recs(), (sheets[0] || { rows: [] }).rows, store.data.clients, store.data.staff, store.id, WHO);
-        if (r.noHead) { fail.push(file.name); continue; }
+        if (r.noHead) { if (LTC.up.inside || !(file instanceof File)) fail.push(file.name); else lost.push(file); continue; }
         store.data[KEY] = r.list; add += r.add; same += r.same; bad += r.bad; (r.dups || []).forEach((d) => pairs.push(d)); r.unknown.forEach((n) => { if (!unknown.includes(n)) unknown.push(n); });
       } catch (e) { fail.push(file.name); }
     }
@@ -152,7 +152,7 @@ window.LTC.noteUp = (WHO, after) => {
     if (!pairs.length) render(); let said = '';
     const tell = (extra, kept) => { add += extra; same += kept; said = [`${book.n ? `교육일지 ${book.n}장에서 ` : ''}${add}건을 넣었습니다`, book.cert && `수료증이 있는 ${book.cert}건은 교육 내용만 더했습니다`, book.fill && `이미 있던 ${book.fill}건은 빈칸을 채웠습니다`, twin.length && `같은 이름이 여럿이라 넣지 않은 분 ${twin.length}명 (${twin.join(', ')})`, bosu.n && `보수교육 명단 ${bosu.n}개: 이수하지 않은 ${bosu.undone}줄, 면제 가능 ${bosu.exempt}줄은 기록하지 않았습니다(면제 가능은 통합 현황에 표시)`, same && `이미 있는 ${same}건은 넣지 않았습니다`, bad && `종류나 날짜를 알 수 없는 ${bad}줄은 건너뛰었습니다`, unknown.length && `찾지 못한 ${NOUN} ${unknown.length}명 (${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ' 외' : ''})`, fail.length && `읽지 못한 파일 ${fail.length}개 (첫 줄에 '${NOUN}명'과 '종류'가 있어야 합니다)`].filter(Boolean).join(' · ') + '.'; if (!quiet || pairs.length) toast(said); };
     if (pairs.length) await new Promise((ok) => { resolve(pairs, (out, kept) => { tell(out.length, kept); ok(); }); document.getElementById('dlg').addEventListener('close', () => setTimeout(ok, 0), { once: true }); }); else tell(0, 0);
-    return said;
+    if (lost.length) setTimeout(() => LTC.up.other(lost, WHO), 0); return said;
   }
   return { certs, upload, take };
 };
