@@ -138,9 +138,15 @@
 
   // done 다 받음 · part 일부 받음 · none 안 받음 · zero 받을 돈 없음 · over 더 받음
   const statusOf = (due, paid) => (due <= 0 && paid <= 0 ? 'zero' : paid > due ? 'over' : paid === due ? 'done' : paid > 0 ? 'part' : 'none');
+  /* 입금 하나를 고른 달들에 나눈다. 오래된 달부터 남은 돈만큼 채우고, 남으면 마지막 달에 더한다. months [{ym, left}] → [{ym, amount}] */
+  function split(amount, months) {
+    const l = months.slice().sort((a, b) => a.ym.localeCompare(b.ym)); let rest = amount;
+    const out = l.map((m, i) => { const n = i === l.length - 1 ? rest : Math.min(rest, Math.max(0, m.left)); rest -= n; return { ym: m.ym, amount: n }; });
+    return out.filter((x) => x.amount > 0);
+  }
   const sameDep = (a, b) => a.date === b.date && a.amount === b.amount && String(a.name || '') === String(b.name || '');
   const receiptOk = (no) => /^\d{9}$/.test(String(no || '').trim());
 
-  LTC.copay = { monthIn, forced, parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
+  LTC.copay = { split, monthIn, forced, parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

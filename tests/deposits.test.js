@@ -77,3 +77,8 @@ test('배포 번호: 화면마다 적힌 번호와 version.js가 같다', () => 
   const v = /LATEST = '(\w+)'/.exec(fs.readFileSync(path.join(root, 'assets/js/version.js'), 'utf8'))[1], html = fs.readFileSync(path.join(root, 'board.html'), 'utf8');
   assert.ok(html.includes(`ui.js?v=${v}`));
 });
+test('입금 하나를 고른 달에 나눈다: 오래된 달부터, 남으면 마지막 달에', () => {
+  const m = [{ ym: '2026-11', left: 50000 }, { ym: '2026-10', left: 30000 }], S = (n, l) => C.split(n, l || m).map((x) => [x.ym, x.amount]);
+  assert.deepEqual(S(80000), [['2026-10', 30000], ['2026-11', 50000]]); assert.deepEqual(S(90000), [['2026-10', 30000], ['2026-11', 60000]]);
+  assert.deepEqual(S(20000), [['2026-10', 20000]]); assert.deepEqual(S(70000, [{ ym: '2026-09', left: 0 }]), [['2026-09', 70000]]);
+});
