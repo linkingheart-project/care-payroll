@@ -179,7 +179,7 @@ button.sort:hover { text-decoration: underline; } button.sort:focus-visible { ou
 
 /* ---------- 입력 ---------- */
 input, select, textarea { font: inherit; color: var(--ink); }
-input[type=text], input[type=search], input[type=date], input[type=month], input[type=number], select, textarea { border: 1px solid var(--field); border-radius: 4px; background: #fff; padding: 6px 9px; min-height: 38px; width: 100%; }
+input[type=text], input[type=tel], input[type=search], input[type=date], input[type=month], input[type=number], select, textarea { border: 1px solid var(--field); border-radius: 4px; background: #fff; padding: 6px 9px; min-height: 38px; width: 100%; }
 .month input { border: 0 !important; min-height: 0 !important; }
 select.need { border-color: var(--red); color: var(--red); }
 .find { max-width: 240px; }
@@ -566,7 +566,7 @@ body[data-page="report"] { page: filing; }
   .btn.danger:hover { background: var(--red-wash); border-color: var(--red); }
   .btn.full { font-size: 16px; min-height: 44px; }
   .link { color: var(--navy); font-size: 14px; }
-  input[type=text], input[type=search], input[type=date], input[type=month], input[type=number], input[type=email], input[type=password], select, textarea { border-color: var(--line); border-radius: 4px; padding: 7px 12px; }
+  input[type=text], input[type=tel], input[type=search], input[type=date], input[type=month], input[type=number], input[type=email], input[type=password], select, textarea { border-color: var(--line); border-radius: 4px; padding: 7px 12px; }
   table input[type=text], table select { border-radius: 4px; font-size: 15px; }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--navy); border-color: var(--navy); }
   fieldset:disabled input, fieldset:disabled select { background: var(--row); color: var(--soft); }
@@ -1927,3 +1927,4 @@ table.bd.v2.up-t td.l { text-align: left; } .up-t input.need { border-color: #a2
 .up-to { display: block; font-size: 13px; color: #445064; } .up-d { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px 10px; } .up-f { display: grid; gap: 2px; font-size: 13px; color: #445064; } .up-f:has(i) { grid-column: span 2; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 6px; } .up-f:has(i) > span { grid-column: 1 / -1; } .up-f.wide, .up-chg { grid-column: 1 / -1; } .up-chg { margin: 0; font-size: 14px; color: #403100; background: #fbf7e9; border-radius: 6px; padding: 5px 9px; }
 .up-sheets { list-style: none; margin: 0; padding: 0; } .up-sheets li { padding: 7px 0; border-bottom: 1px solid #e6eaef; } .up-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0; background: #fff; } .up-said { font-size: 17px; font-weight: 600; margin: 4px 0 12px; } .up-later { margin-top: 18px; }
 @media (max-width: 760px) { #up-win { width: calc(100vw - 12px); } .pagehead .btn.up .ic { display: none; } }
+@media screen { .cl-ct { display: grid; grid-template-columns: 1fr 120px 1fr auto auto; gap: 6px; align-items: center; margin: 6px 0; } .cl-ct .ck, .cl-call .ck { margin: 0; white-space: nowrap; } .cl-call { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0; } .cl-ct .btn { margin: 0; justify-self: start; width: auto; } #ct-add { margin: 0 8px 0 0; } .tr-call { list-style: none; margin: 0 0 6px; padding: 0; } .tr-call li { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef1f6; } .tr-call span { color: #445064; } .tr-hist { max-height: 60vh; margin-top: 10px; } .tr-hist table.bd.v2 tbody td.l { text-align: left !important; white-space: normal; } @media (max-width: 760px) { .cl-ct { grid-template-columns: 1fr 1fr; padding: 8px 0; border-bottom: 1px solid #eef1f6; } } }

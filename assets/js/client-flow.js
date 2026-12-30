@@ -152,6 +152,8 @@
       if (hit) n += 1; });
     return n;
   }
-  LTC.clientFlow = { relOf, famFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  /* 연락처: 본인, 보호자, 더 적어 둔 분(contacts). call은 방문 약속 때 연락할 분 */
+  const contactsOf = (c) => [{ name: c.name, rel: '본인', tel: c.tel || '', call: !!c.telCall }, { name: c.guardian || '보호자', rel: c.guardianRel || '보호자', tel: c.guardianTel || '', call: !!c.guardianCall }].concat((c.contacts || []).map((x) => ({ name: x.name || '', rel: x.rel || '', tel: x.tel || '', call: !!x.call }))).filter((x) => x.tel);
+  LTC.clientFlow = { contactsOf, relOf, famFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

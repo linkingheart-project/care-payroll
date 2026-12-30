@@ -47,7 +47,7 @@
     const read = (m) => L.theirs(m, { clients: clients(), staff: store.data.staff, link, who, pick, ended, newId: store.id, now: new Date().toISOString() });
     let him, list; const calc = () => { him = read(msg); list = L.first(L.compare(L.ours(own(), months), him.items, link.base, L.reach(him), L.waiting(him)), link, own().plans); list.forEach((x) => { if (x.pre && !choice[x.key]) choice[x.key] = x.pre; }); };
     him = read(msg); if (!link.base) Object.assign(pick, L.guess(him, own().plans)); calc();
-    const save = (trips, him2, done) => { trips.link = { users: Object.assign({}, link.users, Object.fromEntries(Object.entries(him2.who).filter((x) => x[1]))), people: Object.assign({}, link.people, him2.people.same), base: L.remember(L.ours(trips, months), him2.items, link.base, done, months), at: new Date().toISOString() }; store.data.trips = trips; store.save(); };
+    const save = (trips, him2, done) => { trips.link = { users: Object.assign({}, link.users, Object.fromEntries(Object.entries(him2.who).filter((x) => x[1]))), people: Object.assign({}, link.people, him2.people.same), base: L.remember(L.ours(trips, months), him2.items, link.base, done, months), at: new Date().toISOString() }; T.addLog(trips, store.data.trips || T.blank(), new Date(Date.now() + 324e5).toISOString().slice(0, 16).replace('T', ' ')); store.data.trips = trips; store.save(); };
     if (!list.length && !him.unmapped.length && !him.people.ask.length) { save(own(), him, new Set()); await LTC.cloud.syncNow(); over = false; const text = '두 곳의 출장 일정이 서로 같습니다.'; end(text); show(`<p class="tr-say" role="status">${text}</p>`); render(); return; }
 
     const draw = () => {

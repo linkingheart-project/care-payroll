@@ -12,7 +12,7 @@
   const dayBefore = (d) => new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
   const JOBS = [['duty', '급여관리(업무수행일지)'], ['consult', '방문상담'], ['need', '욕구사정'], ['review', '결과평가']];
 
-  const blank = () => ({ plans: [], blocks: [], prefs: {}, places: [], legs: {}, duty: {} });
+  const blank = () => ({ plans: [], blocks: [], prefs: {}, places: [], legs: {}, duty: {}, log: [] });
   const newPlan = (staffId, month) => ({ staffId, month, origin: '', depart: '08:00', end: '18:00', max: MAX, drive: null, days: [], visits: [] });
 
   // 주소
@@ -318,6 +318,23 @@
     return { prefs, blocks, places: fresh, kept, lost };
   }
 
-  LTC.trip = { JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
+  /* 바뀐 이력: 저장하기 전(was)과 뒤(now)를 견주어 무엇을 했는지 모은다. 이름은 적지 않고 아이디만 남긴다 */
+  const LOG_MAX = 3000;
+  function diffLog(was, now, at) {
+    const flat = (t) => { const o = {}; ((t || {}).plans || []).forEach((p) => (p.visits || []).forEach((v) => { o[v.id] = Object.assign({ staffId: p.staffId }, v); })); return o; }, a = flat(was), b = flat(now), by = {};
+    const add = (act, v, more) => { const k = [act, v.staffId || '', v.day || '', more || ''].join('|'); (by[k] = by[k] || { at, act, staffId: v.staffId || '', day: v.day || '', more: more || '', who: [] }).who.push(v.clientId); };
+    Object.keys(b).forEach((id) => { const x = a[id], y = b[id]; if (!x) { add('넣음', y); if (y.confirmedAt) add('확정', y); return; }
+      if (x.staffId !== y.staffId) add('출장자 바꿈', y); if (x.day !== y.day) add('날짜 옮김', y, x.day);
+      if (!!x.confirmedAt !== !!y.confirmedAt) add(y.confirmedAt ? '확정' : '확정 취소', y); else if (x.day === y.day && y.confirmedAt && (x.start !== y.start || x.end !== y.end)) add('시각 바꿈', y);
+      if ((x.consent || '') !== (y.consent || '')) add('방문 약속', y, y.consent || 'none'); });
+    Object.keys(a).forEach((id) => { if (!b[id]) add('뺌', a[id]); });
+    const blk = (t) => { const o = {}; ((t || {}).blocks || []).forEach((x) => { o[x.id] = x; }); return o; }, p = blk(was), q = blk(now), one = (x) => ({ clientId: x.clientId, day: x.from }), span = (x) => `${x.reason || ''}|${x.to || ''}`;
+    Object.keys(q).forEach((id) => { if (!p[id]) add('방문 불가 넣음', one(q[id]), span(q[id])); else if (p[id].from !== q[id].from || span(p[id]) !== span(q[id])) add('방문 불가 고침', one(q[id]), span(q[id])); });
+    Object.keys(p).forEach((id) => { if (!q[id]) add('방문 불가 지움', one(p[id]), span(p[id])); });
+    return Object.values(by);
+  }
+  const addLog = (t, was, at) => { const l = diffLog(was, t, at); if (l.length) t.log = (t.log || []).concat(l).slice(-LOG_MAX); return l.length; };
+
+  LTC.trip = { diffLog, addLog, JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

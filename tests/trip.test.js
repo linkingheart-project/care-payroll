@@ -141,3 +141,11 @@ test('출장 약속: 다른 날로 옮기면 약속을 다시 받는다', () => 
   const p = T.editVisit(plan('a', 'c'), 'v1', { consent: 'ok' }), E = `${M}-04`;
   assert.equal(T.moveVisit(p, 'v1', E, 0).visits.find((v) => v.id === 'v1').consent, ''); assert.equal(T.moveVisit(p, 'v1', D, 1).visits.find((v) => v.id === 'v1').consent, 'ok');
 });
+test('출장 바뀐 이력: 넣음·뺌·날짜 옮김·확정·약속·방문 불가를 모으고 이름은 남기지 않는다', () => {
+  const E = `${M}-04`, a = trips({ plans: [plan('a', 'c')] }), at = '2031-03-01 09:00', acts = (x, y) => T.diffLog(x, y, at).map((l) => [l.act, l.day, l.who.join()]);
+  assert.deepEqual(acts(a, a), []); assert.deepEqual(acts(trips(), a), [['넣음', D, 'a,c']]); assert.deepEqual(acts(a, trips()), [['뺌', D, 'a,c']]);
+  assert.deepEqual(acts(a, trips({ plans: [T.moveVisit(a.plans[0], 'v1', E, 0)] })), [['날짜 옮김', E, 'a']]);
+  const fix = trips({ plans: [T.editVisit(T.editVisit(a.plans[0], 'v1', { confirmedAt: 'x', start: '09:00' }), 'v2', { consent: 'ok' })] }); assert.deepEqual(acts(a, fix), [['확정', D, 'a'], ['방문 약속', D, 'c']]); assert.deepEqual(acts(fix, a).map((x) => x[0]), ['확정 취소', '방문 약속']);
+  const blk = trips({ plans: a.plans, blocks: [{ id: 'k', clientId: 'a', from: D, to: E, reason: '병원 입원' }] }); assert.deepEqual(T.diffLog(a, blk, at).map((l) => [l.act, l.more]), [['방문 불가 넣음', `병원 입원|${E}`]]); assert.equal(acts(blk, a)[0][0], '방문 불가 지움');
+  const t = trips({ plans: a.plans }); assert.equal(T.addLog(t, trips(), at), 1); assert.equal(T.addLog(t, a, at), 0); assert.equal(t.log.length, 1); assert.doesNotMatch(JSON.stringify(t.log), /시험시|"가"/);
+});

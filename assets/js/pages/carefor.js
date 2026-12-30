@@ -48,6 +48,11 @@
     ? [x.item.client.grade && '등급', x.item.client.copay && '본인부담', x.extra.birth && '생년월일', x.extra.tel && '연락처', x.extra.addr && '주소', x.extra.certFrom && '인정기간', x.extra.guardian && '보호자', x.flow.service && '급여개시일', x.flow.end && '계약해지일']
     : [x.item.staff.job && '직종', x.item.staff.join && '입사일', x.item.staff.leave && '퇴사일', x.item.staff.birth && '생년월', x.item.staff.slipPhone && '휴대전화', x.item.staff.address && '주소', x.flow.health && '건강검진일']).filter(Boolean).join(', ');
 
+  /* 올린 수급자 목록에 없는 이용 중 수급자. 저절로 종결하지 않고 보여 주기만 한다 */
+  function gone() {
+    if (!found.clients) return ''; const F = LTC.clientFlow, ids = new Set(found.clients.map((x) => x.old && (x.old.id || x.old)).filter(Boolean)), names = new Set(found.clients.map((x) => x.name)), l = store.data.clients.filter((c) => c.name && !F.ended(c) && !ids.has(c.id) && !names.has(c.name));
+    return l.length ? `<section class="dcard cf-sec"><h3>파일에 없는 이용 중 수급자 ${l.length}명</h3><p class="cf-sum">급여가 끝난 분이면 이름을 눌러 종결로 바꾸세요. 여기에서 저절로 지우거나 종결하지 않습니다.</p><p>${l.map((c) => `<a href="${link('clients')}?sel=${encodeURIComponent(c.id)}">${esc(c.name)}</a>`).join(', ')}</p></section>` : '';
+  }
   function section(kind) {
     const list = found[kind];
     if (!list) return '';
@@ -70,7 +75,7 @@
       ${any ? `<section class="dcard"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 케어포 자료로 덮어쓰기</label><p class="hint">끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</p>
         <label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>
         <div class="actions" style="margin-top:10px"><button type="button" class="btn main" id="cf-go"${n || more.length || forms.length ? '' : ' disabled'}>${n ? `${n}명 ` : ''}옮겨 오기</button><button type="button" class="btn" id="cf-clear">닫기</button></div></section>` : ''}
-      ${section('clients')}${section('staff')}${more.map(moreSection).join('')}${formSection()}`;
+      ${section('clients')}${gone()}${section('staff')}${more.map(moreSection).join('')}${formSection()}`;
   });
 
   async function read(files) {

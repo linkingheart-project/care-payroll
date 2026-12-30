@@ -26,8 +26,11 @@
     return (list.length ? list : store.data.staff.filter(on)).sort((a, b) => (b.job === 'social') - (a.job === 'social') || byName(a, b));
   }
   const planOf = (sid, ym) => own().plans.find((p) => p.staffId === sid && p.month === ym) || Object.assign(T.newPlan(sid, ym), { origin: (store.data.org || {}).address || '' });
+  /* 저장할 때마다 무엇이 바뀌었는지 함께 남긴다 */
+  let before = ''; const snap = () => { const t = own(); before = JSON.stringify({ plans: t.plans, blocks: t.blocks }); };
+  const keep = () => { const t = own(); if (before) T.addLog(t, JSON.parse(before), new Date(Date.now() + 324e5).toISOString().slice(0, 16).replace('T', ' ')); store.save(); snap(); };
   function savePlan(plan, text) {
-    const t = own(), was = t.plans.find((p) => p.staffId === plan.staffId && p.month === plan.month), C = clientMap(); if (was) t.legs = T.learn(t.legs, was, C); t.legs = T.learn(t.legs, plan, C); t.plans = t.plans.filter((p) => p !== was).concat(plan); store.save(); render(); if (text) toast(text);
+    const t = own(), was = t.plans.find((p) => p.staffId === plan.staffId && p.month === plan.month), C = clientMap(); if (was) t.legs = T.learn(t.legs, was, C); t.legs = T.learn(t.legs, plan, C); t.plans = t.plans.filter((p) => p !== was).concat(plan); keep(); render(); if (text) toast(text);
   }
   const jobsFor = (cid, ym) => { const l = T.jobsDue(cid, ym, store.data.notes); return l.length ? l : ['consult']; };
   /* 방문 약속 상태. 약속한 뒤 날짜나 시작 시각이 바뀌면 'old'(다시 받아야 함) */
@@ -152,9 +155,9 @@
   }
 
   const TOP = { plan: ['출장 짜기', '<button type="button" class="btn" id="tr-copy">지난달 불러오기</button><button type="button" class="btn" id="tr-auto">한꺼번에 넣기</button><button type="button" class="btn main" id="tr-fix">이날 확정</button>'], month: ['출장 달력', '<button type="button" class="btn" id="tr-print">인쇄</button>'], block: ['방문 불가', '<button type="button" class="btn main" data-block="">넣기</button>'],
-    log: ['확정 일정표', '<button type="button" class="btn" id="tr-old">옛 출장 자료 넣기</button><button type="button" class="btn" id="tr-xlsx">엑셀</button><button type="button" class="btn" id="tr-paper-go">인쇄</button>'], home: ['복지사 가정방문', '<button type="button" class="btn" id="tr-print">인쇄</button>'] };
+    log: ['확정 일정표', '<button type="button" class="btn" id="tr-old">옛 출장 자료 넣기</button><button type="button" class="btn" id="tr-hist">바뀐 이력</button><button type="button" class="btn" id="tr-xlsx">엑셀</button><button type="button" class="btn" id="tr-paper-go">인쇄</button>'], home: ['복지사 가정방문', '<button type="button" class="btn" id="tr-print">인쇄</button>'] };
   start(() => {
-    const ym = LTC.ui.ym;
+    const ym = LTC.ui.ym; snap();
     const who = VIEW === 'plan' && travelers(ym).length ? `<label class="fsel tr-me"><span>출장자</span>${select(travelers(ym).map((s) => [s.id, s.name]), me || travelers(ym)[0].id, { name: 'tr-me' })}</label>` : '';
     app.innerHTML = `${bar(TOP[VIEW][0], who + TOP[VIEW][1])}${!store.data.clients.length ? empty(`먼저 <a href="${link('clients')}">수급자</a>를 등록하세요.`) : { plan: planView, month: monthView, block: blockView, log: logView, home: homeView }[VIEW](ym)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
     const nav = app.querySelector('.tr-days'), cur = nav && nav.querySelector('[aria-current]'); if (cur) { nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - nav.clientWidth / 2 + 60; } // 고른 날짜가 보이게
@@ -204,10 +207,10 @@
     const old = own().blocks.find((b) => b.id === id), b = old || { clientId: cid || '', reason: REASONS[0], from: today(), to: '' }, C = clientMap();
     win(old ? `${(C[b.clientId] || {}).name || ''} 방문 불가 고치기` : '방문 불가 넣기', `<div class="grid"><label class="f">수급자 <span class="req">*</span>${select([['', '수급자 고르기']].concat(store.data.clients.slice().sort(byName).map((c) => [c.id, c.name])), b.clientId, { name: 'clientId' })}</label><label class="f">까닭 <span class="req">*</span>${select(REASONS.map((r) => [r, r]), b.reason, { name: 'reason' })}</label><label class="f">시작일 <span class="req">*</span><input type="date" name="from" value="${b.from}"></label><label class="f">끝일<input type="date" name="to" value="${b.to || ''}"></label></div><p class="hint">아직 입원 중이면 끝일을 비웁니다. 끝일은 방문할 수 없는 마지막 날입니다.</p>
       <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('board?g=c-end')}">종결 관리</a></div><div><b>이어지는 곳</b><a href="${link('trip')}">출장 짜기</a></div></div>`, `${old ? '<button type="button" class="btn danger" id="tr-del">지우기</button>' : ''}${SAVE}`, (form, g, dlg) => {
-      form.addEventListener('click', async (e) => { if (e.target.id !== 'tr-del') return; dlg.close(); if (!(await LTC.ui.ask('이 방문 불가를 지울까요? 이 기간에 다시 방문을 넣을 수 있게 됩니다.'))) return; const t = own(); t.blocks = t.blocks.filter((x) => x.id !== id); store.save(); render(); toast('지웠습니다.'); });
+      form.addEventListener('click', async (e) => { if (e.target.id !== 'tr-del') return; dlg.close(); if (!(await LTC.ui.ask('이 방문 불가를 지울까요? 이 기간에 다시 방문을 넣을 수 있게 됩니다.'))) return; const t = own(); t.blocks = t.blocks.filter((x) => x.id !== id); keep(); render(); toast('지웠습니다.'); });
       form.addEventListener('submit', () => {
         const x = { id: old ? old.id : store.id(), clientId: g('clientId').value, reason: g('reason').value, from: g('from').value, to: g('to').value }; if (!x.clientId || !x.from) { toast(x.clientId ? '시작일을 넣어 주세요.' : '수급자를 고르세요.'); return; } if (x.to && x.to < x.from) { toast('끝일이 시작일보다 앞섭니다.'); return; }
-        const t = own(), n = visitsOf().filter((v) => v.clientId === x.clientId && x.from <= v.day && (!x.to || v.day <= x.to)).length; t.blocks = t.blocks.filter((y) => y.id !== x.id).concat(x); store.save(); dlg.close(); render(); toast(n ? `저장했습니다. 이미 넣은 방문 ${n}건과 겹칩니다.` : '저장했습니다.');
+        const t = own(), n = visitsOf().filter((v) => v.clientId === x.clientId && x.from <= v.day && (!x.to || v.day <= x.to)).length; t.blocks = t.blocks.filter((y) => y.id !== x.id).concat(x); keep(); dlg.close(); render(); toast(n ? `저장했습니다. 이미 넣은 방문 ${n}건과 겹칩니다.` : '저장했습니다.');
       });
     });
   }
@@ -225,17 +228,34 @@
         const rows = Array.from(form.querySelectorAll('.tr-w tbody tr')).map((tr) => { const q = (n) => tr.querySelector(`[name=${n}]`).value; return { dow: q('w-dow'), kind: q('w-kind'), from: q('w-from'), to: q('w-to') }; }).filter((w) => w.dow !== '' || w.from || w.to);
         if (rows.some((w) => w.dow === '' || !w.from || !w.to || w.from >= w.to)) { toast('요일과 시작, 끝을 모두 넣고, 끝이 시작보다 늦게 해 주세요.'); return; }
         const x = { blockedDays: Array.from(form.querySelectorAll('[name=off]:checked')).map((y) => Number(y.value)), windows: rows.map((w) => Object.assign(w, { dow: Number(w.dow) })), excluded: g('xday').value && !dates.includes(g('xday').value) ? dates.concat(g('xday').value).sort() : dates }, t = own();
-        if (x.blockedDays.length || x.windows.length || x.excluded.length) t.prefs[cid] = x; else delete t.prefs[cid]; if (g('duty').value) t.duty[cid] = g('duty').value; else delete t.duty[cid]; store.save(); dlg.close(); render(); toast('저장했습니다.');
+        if (x.blockedDays.length || x.windows.length || x.excluded.length) t.prefs[cid] = x; else delete t.prefs[cid]; if (g('duty').value) t.duty[cid] = g('duty').value; else delete t.duty[cid]; keep(); dlg.close(); render(); toast('저장했습니다.');
       });
     });
   }
 
+  /* 방문 약속을 받을 때 전화할 곳: 연락할 분으로 고른 사람, 없으면 적어 둔 번호 모두. 담당 요양보호사도 보인다 */
+  function callList(v) {
+    const c = store.data.clients.find((x) => x.id === v.clientId) || {}, all1 = LTC.clientFlow.contactsOf(c), l = all1.some((x) => x.call) ? all1.filter((x) => x.call) : all1;
+    const care = carers(v.clientId, v.day).map((n) => { const s = store.data.staff.find((x) => x.name === n) || {}; return { name: n, rel: '담당 요양보호사', tel: LTC.phone(s.slipPhone || '') }; }), rows = l.concat(care);
+    return `<h3>연락처</h3><ul class="tr-call">${rows.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(x.rel)}</span>${x.tel ? `<a href="tel:${esc(x.tel.replace(/[^\d+]/g, ''))}">${esc(x.tel)}</a>` : '<span>번호 없음</span>'}</li>`).join('') || '<li><span>적어 둔 연락처가 없습니다.</span></li>'}</ul><p class="hint"><a href="${link('clients')}?sel=${encodeURIComponent(v.clientId)}">수급자 기본정보</a>에서 연락처를 고칩니다.</p>`;
+  }
+  /* 바뀐 이력 */
+  const SAY = { none: '약속 전으로', ok: '약속함', change: '바꿔 달라고 함' };
+  function openHist() {
+    const C = clientMap(), log = (own().log || []).slice().reverse(), acts = Array.from(new Set(log.map((x) => x.act))), ids = Array.from(new Set(log.map((x) => x.staffId).filter(Boolean))), months = Array.from(new Set(log.map((x) => x.at.slice(0, 7))));
+    const more = (x) => (x.act === '날짜 옮김' ? `${dayText(x.more)}에서` : x.act === '방문 약속' ? SAY[x.more] || '' : /불가/.test(x.act) ? x.more.split('|').map((y, i) => (i && y ? `${dayText(y)}까지` : y)).filter(Boolean).join(', ') : '');
+    win('출장 바뀐 이력', `<div class="tr-popt"><label class="fsel"><span>한 달</span>${select([['', '전체']].concat(months.map((m) => [m, LTC.ui.monthLabel(m)])), '', { name: 'hm' })}</label><label class="fsel"><span>출장자</span>${select([['', '전체']].concat(ids.map((i) => [i, staffName(i)])), '', { name: 'hw' })}</label><label class="fsel"><span>한 일</span>${select([['', '전체']].concat(acts.map((a) => [a, a])), '', { name: 'ha' })}</label><b id="tr-hn"></b></div><div class="scroll tr-hist"></div>`, '', (form, g) => {
+      const draw = () => { const l = log.filter((x) => (!g('hm').value || x.at.startsWith(g('hm').value)) && (!g('hw').value || x.staffId === g('hw').value) && (!g('ha').value || x.act === g('ha').value)); form.querySelector('#tr-hn').textContent = `${l.length}건`;
+        form.querySelector('.tr-hist').innerHTML = `<table class="bd v2" data-sort-keep><thead><tr><th scope="col">바꾼 때</th><th scope="col">한 일</th><th scope="col">방문일</th><th scope="col">출장자</th><th scope="col">수급자</th><th scope="col">내용</th></tr></thead><tbody>${l.slice(0, 500).map((x) => { const w = x.who.map((i) => (C[i] || {}).name || '지워진 수급자'); return `<tr><td class="nw">${esc(x.at)}</td><td class="nw">${esc(x.act)}</td><td class="nw">${x.day ? dayText(x.day) : ''}</td><td class="nw">${esc(staffName(x.staffId))}</td><td class="l" title="${esc(w.join(', '))}">${esc(w.slice(0, 6).join(', '))}${w.length > 6 ? ` 밖 ${w.length - 6}명` : ''}</td><td>${esc(more(x))}</td></tr>`; }).join('') || none(6, '아직 바꾼 것이 없습니다. 방문을 넣거나 확정하면 여기에 남습니다.')}</tbody></table>`; };
+      draw(); form.addEventListener('change', draw);
+    });
+  }
   function openOk(id) {
     const plan = own().plans.find((p) => p.visits.some((v) => v.id === id)), v = plan && plan.visits.find((x) => x.id === id); if (!v) return;
-    win(`${(clientMap()[v.clientId] || {}).name || ''} ${dayText(v.day)} 방문 약속`, `<h3>약속 <span class="req">*</span></h3><div class="chips" role="radiogroup" aria-label="약속">${sayOf(v) === 'old' ? '<p class="tr-say over">약속한 뒤 날짜나 시각이 바뀌었습니다. 다시 확인하고 저장하세요.</p>' : ''}${CONSENT.map(([k, l]) => `<label class="check"><input type="radio" name="consent" value="${k}"${(v.consent || '') === k ? ' checked' : ''}> ${l}</label>`).join('')}</div>
+    win(`${(clientMap()[v.clientId] || {}).name || ''} ${dayText(v.day)} 방문 약속`, `${callList(v)}<h3>약속 <span class="req">*</span></h3><div class="chips" role="radiogroup" aria-label="약속">${sayOf(v) === 'old' ? '<p class="tr-say over">약속한 뒤 날짜나 시각이 바뀌었습니다. 다시 확인하고 저장하세요.</p>' : ''}${CONSENT.map(([k, l]) => `<label class="check"><input type="radio" name="consent" value="${k}"${(v.consent || '') === k ? ' checked' : ''}> ${l}</label>`).join('')}</div>
       <h3>방법</h3><div class="chips" role="radiogroup" aria-label="방법">${['전화', '대면', '기타'].map((l) => `<label class="check"><input type="radio" name="how" value="${l}"${v.consentHow === l ? ' checked' : ''}> ${l}</label>`).join('')}</div><div class="tr-want"${v.consent === 'change' ? '' : ' hidden'}><h3>바꿔 달라고 한 내용</h3><label class="f">까닭<input type="text" name="why" maxlength="300" value="${esc(v.consentWhy || '')}"></label><label class="f">가능하다고 한 날과 시간<input type="text" name="want" maxlength="200" value="${esc(v.consentWant || '')}"></label></div><label class="f tr-memo">메모<textarea name="memo" rows="4">${esc(v.consentMemo || '')}</textarea></label>`, SAVE, (form, g, dlg) => {
       form.addEventListener('change', (e) => { if (e.target.name === 'consent') form.querySelector('.tr-want').hidden = e.target.value !== 'change'; });
-      form.addEventListener('submit', () => { v.consent = g('consent').value; v.consentFor = v.consent === 'ok' ? `${v.day} ${v.start || ''}` : ''; v.consentWhy = v.consent === 'change' ? g('why').value.trim() : ''; v.consentWant = v.consent === 'change' ? g('want').value.trim() : ''; v.consentHow = g('how').value; v.consentMemo = g('memo').value.trim(); store.save(); dlg.close(); render(); toast('저장했습니다.'); });
+      form.addEventListener('submit', () => { v.consent = g('consent').value; v.consentFor = v.consent === 'ok' ? `${v.day} ${v.start || ''}` : ''; v.consentWhy = v.consent === 'change' ? g('why').value.trim() : ''; v.consentWant = v.consent === 'change' ? g('want').value.trim() : ''; v.consentHow = g('how').value; v.consentMemo = g('memo').value.trim(); keep(); dlg.close(); render(); toast('저장했습니다.'); });
     });
   }
 
@@ -260,7 +280,7 @@
         if (e.target.name === 'u') { staffOf[e.target.dataset.u] = e.target.value; draw(); return; } if (e.target.name === 'p') { pick[e.target.dataset.p] = e.target.type === 'checkbox' && !e.target.checked ? '' : e.target.value; const id = e.target.dataset.p; draw(); form.querySelector(`[data-p="${CSS.escape(id)}"]`).focus(); return; } if (e.target.name !== 'files') return;
         bad.length = 0; for (const file of Array.from(e.target.files)) { let x = null; try { x = T.readOld(JSON.parse(await file.text())); } catch (err) { x = null; } if (!x) bad.push(file.name); else if (x.people) people = x.people; else if (x.entries) entries = entries.concat(x.entries); else if (x.places) places = x.places; else months = months.filter((m) => m.month !== x.month).concat(x); } draw();
       });
-      form.addEventListener('submit', () => { if (!something()) return; const t = own(), keys = new Set(seen.plans.map((p) => `${p.plan.month}|${p.plan.staffId}`)); t.plans = t.plans.filter((p) => !keys.has(`${p.month}|${p.staffId}`)).concat(seen.plans.map((p) => p.plan)); Object.assign(t.prefs, more.prefs); t.blocks = t.blocks.concat(more.blocks); t.places = t.places.concat(more.places); store.save(); dlg.close(); render(); toast(`출장 계획 ${seen.plans.length}개, 방문 ${seen.plans.reduce((a, p) => a + p.plan.visits.length, 0)}건, 방문 조건 ${Object.keys(more.prefs).length}명, 방문 불가 ${more.blocks.length}건, 장소 ${more.places.length}곳을 넣었습니다.`); });
+      form.addEventListener('submit', () => { if (!something()) return; const t = own(), keys = new Set(seen.plans.map((p) => `${p.plan.month}|${p.plan.staffId}`)); t.plans = t.plans.filter((p) => !keys.has(`${p.month}|${p.staffId}`)).concat(seen.plans.map((p) => p.plan)); Object.assign(t.prefs, more.prefs); t.blocks = t.blocks.concat(more.blocks); t.places = t.places.concat(more.places); keep(); dlg.close(); render(); toast(`출장 계획 ${seen.plans.length}개, 방문 ${seen.plans.reduce((a, p) => a + p.plan.visits.length, 0)}건, 방문 조건 ${Object.keys(more.prefs).length}명, 방문 불가 ${more.blocks.length}건, 장소 ${more.places.length}곳을 넣었습니다.`); });
     });
   }
 
@@ -288,7 +308,7 @@
     const name = (clientMap()[b.clientId] || {}).name || '';
     win(`${name} 퇴원 확인`, `<p>${short(b.from)}부터 입원 중으로 적혀 있습니다. 퇴원했으면 퇴원일을 넣으세요. 퇴원일부터 방문할 수 있습니다.</p><div class="grid"><label class="f">퇴원일 <span class="req">*</span><input type="date" name="out" min="${b.from}" max="${to}"></label></div>`, '<button type="submit" class="btn main">퇴원으로 바꾸고 넣기</button>', (form, g, dlg) => form.addEventListener('submit', () => {
       const d = g('out').value; if (!d || d < b.from || d > to) { toast(`퇴원일은 ${short(b.from)}부터 ${short(to)} 사이로 넣어 주세요.`); return; }
-      const t = own(), last = new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10); if (last < b.from) t.blocks = t.blocks.filter((x) => x !== b); else b.to = last; store.save(); dlg.close(); putMany([b.clientId], to, at);
+      const t = own(), last = new Date(Date.parse(d + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10); if (last < b.from) t.blocks = t.blocks.filter((x) => x !== b); else b.to = last; keep(); dlg.close(); putMany([b.clientId], to, at);
     }));
   }
   function openAuto() {
@@ -328,7 +348,7 @@
     const row = (p) => `<tr><td><input type="text" name="pn" maxlength="60" aria-label="이름" value="${esc(p.name)}"></td><td><input type="text" name="pa" maxlength="320" aria-label="주소" value="${esc(p.address)}"></td></tr>`;
     win('자주 쓰는 장소', `<table class="flowlog tr-places" data-sort-keep><thead><tr><th scope="col">이름</th><th scope="col">주소</th></tr></thead><tbody>${own().places.concat([{ name: '', address: '' }, { name: '', address: '' }]).map(row).join('')}</tbody></table><button type="button" class="btn small" id="tr-more">줄 더하기</button><p class="hint">이름과 주소를 모두 비우면 목록에서 빠집니다.</p>`, SAVE, (form, g, dlg) => {
       form.addEventListener('click', (e) => { if (e.target.id === 'tr-more') form.querySelector('tbody').insertAdjacentHTML('beforeend', row({ name: '', address: '' })); });
-      form.addEventListener('submit', () => { const l = Array.from(form.querySelectorAll('tbody tr')).map((tr) => ({ name: tr.querySelector('[name=pn]').value.trim(), address: tr.querySelector('[name=pa]').value.trim() })).filter((p) => p.name || p.address); if (l.some((p) => !p.name || !p.address)) { toast('이름과 주소를 모두 넣어 주세요.'); return; } own().places = l; store.save(); dlg.close(); render(); toast('저장했습니다.'); });
+      form.addEventListener('submit', () => { const l = Array.from(form.querySelectorAll('tbody tr')).map((tr) => ({ name: tr.querySelector('[name=pn]').value.trim(), address: tr.querySelector('[name=pa]').value.trim() })).filter((p) => p.name || p.address); if (l.some((p) => !p.name || !p.address)) { toast('이름과 주소를 모두 넣어 주세요.'); return; } own().places = l; keep(); dlg.close(); render(); toast('저장했습니다.'); });
     });
   }
   async function unfixDay() { const plan = planOf(me, LTC.ui.ym), n = T.dayVisits(plan, day).filter((v) => v.confirmedAt).length; if (await LTC.ui.ask(`${dayText(day)} 확정 ${n}건을 취소할까요? 순서와 시각은 그대로 남습니다.`)) savePlan(T.unconfirmDay(plan, day), '확정을 취소했습니다.'); }
@@ -376,9 +396,9 @@
   const goPlan = (d, w) => { location.href = `${link('trip')}${d ? `?d=${d}${w ? `&w=${encodeURIComponent(w)}` : ''}` : ''}`; };
 
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-rec],[data-note],[data-brk],#tr-copy,#tr-tidy,#tr-fix,#tr-auto,#tr-best,#tr-brk,#tr-swap,#tr-unfix,#tr-clear,#tr-putsel,#tr-print,#tr-paper-go,#tr-xlsx,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;
+    const b = e.target.closest('[data-day],[data-put],[data-mv],[data-cond],[data-stop],[data-goplan],[data-block],[data-ok],[data-rec],[data-note],[data-brk],#tr-copy,#tr-tidy,#tr-fix,#tr-auto,#tr-best,#tr-brk,#tr-swap,#tr-unfix,#tr-clear,#tr-putsel,#tr-print,#tr-paper-go,#tr-xlsx,#tr-hist,#tr-old'); if (!b || b.closest('dialog')) return; const d = b.dataset;
     if (d.day) { day = d.day; render(); } else if (d.at) goPlan(...d.at.split('|')); else if (d.put) putMany([d.put], day, null); else if (d.brk) { const plan = planOf(me, LTC.ui.ym), l = ((T.daySetting(plan, day) || {}).breaks || []).filter((_, i) => i !== Number(d.brk)); savePlan(T.setDay(plan, day, { breaks: l }), '뺐습니다.'); } else if (d.mv) { const [id, i] = d.mv.split('|'); savePlan(T.moveVisit(planOf(me, LTC.ui.ym), id, day, Number(i))); } else if (d.cond) openCond(d.cond); else if (d.stop) openState(d.stop); else if (d.goplan) goPlan(...d.goplan.split('|')); else if (d.block !== undefined) openBlock(d.block); else if (d.ok) openOk(d.ok); else if (d.rec) openRec(d.rec);
-    else if (d.note) { const [cid, type, id] = d.note.split('|'); LTC.notesUI.open('client', cid, type, id); } else ({ 'tr-auto': openAuto, 'tr-best': openBest, 'tr-brk': openBreak, 'tr-swap': openSwap, 'tr-unfix': unfixDay, 'tr-clear': clearDay, 'tr-putsel': () => putMany(sel.slice(), day, null), 'tr-copy': copyPrev, 'tr-tidy': tidy, 'tr-fix': confirmDay, 'tr-print': () => window.print(), 'tr-paper-go': paper, 'tr-xlsx': xlsx, 'tr-old': openOld })[b.id]();
+    else if (d.note) { const [cid, type, id] = d.note.split('|'); LTC.notesUI.open('client', cid, type, id); } else ({ 'tr-auto': openAuto, 'tr-best': openBest, 'tr-brk': openBreak, 'tr-swap': openSwap, 'tr-unfix': unfixDay, 'tr-clear': clearDay, 'tr-putsel': () => putMany(sel.slice(), day, null), 'tr-copy': copyPrev, 'tr-tidy': tidy, 'tr-fix': confirmDay, 'tr-print': () => window.print(), 'tr-paper-go': paper, 'tr-xlsx': xlsx, 'tr-hist': openHist, 'tr-old': openOld })[b.id]();
   });
   app.addEventListener('keydown', (e) => { const td = e.target.matches && e.target.matches('td.bd-click') ? e.target : null; if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'tr-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
