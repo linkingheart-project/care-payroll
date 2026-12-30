@@ -245,9 +245,9 @@
     }
     if (id === 'cloud-restore') {
       if (!await LTC.ui.ask('보관한 자료로 되돌릴까요? 지금 자료는 그 자리에 보관해서 다시 되돌릴 수 있습니다.')) return;
-      done(cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
+      done(await cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
     }
-    if (id === 'cloud-drop') { if (await LTC.links.ask({ title: '보관한 자료를 지울까요?', note: '지금 쓰는 자료에는 영향이 없습니다.' })) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
+    if (id === 'cloud-drop') { if (await LTC.links.ask({ title: '보관한 자료를 지울까요?', note: '지금 쓰는 자료에는 영향이 없습니다.' })) { await cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
     if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
   });
   app.addEventListener('submit', (e) => {

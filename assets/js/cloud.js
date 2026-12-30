@@ -146,7 +146,8 @@
     if (n) {
       const late = (s.changedAt || 0) > (Date.parse(got.row.updated_at) || 0);
       if (!late && theirs) data = S.merge(data, theirs);
-      if (!keepBackup(late ? 'server' : 'local', late ? got.row.data : plain(), late ? got.row.updated_at : new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; }
+      const was = s.changedAt; if (!await keepBackup(late ? 'server' : 'local', late ? got.row.data : plain(), late ? got.row.updated_at : new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; }
+      if (s.changedAt !== was || editing()) return fail('다른 기기에서 저장한 것이 있습니다. 고치던 것이 끝나면 합쳐서 올립니다.'); // 사본을 두는 사이에 고친 것이 있으면 다음에 다시 합친다
     }
     if (!swap(data)) return false;
     keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; s.dirty = !!mine; write();
@@ -159,10 +160,27 @@
   /* ---------- 자동으로 맞추기 ---------- */
 
   // 덮인 쪽 자료는 이 브라우저에 한 벌 남겨 둔다. 남기지 못하면(저장 공간 부족) 덮지 않는다
-  function keepBackup(from, data, at) {
-    try { localStorage.setItem(BKEY, LTC.pack.enc(JSON.stringify({ from, at: at || new Date().toISOString(), saved: new Date().toISOString(), data }))); return true; } catch (e) { return false; }
+  /* 사본은 본 자료만큼 커서 작은 저장 칸(localStorage)에 함께 두면 금방 찬다. 큰 저장소(IndexedDB)에 두고, 작은 칸에는 언제 것인지만 적는다 */
+  const box = {
+    open() { return new Promise((ok, no) => { if (!root.indexedDB) { no(new Error('none')); return; } const q = root.indexedDB.open('ltc-pay', 1); q.onupgradeneeded = () => q.result.createObjectStore('box'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error); }); },
+    run: (mode, job) => Promise.race([box.go(mode, job), new Promise((ok, no) => { setTimeout(() => no(new Error('slow')), 15000); })]),   // 답이 없으면 기다리지 않는다
+    async go(mode, job) { const db = await box.open(); try { return await new Promise((ok, no) => { const tx = db.transaction('box', mode), r = job(tx.objectStore('box')); tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => no(tx.error); }); } finally { db.close(); } },
+    async put(v) { try { await box.run('readwrite', (o) => o.put(v, 'backup')); const back = await box.get(); return !!back && back.saved === v.saved && !!back.text; } catch (e) { return false; } },
+    async get() { try { return await box.run('readonly', (o) => o.get('backup')); } catch (e) { return null; } },
+    async drop() { try { await box.run('readwrite', (o) => o.delete('backup')); } catch (e) { /* 무시 */ } },
+  };
+  const mark = () => { try { return JSON.parse(LTC.pack.dec(localStorage.getItem(BKEY))); } catch (e) { return null; } };
+  async function stow(b) {
+    const { from, at, saved, data } = b; if (!(await box.put({ from, at, saved, text: LTC.pack.enc(JSON.stringify(data)) }))) return false;
+    try { localStorage.setItem(BKEY, JSON.stringify({ from, at, saved, db: true })); return true; } catch (e) { return false; }
   }
-  const readBackup = () => { try { return JSON.parse(LTC.pack.dec(localStorage.getItem(BKEY))); } catch (e) { return null; } };
+  async function keepBackup(from, data, at) {
+    const b = { from, at: at || new Date().toISOString(), saved: new Date().toISOString(), data }; if (await stow(b)) return true;
+    try { localStorage.setItem(BKEY, LTC.pack.enc(JSON.stringify(b))); return true; } catch (e) { return false; }   // 큰 저장소를 못 쓰는 브라우저
+  }
+  async function readBackup() { const m = mark(); if (!m || m.data) return m; const b = await box.get(); try { return b && b.text ? { from: b.from, at: b.at, saved: b.saved, data: JSON.parse(LTC.pack.dec(b.text)) } : null; } catch (e) { return null; } }
+  // 예전에 작은 칸에 둔 사본은 큰 저장소로 옮긴다. 옮긴 것을 다시 읽어 확인한 뒤에만 작은 칸을 비운다
+  async function moveBackup() { const m = mark(); if (m && m.data && await stow(m)) changed(); }
   // 창을 열어 고치는 중이거나 글자를 넣는 중이면 화면을 갈아 끼우지 않는다
   function editing() {
     if (LTC.ui && LTC.ui.typing) return LTC.ui.typing();
@@ -182,31 +200,32 @@
     const serverAt = Date.parse(found.updated_at) || 0;
     const mine = hasData(store.data) && (s.changedAt ? s.changedAt > serverAt : !!(s.dirty || s.pending));
     if (mine) {
-      if (!keepBackup('server', found.data, found.updated_at)) { s.pending = true; write(); return false; }
+      if (!await keepBackup('server', found.data, found.updated_at)) { s.pending = true; write(); return false; }
       s.pending = false; s.at = found.updated_at; write();
       const ok = await push(true);
       if (ok) say('다른 기기에서 저장한 자료가 있었습니다. 더 나중에 고친 이 기기 자료로 맞췄습니다. 덮인 자료는 설정·백업에서 되살릴 수 있습니다.');
       return ok;
     }
     if (editing()) return false; // 고치던 일이 끝난 뒤 다음 확인 때 맞춘다
-    if (hasData(store.data) && !keepBackup('local', plain(), s.changedAt ? new Date(s.changedAt).toISOString() : '')) { s.pending = true; write(); return false; }
+    const was = s.changedAt; if (hasData(store.data) && !await keepBackup('local', plain(), s.changedAt ? new Date(s.changedAt).toISOString() : '')) { s.pending = true; write(); return false; }
+    if (s.changedAt !== was || editing()) return false; // 사본을 두는 사이에 고쳤으면 다음 확인 때 다시 견준다
     const had = hasData(store.data);
     if (!apply(found)) return false;
     if (had) say('다른 기기에서 더 나중에 저장한 자료로 맞췄습니다. 이 기기에 있던 자료는 설정·백업에서 되살릴 수 있습니다.');
     return true;
   }
   // 보관한 자료를 되살린다. 지금 자료는 그 자리에 다시 보관해서 한 번 더 되돌릴 수 있다
-  function restoreBackup() {
-    const b = readBackup();
+  async function restoreBackup() {
+    const b = await readBackup();
     if (!b || !b.data) return false;
     const now = plain();
-    store.replaceAll(b.data);
-    keepBackup(b.from === 'server' ? 'local' : 'server', now, new Date().toISOString());
+    if (store.replaceAll(b.data) === false) { store.replaceAll(now); return false; }
+    await keepBackup(b.from === 'server' ? 'local' : 'server', now, new Date().toISOString());
     if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
     changed();
     return true;
   }
-  const dropBackup = () => { try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); };
+  const dropBackup = () => { try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); return box.drop(); };
 
   async function pull(auto) {
     const got = await row('data,updated_at');
@@ -286,6 +305,7 @@
   });
   // 다른 화면으로 넘어가기 전에 올리지 못한 것은 다음 화면을 열 때 올린다
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && s.access && s.dirty && !s.pending) { clearTimeout(timer); run(() => push()); } });
+  setTimeout(() => run(moveBackup), 0);
   if (s.access) setTimeout(() => run(check), 0);
   // 화면을 열어 둔 동안에도 알아서 맞춘다: 1분마다, 창으로 돌아올 때, 인터넷이 다시 이어질 때
   let lastCheck = 0;
@@ -361,7 +381,7 @@
     useLocal: () => run(() => push(true)),
     syncNow: () => run(check).then(() => !s.dirty && !s.pending && !lastError),
     restoreBackup, dropBackup,
-    get backup() { const b = readBackup(); return b && b.data ? { from: b.from, at: b.at, saved: b.saved } : null; },
+    get backup() { const b = mark(); return b && (b.data || b.db) ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
     get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, busy: busyNow, step }; },
   };
