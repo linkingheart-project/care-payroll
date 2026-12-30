@@ -19,6 +19,9 @@
     if ((m = /^(.*(?:있|없))(습니다|어요|네요|으세요|으십니다|음|다)$/.exec(s))) return m[1] + (/으/.test(m[2]) ? '으시다' : '다');
     if ((m = /^(.*)(하십니다|하세요|하심|하신다)$/.exec(s))) return m[1] + '하신다'; if ((m = /^(.*[가-힣])(합니다|해요|하네요|함|한다)$/.exec(s))) return LIKE(m[1] + '하') ? m[1] + '하다' : m[1] + '한다';
     if ((m = /^(.*)(됩니다|돼요|되네요|됨|된다)$/.exec(s))) return m[1] + '된다'; if ((m = /^(.*[가-힣])(입니다|이에요|예요|이다|임)$/.exec(s)) && !/(보|먹|쓰|움직|기울|줄|늘|높)$/.test(m[1])) return m[1] + (m[2] === '예요' || jong(m[1].slice(-1)) === 0 ? '라' : '이라');
+    if ((m = /^(.*)([려여져겨쳐])요$/.exec(s))) { const b = m[1] + { 려: '리', 여: '이', 져: '지', 겨: '기', 쳐: '치' }[m[2]]; return /시리$/.test(b) ? b + '다' : b.slice(0, -1) + withJong(b.slice(-1), 4) + '다'; }                    // 휘청거려요, 보여요, 넘어져요
+    if ((m = /^(.*)([가-힣])워요$/.exec(s))) return /[배세지비싸피재치채태키깨]/.test(m[2]) ? m[1] + m[2] + '운다' : m[1] + withJong(m[2], 17) + '다';                                              // 어려워요, 세워요
+    if ((m = /^(.*)(아파|고파|나빠|바빠|슬퍼|기뻐)요$/.exec(s))) return m[1] + { 아파: '아프', 고파: '고프', 나빠: '나쁘', 바빠: '바쁘', 슬퍼: '슬프', 기뻐: '기쁘' }[m[2]] + '다'; if ((m = /^(.*(?:하고|고) )계(세요|십니다|셔요)$/.exec(s))) return m[1] + '계신다';
     if ((m = /^(.*)([가-힣])니다$/.exec(s)) && jong(m[2]) === 17 && m[2] !== '습') { const b = m[1] + withJong(m[2], 0); return LIKE(b) ? b + '다' : m[1] + withJong(m[2], 4) + '다'; }              // 갑니다, 아픕니다
     if ((m = /^(.*[가-힣])(습니다|음)$/.exec(s))) return LIKE(m[1]) ? m[1] + '다' : m[1] + '는다';                                                                    // 좋습니다, 먹습니다
     if (/[가-힣]다$/.test(s) && !/니다$/.test(s)) return s; return null;
@@ -167,6 +170,6 @@
   }
   /* 다른 서류에서 쓸 상태 글. tail이 있으면 마지막 토막에 이어 붙인다 */
   function stateOf(it, v, tail) { const l = SAY[it.id](v || {}, rowsFor(it)), n = l.length; if (!n) return ''; if (tail && n === 1) return `${l[0][0]} ${tail}.`; return l.map((x, i) => (i % 2 === 0 && i < n - 1 ? x[0] : `${x[1]}.`)).join(' ') + (tail ? ` ${josa(it.name, '은/는')} ${tail}.` : ''); }
-  LTC.autoDuty = { stateOf, partOf, refsOf, guess, ITEMS, rowsFor, compare, baseOf, fromNeed, write, planRows, heard, seen, tidy, plain, josa };
+  LTC.autoDuty = { stateOf, partOf, MOVE, refsOf, guess, ITEMS, rowsFor, compare, baseOf, fromNeed, write, planRows, heard, seen, tidy, plain, josa };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -11,6 +11,24 @@
     const k = esc(r.key), on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(String), opts = r.type === 's' ? LV.map((x) => ({ label: x })) : r.opts;
     return `<div class="au-c" role="group" aria-label="${esc(r.label)}"><span class="au-l">${esc(r.label.replace(/^[가-힣\d][.)]\s*/, ''))}</span><div class="au-o">${opts.filter((o) => !o.only).map((o, i) => `<label class="au-p"><input type="${r.type === 'c' ? 'checkbox' : 'radio'}" name="${k}" value="${i}"${on.includes(String(i)) ? ' checked' : ''}><span>${esc(o.label)}</span></label>${o.text ? `<input type="text" name="${k}:${i}" value="${esc(v[`${r.key}:${i}`] || '')}" aria-label="${esc(`${r.label} ${o.label}`)}" placeholder="내용">` : ''}${o.sub ? `<span class="au-s">${o.sub.map((s, j) => `<label><input type="checkbox" name="${k}>${i}" value="${j}"${(v[`${r.key}>${i}`] || []).map(String).includes(String(j)) ? ' checked' : ''}> ${esc(s)}</label>`).join('')}</span>` : ''}`).join('')}</div></div>`;
   }
+  /* 만든 글과 근거. 업무수행일지·결과평가·기초평가가 함께 쓴다. x {S 고른 것, had 작성 창에 적어 둔 값, SP 서식, out 만든 것} */
+  const byKey = (SP2, k) => K.rowsOf(SP2).find((q) => q.key === k), wasOf = (x, r) => { const h = x.had; return r.kind === 'e' ? [h[r.key] === undefined ? '' : TREND[h[r.key]][1], h[`${r.key}:why`]].filter(Boolean).join(' · ') : r.kind === 'g' ? ((h[r.key] || []).length ? `${h[r.key].length}줄` : '') : r.kind === 'T' || r.kind === 't' ? h[r.key] || '' : K.say(byKey(x.SP, r.key), h); };
+  const textOf = (x, r) => (r.kind === 'c' || r.kind === 'r' ? K.say(byKey(x.SP, r.key), Object.assign({ [r.key]: r.value }, r.more)) : r.value), useOf = (x, r) => (x.S.use[r.id] === undefined ? !wasOf(x, r) || wasOf(x, r) === textOf(x, r) : x.S.use[r.id]);
+  function sheet(x) {
+    const { S, out } = x, HEAD = { duty: ['필요영역', '필요내용', '제공여부', '확인내용'], review: ['필요영역', '필요내용', '제공여부', '미제공 사유', '세부목표', '달성률(%)'] }[x.SP === K.SPECS.review ? 'review' : 'duty'], cols = x.SP === K.SPECS.review ? [1, 2, 3, 5, 6, 7] : [1, 2, 3, 4];
+    if (!out.rows.length) return `<p class="au-say">확인한 것이 없어 만든 글이 없습니다. [이전]을 눌러 이번 방문에서 확인한 것을 골라 주세요.</p>`; const same = out.rows.filter((r) => r.same).map((r) => r.name);
+      return `<p class="au-say">글을 읽고 틀린 곳은 바로 고치세요. 체크한 칸만 작성 창에 들어갑니다.</p>${out.ask.length ? `<section class="au-ask"><h3>확인 필요 ${out.ask.length}가지</h3><ul>${out.ask.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></section>` : ''}${same.length ? `<p class="au-warn">${esc(same.join(', '))}: 지난번 글과 거의 같습니다. 이번에 확인한 내용을 더해 주세요.</p>` : ''}
+        ${out.rows.map((r) => { const was = wasOf(x, r), use = useOf(x, r), text = S.edit[r.id] !== undefined ? S.edit[r.id] : r.value; return `<section class="au-w${use ? '' : ' off'}" data-w="${r.id}"><h3><label><input type="checkbox" data-use="${r.id}"${use ? ' checked' : ''}> ${esc(r.name)}</label>${r.kind === 'e' ? `<span class="au-o">${TREND.map(([v, l]) => `<label class="au-p t${v}"><input type="radio" name="au-t-${r.id}" value="${v}" data-t3="${r.id}"${String(r.trend) === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</span>` : ''}</h3>${was ? `<p class="au-was"><b>이미 적은 글</b> ${esc(was)}<br>체크하면 아래 글로 바뀝니다.</p>` : ''}
+          ${r.kind === 'g' ? `<div class="scroll"><table class="bd" data-nonum data-nosort data-sort-keep><thead><tr>${HEAD.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${r.value.map((v) => `<tr>${cols.map((c) => `<td>${esc(v[c]) || (c === 3 ? '직접 적기' : '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : r.kind === 'e' || r.kind === 'T' ? `<textarea rows="3" data-ed="${r.id}" aria-label="${esc(r.name)} 글">${esc(text)}</textarea>` : `<p class="au-v">${esc(textOf(x, r))}</p>`}
+          <details${r.id === out.rows[0].id ? ' open' : ''}><summary>근거 ${r.why.length}가지</summary><ul>${r.why.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>${r.tip ? `<p class="hint">참고(글에는 넣지 않음) ${esc(r.tip)}</p>` : ''}</details></section>`; }).join('')}`;
+  }
+  /* 확정: 체크한 칸만 모은다 → {values, fields, why} */
+  function gathered(x) {
+    const values = {}, fields = [], why = [];
+    x.out.rows.forEach((r) => { if (!useOf(x, r)) return; const S = x.S, text = S.edit[r.id] !== undefined ? S.edit[r.id].trim() : r.value, at = byKey(x.SP, r.key), say = textOf(x, r); if (r.kind === 'e') { if (r.trend !== null) values[r.key] = r.trend; values[`${r.key}:why`] = text; } else { values[r.key] = r.kind === 'T' ? text : r.value; Object.assign(values, r.more); } if (r.both) values.text = text;
+      fields.push({ key: r.key, sec: at ? at.secNo : 0, name: r.name, text: r.kind === 'g' ? `${r.value.length}줄` : r.kind === 'e' ? [r.trend === null ? '' : TREND[r.trend][1], text].filter(Boolean).join(' · ') : r.kind === 'T' ? text : say }); why.push([r.name, r.why.join(' / ') + (S.edit[r.id] !== undefined && S.edit[r.id].trim() !== r.value ? ' / 만든 뒤 직접 고침' : '')]); });
+    return { values, fields, why };
+  }
   /* o {client, date, kind, not 고치는 기록, link 이어진 상담일지, form 작성 창에 적어 둔 값} → done({values, fields, left, auto}) */
   async function duty(o, done) {
     const dlg = document.createElement('dialog'); dlg.id = 'au-win'; dlg.setAttribute('aria-labelledby', 'au-t'); document.body.appendChild(dlg); dlg.addEventListener('close', () => dlg.remove());
@@ -56,15 +74,10 @@
       b.querySelectorAll('[data-tk]').forEach((x) => { S.talk[x.dataset.tk] = x.value; }); S.etc = b.querySelector('[data-etc]').value; S.want = b.querySelector('[data-want]').checked || !!b.querySelector('[data-wantt]').value.trim(); S.wantText = b.querySelector('[data-wantt]').value; const re = b.querySelector('[name="au-re"]:checked'); S.replan = re ? re.value : '';
     }
     const make = () => A.write(g, { off: S.off, now: S.now, trend: S.trend, memo: S.memo, refs: refs.map((r, i) => Object.assign({}, r, S.refs[i])).filter((r) => r.on && r.to), talk: S.talk, etc: S.etc, want: S.want, wantText: S.wantText, replan: S.replan }, { kind: o.kind });
-    const wasOf = (r) => (r.kind === 'e' ? [had[r.key] === undefined ? '' : TREND[had[r.key]][1], had[`${r.key}:why`]].filter(Boolean).join(' · ') : r.kind === 'g' ? ((had[r.key] || []).length ? `${had[r.key].length}줄` : '') : r.kind === 'T' ? had[r.key] || '' : K.say(ROWS.find((x) => x.key === r.key), had)), textOf = (r) => (r.kind === 'c' || r.kind === 'r' ? K.say(ROWS.find((x) => x.key === r.key), { [r.key]: r.value }) : r.value);
     /* 3. 만든 글과 근거 */
     let out = null;
     function three() {
-      out = make(); if (!out.rows.length) return `<p class="au-say">확인한 것이 없어 만든 글이 없습니다. [이전]을 눌러 이번 방문에서 확인한 것을 골라 주세요.</p>`; const same = out.rows.filter((r) => r.same).map((r) => r.name);
-      return `<p class="au-say">글을 읽고 틀린 곳은 바로 고치세요. 체크한 칸만 작성 창에 들어갑니다.</p>${out.ask.length ? `<section class="au-ask"><h3>확인 필요 ${out.ask.length}가지</h3><ul>${out.ask.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}${same.length ? `<p class="au-warn">${esc(same.join(', '))}: 지난번 글과 거의 같습니다. 이번에 확인한 내용을 더해 주세요.</p>` : ''}
-        ${out.rows.map((r) => { const was = wasOf(r), use = S.use[r.id] === undefined ? !was : S.use[r.id], text = S.edit[r.id] !== undefined ? S.edit[r.id] : r.value; return `<section class="au-w${use ? '' : ' off'}" data-w="${r.id}"><h3><label><input type="checkbox" data-use="${r.id}"${use ? ' checked' : ''}> ${esc(r.name)}</label>${r.kind === 'e' ? `<span class="au-o">${TREND.map(([v, l]) => `<label class="au-p t${v}"><input type="radio" name="au-t-${r.id}" value="${v}" data-t3="${r.id}"${String(r.trend) === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</span>` : ''}</h3>${was ? `<p class="au-was"><b>이미 적은 글</b> ${esc(was)}<br>체크하면 아래 글로 바뀝니다.</p>` : ''}
-          ${r.kind === 'g' ? `<div class="scroll"><table class="bd" data-nonum data-nosort data-sort-keep><thead><tr><th>필요영역</th><th>필요내용</th><th>제공여부</th><th>확인내용</th></tr></thead><tbody>${r.value.map((x) => `<tr><td>${esc(x[1])}</td><td>${esc(x[2])}</td><td>${esc(x[3]) || '직접 적기'}</td><td>${esc(x[4])}</td></tr>`).join('')}</tbody></table></div>` : r.kind === 'e' || r.kind === 'T' ? `<textarea rows="3" data-ed="${r.id}" aria-label="${esc(r.name)} 글">${esc(text)}</textarea>` : `<p class="au-v">${esc(textOf(r))}</p>`}
-          <details${r.id === 'eat' ? ' open' : ''}><summary>근거 ${r.why.length}가지</summary><ul>${r.why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${r.tip ? `<p class="hint">참고(글에는 넣지 않음) ${esc(r.tip)}</p>` : ''}</details></section>`; }).join('')}`;
+      out = make(); return sheet({ S, had, SP, out });
     }
     const STEP = ['불러온 자료', '이번에 확인한 것', '만든 글과 근거'];
     function draw(top) {
@@ -82,7 +95,7 @@
       if (op) { keep(); S.open[op.dataset.open] = true; draw(); return; }
       if (e.target.closest('[data-ok]')) {
         const values = {}, fields = [], why = []; BASIC.concat(...A.ITEMS.map((it) => A.rowsFor(it))).forEach((r) => { Object.keys(S.now).forEach((k) => { if (k === r.key || k.startsWith(r.key + ':') || k.startsWith(r.key + '>')) values[k] = S.now[k]; }); if (filled(S.now, r) && K.say(r, S.now) !== K.say(r, had)) fields.push({ key: r.key, sec: r.secNo, name: r.label.replace(/^[가-힣\d][.)]\s*/, ''), text: K.say(r, S.now) }); });
-        out.rows.forEach((r) => { const use = S.use[r.id] === undefined ? !wasOf(r) : S.use[r.id]; if (!use) return; const text = S.edit[r.id] !== undefined ? S.edit[r.id].trim() : r.value, at = ROWS.find((x) => x.key === r.key); if (r.kind === 'e') { if (r.trend !== null) values[r.key] = r.trend; values[`${r.key}:why`] = text; } else values[r.key] = r.kind === 'T' ? text : r.value; fields.push({ key: r.key, sec: at.secNo, name: r.name, text: r.kind === 'g' ? `${r.value.length}줄` : r.kind === 'e' ? [r.trend === null ? '' : TREND[r.trend][1], text].filter(Boolean).join(' · ') : r.kind === 'T' ? text : textOf(r) }); why.push([r.name, r.why.join(' / ') + (S.edit[r.id] !== undefined && S.edit[r.id].trim() !== r.value ? ' / 만든 뒤 직접 고침' : '')]); });
+        { const got = gathered({ S, had, SP, out }); Object.assign(values, got.values); fields.push(...got.fields); why.push(...got.why); }
         if (!fields.length) { toast('넣을 칸을 체크해 주세요.'); return; } dlg.close(); done({ values, fields, auto: { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), why } });
       }
     });
@@ -98,5 +111,5 @@
   function why(auto) {
     const d = document.createElement('dialog'); d.id = 'au-done'; d.innerHTML = `<form method="dialog"><h2>자동작성 근거 <small>${dot(auto.at)}</small></h2><div class="au-b"><ul class="au-g">${auto.why.map(([n, t]) => `<li><div><b>${esc(n)}</b><span>${esc(t)}</span></div></li>`).join('')}</ul></div><div class="foot"><button type="submit" class="btn main">확인</button></div></form>`; d.addEventListener('close', () => d.remove()); document.body.appendChild(d); d.showModal();
   }
-  LTC.autoUI = { duty, placed, why };
+  LTC.autoUI = { duty, placed, why, sheet, gathered, choice, weeklyOf, TREND };
 })();
