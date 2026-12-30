@@ -36,9 +36,10 @@
   async function token() {
     if (!s.access) return null;
     if (s.exp - Date.now() > 60000) return s.access;
+    const other = read(); if (other.access && other.refresh !== s.refresh && other.exp - Date.now() > 60000) { s = other; return s.access; } // 다른 탭이 방금 새로 받은 것
     const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh }) });
     if (r.ok && r.body && r.body.access_token) { keep(r.body); return s.access; }
-    if (r.status >= 400 && r.status < 500) { s = { email: s.email, expired: true }; write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
+    if ([400, 401, 403].includes(r.status)) { s = { email: s.email, expired: true }; write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
     return null;
   }
   const message = (r) => {
@@ -66,7 +67,7 @@
     const n = S.clean(store.normalize(S.clean(raw))); Object.keys(n).forEach((k) => { if (!(k in raw)) delete n[k]; }); return n;
   }
   function keepBase(at, data) { const h = S.digest(norm(data)); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
-  let mem = null, full = '', emptyTry = false;
+  let mem = null, full = '', emptyTry = false, later = false;
   function baseOf(at) {
     if (!at) return null;
     if (!mem || mem.at !== at) { try { mem = JSON.parse(LTC.pack.dec(localStorage.getItem(HKEY))); } catch (e) { mem = null; } }
@@ -152,6 +153,7 @@
   const readBackup = () => { try { return JSON.parse(LTC.pack.dec(localStorage.getItem(BKEY))); } catch (e) { return null; } };
   // 창을 열어 고치는 중이거나 글자를 넣는 중이면 화면을 갈아 끼우지 않는다
   function editing() {
+    if (LTC.ui && LTC.ui.typing) return LTC.ui.typing();
     if (document.querySelector('dialog[open]')) return true;
     const a = document.activeElement;
     return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'search';
@@ -222,7 +224,7 @@
     if (!got.row) { if (hasData(store.data)) await push(true); return; }
     if (got.row.updated_at !== s.at) {
       if (s.dirty) { if (baseOf(s.at)) await join(); else await settle(); return; }
-      if (editing()) return; // 고치던 일이 끝난 뒤 다음 확인 때 불러온다
+      if (editing()) { later = true; return; } // 고치던 일이 끝나면 바로 불러온다
       if (full === got.row.updated_at) return; // 저장 공간이 모자라 이미 못 담은 것
       if (await pull(true)) say('다른 기기에서 저장한 자료를 불러왔습니다.');
       return;
@@ -230,7 +232,9 @@
     if (!s.dirty && !emptyTry && !store.data.sample && !hasData(store.data)) { emptyTry = true; await pull(true); return; }
     if (s.dirty) await push(); else if (lastError) { lastError = ''; changed(); }
   }
-  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; changed(); tell(); }); return busy; };
+  // 서버에 닿지 못하면 1분을 기다리지 않고 3초, 10초, 30초 뒤에 다시 해 본다(컴퓨터를 막 켠 때)
+  let tries = 0; const again = () => { if (!lastError || !s.access) { tries = 0; return; } if (lastError !== DOWN || tries >= 3) return; setTimeout(() => { if (lastError === DOWN && s.access) run(check); }, [3000, 10000, 30000][tries]); tries += 1; };
+  const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
 
   async function signIn(email, password) {
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
@@ -274,7 +278,8 @@
   // 화면을 열어 둔 동안에도 알아서 맞춘다: 1분마다, 창으로 돌아올 때, 인터넷이 다시 이어질 때
   let lastCheck = 0;
   const auto = () => { if (!s.access || document.visibilityState === 'hidden' || Date.now() - lastCheck < 5000) return; lastCheck = Date.now(); run(check); };
-  setInterval(auto, 60000);
+  setInterval(auto, 60000); setInterval(() => { if (later && s.access && !editing()) { later = false; run(check); } }, 3000);
+  root.addEventListener('pageshow', (e) => { if (e.persisted) { lastCheck = 0; auto(); } });
   document.addEventListener('visibilitychange', auto);
   root.addEventListener('focus', auto);
   root.addEventListener('online', auto);

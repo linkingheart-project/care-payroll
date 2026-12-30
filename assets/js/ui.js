@@ -808,7 +808,7 @@
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'month-input') changeMonth(e.target.value); if (e.target.name === 'ui-year') { const t = today(); changeMonth(t.slice(0, 4) === e.target.value ? t.slice(0, 7) : `${e.target.value}-12`); } });
   // 다른 창에서 고친 내용을 덮어쓰지 않도록 다시 읽는다
-  window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1') { store.load(); renderRail(); render(); } });
+  window.addEventListener('storage', (e) => { if (e.key === 'ltc-pay.v1' && !LTC.cloud) { store.load(); renderRail(); render(); } }); // 서버 저장이 켜진 화면은 cloud.js가 맡는다
 
   /* 연락처 양식 통일: 010-0000-0000, 02-000-0000, 031-000-0000, 1588-0000. 자릿수가 맞지 않으면 적은 그대로 둔다 */
   LTC.phone = (v) => {
@@ -825,19 +825,27 @@
 
   /* 켜 둔 화면이 예전 것이면 새로 연다. 창을 열어 쓰는 중에는 하지 않고, 같은 번호로는 한 번만 한다 */
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
-  let looked = Date.now();
+  // 지금 무엇을 적는 중인지: 창이 열려 있거나, 적은 글이 아직 들어가지 않았거나, 방금 칸을 눌렀을 때. 목록상자·찾기·달 고르기를 누른 채 둔 것은 적는 중이 아니다
+  const isField = (el) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|search|button|submit)$/.test(el.type); let editAt = null, editMs = 0;
+  document.addEventListener('focusin', (e) => { if (isField(e.target)) editMs = Date.now(); });
+  document.addEventListener('input', (e) => { if (isField(e.target) && e.target.tagName !== 'SELECT') { editAt = e.target; editMs = Date.now(); } }, true);
+  ['change', 'focusout'].forEach((n) => document.addEventListener(n, (e) => { if (e.target === editAt) editAt = null; }, true));
+  const typing = () => { const a = document.activeElement; return !!document.querySelector('dialog[open]') || (isField(a) && (a === editAt || Date.now() - editMs < 20000)); };
+  let looked = 0;
   function lookNew() {
-    if (document.visibilityState === 'hidden' || Date.now() - looked < 60000) return; looked = Date.now();
+    if (document.visibilityState === 'hidden' || Date.now() - looked < 60000 || /[?&]link=1\b/.test(location.search)) return; looked = Date.now();
     const x = document.createElement('script'); x.src = `assets/js/version.js?t=${looked}`;
     x.onload = () => {
-      x.remove(); const now = LTC.LATEST, a = document.activeElement; if (!now || !verOf() || now === verOf()) return;
-      if (document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('td input[type=checkbox]:checked')) { looked = 0; return; }
-      try { if (sessionStorage.getItem('ltc-newer') === now) return; sessionStorage.setItem('ltc-newer', now); } catch (e) { return; }
+      x.remove(); const now = LTC.LATEST; if (!now || !verOf() || now === verOf()) return;
+      if (typing() || document.querySelector('td input[type=checkbox]:checked')) { looked = Date.now() - 50000; setTimeout(lookNew, 10500); return; }
+      // 화면마다 세 번까지만 새로 연다(옛 화면이 중간에 남아 있을 때 끝없이 열지 않게)
+      const key = `ltc-newer:${now}:${location.pathname}`; try { const n = Number(sessionStorage.getItem(key)) || 0; if (n >= 3) return; sessionStorage.setItem(key, n + 1); } catch (e) { return; }
       location.reload();
     };
     x.onerror = () => x.remove(); document.head.appendChild(x);
   }
   document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) looked = 0; lookNew(); }); // 다시 접속하면 바로 본다
 
   /* 왼쪽 명단의 맨 윗줄: 누르면 그 칸 차례로, 다시 누르면 거꾸로 */
   /* 명단 폭: 칸마다 글자가 들어가는 만큼만 쓴다. 첫 칸은 이름. 화면이 넓어져도 늘어나지 않는다. more: 고르기 칸 */
@@ -847,7 +855,7 @@
   const onSort = (cls, ord, base = { k: ord.k, d: ord.d }) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord && ord.d < 0) { ord.k = base.k; ord.d = base.d; } else if (ord.k === b.dataset.ord) ord.d = -1; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
-    sortHead, onSort, listWidth, longest, dateText, has, renderNow, mode, modeBox, cal, chip, pcal,
+    sortHead, onSort, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
