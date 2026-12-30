@@ -320,6 +320,36 @@
   });
   function render() { pending = true; setTimeout(flush, 0); }
 
+  /* 날짜 칸에 붙여 넣기: 2026-11-03, 2026.11.3., 26.11.03, 2026년 11월 3일, 20261103 같은 글을 날짜로 넣는다. 복사는 2026-11-03으로 */
+  function dateText(text) {
+    const t = String(text || '').normalize('NFKC').replace(/[\u200b\ufeff]/g, '').trim(), m = /^['"]?(\d{4}|\d{2})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})\s*[-.\/일]?(?:\s*\(?[일월화수목금토](?:요일)?\)?)?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?['"]?$/.exec(t) || /^(\d{4}|\d{2})(\d{2})(\d{2})$/.exec(t);
+    if (!m) return '';
+    const s = `${m[1].length === 4 ? m[1] : (Number(m[1]) + 2000 > new Date().getFullYear() + 10 ? '19' : '20') + m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`, d = new Date(`${s}T00:00:00Z`);
+    return !isNaN(d) && d.toISOString().slice(0, 10) === s ? s : '';
+  }
+  document.addEventListener('paste', (e) => {
+    const el = e.target; if (!el || el.tagName !== 'INPUT' || !['date', 'month'].includes(el.type) || el.disabled || el.readOnly || !e.clipboardData) return;
+    const raw = e.clipboardData.getData('text'), ym = el.type === 'month' && /^\s*(\d{4}|\d{2})\s*[-.\/년]\s*(\d{1,2})\s*[-.월]?\s*$/.exec(raw), d = ym ? `${ym[1].length === 2 ? '20' + ym[1] : ym[1]}-${ym[2].padStart(2, '0')}` : el.type === 'month' ? dateText(raw).slice(0, 7) : dateText(raw);
+    e.preventDefault(); if (!d) { toast('날짜로 읽을 수 없는 글입니다. 2026-11-03처럼 넣어 주세요.'); return; }
+    if ((el.max && d > el.max) || (el.min && d < el.min)) { toast(el.max && d > el.max ? `${el.max.replace(/-/g, '.')}까지만 넣을 수 있는 칸입니다.` : `${el.min.replace(/-/g, '.')}부터 넣을 수 있는 칸입니다.`); return; }
+    el.value = d; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  document.addEventListener('copy', (e) => { const el = e.target; if (el && el.tagName === 'INPUT' && ['date', 'month'].includes(el.type) && el.value && e.clipboardData) { e.clipboardData.setData('text/plain', el.value); e.preventDefault(); } });
+
+  /* 순번: 목록 표의 맨 앞에 늘 1부터 매긴 번호를 보인다. 숫자는 화면에서 위에서부터 세므로 정렬하거나 골라 보아도 1, 2, 3… 그대로다.
+     인쇄물, 달력·반기 표, 이미 연번·순서가 있는 표에는 넣지 않는다 */
+  const NO_NUM = '.nt-g, .ledger, .paysplit, .by, .cal, .papers *, .paper, .paper *, .pp *, .slip *, .static *, .print-only *, .fk-t, .fm-paper *, #lg-paper *, [data-nonum]';
+  function numberTable(t) {
+    if (!t.tHead || !t.tHead.rows.length || !t.tBodies.length || t.matches(NO_NUM)) return;
+    const h = t.tHead.rows[0].cells[0]; if (!h || h.colSpan > 1 || /^(연번|순번|순서|번호|회차)$/.test(h.textContent.replace(/[▲▼\s]/g, ''))) return;
+    let left = 0; const add = [];
+    Array.from(t.tBodies).forEach((b) => { left = 0; Array.from(b.rows).forEach((r) => { if (left > 0) { left -= 1; return; } const c = r.cells[0]; if (!c) return; if (c.colSpan > 1 || r.classList.contains('bd-count')) return; left = c.rowSpan - 1; if (!c.classList.contains('n0')) add.push(c); }); });
+    if (!h.classList.contains('nh')) { if (!add.length) return; if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width; if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
+    add.forEach((c) => c.classList.add('n0'));
+  }
+  const numberAll = () => $$('table').forEach(numberTable);
+  new MutationObserver((l) => { if (l.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1))) numberAll(); }).observe(document.body, { childList: true, subtree: true });
+
   function start(fn) {
     renderPage = fn;
     renderRail();
@@ -724,13 +754,13 @@
 
   /* 왼쪽 명단의 맨 윗줄: 누르면 그 칸 차례로, 다시 누르면 거꾸로 */
   /* 명단 폭: 칸마다 글자가 들어가는 만큼만 쓴다. 첫 칸은 이름. 화면이 넓어져도 늘어나지 않는다. more: 고르기 칸 */
-  const listWidth = (cols, more) => `--cols:minmax(${cols[0]}px, 1fr) ${cols.slice(1).map((n) => `${n}px`).join(' ')};--lw:${Math.max(286, cols.reduce((a, n) => a + n, 0) + 38 + (more || 0))}px`;
+  const listWidth = (cols, more) => `--cols:34px minmax(${cols[0]}px, 1fr) ${cols.slice(1).map((n) => `${n}px`).join(' ')};--lw:${Math.max(310, cols.reduce((a, n) => a + n, 0) + 72 + (more || 0))}px`;
   const longest = (list, least) => Math.max(least, ...list.map((t) => String(t || '').length));
   const sortHead = (cls, cols, ord) => `<div class="${cls}">${cols.map(([k, l]) => `<button type="button" data-ord="${k}" title="${l} 차례로 보기" aria-pressed="${ord.k === k}">${l}<i aria-hidden="true">${ord.k === k ? (ord.d > 0 ? '▲' : '▼') : ''}</i></button>`).join('')}</div>`;
   const onSort = (cls, ord) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord) ord.d = -ord.d; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
-    sortHead, onSort, listWidth, longest,
+    sortHead, onSort, listWidth, longest, dateText,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
