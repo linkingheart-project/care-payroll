@@ -85,7 +85,7 @@
     const list = all.filter((x) => hit(x.name, nm[x.cid], x.memo) && (f.todo ? (f.todo === 'yes' ? x.base === 'open' || x.base === 'month' || x.dirty : x.base === f.todo) : x.base !== 'out') && (!f.how || x.how === f.how) && (!f.year || String(x.date).startsWith(f.year)) && inPer(x.date)).sort((x, y) => rank[x.base] - rank[y.base] || String(y.date).localeCompare(String(x.date)));
     shown = list.map(key); ready = list.filter((x) => x.dirty); Array.from(checked).forEach((k) => { if (!shown.includes(k)) checked.delete(k); });
     const n = (k) => all.filter((x) => x.base === k).length, act = (x) => (x.saved ? `pay=${x.cid}|${x.parts[0].ym}|${x.parts[0].p.id}` : `pend=${x.id}`);
-    const state = (x) => (x.dirty ? cell('todo', '저장 전', x.picks.length ? '' : '체크 끔') : x.base === 'open' ? cell('soon', '수급자 고르기') : x.base === 'month' ? cell('soon', '달 고르기') : x.base === 'old' ? cell('plain', '청구자료 없는 달') : x.base === 'out' ? cell('plain', '제외', /요양|재가장기|건강보험/.test(x.out) ? '공단 급여비용' : x.out) : cell('done', '저장함'));
+    const state = (x) => (x.dirty ? cell('todo', '저장 전', x.picks.length ? '' : '체크 끔') : x.base === 'open' ? cell('soon', '수급자 고르기') : x.base === 'month' ? cell('soon', '달 고르기') : x.base === 'old' ? cell('plain', '청구자료 없는 달') : x.base === 'out' ? cell('plain', '제외', /요양|재가장기|건강보험|건보공단|공단부담금/.test(x.out) ? '공단 급여비용' : x.out) : cell('done', '저장함'));
     return `${proof.count() ? `<div class="notice pf-go">케어포 입금내역 ${LTC.fmt(proof.count())}건이 확인을 기다립니다. 통장·급여대장과 견주어 한꺼번에 저장할 수 있습니다. <a class="btn" href="${link('copay?v=proof')}">케어포 입금 확인</a></div>` : ''}${line(`${find('입금한 분, 수급자')}${box('todo', '할 일', [['', '전체'], ['yes', `맞출 것 ${all.filter((x) => x.base === 'open' || x.base === 'month' || x.dirty).length}`], ['done', `저장함 ${n('done')}`], ['old', `청구자료 없는 달 ${n('old')}`], ['out', `제외 ${n('out')}`]])}${box('how', '방법', [['', '전체']].concat(L.HOWS.map((h) => [h, h])))}${box('year', '입금 연도', [['', '전체']].concat(ys.map((y) => [y, y])))}${perBox()}<button type="button" class="btn danger" id="cp-kill"${checked.size ? '' : ' disabled'}>선택 삭제 ${checked.size}건</button>`, `${list.length}건, ${won(LTC.sum(list, (x) => x.amount))}`)}
       ${K.table([`<input type="checkbox" id="cp-all" aria-label="보이는 입금 모두 고르기"${list.length && checked.size === list.length ? ' checked' : ''}>`, '입금일', '입금한 분', '금액', '방법', '맞춘 수급자', '미납 월과 금액', '상태'], list.map((x) => `<tr><td><input type="checkbox" data-ck="${esc(key(x))}" aria-label="${esc(`${x.date} ${x.name || ''} 고르기`)}"${checked.has(key(x)) ? ' checked' : ''}></td><td class="nw">${x.date ? `${x.date.slice(0, 7).replace('-', '.')}.${K.dayText(x.date).split('.')[1]}` : '–'}</td><td${x.memo ? ` title="${esc(x.memo)}"` : ''}>${esc(x.name || '–')}</td><td class="r nw">${won(x.amount)}</td><td class="nw">${esc(x.how || '–')}</td><th scope="row">${x.cid ? [x.cid].concat(x.also).map((id) => K.nameLink(id, nm[id], 'pay')).join(', ') + kin(x) : x.base === 'out' ? '–' : '<span class="mut">맞추기 전</span>'}</th><td class="l">${dueCell(x, B, nmx)}</td>${click(act(x), state(x))}</tr>`), { cls: 'cp-dep', none: all.length ? '고른 조건에 맞는 입금이 없습니다.' : '올린 입금내역이 없습니다. 은행에서 받은 입금내역을 올리거나 ‘입금 쓰기’를 누르세요.', hint: '입금한 분 칸에 적힌 수급자나 보호자 이름, 달을 함께 봅니다. 적힌 달과 그 앞 달, 적힌 달이 없으면 입금한 달의 앞 달부터 보아 미납 금액이 입금액과 똑같을 때만 미리 체크합니다. 체크는 ‘저장’을 눌러야 입금으로 들어갑니다. 저장한 것은 체크를 끄면 다른 달로 바꿀 수 있습니다. 공단 급여비용·전입금·할인·이자·기관 이름 입금은 저절로 뺍니다.' })}`;
   }
@@ -106,7 +106,7 @@
       if (x.picks.length) { x.picks.forEach((p) => boxOf(p.ym).pays.push(Object.assign({ id: store.id(), clientId: p.id, date: x.date, amount: p.amount, name: x.name, src: o.src || (x.d || {}).src || 'bank', dep: x.id, by: 'hand' }, x.picks.length > 1 ? { sum: x.amount } : {}, more))); n += 1; } else { store.data.deposits.push(Object.assign({ id: x.id, date: x.date, amount: x.amount, name: x.name, clientId: x.cid, hold: true }, o.src === 'hand' ? { src: 'hand' } : {}, more)); off += 1; }
       draft.delete(x.id);
     });
-    store.data.org.depRule = 3; keep(); store.save(); render(); toast([n ? `입금 ${n}건을 저장했습니다.` : '', off ? `체크를 끈 ${off}건은 ‘달 고르기’로 남겨 두었습니다.` : ''].filter(Boolean).join(' '));
+    store.data.org.depRule = 4; keep(); store.save(); render(); toast([n ? `입금 ${n}건을 저장했습니다.` : '', off ? `체크를 끈 ${off}건은 ‘달 고르기’로 남겨 두었습니다.` : ''].filter(Boolean).join(' '));
   }
   /* 예전 방식으로 금액만 보고 붙은 입금을 한 번 풀어 이름으로 다시 맞춘다 */
   function unforce() {
@@ -118,7 +118,7 @@
   }
   /* 이름 찾는 방식이 바뀌면 아직 수급자를 못 찾은 입금만 한 번 더 찾는다 */
   function again() {
-    const D = store.data; if (D.sample || D.org.depRule >= 3 || !(D.deposits || []).some((d) => !d.clientId && !d.out && !d.hold)) return; D.org.depRule = 3; runMatch(); store.save();
+    const D = store.data; if (D.sample || D.org.depRule >= 4 || !(D.deposits || []).some((d) => !d.clientId && !d.out && !d.hold)) return; D.org.depRule = 4; runMatch(); store.save();
   }
   /* 아직 맞추지 못한 입금의 수급자를 이름으로 찾는다. 급여 월은 화면에 체크만 해 두고 넣지 않는다. 결과 건수를 돌려준다 */
   function runMatch() {
@@ -131,7 +131,7 @@
     return n;
   }
   const seenDeps = () => { const by = {}; return waiting().concat(paidAll().map((x) => x.p).filter((p) => !p.dep || (!by[p.dep] && (by[p.dep] = 1)))); };
-  const told = (n) => [`미납 월까지 체크해 둔 것 ${n.done}건`, n.month ? `달을 골라야 할 것 ${n.month}건` : '', n.old ? `청구자료가 없는 달 ${n.old}건` : '', n.open ? `수급자를 골라야 할 것 ${n.open}건` : '', n.out ? `제외 ${n.out}건` : ''].filter(Boolean).join(', ') + (n.done ? '. 확인하고 ‘저장’을 누르세요' : '');
+  const told = (n) => [`미납 월까지 체크해 둔 것 ${n.done}건`, n.month ? `달을 골라야 할 것 ${n.month}건` : '', n.old ? `청구자료가 없는 달 ${n.old}건` : '', n.open ? `수급자를 골라야 할 것 ${n.open}건` : ''].filter(Boolean).join(', ') + (n.done ? '. 확인하고 ‘저장’을 누르세요' : '');
   async function killChecked() {
     const keys = Array.from(checked), paid = keys.filter((k) => k[0] === 'p').length; if (!keys.length) return;
     const ks = new Set(keys.map((k) => k.slice(2))), rs = waiting().filter((d) => ks.has(d.id)).concat(paidAll().map((x) => x.p).filter((p) => ks.has(p.dep || p.id)));
