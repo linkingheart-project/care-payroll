@@ -25,10 +25,11 @@
     return d;
   }
 
-  let data;
+  let data, seen = null;   // seen: 이 창이 마지막으로 읽거나 쓴 글. 저장할 때 이것과 다르면 그사이 다른 창이 저장한 것이다
   function load() {
     try {
-      const raw = LTC.pack.dec(localStorage.getItem(KEY));   // 줄여 담은 자료를 푼다(옛 자료는 그대로)
+      seen = localStorage.getItem(KEY);
+      const raw = LTC.pack.dec(seen);   // 줄여 담은 자료를 푼다(옛 자료는 그대로)
       data = normalize(raw ? JSON.parse(raw) : {});
     } catch (e) {
       data = blank();
@@ -37,10 +38,26 @@
     return data;
   }
 
-  function save() {
+  /* 다른 창이 먼저 저장했으면 그 자료에 이 창에서 고친 것만 얹는다. 열린 창이 쥐고 있는 묶음은 그대로 두고 속만 바꾼다 */
+  const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  function graft(a, b) {
+    const one = (x, y) => ((Array.isArray(x) && Array.isArray(y)) || (isMap(x) && isMap(y)) ? graft(x, y) : y);
+    if (Array.isArray(b)) { const old = new Map(a.filter((x) => isMap(x) && x.id).map((x) => [x.id, x])), next = b.map((y) => (isMap(y) && old.has(y.id) ? graft(old.get(y.id), y) : y)); a.length = 0; next.forEach((x) => a.push(x)); return a; }
+    Object.keys(a).forEach((k) => { if (!(k in b)) delete a[k]; }); Object.keys(b).forEach((k) => { a[k] = one(a[k], b[k]); }); return a;
+  }
+  function catchUp() {
+    try {
+      const now = localStorage.getItem(KEY); if (!now || !seen || now === seen || !LTC.sync || data.loadError) return;
+      const read = (t) => normalize(JSON.parse(LTC.pack.dec(t))), theirs = read(now), mine = LTC.sync.diff(LTC.sync.digest(read(seen)), data);
+      graft(data, mine ? LTC.sync.merge(theirs, mine) : theirs); seen = now;
+    } catch (e) { /* 읽지 못하면 이 창의 자료를 그대로 저장한다 */ }
+  }
+  function save() { catchUp(); return write(); }
+  function write() {
     const { loadError, ...plain } = data;
     try {
-      localStorage.setItem(KEY, LTC.pack.enc(JSON.stringify(plain)));   // 저장 공간을 아끼려고 줄여 담는다
+      const text = LTC.pack.enc(JSON.stringify(plain));
+      localStorage.setItem(KEY, text); seen = text;   // 저장 공간을 아끼려고 줄여 담는다
       return true;
     } catch (e) {
       alert('저장하지 못했습니다. 브라우저 저장 공간이 가득 찼거나 시크릿 창일 수 있습니다. 설정에서 백업 파일을 내려받아 두세요.');
@@ -74,6 +91,7 @@
   }
 
   function closeMonth(ym) {
+    catchUp();
     const m = monthOf(ym);
     m.closed = new Date().toISOString();
     m.snapshot = JSON.parse(JSON.stringify({
@@ -82,14 +100,15 @@
     return save();
   }
   function reopenMonth(ym) {
+    catchUp();
     const m = monthOf(ym);
     m.closed = null;
     delete m.snapshot;
     return save();
   }
 
-  function replaceAll(next) { data = normalize(next); return save(); }
-  function reset() { data = blank(); return save(); }
+  function replaceAll(next) { data = normalize(next); return write(); }
+  function reset() { data = blank(); return write(); }
 
   /* 예시 자료. 모두 지어낸 이름과 숫자입니다. */
   function sample(ym) {

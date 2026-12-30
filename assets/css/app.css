@@ -1315,8 +1315,7 @@ dialog.big:has(.fk) { width: min(1080px, 96vw); max-width: 1080px; }
 .fk-num .fk-o { flex-wrap: nowrap; } .fk input.fk-in[type=number] { width: 90px; flex: 0 0 90px; }
 /* 아래 업무 화면은 확인용: 기록 줄을 누르면 창으로 열린다. 기본정보 수정도 창으로 */
 tr.nt-row { cursor: pointer; } tr.nt-row:hover td { background: #F5F7FA; } .nt-year { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0 8px 0 0; font-weight: 600; } .nt-year select { width: auto; min-width: 150px; height: 34px; }
-@media screen { #cinfo { position: fixed; z-index: 60; top: 4vh; left: 50%; transform: translateX(-50%); width: min(980px, 94vw); max-height: 92vh; overflow: auto; margin: 0; box-shadow: 0 0 0 100vmax rgba(31, 26, 36, .45), 0 12px 40px rgba(0, 0, 0, .25); }
-  #cinfo .cinfo-foot { position: sticky; bottom: -1px; justify-content: flex-end; margin: 12px -16px -16px; padding: 10px 16px; background: #fff; border-top: 1px solid #DFE4EC; } }
+@media screen { dialog#dlg:has(#cinfo) { width: min(980px, 94vw) !important; max-width: 980px !important; } }
 .dgrid > :only-child { grid-column: 1 / -1; }
 /* 시안 대조(새 시안 파일): 모니터링 자가진단 표는 점검항목을 넓게·왼쪽 정렬, 자료 입력 카드에는 오른쪽 화살표 */
 table.bd.mo { width: 100%; table-layout: fixed; } table.bd.mo thead th:nth-child(1) { width: 64px; } table.bd.mo thead th:nth-child(2) { width: auto; text-align: left; padding-left: 12px; } table.bd.mo thead th:nth-child(3) { width: 140px; } table.bd.mo thead th:nth-child(4) { width: 130px; }
@@ -2069,3 +2068,13 @@ tbody tr:has(> td:nth-child(-n+2) > input[type="checkbox"]:checked) > :is(td, th
 @media screen { .lab-pick { max-height: 58vh; overflow: auto; } .lab-pick td:first-child { width: 44px; } }
 /* 연간 현황 */
 @media screen { .yr-cs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; } .yr-c h2 { color: #1f2937; } table.yr-t thead th { white-space: nowrap; vertical-align: middle; padding-left: 6px; padding-right: 6px; } table.yr-t tbody th a { color: #1c62c4; } .yr-c .hm-bars { min-height: 130px; } .yr-c .hm-bars li { height: 130px; gap: 0; } .yr-k { display: flex; gap: 14px; } .hm-card .yr-k { font-size: 13.5px; color: #445064; } .yr-k i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; } .yr-c .c1, .yr-c .hm-bars li:hover .c1 { background: #6f9bd8; } .yr-c .c2, .yr-c .hm-bars li:hover .c2 { background: #c39a62; } .yr-c .c3, .yr-c .hm-bars li:hover .c3 { background: #cf8d82; } .yr-c .hm-bars i { border-radius: 0; } .yr-c .hm-bars i.up { border-radius: 4px 4px 0 0; } .yr-c .hm-bars i + i { margin-top: 2px; } @media (max-width: 900px) { .yr-cs { grid-template-columns: minmax(0, 1fr); } } }
+/* 떠 있는 창 옮기기 · 새 창 */
+.wm-out { display: none; }
+@media screen and (min-width: 761px) {
+  dialog[open] h2:first-of-type, .ppw-top { cursor: move; } dialog.ask h2, body.solo dialog h2, body.solo .ppw-top { cursor: auto; } body.win-drag, body.win-drag * { user-select: none !important; cursor: move !important; }
+  dialog[open] > .wm-out { display: block; position: absolute; right: 48px; top: 9px; z-index: 4; height: 32px; padding: 0 10px; border: 1px solid #a9c3e8; border-radius: 4px; background: #fff; color: #174a8c; font: inherit; font-size: 14px; font-weight: 600; line-height: 30px; cursor: pointer; } .wm-out:hover, .wm-out:focus-visible { background: #eaf1fb; } .wm-out:disabled { opacity: .5; }
+  dialog:has(> .wm-out) .body > h2:first-of-type { padding-right: 124px !important; } #pp-dlg > .wm-out { right: 14px; top: 14px; } #pp-dlg:has(> .wm-out) .ppw-top { padding-right: 90px; } dialog.viewer > .wm-out, #detaildlg > .wm-out, #bankdlg > .wm-out { right: 14px; }
+}
+body.solo { display: block; background: #fff; } body.solo > :not(dialog):not(main):not(#toast):not(#solo-say):not(#pp-out) { display: none; }
+@media screen { body.solo main { padding: 0; } body.solo #app { height: 0; overflow: hidden; } body.solo dialog[open]:not(.ask):not(#lk-ask):not(#nt-pick) { position: fixed; inset: 0; width: 100vw !important; max-width: none; height: 100vh; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; } body.solo dialog[open] > form:not([class*=ask]), body.solo dialog[open] > .sheet, body.solo dialog[open] > .ppw { height: 100vh !important; max-height: 100vh !important; } body.solo dialog[open].ask > form, body.solo #lk-ask > form { height: auto; } body.solo dialog .body { flex: 1; } body.solo.solo-wait dialog { visibility: hidden; } }
+#solo-say { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 17px; background: #fff; }

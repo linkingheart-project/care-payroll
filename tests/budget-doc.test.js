@@ -39,7 +39,7 @@ test('저장하면 과목별 예산으로도 남아 한눈에·결산이 그대�
 
 test('청구 자료로 이용 그룹을, 급여 자료로 인력을 만든다', () => {
   const v = (id, code, count, service) => ({ clientId: id, service: service || 'care', code: String(code), count }), data = { clients: [{ id: 'a', grade: '3', copay: 'general' }, { id: 'b', grade: '3', copay: 'general' }, { id: 'c', grade: '4', copay: 'general' }], months: { '2026-01': { visits: [v('a', 180, 20), v('b', 180, 10), v('c', 60, 20, 'family'), v('a', 60, 4, 'bath')] }, '2026-02': { visits: [v('a', 180, 20)] } } };
-  const g = D.groupsFrom(data, ['2026-01', '2026-02'], 0); assert.deepEqual(g.map((x) => [x.tier, x.grade, x.count, x.freq]), [[5, 2, 1.5, 16.67], [8, 3, 0.5, 20]]);
+  const g = D.groupsFrom(data, ['2026-01', '2026-02'], 0); assert.deepEqual(g.map((x) => [x.tier, x.grade, x.count, x.freq]), [[5, 2, 1.5, 16.67], [8, 2, 0.5, 20]]);
   const part = { staff: { s1: { id: 's1', name: '가가', role: '요양보호사', job: 'caregiver', w: { care: 60 }, amounts: [{ care: 600000 }, { care: 180000 }, {}, { care: 65000 }, { care: 80000 }] } } }, out = D.staffFrom({ staff: [{ id: 's1' }] }, ['2026-01'], [part], 0, 0); assert.equal(out.rows.length, 1); assert.deepEqual([out.rows[0].basis, out.rows[0].hours, out.rows[0].targetHourly], ['시급', 60, 13000]);
 });
 
@@ -66,7 +66,10 @@ test('지금 이용 중인 수급자로 이용 그룹을 저절로 채운다', (
   const data = { clients: [c('a', '3', 'general'), c('b', '3', 'general'), c('d', '4', 'cut60'), c('e', '3', 'general', { flow: { end: { date: '2026-12-01' } } }), c('f', '2', 'general'), c('g', '5', 'general')],
     months: { '2026-10': { visits: [v('a', '180', 10), v('d', '60', 18, 'family')] }, '2026-11': { visits: [v('a', '180', 20), v('b', '180', 24), v('e', '180', 20), v('b', 'in', 4, 'bath')] }, '2026-12': { visits: [], plans: [{ clientId: 'f', service: 'care', minutes: 120 }, { clientId: 'f', service: 'care', minutes: 120 }] } } };
   const r = D.groupsNow(data, '2026-12-30', 0), row = (g) => [D.options(2026, 0)[g.tier], g.grade + 1, g.co, g.count, g.freq];
-  assert.deepEqual(r.groups.map(row), [['120분 이상', 2, 15, 1, 2], ['180분 이상', 3, 15, 2, 22], ['가족요양 60분', 4, 6, 1, 18]]); assert.deepEqual([r.people, r.none, r.months], [4, ['가상g'], ['2026-10', '2026-11', '2026-12']]);
+  assert.deepEqual(r.groups.map(row), [['120분 이상', 1, 15, 1, 2], ['180분 이상', 3, 15, 2, 22], ['가족요양 60분', 3, 6, 1, 18]]); assert.deepEqual([r.people, r.none, r.months], [4, ['가상g'], ['2026-10', '2026-11', '2026-12']]);
+  const both = { clients: [c('p', '1', 'general'), c('q', '2', 'general'), c('r', '3', 'general'), c('s', '4', 'general'), c('t', '5', 'general')], months: { '2026-12': { visits: ['p', 'q', 'r', 's', 't'].map((id, i) => v(id, '180', 10 + i)), stays: ['p', 'q'].map((clientId) => ({ clientId, service: 'day', days: 20 })) } } };
+  assert.deepEqual(D.groupsNow(both, '2026-12-30', 0).groups.map((g) => [D.gradeName(0, g.grade), g.count, g.freq]), [['1~2등급', 2, 10.5], ['3~4등급', 2, 12.5], ['5등급', 1, 14]]);
+  assert.deepEqual([D.gradeName(2, 0), D.gradeName(0, 1), D.gradeName(0, 3)], ['1등급', '1~2등급', '3~4등급']);
   assert.deepEqual(D.groupsNow(data, '2026-12-30', 1).groups.map((g) => [g.count, g.freq]), [[1, 4]]);
   const d = D.blank(2027, 0); assert.equal(D.autoGroups(d, data, '2026-12-30'), true); assert.deepEqual([d.groups.length, D.isAuto(d), D.empty(d), D.empty(d, true)], [3, true, true, false]);
   d.groups[0].count = 9; assert.equal(D.isAuto(d), false); assert.equal(D.autoGroups(d, data, '2026-12-30'), false); assert.equal(d.groups[0].count, 9);   // 고친 것은 건드리지 않는다

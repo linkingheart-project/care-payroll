@@ -18,6 +18,9 @@
   /* ---------- 유형·등급·수가 ---------- */
   const TYPES = ['방문요양', '방문목욕', '주야간보호', '방문간호', '단기보호', '노인요양시설', '공동생활가정', '복지용구'], BIZ = ['care', 'bath', 'day', 'nurse', 'short', 'home', 'group', 'equip'];
   const GRADES = ['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급'], KINDS = ['본예산', '추가경정예산'];
+  /* 방문요양·방문목욕·방문간호는 등급이 달라도 수가가 같아 1~2등급, 3~4등급, 5등급으로 묶는다. 다른 유형은 등급마다 수가가 달라 그대로 둔다 */
+  const joined = (t) => t === 0 || t === 1 || t === 3, BANDS = [[0, '1~2등급'], [2, '3~4등급'], [4, '5등급']], band = (t, g) => (joined(t) ? (g >= 4 ? 4 : g >= 2 ? 2 : 0) : g);
+  const gradeName = (t, g) => (joined(t) ? BANDS.find((b) => b[0] === band(t, g))[1] : GRADES[g]), limitGrade = (t, g) => (joined(t) ? { 0: 1, 2: 3, 4: 4 }[band(t, g)] : g);   // 묶은 등급은 낮은 쪽 한도로 살핀다
   const stays = (t) => [2, 4, 5, 6].includes(t), lives = (t) => t === 5 || t === 6, visits = (t) => [0, 1, 3].includes(t), coRates = (t) => (lives(t) ? [20, 12, 8, 0] : [15, 9, 6, 0]);
   // 우리 기준값 표에 없는 지난해. 보건복지부 고시 제2024-295호(2025), 제2023-289호(2024), 제2022-301호(2023)
   const PAST = {
@@ -85,7 +88,7 @@
   function groupCost(d, g) {
     if (g.fix) { const self = Math.round(g.fix.self || 0), fund = Math.round(g.fix.fund || 0); return Object.assign({}, g, { unit: 0, sessions: 0, self, fund, total: self + fund, label: '전에 적은 급여수입', familyHours: null }); }
     const unit = price(d, g), one = d.type === 7 && g.tier === 1 ? round10(unit, g.freq) : cut10(unit, g.freq), mine = cut10(one, g.co, 0.01), total = cut10(one, g.count, g.span), self = cut10(mine, g.count, g.span);
-    return Object.assign({}, g, { unit, sessions: Number((g.count * g.freq * g.span).toFixed(6)), total, self, fund: total - self, label: `${d.type === 7 ? g.item : GRADES[g.grade]} · ${options(d.year, d.type)[g.tier] || ''}`, familyHours: familyHours(d.type, g) });
+    return Object.assign({}, g, { unit, sessions: Number((g.count * g.freq * g.span).toFixed(6)), total, self, fund: total - self, label: `${d.type === 7 ? g.item : gradeName(d.type, g.grade)} · ${options(d.year, d.type)[g.tier] || ''}`, familyHours: familyHours(d.type, g) });
   }
   // 제공 시간이나 주기를 바꾸면 가족요양 횟수처럼 정해진 값이 함께 바뀐다
   function pickTier(t, g, tier) { const f = familyOf(t, tier); if (f) return { tier, period: '월', freq: f.freq, span: g.period === '월' ? g.span : 12 }; return familyOf(t, g.tier) && g.period === '월' ? { tier, freq: newGroup(t).freq } : { tier }; }
@@ -191,7 +194,7 @@
     say(t !== 7 && S.some((p) => ROLES.includes(p.role) && roleOf(t, p.role).direct !== p.direct), '직종의 기본 구분과 다르게 적은 인력이 있습니다. 실제 업무와 그해 고시의 직접 인건비 대상을 확인하세요.');
     say(d.cost.some((r) => ['법인회계전출금', '기타전출금', '운영충당적립금', '시설환경개선준비금'].includes(r.cat)), '전출금과 적립금·준비금은 허용 요건과 특별회계 구분을 확인하세요.');
     say(d.cost.some((r) => r.cat === '예비비'), '예비비가 미리 알 수 없는 지출이나 예산을 넘는 지출에 대비하는 금액인지 확인하세요.');
-    c.groups.forEach((g, i) => { if (g.fix) return; say(t < 5 && monthUse(g) > limits[g.grade], `${i + 1}번 그룹의 1인 월평균 이용액이 기본 한도 ${won(limits[g.grade])}을 넘습니다. 추가 한도와 비급여인지 확인하세요.`); say(t === 0 && g.tier === 9, '가족요양 90분은 고시 제23조의 예외 요건을 확인하세요.'); say(t === 0 && [6, 7].includes(g.tier) && g.grade >= 2, '3~5등급의 장시간 방문요양은 고시 제19조의 산정 조건을 확인하세요.'); });
+    c.groups.forEach((g, i) => { if (g.fix) return; const lg = limitGrade(t, g.grade); say(t < 5 && monthUse(g) > limits[lg], `${i + 1}번 그룹의 1인 월평균 이용액이 ${joined(t) ? `${GRADES[lg]} ` : ''}기본 한도 ${won(limits[lg])}을 넘습니다. 추가 한도와 비급여인지 확인하세요.`); say(t === 0 && g.tier === 9, '가족요양 90분은 고시 제23조의 예외 요건을 확인하세요.'); say(t === 0 && [6, 7].includes(g.tier) && g.grade >= 2, '3~5등급의 장시간 방문요양은 고시 제19조의 산정 조건을 확인하세요.'); });
     out.push(...c.wageWarnings);
     say(c.threshold && c.ratio < c.threshold, `예상 직접 인건비 비율이 ${openYear(d.year) ? '참고 기준' : '고시 기준'} ${c.threshold}%보다 낮습니다. 직접비 대상 직종과 가산금을 확인하세요.`);
     say(c.balance, `${c.balance > 0 ? '세입이 세출보다' : '세출이 세입보다'} ${won(Math.abs(c.balance))} 많습니다. 내기 전에 예산을 맞추세요.`); return Array.from(new Set(out));
@@ -255,7 +258,7 @@
     const gap = laborGap(c); if (d.type !== 7) push('인건비 지출비율', !gap ? 'check' : gap.shortage ? 'warn' : 'ok', gap ? `현재 ${c.ratio.toFixed(1)}% · ${openYear(d.year) ? '참고' : '기준'} ${c.threshold}%${gap.shortage ? ` · 직접 인건비 ${won(gap.shortage)} 부족` : ' 충족'}` : '셈할 급여비용이 없습니다.', 2);
     const low = c.staff.findIndex((p) => p.wageWarning), dim = c.staff.findIndex((p) => p.basis === '일급' && !p.dayHours && !p.fix);
     push('최저임금 검토', low >= 0 ? 'warn' : dim >= 0 ? 'check' : 'ok', low >= 0 ? `인력 ${low + 1} · 최저임금보다 낮을 수 있는 것 ${c.wageWarnings.length}건` : dim >= 0 ? '일급을 시간으로 바꾸려면 1일 근무시간을 확인하세요.' : '입력한 근무조건으로는 낮은 것이 없습니다.', 2, low >= 0 ? `staff.${low}.wage` : dim >= 0 ? `staff.${dim}.dayHours` : null);
-    const over = c.groups.findIndex((g) => !g.fix && monthUse(g) > rates(d).limits[g.grade]); if (d.type < 5) push('등급별 월 한도', over < 0 ? 'ok' : 'check', over < 0 ? '그룹마다 기본 한도 이내 · 여러 급여를 함께 쓰면 따로 확인' : `이용 그룹 ${over + 1} · 추가 한도와 비급여 확인`, 1, over < 0 ? null : `groups.${over}.freq`);
+    const over = c.groups.findIndex((g) => !g.fix && monthUse(g) > rates(d).limits[limitGrade(d.type, g.grade)]); if (d.type < 5) push('등급별 월 한도', over < 0 ? 'ok' : 'check', over < 0 ? '그룹마다 기본 한도 이내 · 여러 급여를 함께 쓰면 따로 확인' : `이용 그룹 ${over + 1} · 추가 한도와 비급여 확인`, 1, over < 0 ? null : `groups.${over}.freq`);
     const out5 = c.staff.filter((p) => !p.fix && p.cover.slice(0, 5).some((v) => !v)).length; push('보험 가입과 적용 요율', 'check', out5 ? `보험을 뺀 인력 ${out5}줄 · 뺄 수 있는지 확인` : '사업장 고지 요율과 사람마다 가입 요건을 확인하세요.', 2, 'insurance');
     const odd = d.staff.findIndex((p) => !ROLES.includes(p.role) || p.direct !== roleOf(d.type, p.role).direct); if (odd >= 0) push('직접비 구분', 'check', `인력 ${odd + 1} · 실제 업무와 인정 직종을 확인하세요.`, 2, `staff.${odd}.count`);
     const bad = ['income', 'cost'].flatMap((s) => d[s].map((x, i) => ({ s, x, i }))).find((q) => !permitted(rule, q.s, q.x.cat)); push('회계 과목 구분', bad ? 'warn' : rule ? 'ok' : 'check', bad ? `${bad.x.cat} 과목을 바꾸세요.` : rule ? '입력한 과목과 적용 규칙이 맞습니다.' : '기관기호를 입력하면 확인할 수 있습니다.', !rule ? 0 : bad && bad.s === 'income' ? 1 : 3, bad ? `${bad.s}.${bad.i}.cat` : null);
@@ -351,7 +354,7 @@
     const by = {}, biz = BIZ[t], m = yms.length; if (!m || t === 7) return []; const stay = stays(t);
     yms.forEach((ym) => { const mon = data.months[ym] || {}, seen = {}; (stay ? mon.stays || [] : mon.visits || []).forEach((v) => {
       if (v.service !== biz && !(t === 0 && v.service === 'family')) return; const who = seen[v.clientId] = seen[v.clientId] || LTC.clientAsOf((data.clients || []).find((q) => q.id === v.clientId) || {}, ym); if (!who || !who.id) return;
-      const tier = v.service === 'family' ? (String(v.code) === '90' ? 9 : 8) : stay && t !== 2 ? 0 : Math.max(0, CODES[t].indexOf(String(v.code) === '270' ? '240' : String(v.code))), grade = Math.max(0, Math.min(5, Number(who.grade || 3) - 1)), co = (LTC.COPAY[who.copay] || LTC.COPAY.general)[lives(t) ? 'facility' : 'home'], k = [tier, grade, co].join('|'), g = by[k] = by[k] || { tier, grade, co, heads: new Set(), n: 0 };
+      const tier = v.service === 'family' ? (String(v.code) === '90' ? 9 : 8) : stay && t !== 2 ? 0 : Math.max(0, CODES[t].indexOf(String(v.code) === '270' ? '240' : String(v.code))), grade = band(t, Math.max(0, Math.min(5, Number(who.grade || 3) - 1))), co = (LTC.COPAY[who.copay] || LTC.COPAY.general)[lives(t) ? 'facility' : 'home'], k = [tier, grade, co].join('|'), g = by[k] = by[k] || { tier, grade, co, heads: new Set(), n: 0 };
       g.heads.add(`${ym}|${v.clientId}`); g.n += stay ? Number(v.days) || 0 : Number(v.count) || 1;
     }); });
     return Object.values(by).filter((g) => g.n).map((g) => Object.assign(newGroup(t), { tier: g.tier, grade: g.grade, co: g.co, count: two(g.heads.size / m), period: '월', freq: Math.min(two(g.n / g.heads.size), g.tier === 8 && t === 0 ? 20 : 999), span: 12 })).filter((g) => g.count && g.freq).sort((a, b) => a.tier - b.tier || a.grade - b.grade || b.co - a.co);
@@ -387,6 +390,6 @@
     rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone };
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

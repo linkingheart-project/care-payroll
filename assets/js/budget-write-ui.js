@@ -63,7 +63,7 @@
     const co = D.coRates(t);
     return `<section class="bw-b">${head(name, `gcopy:${i}`, d.groups.length > 1 ? `gdel:${i}` : '')}<div class="bw-3">
       ${fld(t === 1 ? '목욕 방식' : t === 5 ? '요양보호사 배치' : day && t !== 2 ? '이용 구분' : dev ? '제공 방식' : '제공 시간', sel(`${p}tier`, D.options(d.year, t), null, g.tier), { need: 1 })}
-      ${dev ? fld('품목', txt(`${p}item`, g.item, { max: 30, ph: '제품명' }), { need: 1, path: `${p}item` }) : fld('장기요양등급', sel(`${p}grade`, D.GRADES.slice(0, t === 2 ? 6 : 5), null, g.grade), { need: 1 })}
+      ${dev ? fld('품목', txt(`${p}item`, g.item, { max: 30, ph: '제품명' }), { need: 1, path: `${p}item` }) : fld('장기요양등급', D.joined(t) ? sel(`${p}grade`, D.BANDS.map((b) => b[1]), D.BANDS.map((b) => b[0]), D.band(t, g.grade)) : sel(`${p}grade`, D.GRADES.slice(0, t === 2 ? 6 : 5), null, g.grade), { need: 1 })}
       ${fld('본인부담률', sel(`${p}co`, co.map((r, k) => `${['일반', '감경', '감경', '면제'][k]} ${r}%`), co, g.co), { need: 1 })}
       ${fld('이용 인원', num(`${p}count`, g.count, { unit: '명', max: 9999 }), { need: 1, path: `${p}count` })}
       ${fld(`1인당 ${day ? '이용일수' : '이용 횟수'}`, `<span class="bw-g per">${sel(`${p}period`, ['월', '주', '연'], ['월', '주', '연'], g.period, { label: '횟수 단위' })}${num(`${p}freq`, g.freq, { unit: day ? '일' : '회', max: 999, label: '이용 횟수' })}</span>`, { need: 1, path: `${p}freq` })}
