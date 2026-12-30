@@ -68,7 +68,7 @@
     { const by = s.join ? plus(s.join, 6) : '', recs = all.filter((r) => r.type === 'edu' && s.join && r.date >= s.join), got = recs.filter((r) => r.kind === '신규직원 교육')[0] || (recs.some((r) => r.kind === '운영규정') && recs.find((r) => r.kind === '급여제공지침')), now = s.join && s.join.slice(0, 4) === year;
       x.fresh = got ? { st: 'done', t: short(got.date, year), s: '', miss: 0, need: now ? 1 : 0, n: Object.assign(at('edu', got.kind), { id: got.id }) } : now ? wrap({ st: B.urgent(by, today), t: '쓰기', s: `${short(by, year)}까지`, miss: 1, need: 1, by, n: Object.assign(at('edu', '신규직원 교육'), { id: '' }) }) : none('–'); }
     x.ruleEdu = run(edu('운영규정'), Y, at('edu', '운영규정')); x.guideEdu = run(edu('급여제공지침'), Y, at('edu', '급여제공지침')); x.ruleEdu.name = '운영규정'; x.guideEdu.name = '급여제공지침'; x.rule = join([x.ruleEdu, x.guideEdu]);
-    x.cogEdu = run(edu('인지프로그램'), H, at('edu', '인지프로그램')); x.human = run(edu('노인인권'), H, at('edu', '노인인권'));
+    x.cogEdu = run(edu('인지프로그램'), H, at('edu', '인지프로그램')); x.human = !edu('노인인권').length && !B.rightsDue(s, year) ? none('대상 아님') : run(edu('노인인권'), B.rightsDue(s, year) ? H : [], at('edu', '노인인권'));
     { const near = s.join && s.join.slice(0, 4) === year || stage === '입사 준비', recs = all.filter((r) => r.type === 'health' && (r.date.slice(0, 4) === year || (near && s.join && r.date >= plus(s.join, -365) && r.date <= s.join))), ready = stage === '입사 준비', due = ready ? [[plus(s.join, -365), s.join, '입사 전']] : Y;
       x.health = recs.length ? check(recs, [], { today, year, n: at('health') }) : gone ? none('퇴사') : check([], due, { today, year, n: at('health', ready ? '입사 전 건강검진' : '') }); if (x.health.st !== 'none') x.health.need = 1; }
     return x;

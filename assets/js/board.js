@@ -95,6 +95,8 @@
   const talkDue = (s, qt, today) => isCarer(s) && qt[0] <= today && !(s.join && s.join >= qt[0]) && !(s.leave && s.leave < qt[0]);
   // 보수교육 대상: 홀수년에는 홀수년생, 짝수년에는 짝수년생 요양보호사
   const bosuDue = (s, year, data) => isCarer(s) && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 === Number(year) % 2 && !((data.bosu || {})[year] || {})[s.id];
+  // 노인인권교육 대상: 그해 12월에 입사한 직원은 그해 대상이 아니다. 다음 해부터 대상
+  const rightsDue = (s, year) => String(s.join || '').slice(0, 7) !== `${year}-12`;
   function staffWork(s, data, opts) {
     const N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), stage = staffStage(s, today), out = {}, ready = stage === '입사 준비', notes = (data.snotes || []).filter((r) => r.clientId === s.id);
     SWORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
@@ -114,7 +116,7 @@
       if (!ready) {
         if (fresh && !got('edu', s.join, Y[1], '신규직원 교육') && !(got('edu', s.join, Y[1], '운영규정') && got('edu', s.join, Y[1], '급여제공지침'))) add('edu', '쓰기', '신규직원 교육 쓰기', dayOn(s.join, 6), rec('edu', '신규직원 교육'));
         const H = halves(year).filter((h) => h[0] <= today && !(s.join && s.join > h[1]));
-        ['노인인권', '인지프로그램'].forEach((k) => H.forEach((h) => { if (!got('edu', h[0], h[1], k)) add('edu', '쓰기', `${h[2]} ${k} 교육 쓰기`, h[1], rec('edu', k)); }));
+        ['노인인권', '인지프로그램'].forEach((k) => H.forEach((h) => { if (!got('edu', h[0], h[1], k) && (k !== '노인인권' || rightsDue(s, year))) add('edu', '쓰기', `${h[2]} ${k} 교육 쓰기`, h[1], rec('edu', k)); }));
         ['운영규정', '급여제공지침'].forEach((k) => { if (!got('edu', Y[0], Y[1], k)) add('edu', '쓰기', `${k} 교육 쓰기`, Y[1], rec('edu', k)); });
         if (bosuDue(s, year, data) && !got('edu', Y[0], Y[1], '보수교육')) add('edu', '쓰기', '보수교육 이수 쓰기', Y[1], rec('edu', '보수교육'));
         const law = N.LAW_EDU.filter((k) => k !== '노인인권' && k !== '보수교육' && !got('edu', Y[0], Y[1], k)); if (law.length) add('edu', '쓰기', `법정 교육 ${law.length}과목 쓰기`, Y[1], { tab: 'edu' });
@@ -261,6 +263,7 @@
       cols = id !== 's-notes' ? EDU : ['자격증', `건강검진 (${year}년)`, '직원 상담'];
       const exempt = (data.bosu || {})[year] || {};
       cellsOf = id !== 's-notes' ? (s) => EDU.map((k) => { if (gone(s)) return cell('해당 없음', 'na', `(퇴사: ${s.leave.slice(2).replace(/-/g, '.')})`); const l = pick(s, 'edu', k); if (k === '보수교육' && !l.length && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 !== Number(year) % 2) return cell('대상 아님', 'na', Number(year) % 2 ? '짝수년생' : '홀수년생');   // 보수교육: 홀수년에는 홀수년생, 짝수년에는 짝수년생만
+        if (k === '노인인권' && !l.length && !rightsDue(s, year)) return cell('대상 아님', 'na', '12월 입사');
         return k === '보수교육' && !l.length && exempt[s.id] && due(s) ? tag(cell('면제 가능', 'ok'), l) : show(s, l); }) : (s) => [((l) => tag(l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss'), l))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
         .concat(show(s, pick(s, 'talk')));
     } else if (id === 's-home') {
@@ -330,6 +333,6 @@
     };
   }
 
-  LTC.board = { GROUPS, WORK, SWORK, staffStage, staffWork, talkDue, bosuDue, quarters, halves, copayer, build, lacking, urgent, tagOf, stageOf, workOf };
+  LTC.board = { GROUPS, WORK, SWORK, staffStage, staffWork, talkDue, bosuDue, rightsDue, quarters, halves, copayer, build, lacking, urgent, tagOf, stageOf, workOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

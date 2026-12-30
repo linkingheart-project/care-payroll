@@ -51,3 +51,12 @@ test('기관 할 일: 수급자와 직원의 남은 일이 하나도 빠지지 �
 test('사전 준비자료: 제목 줄과 사람 수가 맞는다', () => {
   const s = R.sheets(base(), O); assert.equal(s.length, 5); s.forEach((x) => x.rows.forEach((r) => assert.equal(r.length, x.rows[0].length, x.name))); assert.equal(s[0].rows.length, 3); assert.equal(s[4].rows.length, 3);
 });
+
+test('12월에 입사한 직원은 그해 노인인권교육 대상이 아니고, 다음 해부터 대상이다', () => {
+  const B = LTC.board, d = base(), t = d.staff[1]; // 2026-12-26 입사
+  assert.deepEqual([B.rightsDue(t, '2026'), B.rightsDue(t, '2027'), B.rightsDue({ join: '2026-11-30' }, '2026'), B.rightsDue({ join: '' }, '2026')], [false, true, true, true]);
+  assert.equal(R.staffDocs(t, d, O).human.t, '대상 아님'); assert.equal(R.staffDocs(t, d, O).human.miss, 0);
+  const todo = (year, today) => B.staffWork(t, d, { today, year }).by.edu.list.map((x) => x.text).filter((x) => /노인인권/.test(x));
+  assert.deepEqual(todo('2026', '2026-12-29'), []); assert.equal(todo('2027', '2027-02-01').length, 1);
+  d.snotes = [n('t', 'edu', '2026-12-28', { kind: '노인인권' })]; assert.equal(R.staffDocs(t, d, O).human.st, 'done');
+});
