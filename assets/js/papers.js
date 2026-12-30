@@ -61,6 +61,17 @@
     const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서' }[r.type] || (SP ? SP.title : T.label);
     return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
   }
+  /* 연차 대장과 휴가 사용대장 */
+  const jobName = (s) => ((LTC.JOBS || []).find((j) => j.id === (s.job || 'caregiver')) || { label: '' }).label.split(' · ')[0];
+  function leaveBook(staff, data, at) {
+    return list({ title: '연차 대장', left: `${dot(at)} 기준`, org: (data.org || {}).name, heads: ['연번', '이름', '직종', '입사일', '근무년수', '발생', '사용', '남은 날', '없어지는 날'],
+      rows: staff.map((s, i) => { const L = LTC.leave.of(s, data, at), off = !L.period || (L.why && !L.own), n = L.period ? L.period.n : 0, d = (v) => (off ? '' : LTC.fmt(v)); return [i + 1, s.name, jobName(s), dot(s.join), L.period ? (n ? `${n}년` : '1년 미만') : '', off ? L.why : d(L.grant), d(L.used), d(L.left), off ? '' : dot(L.period.to)]; }) });
+  }
+  function leaveUse(staff, data, year) {
+    const by = {}; staff.forEach((s) => { by[s.id] = s; });
+    return list({ title: '휴가 사용대장', left: `${year}년`, org: (data.org || {}).name, heads: ['연번', '사용일', '종류', '날수', '이름', '직종', '사유', '서명'],
+      rows: LTC.leave.recsOf(data).filter((r) => by[r.clientId] && r.date.slice(0, 4) === year).reverse().map((r, i) => [i + 1, dot(r.date) + (LTC.leave.lastOf(r) > r.date ? ` ~ ${dot(LTC.leave.lastOf(r))}` : ''), r.kind, LTC.fmt(LTC.leave.daysOf(r)), by[r.clientId].name, jobName(by[r.clientId]), r.text || '', '']) });
+  }
   /* 종결 신청서·안내서. 공단 서식 모음집의 '장기요양기관 퇴소 신청서' 예시의 칸과 순서를 따른다 */
   function closeSheet(r, c, data) {
     const x = r.x || {}, WHYS = LTC.notes.TYPES.close.fields[0][3], f = c.flow || {}, from = (f.service || {}).date || (f.contract || {}).date || '', ask = r.kind === '이용자 신청', org = (data.org || {}).name || '', day = x.signed || x.asked || r.date, [y, m, d] = day.split('-').map(Number);
@@ -253,6 +264,6 @@
     return !rows.length ? '' : list({ title: `${ymText(ym)} ${who === 'c' ? '수급자별' : '요양보호사별'} 일정`, left: who === 'c' ? '숫자는 방문을 시작하는 시각, 목은 방문목욕' : '숫자는 그날 찾아가는 수급자 수', org: org(data), land: true, heads: [who === 'c' ? '수급자' : '요양보호사'].concat(D.map((d) => `${Number(d.slice(8))} ${DAYS[dow(d)]}`), '합계'), rows });
   }
 
-  LTC.papers = { back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
+  LTC.papers = { leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

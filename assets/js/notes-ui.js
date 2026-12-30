@@ -115,8 +115,21 @@
     if (ty === 'assign') return '<p class="hint">급여를 하기 전에 인계합니다. 직원이 바뀌면 첫 급여일부터 14일 안에 수급자(보호자)와 상담하고 의견을 적습니다.</p>';
     if (ty === 'transfer') return '<p class="hint">다른 기관이나 시설로 옮길 때 지금 상태와 제공한 급여를 넘겨줍니다. 앞의 서류에서 가져온 글은 고쳐 쓰세요.</p>';
     if (ty === 'close') return `<p class="hint">저장하면 수급자가 종결로 바뀝니다. 지난 실적과 기록은 그대로 남습니다.${old ? ' 이 기록을 지우면 다시 이용 중이 됩니다.' : ''}</p>`;
+    if (ty === 'leave') return leaveLine(pid, old);
     const left = remains(pid);
     return `<p class="nt-facts"><span${left.owe ? ' class="neg"' : ''}>남은 본인부담금 <b>${left.owe ? LTC.fmt(left.owe) + '원' : '없음'}</b></span><span${left.after ? ' class="neg"' : ''}>종결한 뒤로 잡힌 일정 <b>${left.after}건</b></span><span${left.blank ? ' class="neg"' : ''}>기록 없는 방문 <b>${left.blank}건</b></span></p>`;
+  }
+  function leaveLine(pid, old) {
+    const s = store.data.staff.find((x) => x.id === pid), L = LTC.leave.of(s || {}, store.data, today()), left = old ? LTC.leave.visitsOn(store.data, old).length : 0;
+    return `<p class="nt-facts">${L.why && !L.own ? `<span>연차 <b>${esc(L.why === '주 15시간 미만' || L.why === '5인 미만' ? `해당 없음 (${L.why})` : L.why)}</b></span>` : `<span>발생 <b>${LTC.fmt(L.grant)}일</b></span><span>쓴 날 <b>${LTC.fmt(L.used)}일</b></span><span${L.left < 0 ? ' class="neg"' : ''}>남은 날 <b>${LTC.fmt(L.left)}일</b></span>`}${left ? `<span class="neg">담당이 그대로인 방문 <b>${left}건</b></span>` : ''}</p><p class="hint">하루만 쉬면 마지막 날은 비워 둡니다. 쓰는 날수를 비우면 토·일요일을 빼고 저절로 셉니다. 연차와 반차만 남은 날에서 뺍니다.</p>`;
+  }
+  /* 휴가를 저장한 뒤: 그날 잡힌 방문을 대신 갈 직원에게 넘길지 묻는다 */
+  async function coverVisits(rec) {
+    const list = LTC.leave.visitsOn(store.data, rec), to = (rec.x || {}).cover; if (!list.length) return;
+    if (!to || to === rec.clientId) { toast(`그날 방문 ${list.length}건이 남아 있습니다. 대신 갈 직원을 골라 주세요.`); return; }
+    const free = list.filter((p) => ![p.staffId, p.staffId2].includes(to)); if (!free.length) return;
+    if (!(await LTC.ui.ask(`쉬는 동안 잡힌 방문 ${free.length}건의 담당을 바꿀까요? ${sn(rec.clientId)} → ${sn(to)}`))) return;
+    free.forEach((p) => { if (p.staffId === rec.clientId) p.staffId = to; if (p.staffId2 === rec.clientId) p.staffId2 = to; }); store.save(); render(); toast('방문 담당을 바꿨습니다.');
   }
   function remains(pid) {
     const D = store.data, c = D.clients.find((x) => x.id === pid) || {}, end = ((c.flow || {}).end || {}).date || today(), plans = Object.values(D.months || {}).flatMap((m) => m.plans || []).filter((p) => p.clientId === pid && !p.done), pay = LTC.board && LTC.board.copayer(D); let owe = 0;
@@ -160,7 +173,7 @@
     const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*,.zip" multiple>${r.file ? `<span class="nt-files">${[r.file].concat(r.more || []).map((x, i) => `<span class="nt-f1"><button type="button" class="link" data-ndl="${i}" title="내려받기">${esc(x.name)}</button><button type="button" class="link nt-rm" data-nrm="${i}" title="저장하면 이 파일을 뺍니다">빼기</button></span>`).join('')}</span>` : ''}</label>`;
     const headN = 2 + (T.kinds ? 1 : 0) + (T.methods ? 1 : 0) + (T.to ? 1 : 0) + (T.results && !T.score ? 1 : 0) + (T.score ? 2 : 0) + (SP && SP.inline ? K.rowsOf(SP).length : 0) + xShort.length;
     dlg.innerHTML = `<form method="dialog" class="nt-form nt-${ty}" novalidate><div class="body"><h2 id="dlg-title">${esc((pool().find((x) => x.id === sel) || {}).name || '')} ${esc(T.label)} ${old ? '고치기' : '쓰기'}</h2>
-      <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">${T.byLabel || (ty === 'guide' ? '제공한 직원' : '작성자')}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
+      <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}"${T.ahead ? '' : ` max="${today()}"`}></label><label class="f">${T.byLabel || (ty === 'guide' ? '제공한 직원' : '작성자')}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
       ${T.kinds || T.methods || T.to ? `<div class="grid2" style="margin-top:14px">${T.kinds ? `<label class="f">구분${select(T.kinds.map((k) => [k, k]), r.kind, { name: 'kind' })}</label>` : ''}${T.methods ? `<label class="f">방법${select(T.methods.map((k) => [k, k]), r.method, { name: 'method' })}</label>` : ''}${T.to ? `<label class="f">${esc(T.to)}<input type="text" name="to" value="${esc(r.to || '')}"></label>` : ''}${T.results && !T.score ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : ''}</div>` : ''}
       ${ty === 'plan' ? `<div class="grid2" style="margin-top:14px"><label class="f">설명·서명한 날<input type="date" name="told" value="${esc(old ? r.told || '' : '')}"></label><label class="f">공단에 통보한 날<input type="date" name="sent" value="${esc(old ? r.sent || '' : '')}"></label></div>` : ''}${T.score ? `<div class="grid2" style="margin-top:14px"><label class="f">점수 (${T.score[0]}~${T.score[1]}점)<input type="number" name="score" min="${T.score[0]}" max="${T.score[1]}" value="${r.score === undefined ? '' : r.score}"></label>${T.results ? `<label class="f">결과${select(T.results.map((k) => [k, k]), r.result || T.results[0], { name: 'result' })}</label>` : `<p class="f">판정<output id="nt-judge" class="nt-judge">${r.score === undefined ? '점수를 넣으면 나옵니다' : esc(T.judge(r.score))}</output><span class="hint">${esc(T.hint)}</span></p>`}</div>` : ''}${SP && SP.inline ? K.rowsOf(SP).map((x) => `<label class="f">${esc(x.label)}<input type="text" name="${esc(x.key)}" value="${esc(form0[x.key] || '')}"></label>`).join('') : ''}${xShort.map(xBox).join('')}${fileIn && headN % 4 ? fileBox : ''}${SP && !SP.inline ? `<p class="fk-title">${esc(SP.title)}${SP.note ? ` <span class="hint">${esc(SP.note)}</span>` : ''}</p>` : ''}</div>
       ${who === 'client' && N.ROUND.includes(ty) ? `<div class="nt-rbar"><label class="fsel"><span>회차</span><select name="round"></select></label><span class="nt-rnew" hidden><label class="fsel"><span>반기</span>${select(HALF, '1', { name: 'rh' })}</label><label class="fsel"><span>이유</span>${select(N.WHY.map((v) => [v, v]), '상태 변화', { name: 'rwhy' })}</label></span></div>` : ''}
@@ -214,6 +227,7 @@
       if (T.score && !T.results && f('score').value === '') { toast('점수를 넣어 주세요.'); return; }
       if (ty === 'assign' && !f('x-to').value) { toast('맡을 요양보호사를 골라 주세요.'); f('x-to').focus(); return; }
       if (ty === 'close' && !f('x-why').value) { toast('종결 사유를 골라 주세요.'); f('x-why').focus(); return; }
+      if (ty === 'leave' && f('x-to').value && f('x-to').value < date) { toast('마지막 날이 쉬는 날보다 빠릅니다.'); f('x-to').focus(); return; }
       const xv = {}; (T.fields || []).forEach(([k, , how]) => { xv[k] = how === 'checks' ? Array.from(form.querySelectorAll(`[name="x-${k}"]:checked`)).map((b) => b.value) : f(`x-${k}`).value; });
       const fm = SP ? K.collect(SP, form) : null, areas = SP && T.areas ? K.areasOf(SP, fm) : {}; if (!SP) (T.areas || []).forEach((a, i) => { areas[a] = f(`area${i}`).value; });
       if (SP && ty === 'plan') f('text').value = planText(fm);
@@ -227,6 +241,7 @@
       gone.forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); });
       store.save(); dlg.close(); render(); toast('저장했습니다.' + note);
       if (ty === 'assign') moveStaff(pool().find((c) => c.id === sel), got.rec);
+      if (ty === 'leave') coverVisits(got.rec);
     });
     N.star(form, N.REQ[ty]);
     dlg.showModal();

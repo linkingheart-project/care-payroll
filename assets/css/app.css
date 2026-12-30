@@ -1519,7 +1519,7 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 
   @media (min-width: 1024px) { #app:has(> .bd-wrap) { display: flex; flex-direction: column; box-sizing: border-box; flex: none; height: 100vh; padding-bottom: 14px; } #app:has(> .bd-wrap) > * { flex: none; } #app > .bd-wrap.bd-wrap { flex: 0 1 auto; max-height: none; min-height: 160px; margin-bottom: 0; } #app > .bd-legend { margin: 8px 0 0; } }
   body #app > .scroll > table.bd.v2 > tbody td, body #app > .scroll > table.bd.v2 > tbody th { padding: 3px 4px; } body #app > .scroll > table.bd.v2 > tbody th.bd-name { padding-left: 12px; } body #app > .scroll > table.bd.v2 > tbody td.bd-next { padding: 3px 10px; }
-  table.bd.v2.months thead th.hue { width: 6.2%; } table.bd.plain .cb.done { background: none; color: #1f2937; font-weight: 500; }
+  table.bd.v2.months thead th.hue { width: 6.2%; } table.bd.flat .cb.done { background: none; color: #1f2937; font-weight: 500; }
   table.bd.v2 { table-layout: auto; border-collapse: separate; border-spacing: 0; font-size: 15px; }
   table.bd.v2 th, table.bd.v2 td { border: 0; border-right: 1px solid #dfe4ec; border-bottom: 1px solid #dfe4ec; padding: 3px 4px; background: #fff; box-shadow: none; }
   table.bd.v2 thead th { background: #e8eef7; font-size: 15px; font-weight: 700; padding: 6px 6px; border-top: 3px solid transparent; border-bottom-color: #cdd5e2; height: 38px; }

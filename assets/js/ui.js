@@ -15,7 +15,7 @@
       '종결', ['board?g=c-end', '종결 관리', 'close']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
-      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'],
+      '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['board?g=s-leave', '연차·휴가', 'record'],
       '퇴사', ['board?g=s-out', '퇴사 관리', 'close']] },
     { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
       '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],

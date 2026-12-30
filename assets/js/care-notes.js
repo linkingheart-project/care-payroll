@@ -30,8 +30,10 @@
     health: { who: 'staff', label: '건강검진', tab: 'health', every: 'year', kinds: ['일반 건강검진', '입사 전 건강검진', '결핵 검진'], results: ['정상', '유소견', '재검'], dateLabel: '검진한 날', textLabel: '메모' },
     talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치', dateLabel: '상담한 날', textLabel: '상담 내용' },
     grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용' },
+    leave: { who: 'staff', label: '휴가', tab: 'leave', every: 'once', kinds: ['연차', '반차', '유급휴일 대체', '병가'], dateLabel: '쉬는 날', byLabel: '확인한 직원', textLabel: '사유', ahead: true, fields: [
+      ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff']] },
   };
-  const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충']];
+  const STAFF_TABS = [['cert', '자격증'], ['edu', '교육'], ['health', '건강검진'], ['talk', '상담·고충'], ['leave', '휴가']];
   const LAW_EDU = TYPES.edu.kinds.slice(0, 12), EVAL_EDU = TYPES.edu.kinds.slice(12, 16); // 법정·기관 교육 12과목, 평가 매뉴얼의 교육 4가지
   const REQUIRED_EDU = LAW_EDU;
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
@@ -167,16 +169,23 @@
 
   /* ---------- 엑셀 ---------- */
   const HEAD = ['수급자명', '장기요양인정번호', '종류', '날짜', '작성자', '구분', '방법', '대상', '점수', '결과', '내용', '조치·급여반영'].concat(AREAS.map((a) => `욕구사정: ${a}`), ['서류 칸']);
-  const SHEAD = ['직원명', '생년월일', '종류', '날짜', '작성자', '구분', '방법', '대상·번호', '결과', '내용', '조치'];
+  const SHEAD = ['직원명', '생년월일', '종류', '날짜', '작성자', '구분', '방법', '대상·번호', '결과', '내용', '조치', '서류 칸'];
   const typeOf = (v, who) => { const k = key(v); return Object.keys(TYPES).filter((id) => whoOf(id) === (who || 'client')).find((id) => key(TYPES[id].label) === k || (k && key(TYPES[id].label).startsWith(k.slice(0, 2)))) || ''; };
   const dayOf = (v) => { const s = t(v); if (/^\d{5}(\.\d+)?$/.test(s)) return new Date(Math.round((Number(s) - 25569) * 86400000)).toISOString().slice(0, 10); const m = /(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/.exec(s); return m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : ''; };
   const template = (who) => (who === 'staff' ? [SHEAD, ['나들꽃', '1970-03-01', '교육', '2026-03-10', '윤새봄', '노인인권', '', '2시간', '', '노인학대 유형과 신고 의무', ''], ['나들꽃', '1970-03-01', '건강검진', '2026-05-02', '', '일반 건강검진', '', '', '정상', '', ''], ['나들꽃', '1970-03-01', '자격증', '2020-01-15', '', '요양보호사', '', '2020-0000000', '', '시·도지사', '']] : [HEAD, ['강보리', 'L0000001234', '상담일지', '2026-01-15', '윤새봄', '방문상담(요양)', '방문', '보호자', '', '', '식사량이 줄어 죽으로 바꾸기로 함', '급여제공계획에 반영'], ['강보리', 'L0000001234', '낙상위험도', '2026-01-15', '윤새봄', '', '', '', '11', '', '', '']]);
   function rowsOf(list, clients, staff, who) {
-    if (who === 'staff') { const pn = (id) => staff.find((s) => s.id === id) || {}; return [SHEAD].concat((list || []).slice().sort((a, b) => (pn(a.clientId).name || '').localeCompare(pn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [pn(r.clientId).name || '', pn(r.clientId).birth || '', TYPES[r.type].label, r.date, pn(r.staffId).name || '', r.kind || '', r.method || '', r.to || '', r.result || '', r.text || '', r.action || ''])); }
+    if (who === 'staff') { const pn = (id) => staff.find((s) => s.id === id) || {}; return [SHEAD].concat((list || []).slice().sort((a, b) => (pn(a.clientId).name || '').localeCompare(pn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [pn(r.clientId).name || '', pn(r.clientId).birth || '', TYPES[r.type].label, r.date, pn(r.staffId).name || '', r.kind || '', r.method || '', r.to || '', r.result || '', r.text || '', r.action || '', fieldRows(r, staff).map(([k, v]) => `${k}: ${v}`).join('\n')])); }
     const cn = (id) => clients.find((c) => c.id === id) || {}, sn = (id) => (staff.find((s) => s.id === id) || {}).name || '';
     return [HEAD].concat((list || []).slice().sort((a, b) => (cn(a.clientId).name || '').localeCompare(cn(b.clientId).name || '', 'ko') || a.date.localeCompare(b.date)).map((r) => [cn(r.clientId).name || '', cn(r.clientId).no || '', TYPES[r.type].label, r.date, sn(r.staffId), r.kind || '', r.method || '', r.to || '', r.score === undefined ? '' : r.score, r.result || '', r.text || '', r.action || ''].concat(AREAS.map((a) => (r.areas || {})[a] || ''), [fieldRows(r, staff).map(([k, v]) => `${k}: ${v}`).join('\n')])));
   }
   /* 올린 표 → 넣을 것. 같은 수급자·종류·구분·날짜가 이미 있으면 넣지 않는다 → {list, add, same, unknown: [이름], bad} */
+  /* 엑셀의 '서류 칸' 글 → 기록.x. fieldRows가 적은 '보이는 말: 값' 줄을 되읽는다 */
+  function readFields(type, text, staff) {
+    const F = (TYPES[type] || {}).fields || [], x = {}; let at = null;
+    String(text || '').split(/\r?\n/).forEach((line) => { const f = F.find(([, label]) => line.startsWith(`${label}: `)); if (f) { at = f; x[f[0]] = line.slice(f[1].length + 2); } else if (at) x[at[0]] += `\n${line}`; });
+    F.forEach(([k, , how]) => { if (x[k] === undefined) return; if (how === 'staff') { const l = staff.filter((s) => s.name === x[k].trim()); x[k] = l.length === 1 ? l[0].id : ''; } else if (how === 'date') x[k] = x[k].trim().replace(/\./g, '-'); else if (how === 'checks') x[k] = x[k].split(', '); });
+    return x;
+  }
   function merge(list, rows, clients, staff, newId, who) {
     const nameCol = who === 'staff' ? '직원명' : '수급자명';
     const at = rows.findIndex((r) => r.some((c) => key(c) === nameCol) && r.some((c) => key(c) === '종류'));
@@ -189,11 +198,11 @@
       if (cs.length !== 1) { if (!res.unknown.includes(name)) res.unknown.push(name); return; }
       const ss = staff.filter((s) => key(s.name) === key(get(r, '작성자')));
       const areas = {}; AREAS.forEach((a) => { areas[a] = get(r, `욕구사정: ${a}`); });
-      const rec = clean({ clientId: cs[0].id, type: typeOf(get(r, '종류'), who), date: dayOf(get(r, '날짜')), staffId: ss.length === 1 ? ss[0].id : '', kind: get(r, '구분'), method: get(r, '방법'), to: get(r, '대상') || get(r, '대상·번호'), score: get(r, '점수'), result: get(r, '결과'), text: get(r, '내용'), action: get(r, '조치·급여반영'), areas });
+      const rec = clean({ clientId: cs[0].id, x: readFields(typeOf(get(r, '종류'), who), get(r, '서류 칸'), staff), type: typeOf(get(r, '종류'), who), date: dayOf(get(r, '날짜')), staffId: ss.length === 1 ? ss[0].id : '', kind: get(r, '구분'), method: get(r, '방법'), to: get(r, '대상') || get(r, '대상·번호'), score: get(r, '점수'), result: get(r, '결과'), text: get(r, '내용'), action: get(r, '조치·급여반영'), areas });
       if (!rec) { res.bad += 1; return; }
       const old = res.list.find((x) => x.clientId === rec.clientId && x.type === rec.type && (x.kind || '') === (rec.kind || '') && x.date === rec.date);
       if (old) { // 내용까지 같으면 넘기고, 다르면 견주어 고르게 모아 둔다
-        const sig = (x) => JSON.stringify([x.to || '', x.score === undefined ? '' : x.score, x.result || '', x.text || '', x.action || '', x.areas || {}]);
+        const sig = (x) => JSON.stringify([x.to || '', x.score === undefined ? '' : x.score, x.result || '', x.text || '', x.action || '', x.areas || {}, fieldRows(x, staff).map((f) => f[1])]);
         if (sig(old) === sig(rec)) res.same += 1; else res.dups.push({ old, rec });
         return; }
       rec.id = newId(); res.list.push(rec); res.add += 1; touchFlow(cs[0], rec);
