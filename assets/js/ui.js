@@ -13,7 +13,8 @@
     { group: '수급자', items: [['board?g=c-home', '전체 현황', '', ['board?g=c-flow', 'board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
       '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'], ['board?g=c-plan', '급여제공계획', 'plan'],
       '이용 중', ['board?g=c-visit', '급여제공기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case'], ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
-      '종결', ['board?g=c-end', '종결 관리', 'close']] },
+      '종결', ['board?g=c-end', '종결 관리', 'close'],
+      '모아 보기', ['roster', '명단·통계', '']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
       '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'], ['desk?v=gift', '복지·포상', 'case'],
@@ -138,9 +139,14 @@
         }).join('')}
       </nav>
       <div class="railfoot"><small id="railsave"></small></div>`;
-    railSave();
+    railSave(); showHere();
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
+  /* 낮은 화면에서 지금 보는 메뉴가 가려져 있으면 보이는 데까지 메뉴를 올린다 */
+  function showHere() {
+    const a = $('#rail .fly a[aria-current="page"]'); if (!a || !a.offsetParent) return;
+    for (let p = a.parentElement; p && p.id !== 'rail'; p = p.parentElement) { const over = a.getBoundingClientRect().bottom + 6 - p.getBoundingClientRect().bottom; if (p.scrollHeight > p.clientHeight + 1 && over > 0 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { p.scrollTop += over; return; } }
+  }
   function railSave() {
     const el = $('#railsave'), c = LTC.cloud;
     if (!el) return;
@@ -187,7 +193,7 @@
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
     const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['index', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
-    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
+    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
     const picker = none ? '' : byYear ? yearBox() : `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>

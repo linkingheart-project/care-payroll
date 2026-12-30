@@ -1990,3 +1990,12 @@ table.bd.v2.up-t td.l { text-align: left; } .up-t input.need { border-color: #a2
   .lka-l details > div { max-height: 300px; overflow: auto; border-top: 1px solid #e6eaf1; } .lka-l table { width: 100%; font-size: 14px; } .lka-l td { padding: 6px 10px; border-bottom: 1px solid #edf0f5; text-align: center; white-space: nowrap; } .lka-l td.l { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; } .lka-l td.lka-i { color: #445064; }
   @media (max-width: 720px) { .lka-l summary { grid-template-columns: 14px minmax(0, 1fr) auto; } .lka-d { grid-column: 2; grid-row: 2; text-align: left; } .lka-f { grid-column: 3; grid-row: 2; } .lka-l td { padding: 6px; } }
 }
+/* 수급자 명단·통계 */
+.rs-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; align-items: start; } .rs-one { margin: 0 0 14px; } .rs-one h3 { font-size: 16px; margin: 0 0 6px; } .rs-one h3 small { font-weight: 400; color: #445064; font-size: 14px; margin-left: 6px; }
+.rs-one table.bd { width: 100%; table-layout: fixed; } .rs-one td.rs-n b { color: #174a8c; } .rs-one table.rs-exp { table-layout: auto; }
+@media (max-width: 1100px) { .rs-two { grid-template-columns: minmax(0, 1fr); } }
+.rs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; } .rs-pair table.bd th { padding-left: 2px; padding-right: 2px; } .pp h2.rs-h { font-size: 12pt; font-weight: 700; margin: 5mm 0 1.5mm; }
+@media (max-width: 760px) { .rs-pair { grid-template-columns: minmax(0, 1fr); } }
+/* 화면이 낮으면 펼친 메뉴 안에서 스크롤한다 */
+@media screen and (min-width: 1024px) { .rgroup > .rbtn[aria-expanded="true"] + .tabs.fly { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; } }
+@media screen and (min-width: 1024px) and (max-height: 890px) { .rgroup > .tabs.fly a { margin: 0; min-height: 25px; } .rgroup > .tabs.fly p { margin-top: 0; padding-top: 0; font-size: 13px; line-height: 15px; } .rgroup > .tabs.fly { padding: 2px 5px 3px; } }
