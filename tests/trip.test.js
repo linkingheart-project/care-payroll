@@ -137,3 +137,7 @@ test('출장 순서 추천: 아는 이동 분으로 덜 도는 차례, 같은 �
   assert.equal(r.after.drive, 105); assert.equal(T.recommend(trips(), p, D, X).status, 'need'); assert.equal(T.recommend(trips({ legs }), plan('x'), D, X).status, 'few');
   const g = T.recommend(trips(), Object.assign(plan('a', 'c', 'b'), { drive: 15 }), D, C); assert.equal(Math.abs(g.order.findIndex((v) => v.clientId === 'a') - g.order.findIndex((v) => v.clientId === 'b')), 1);
 });
+test('출장 약속: 다른 날로 옮기면 약속을 다시 받는다', () => {
+  const p = T.editVisit(plan('a', 'c'), 'v1', { consent: 'ok' }), E = `${M}-04`;
+  assert.equal(T.moveVisit(p, 'v1', E, 0).visits.find((v) => v.id === 'v1').consent, ''); assert.equal(T.moveVisit(p, 'v1', D, 1).visits.find((v) => v.id === 'v1').consent, 'ok');
+});
