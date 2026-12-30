@@ -90,7 +90,10 @@
       const prev = before(d.date.slice(0, 7)), said = monthsIn(d), l = (by[id] || []).filter((y) => y.left > 0), one = (m) => l.find((y) => y.ym === m);
       if (said.length > 1) { const xs = said.map(one); return xs.every(Boolean) && xs.reduce((a, x) => a + x.left, 0) === d.amount ? xs.map((x) => ({ id, ym: x.ym, amount: x.left })) : null; }
       const look = said.length ? [said[0], before(said[0])].sort((a, b) => (b === prev) - (a === prev)) : months.has(prev) ? [prev, before(prev), before(before(prev))] : [];
-      const x = look.map(one).find((y) => y && y.left === d.amount); return x ? [{ id, ym: x.ym, amount: d.amount }] : null;
+      const x = look.map(one).find((y) => y && y.left === d.amount); if (x) return [{ id, ym: x.ym, amount: d.amount }];
+      // 두 시스템의 기록으로 누구의 돈인지 확실한 입금(sure): 이어진 두 달에서 넉 달 치를 한 번에 낸 금액이면 그 달들
+      if (d.sure && !said.length) { const o = l.filter((y) => y.ym < d.date.slice(0, 7)).slice(0, 7); for (let i = 0; i < 3; i += 1) for (let n = 2; n <= 4; n += 1) { const w = o.slice(i, i + n); if (w.length === n && w.reduce((a, y) => a + y.left, 0) === d.amount) return w.map((y) => ({ id, ym: y.ym, amount: y.left })).reverse(); } }
+      return null;
     }
     const waitOf = (d) => (months.has(payMonth(d)) ? 'month' : 'nodata');
     // 후보 여럿: 금액이 맞는 분이 한 분뿐이면 그분, 아니면 앞 달의 몫을 더한 금액

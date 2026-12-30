@@ -202,3 +202,11 @@ test('같은 날 쓴 요양 계획과 목욕 계획은 따로 넣고, 이름만 
   const bare = [{ id: 'z', clientId: 'c1', type: 'plan', date: '2026-01-02', kind: '', text: '구분 없이 적은 계획', staffId: '' }], b = F.apply(bare, its.slice(2), CL, ST, id, false, true); assert.deepEqual([b.add, b.pairs.length], [1, 1]);
   const two = [planOf(MADE, '방문요양', '가'), planOf(MADE, '방문요양', '다')], t = F.apply([], two, CL, ST, id, false, true); assert.deepEqual([t.add, F.apply(t.list, two.slice().reverse(), CL, ST, id, false, true).dup], [2, 2]);
 });
+
+test('욕구사정: 날짜로 시작하는 줄은 구역 제목으로 보지 않고, 빠졌던 구역만 더 담긴 기록은 묻지 않고 채운다', () => {
+  const rows = (cog) => HEAD('욕구사정 평가지(연 1회)').concat([['키/체중', '', '150cm / 48kg', '', '작성일', '2026.03.12', '작성자', '한도담'], [],
+    ['1. 영양상태'], ['구분', '', '', '', '', '확인'], ['영양', '', '영양상태', '', '', '● 양호 ○ 부족']], cog ? [['5. 인지상태'], ['2026.03.12 기준'], ['인지영역', '지남력', '총점'], ['점수', '3 / 5', '20 / 30'], ['판단근거(인지)', '', '', '', '', '날짜를 가끔 헷갈리심']] : []);
+  const less = F.readSheet(rows(false)), more = F.readSheet(rows(true)); assert.match(more.rec.areas['인지 상태'], /지남력 3 \/ 5, 총점 20 \/ 30/); assert.match(more.rec.areas['인지 상태'], /날짜를 가끔 헷갈리심/);
+  assert.match(JSON.stringify(more.rec), /150/); assert.match(JSON.stringify(more.rec), /48/);
+  const a = F.apply([], [less], CL, ST, id, false), b = F.apply(a.list, [more], CL, ST, id, false); assert.deepEqual([b.list.length, b.fill, (b.pairs || []).length], [1, 1, 0]); assert.ok(b.list[0].areas['인지 상태']);
+});

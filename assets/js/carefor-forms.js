@@ -47,7 +47,7 @@
     const areas = {}, items = []; let cur = '', group = '';
     const add = (line) => { if (cur && line) areas[cur] = areas[cur] ? areas[cur] + '\n' + line : line; };
     for (let i = 7; i < rows.length; i += 1) {
-      const r = (rows[i] || []).map(txt), c0 = r[0] || '', sec = /^\d+\.\s*(.+)$/.exec(c0);
+      const r = (rows[i] || []).map(txt), c0 = r[0] || '', sec = /^\d{1,2}\.\s*(\D.*)$/.exec(c0); // '2024.08.28 기준'은 구역 제목이 아니다
       if (sec && r.slice(1).every((c) => !c)) { cur = (AREA.find(([re]) => re.test(flat(sec[1]))) || [null, ''])[1]; group = ''; continue; }
       if (!cur || c0 === '구분') continue;
       if (c0 === '인지영역') { const v = (rows[i + 1] || []).map(txt), parts = r.map((h, j) => (j > 0 && h && v[j] ? `${h} ${v[j]}` : '')).filter(Boolean); add(parts.join(', ')); i += 1; continue; }
@@ -61,7 +61,8 @@
       if (/[●■]/.test(r[last])) items.push({ label, raw: r[last] });
       add(/^판단근거/.test(label) ? `판단근거: ${v}` : cur === '총평' || cur === '주관적 욕구' ? v : `${label}: ${v}`);
     }
-    const form = needForm(items, areas);
+    const form = needForm(items, areas), body = /([\d.]+)\s*cm\s*\/\s*([\d.]+)?\s*(?:kg)?/i.exec(val(rows.slice(0, 12), '키/체중'));
+    if (form && body) { const k = LTC.formKit.keyOf(LTC.formKit.SPECS.need, /^키\/체중$/), h = Number(body[1]), w = Number(body[2]); if (h) form[`${k}:0`] = String(h); if (w) form[`${k}:1`] = String(w); if (h && w) form[`${k}:2`] = String(Math.round(w / (h / 100) ** 2 * 10) / 10); }
     return form ? { areas, form } : { areas };
   }
   function scoreTable(rows) { // 낙상·욕창: '구 분' 줄의 '점수' 칸 아래 숫자
@@ -90,6 +91,12 @@
       out.form = scoreForm(['cog'], pairs, []); }
     return out;
   }
+  /* 계획서 머리글: 개인별장기요양이용계획서 번호(L 뒤 13자리는 인정번호와 발행번호, 끝 세 자리는 시퀀스 번호), 인정유효기간, 등급 */
+  const planNo = (rows) => { const p = at(rows, '개인별장기요양이용'); return p ? right(rows, p) : ''; };
+  function planHead(rows) {
+    const p = at(rows, '장기요양인정유효기간'), m = p ? right(rows, p).match(/\d{4}\s*[.-]\s*\d{1,2}\s*[.-]\s*\d{1,2}/g) || [] : [], g = /^([1-5])등급/.exec(flat(val(rows.slice(0, 14), '장기요양등급'))), n = /L\d{10}-?(\d{3})/.exec(flat(planNo(rows)));
+    const from = dateOf(m[0]), to = dateOf(m[1]), gr = g ? g[1] : /인지/.test(val(rows.slice(0, 14), '장기요양등급')) ? '6' : ''; return from && gr ? { from, to, grade: gr, seq: n ? n[1] : '' } : null;
+  }
   function readPlan(rows) {
     const h4 = at(rows, '④'), hr = h4 ? (rows[h4[0]] || []).map(flat) : [], vr = h4 ? (rows[h4[0] + 1] || []).map(txt) : [], col = (w) => hr.findIndex((c) => c.startsWith(w));
     const kind = vr[col('장기요양급여종류')] || '', span = vr[col('장기요양급여제공계획서적용기간')] || '';
@@ -105,7 +112,8 @@
       if (list.length) form[K.keyOf(SP, /^급여제공계획 내용$/)] = list.map((x) => x.slice());
       if (goal) { const g = (rows[goal[0]] || []).map(txt).filter(Boolean); if (g.length > 2) form[K.keyOf(SP, /방문목욕/.test(g[1]) ? /^목표 \(방문목욕\)/ : /^목표 \(방문요양\)/)] = g[g.length - 1]; }
       if (h4) form[K.keyOf(SP, /^급여제공계획 작성$/)] = [['장기요양급여종류', '장기요양급여계약일', '장기요양급여계약기간', '장기요양급여제공계획서적용기간', '작성일', '통보일'].map((w) => vr[col(w)] || '')];
-      const ag = at(rows, '②'); if (ag) { const set = (re2, w) => { const v2 = val(rows, w, ag[0]); if (v2) form[K.keyOf(SP, re2)] = v2; }; set(/^수급자와의 관계$/, '수급자와의관계'); set(/^동의일$/, '동의일'); }
+      const ag = at(rows, '②'); if (ag) { const set = (re2, w) => { const v2 = val(rows, w, ag[0]); if (v2) form[K.keyOf(SP, re2)] = v2; }; set(/^성명$/, '성명'); { const p = val(rows, '전화번호', ag[0]); if (/\d{3,}/.test(p)) form[K.keyOf(SP, /^전화번호/)] = p; } set(/^수급자와의 관계$/, '수급자와의관계'); set(/^동의일$/, '동의일'); }
+      { const p = planNo(rows); if (p) form[K.keyOf(SP, /이용계획서 번호$/)] = p; }
       const boss = val(rows, '총괄확인자'); if (boss) form[K.keyOf(SP, /^총괄 확인자$/)] = boss; }
     return { kind, to: span, text: lines.join('\n'), action: right(rows, end.length > 1 ? end : null), date: h4 ? dateOf(vr[col('작성일')]) : '', form: Object.keys(form).length ? form : undefined };
   }
@@ -126,7 +134,7 @@
     const body = kind === 'need' ? readNeed(rows) : kind === 'cog' ? readCog(rows) : kind === 'plan' ? readPlan(rows) : kind === 'review' ? readReview(rows) : kind === 'talk' || kind === 'consult' ? readTalk(rows, kind) : readScore(rows);
     const date = body.date || dateOf(val(head, kind === 'cog' ? '검사일자' : '작성일')); if (!date || !name) return null;
     const writer = kind === 'plan' ? val(rows, '총괄확인자') : kind === 'talk' || kind === 'consult' ? val(rows, '상담직원') || val(rows, '상담자') || val(rows, '작성자') : kind === 'cog' ? val(rows, '검사자') || val(rows, '작성자') : val(rows, '작성자'); // 인지선별검사는 쓴 사람이 '검사자' 칸에 있다
-    return { kind, name, no, writer, rec: Object.assign({ type: kind, date }, body, { date }) };
+    const out = { kind, name, no, writer, rec: Object.assign({ type: kind, date }, body, { date }) }; if (kind === 'plan') { const c = planHead(rows.slice(0, 20)); if (c) out.cert = Object.assign(c, { no }); } return out;
   }
   /* 수급자 맞추기: 인정번호가 같으면 그 사람, 없으면 이름이 같은 사람이 한 명일 때만 */
   function match(item, clients, staff) {
@@ -141,6 +149,8 @@
   const bodyOf = (r) => JSON.stringify([r.score, r.result, r.kind, r.method, toOf(r), r.text || '', r.action || '', Object.keys(r.areas || {}).sort().map((k) => [k, r.areas[k]])]);
   /* 상담일지: b의 글이 a에 모두 들어 있나(머리의 상담구분·상담종류 줄은 빼고 본다). 들어 있으면 a가 더 많이 적힌 같은 기록이다 */
   const covers = (a, b) => { const body = flat(a.text), act = flat(a.action); return a.type === 'consult' && b.type === 'consult' && a.method === b.method && !!flat(b.text) && String(b.text).split('\n').filter((x) => x.trim() && !/^상담(구분|종류):/.test(x)).every((x) => body.includes(flat(x))) && (!flat(b.action) || act.includes(flat(b.action))); };
+  /* 구역별 글과 점수 서식: 옛 기록 b의 글이 새 기록 a에 모두 들어 있으면 a가 더 많이 읽힌 같은 기록이다 */
+  const wider = (a, b) => { if (a.type !== b.type || a.type === 'consult' || a.score !== b.score || (a.kind || '') !== (b.kind || '') || toOf(a) !== toOf(b)) return false; const has = (x, y) => flat(x).includes(flat(y)), A = a.areas || {}, B = b.areas || {}; return !!(flat(b.text) || Object.keys(B).length) && has(a.text, b.text) && has(a.action, b.action) && Object.keys(B).every((k) => String(B[k]).split('\n').every((l) => has(A[k], l))); };
   /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 내용이 같으면 건너뛰고,
      내용이 다르면 ask일 때 pairs로 돌려주어 고르게 하고 아니면 건너뛴다 → {list, add, fill, dup, filed, miss, touched, pairs} */
   function apply(list, items, clients, staff, newId, over, ask) {
@@ -160,7 +170,7 @@
       if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) {
         const neu = LTC.notes.clean(Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || old.staffId || '', id: old.id }));
         if (neu && neu.form && !old.form && bodyOf(neu) === bodyOf(old)) { out = out.map((x) => (x === old ? Object.assign({}, neu, { file: neu.file || old.file }) : x)); fill += 1; return; } // 내용은 같고 서식 칸만 비어 있던 기록: 칸을 채운다
-        if (neu && bodyOf(neu) !== bodyOf(old) && covers(neu, old)) { const now = Object.assign({}, old, neu, { file: neu.file || old.file }); if (!now.file) delete now.file; out = out.map((x) => (x === old ? now : x)); fill += 1; return; } // 적힌 것은 그대로 있고 더 담긴 기록: 묻지 않고 채운다
+        if (neu && bodyOf(neu) !== bodyOf(old) && (covers(neu, old) || wider(neu, old))) { const now = Object.assign({}, old, neu, { file: neu.file || old.file }); if (!now.file) delete now.file; out = out.map((x) => (x === old ? now : x)); fill += 1; return; } // 적힌 것은 그대로 있고 더 담긴 기록: 묻지 않고 채운다
         if (ask && neu && bodyOf(neu) !== bodyOf(old) && !covers(old, neu)) { pairs.push({ old, rec: neu }); return; }
         if (!only) dup += 1; if (it.rec.file && !old.file) { out = out.map((x) => (x === old ? Object.assign({}, x, { file: it.rec.file }) : x)); filed += 1; } return; } // 내용은 두고 원본 파일만 붙인다
       const got = LTC.notes.put(out, Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || (old && old.staffId) || '', id: old ? old.id : '' }), newId);

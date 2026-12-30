@@ -12,7 +12,7 @@
   const rateOf = (c) => `${(LTC.COPAY[(c || {}).copay] || LTC.COPAY.general).home}%`;
   const staffName = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
   /* 담당: 가장 최근에 업무수행일지나 방문상담을 쓴 직원 */
-  const keeperMap = () => { const o = {}, at = {}; (store.data.notes || []).forEach((r) => { if ((r.type === 'duty' || r.type === 'consult') && r.staffId && (!at[r.clientId] || r.date > at[r.clientId])) { at[r.clientId] = r.date; o[r.clientId] = r.staffId; } }); return o; };
+  const keeperMap = () => { const o = {}, at = {}; (store.data.clients || []).forEach((c) => { if (c.keeper) o[c.id] = c.keeper; }); (store.data.notes || []).forEach((r) => { if ((r.type === 'duty' || r.type === 'consult') && r.staffId && (!at[r.clientId] || r.date > at[r.clientId])) { at[r.clientId] = r.date; o[r.clientId] = r.staffId; } }); return o; };
   const cell = (st, text, sub) => `<span class="cb ${st}"><span>${esc(text)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
   // 누르는 칸. data는 'pay=아이디' 꼴
   const click = (data, html, cls) => { const i = data.indexOf('='); return `<td class="bd-click${cls ? ' ' + cls : ''}" tabindex="0" role="button" data-${data.slice(0, i)}="${esc(data.slice(i + 1))}">${html}</td>`; };

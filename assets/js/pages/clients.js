@@ -208,6 +208,10 @@
       const next = k === 'copay' ? { from: v('from'), to: '', kind: v('kind'), note: v('note') } : { from: v('from'), to: v('to'), grade: v('grade'), no: v('no'), seq: v('seq') ? v('seq').padStart(3, '0') : '' }; T.edit(c, k, i, Object.assign(next, { src: '직접 등록' }), today()); store.save(); dlg.close(); render(); toast('이력을 저장했습니다.'); });
     dlg.showModal();
   }
+  /* 성별, 생신, 담당 사회복지사, 청구서 받는 곳처럼 있을 때만 한 줄로 보이는 것 */
+  const keeperText = (c) => (c.keeper && (store.data.staff.find((s) => s.id === c.keeper) || {}).name) || c.keeperName || '';
+  const moreText = (c) => [[c.sex && '성별', c.sex], [c.bday && '생신', c.bday && `${c.bday.slice(5).replace('-', '월 ')}일${c.lunar ? ` (${c.lunar})` : ''}`], [keeperText(c) && '담당 사회복지사', keeperText(c)], [c.billWay && '청구서', c.billWay], [c.billTo && c.billTo !== c.addr && '청구지', `${c.billZip ? `(${c.billZip}) ` : ''}${c.billTo}`], [c.guardianTel2 && '보호자 전화', c.guardianTel2], [c.guardianMail && '이메일', c.guardianMail], [c.guardianMemo && '보호자 메모', c.guardianMemo]].filter((x) => x[0]).map(([k, v]) => `<span class="pv-more"><span class="hint">${k}</span> ${esc(v)}</span>`).join(' ');
+  const MOREF = ['sex', 'bday', 'lunar', 'keeper', 'sick', 'billWay', 'billZip', 'billTo', 'guardianTel2', 'guardianMail', 'guardianMemo'];
   function detail(c, m, t) {
     const st = withRecs(c, F.states(c, t)), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info), w = work[c.id], flow = c.flow || {};
     const kv = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v || '–'}</dd></div>`, chg = ' <button type="button" class="btn small no-print" data-ctab="info">변경</button>', need = (s) => `<span class="neg">${s}</span>`;
@@ -227,7 +231,7 @@
         ${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('본인부담', `${COPAY[c.copay] ? esc(COPAY[c.copay].label) : need('넣어 주세요')}${chg}`)}${kv('급여 시작일', esc((flow.service || {}).date || (flow.contract || {}).date || ''))}
         ${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', esc(c.guardianTel || ''), c.guardianBy ? '<span class="hint">가족요양 요양보호사</span>' : ''].filter(Boolean).join(' ') + (c.contacts || []).map((x) => `<br>${esc([x.name, x.rel && `(${x.rel})`, x.tel].filter(Boolean).join(' '))}`).join('') : '', 'w2')}
         ${kv('급여 종류', svcText(c, info).map(esc).join(', ') || '<span class="hint">청구내역을 올리면 채워집니다</span>')}${kv('요양보호사', `${staffText(info) || '–'}${fam && fam.rel ? ` · ${esc(fam.rel)}` : ''}${fw ? ` <button type="button" class="link err" data-ctab="info">${esc(fw)}</button>` : ''}`, 'w2')}
-        ${kv('주소', esc(c.addr || ''), 'wide')}${c.memo ? kv('메모', esc(c.memo), 'wide') : ''}</dl>
+        ${kv('주소', esc(c.addr || ''), 'wide')}${c.sick ? kv('주요 질환', esc(c.sick), 'wide') : ''}${moreText(c) ? kv('그 밖의 정보', moreText(c), 'wide') : ''}${c.memo ? kv('메모', esc(c.memo), 'wide') : ''}</dl>
       <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = (w.by[k] || { list: [] }).list; return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-ctab="${k}" aria-pressed="${tab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
       <div class="pv-body">${todoLine(tab === 'base' ? w.all : w.by[tab].list, w.all, tab === 'base' ? 4 : 8)}${body}</div>${sheet(c, t)}`;
   }
@@ -257,6 +261,8 @@
             <p class="cl-famh">90분 사유 <span class="hint">(고시 제23조제6항, 하나 이상)</span></p>${F.FAM_WHY.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famWhy" value="${k}"${((c.fam || {}).why || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
             <p class="cl-famh">60분·90분 공통 확인 <span class="hint">(고시 제23조제2항·제3항)</span></p>${F.FAM_CHECK.map(([k, l]) => `<label class="ck"><input type="checkbox" name="famCheck" value="${k}"${((c.fam || {}).check || []).includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}
             ${fw ? `<p class="hint err">${esc(fw)}</p>` : ''}
+          <h3>그 밖의 정보</h3><div class="grid"><label class="f">성별${select([['', '고르기'], ['여', '여'], ['남', '남']], c.sex || '', { name: 'sex' })}</label>${text('bday', '생신일', 'date')}<label class="f">음력·양력${select([['', '고르기'], ['양력', '양력'], ['음력', '음력']], c.lunar || '', { name: 'lunar' })}</label>
+            <label class="f">담당 사회복지사${select([['', c.keeperName && !c.keeper ? `${c.keeperName} (직원 명단에 없음)` : '고르기']].concat(store.data.staff.filter((s) => s.id === c.keeper || (!s.leave && ['social', 'director'].includes(s.job))).map((s) => [s.id, s.name])), c.keeper || '', { name: 'keeper' })}</label>${text('billWay', '청구서 받는 방법')}${text('guardianTel2', '보호자 다른 전화', 'tel')}${text('guardianMail', '이메일')}${text('billZip', '청구지 우편번호')}<label class="f full">청구지 주소<input type="text" name="billTo" value="${esc(c.billTo || '')}"></label><label class="f full">주요 질환<input type="text" name="sick" value="${esc(c.sick || '')}"></label><label class="f full">보호자 메모<input type="text" name="guardianMemo" value="${esc(c.guardianMemo || '')}"></label></div>
           <h3>메모</h3><label class="f full"><span class="sr">메모</span><textarea name="memo" rows="2">${esc(c.memo || '')}</textarea></label>
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p></div>
         <div class="foot"><button type="button" class="btn danger" data-del="${c.id}">수급자 삭제</button><button type="submit" class="btn main">저장</button><button type="button" class="btn" id="ci-close">닫기</button></div></form>`;
@@ -366,6 +372,7 @@
     if (logged.length && !v('termAt')) { toast('변경 적용일을 넣어 주세요.'); return; }
     logged.forEach((k) => F.logTerms(c, k, [{ at: v('termAt'), to: v(k) }], today(), '직접 고침'));
     ['name', 'grade', 'copay'].filter((k) => !logged.includes(k)).concat([ 'birth', 'tel', 'addr', 'certFrom', 'certTo', 'guardian', 'guardianRel', 'guardianTel', 'memo']).forEach((k) => { if (logged.includes('grade') && /^cert/.test(k) && v('certFrom') === cert0[0] && v('certTo') === cert0[1]) return; c[k] = /[tT]el$/.test(k) ? LTC.phone(v(k)) : v(k); }); T.touch(c, '직접 고침', today());
+    MOREF.forEach((k) => { const x = /[tT]el2$/.test(k) ? LTC.phone(v(k)) : v(k); if (x || c[k]) c[k] = x; });
     c.contacts = Array.from(e.target.querySelectorAll('.cl-ct')).map((d) => { const q = (n) => d.querySelector(`[name=${n}]`); return { name: q('ctn').value.trim(), rel: q('ctr').value, tel: LTC.phone(q('ctt').value.trim()), call: q('ctc').checked }; }).filter((x) => x.name || x.tel); ['telCall', 'guardianCall'].forEach((k) => { c[k] = e.target.elements.namedItem(k).checked; });
     { const all = (n) => Array.from(e.target.querySelectorAll(`[name=${n}]:checked`)).map((x) => x.value), fam = { type: v('famType'), rel: v('famRel'), why: all('famWhy'), check: all('famCheck') };
       fam.relFrom = (c.fam || {}).relFrom || '';

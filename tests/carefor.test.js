@@ -55,3 +55,10 @@ test('케어포: 직원목록을 옮긴다 (보험 가입일 칸은 읽지 않�
   assert.ok(Array.isArray(s.contracts) && s.contracts.length === 1);
   assert.equal(list[1].item.staff.leave, '2026-03-31');
 });
+
+test('케어포: 해마다 받은 수급자 목록을 한 사람으로 합치고 인정기간과 부담률을 모두 모은다', () => {
+  const y = (t, rate, term) => { const r = CLIENTS.map((x) => x.slice()); r[0] = [t]; r[3][5] = rate; r[3][9] = term; return r; };
+  const a = K.readClients(y('2025년 12월 수급자 목록', '기초(0%)', '2024-01-01 ~ 2025-12-31'), []), b = K.readClients(y('2026년 12월 수급자 목록', '일반(15%)', '2026-01-01 ~ 2027-12-31'), []);
+  const all = K.joinClients([b, a]); assert.equal(all.length, 2); const x = all.find((v) => v.name === '강보리');
+  assert.equal(x.item.client.copay, 'general'); assert.deepEqual(x.more.certs.map((c) => c.from).sort(), ['2024-01-01', '2026-01-01']); assert.equal(x.more.copayCf.length, 2);
+});

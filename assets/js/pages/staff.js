@@ -3,6 +3,8 @@
   const LTC = window.LTC, { store, num, JOBS, SERVICES } = LTC;
   const { app, $, bar, finder, esc, start, render, select, number, payText, payNote, contractName, periodText, toast, empty, notices, oldInsNotice, link } = LTC.ui;
   const { insText } = LTC.form;
+  /* 성별, 자격증, 4대보험 취득·상실일처럼 있을 때만 보이는 것 */
+  const moreText = (s) => [[s.sex && '성별', s.sex], [s.lic && '자격증', `${s.lic || ''}${s.licNo ? ` (${[s.licDate, s.licNo].filter(Boolean).join(', ')})` : ''}`], [s.mail && '이메일', s.mail], [s.tel2 && '다른 전화', s.tel2]].concat([['np', '국민연금'], ['hi', '건강보험'], ['ei', '고용보험'], ['wc', '산재보험']].map(([k, l]) => { const a = (s.insAt || {})[k]; return [a && l, a && `${a[0] || '?'} 취득${a[1] ? `, ${a[1]} 상실` : ''}`]; })).filter((x) => x[0]).map(([k, v]) => `<span class="pv-more"><span class="hint">${k}</span> ${esc(v)}</span>`).join(' ');
   const jobLabel = (id) => (JOBS.find((j) => j.id === id) || JOBS[0]).label;
 
   let todo = {}; // 직원마다 직원 정보에서 고치거나 확인할 일
@@ -73,7 +75,7 @@
     keys.forEach((k) => { let pays; if (k === cur) pays = m.pays; else { try { pays = oldPays[k] = oldPays[k] || LTC.computeMonth(store.data, k).pays; } catch (e) { pays = []; } } const p = pays.find((x) => x.staff.id === s.id); if (p && (p.gross || p.workedHours)) rows.push([k, p]); });
     return `<section class="dcard"><h3>급여계약</h3>${terms.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">계약</th><th scope="col">금액</th><th scope="col">기간</th></tr></thead><tbody>${terms.map((c) => `<tr><th scope="row">${LTC.contractKey(c) === 'base' ? '기본 계약' : esc(contractName(c))}</th><td><b>${payText(c)}</b>${payNote(c) ? `<br><span class="hint">${payNote(c)}</span>` : ''}</td><td class="nw">${esc(periodText(c) || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="neg">급여계약이 없습니다.</p>'}
         <p class="hint">금액과 템플릿은 <a href="${link('contracts')}">급여계약</a>에서, 근로계약서는 <a href="${link('labor')}">근로계약</a>에서 고칩니다.</p></section>
-      <section class="dcard"><h3>달마다 받은 급여</h3>${rows.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여 월</th><th scope="col" class="r">근무시간</th><th scope="col" class="r">지급 합계</th><th scope="col" class="r">공제 합계</th><th scope="col" class="r">실수령액</th><th scope="col">명세서</th></tr></thead><tbody>${rows.map(([k, p]) => `<tr><th scope="row" class="nw">${LTC.ui.monthLabel(k)}</th><td class="r">${LTC.fmt(Math.round(p.workedHours * 10) / 10)}</td><td class="r">${LTC.ui.won(p.gross)}</td><td class="r">${LTC.ui.won(p.gross - p.net)}</td><td class="r"><b>${LTC.ui.won(p.net)}</b></td><td>${k === cur ? `<a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">보기</a>` : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">계산된 급여가 없습니다.</p>'}</section>`;
+      <section class="dcard"><h3>달마다 받은 급여</h3>${rows.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여 월</th><th scope="col" class="r">근무시간</th><th scope="col" class="r">지급 합계</th><th scope="col" class="r">공제 합계</th><th scope="col" class="r">실수령액</th><th scope="col">명세서</th></tr></thead><tbody>${rows.map(([k, p]) => `<tr><th scope="row" class="nw">${LTC.ui.monthLabel(k)}</th><td class="r">${LTC.fmt(Math.round(p.workedHours * 10) / 10)}</td><td class="r">${LTC.ui.won(p.gross)}</td><td class="r">${LTC.ui.won(p.gross - p.net)}</td><td class="r"><b>${LTC.ui.won(p.net)}</b></td><td>${k === cur ? `<a href="${link('payslip')}?id=${encodeURIComponent(s.id)}">보기</a>` : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">계산된 급여가 없습니다.</p>'}${(store.data.arch || {}).wage ? `<p class="hint"><a href="${link(`pays?v=old&id=${encodeURIComponent(s.id)}`)}">지난 급여대장에서 이 직원 보기</a></p>` : ''}</section>`;
   }
   function baseCards(s, m, st) {
     const info = LTC.clientFlow.staffInfo(s.id, store.data.months, m.ym), gr = (id) => { const c = store.data.clients.find((x) => x.id === id) || {}; return (LTC.GRADES.find((g) => g.id === c.grade) || {}).label || '–'; };
@@ -99,7 +101,7 @@
       <dl class="pinfo pv-info">${kv('직종', esc(jobLabel(s.job)))}${kv('입사일', s.join ? `${esc(s.join)}${mon ? ` <span class="hint">(${mon >= 12 ? `${Math.floor(mon / 12)}년 ` : ''}${mon % 12}개월)</span>` : ''}` : need)}${s.leave ? kv('퇴사일', esc(s.leave)) : ((p) => kv('휴직', p ? `${esc(p.from)} ~ ${esc(p.to || '')} <span class="hint">(${esc(p.why)})</span>` : ''))(LTC.leave.pausesOf(s).filter((p) => !p.to || p.to >= t)[0])}
         ${kv('태어난 달', s.birth ? `${esc(s.birth)}${age === null ? '' : ` <span class="hint">(만 ${age}세)</span>`}` : need)}${kv('휴대폰', esc(LTC.phone(s.slipPhone || s.phone || '')))}${kv('담당 급여', esc(SERVICES[s.unit || 'care'].label))}
         ${kv('급여 형태', base ? `${payText(base)}${terms.length > 1 ? ` <span class="hint">외 ${terms.length - 1}</span>` : ''}` : '<span class="neg">계약 없음</span>')}${kv('맡은 수급자', clients ? `${clients}명` : '')}${kv('계좌', s.account ? `${esc(bank)} ${esc(s.account)}` : '')}
-        ${kv('4대보험', insText(s, at), 'w2')}${kv('계약 기간', base ? esc(periodText(base) || '') : '')}${kv('주소', esc(s.address || ''), 'wide')}</dl>
+        ${kv('4대보험', insText(s, at), 'w2')}${kv('계약 기간', base ? esc(periodText(base) || '') : '')}${kv('주소', esc(s.address || ''), 'wide')}${moreText(s) ? kv('그 밖의 정보', moreText(s), 'wide') : ''}${s.memo ? kv('메모', esc(s.memo), 'wide') : ''}</dl>
       <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = k === 'base' ? [] : tabList(w, k); return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-stab="${k}" aria-pressed="${stab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
       <div class="pv-body">${todoLine(tabList(w, stab), w.all, stab === 'base' ? 4 : 8)}${body}</div>`;
   }
@@ -478,6 +480,10 @@
           <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
         </div>
         <label class="f" style="display:block;margin-top:14px">주소<input type="text" name="address" autocomplete="off" value="${esc(s.address || '')}" style="width:100%"><span class="hint">근로계약서의 근로자 주소에 적습니다.</span></label>
+        <h3>그 밖의 정보</h3>
+        <div class="grid"><label class="f">성별${select([['', '고르기'], ['여', '여'], ['남', '남']], s.sex || '', { name: 'sex' })}</label>${field('tel2', '다른 전화', 'tel')}${field('mail', '이메일')}${field('lic', '자격증')}${field('licNo', '자격증 번호')}${field('licDate', '자격증 발급일', 'date')}
+          ${[['np', '국민연금'], ['hi', '건강보험'], ['ei', '고용보험'], ['wc', '산재보험']].map(([k, l]) => [0, 1].map((i) => `<label class="f">${l} ${i ? '상실일' : '취득일'}<input type="date" name="at-${k}${i}" value="${esc(((s.insAt || {})[k] || [])[i] || '')}" max="2099-12-31"></label>`).join('')).join('')}</div>
+        <label class="f" style="display:block;margin-top:14px">메모<textarea name="memo" rows="2" style="width:100%">${esc(s.memo || '')}</textarea></label>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
         ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${esc(contractName(c))} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}${ended ? `${periodText(found)} 계약이 끝났습니다. 저장하면 아래 기간으로 새 계약이 됩니다.` : `여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.`}</p>` : ''}
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(base)}</div>
@@ -544,6 +550,8 @@
         if (!Number.isFinite(Date.parse(iso)) || new Date(iso).toISOString().slice(0,10)!==iso) return toast('태어난 달과 생일을 확인하세요.');
       }
       next.address = el('address').value.trim();
+      ['sex', 'tel2', 'mail', 'lic', 'licNo', 'licDate', 'memo'].forEach((k) => { const x = k === 'tel2' ? LTC.phone(el(k).value.trim()) : el(k).value.trim(); if (x || next[k]) next[k] = x; });
+      { const at = {}; ['np', 'hi', 'ei', 'wc'].forEach((k) => { const a = [el(`at-${k}0`).value, el(`at-${k}1`).value]; if (a[0] || a[1]) at[k] = a; }); if (Object.keys(at).length || next.insAt) next.insAt = at; }
       next.slipPhone = el('slipPhone').value.replace(/[\s-]/g,'');
       if(next.slipPhone && !/^010\d{8}$/.test(next.slipPhone)) return toast('휴대전화 번호 11자리를 확인하세요.');
       next.bank = el('bank').value; next.account = account;

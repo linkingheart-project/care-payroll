@@ -45,20 +45,6 @@ test('요양보호사 상담일지 현황은 직원 상담으로 넣는다', () 
   assert.equal(items[0].id, 's1'); assert.equal(items[0].recs.length, 2); assert.equal(items[0].recs[0].type, 'talk');
 });
 
-test('본인부담금 입금내역은 입금한 달의 전달에 넣고 겹치면 건너뛴다', () => {
-  const rows = [['본인부담금 입금내역'], ['입금일 : 2026.12.01 ~ 2026.12.31'], ['가상센터'], [],
-    ['연번', '수급자명', '입금일자', '입금자명', '입금방법', '입금비고', '처리자', '입금액', '조정액'],
-    ['1', '강보리', '2026.12.03', '김보호', '계좌이체', '', '담당', '61,410', '0'], ['', '', '소계', '', '', '', '', '61,410', '0'],
-    ['2', '없는이', '2027.01.04', '', '계좌이체', '', '', '10,000', '0']];
-  assert.equal(M.kindOf(rows), 'pays');
-  const pays = M.readPays(rows, CL);
-  assert.equal(pays.length, 2); assert.equal(pays[0].ym, '2026-11'); assert.equal(pays[1].ym, '2026-12'); assert.equal(pays[0].amount, 61410);
-  const boxes = {}, boxOf = (ym) => (boxes[ym] = boxes[ym] || { pays: [] });
-  const r = M.applyPays(boxOf, pays, id);
-  assert.equal(r.add, 1); assert.deepEqual(r.miss, ['없는이']); assert.equal(boxes['2026-11'].pays[0].src, 'carefor');
-  assert.equal(M.applyPays(boxOf, pays, id).dup, 1);
-});
-
 test('급여대장에서 4대보험 가입 여부와 계좌를 읽는다', () => {
   const rows = [['2026년 11월 급여대장'], ['근무기간'],
     ['', '순번', '직원명', '생년월일', '입사일', '직책', '급여구분', '근로시간', '근로일수', '급여', '', '공제', '', '', '', '실 수령액', '기관부담금', '', '', '', '은행명', '계좌번호'],
@@ -71,4 +57,18 @@ test('급여대장에서 4대보험 가입 여부와 계좌를 읽는다', () =>
   assert.equal(items.length, 2); assert.deepEqual(items[0].ins, { np: false, hi: false, ei: true, wc: true }); assert.equal(items[0].account, '3020000000001');
   const r = M.applyLedger([{ id: 's1', name: '윤새봄', ins: { ei: 'benefit' } }, { id: 's2', name: '한도담' }], items, false);
   assert.equal(r.fix, 2); assert.equal(r.list[0].ins.np, false); assert.equal(r.list[0].ins.ei, 'benefit'); assert.equal(r.list[1].ins.np, true); assert.equal(r.list[1].ins.ei, 'full');
+});
+
+test('지난 급여대장을 항목마다 읽고 합계 줄과 견주며, 직원은 이름과 생년월로 맞춘다', () => {
+  const rows = [['2025년 03월 급여대장'], [], ['가상센터'], [],
+    ['연번', '직원명', '생년월일', '입사일', '직책', '급여구분', '근로시간', '근로일수', '급여', '', '', '공제', '', '', '실수령액', '은행명', '계좌번호'],
+    ['', '', '', '', '', '', '', '', '기본급', '주휴수당', '소득합계', '고용보험', '가족요양 본인부담금', '공제합계', '', '', ''],
+    ['1', '윤새봄', '1970.01.02', '2024.01.01', '요양보호사', '시급제', '20', '10', '200,000', '40,000', '240,000', '2,160', '50,000', '52,160', '187,840', '', ''],
+    ['2', '윤새봄', '1981.05.06', '2024.01.01', '요양보호사', '시급제', '10', '5', '100,000', '20,000', '120,000', '1,080', '0', '1,080', '118,920', '', ''],
+    ['', '합계', '', '', '', '', '', '', '300,000', '60,000', '360,000', '3,240', '50,000', '53,240', '306,760', '', '']];
+  const w = M.readWages(rows); assert.equal(w.ym, '2025-03'); assert.equal(w.rows.length, 2); assert.deepEqual(w.off, []); assert.equal(w.checked, true);
+  assert.equal(w.rows[0].ded['가족요양본인부담금'], 50000); assert.deepEqual([w.rows[1].pay['기본급'], w.rows[1].net], [100000, 118920]);
+  const who = M.wageWho([{ id: 'a', name: '윤새봄', birth: '1970-01' }, { id: 'b', name: '윤새봄', birth: '1981-05' }, { id: 'c', name: '한도담' }]);
+  assert.deepEqual(w.rows.map(who), ['a', 'b']); assert.equal(who({ n: '한도담', b: '' }), 'c'); assert.equal(who({ n: '윤새봄', b: '1999-01-01' }), '');
+  assert.deepEqual([M.wageSum(w.rows).sum, M.wageSum(w.rows).net], [360000, 306760]);
 });

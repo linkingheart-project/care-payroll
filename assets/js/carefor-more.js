@@ -84,35 +84,15 @@
     return { list: out, add, dup, miss };
   }
 
-  /* 본인부담금 입금내역 → [{name, clientId, date, amount, payer, ym(넣을 달: 입금한 달의 전달)}] */
-  function readPays(rows, clients) {
-    const at = headAt(rows, ['수급자명', '입금일자', '입금액']), h = rows[at].map(flat), find = finder(clients);
-    const cn = h.indexOf('수급자명'), cd = h.indexOf('입금일자'), cp = h.indexOf('입금자명'), ca = h.findIndex((c) => c.startsWith('입금액'));
-    const prev = (date) => { const y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7)); return m === 1 ? `${y - 1}-12` : `${y}-${p2(m - 1)}`; };
-    return rows.slice(at + 1).filter(isRow).map((r) => { const date = datesIn(r[cd])[0] || '', name = String(r[cn] == null ? '' : r[cn]).trim();
-      return { name, clientId: find(name), date, amount: money(r[ca]), payer: String(cp >= 0 && r[cp] != null ? r[cp] : '').trim(), ym: date ? prev(date) : '' }; }).filter((p) => p.date && p.amount > 0 && p.name);
-  }
-  /* boxOf(ym) → 그 달의 {pays: []}. 같은 수급자·날짜·금액이 있으면 건너뛴다 */
-  function applyPays(boxOf, pays, newId) {
-    let add = 0, dup = 0; const miss = [];
-    pays.forEach((p) => {
-      if (!p.clientId) { if (!miss.includes(p.name)) miss.push(p.name); return; }
-      const b = boxOf(p.ym);
-      if (b.pays.some((x) => x.clientId === p.clientId && x.date === p.date && x.amount === p.amount)) { dup += 1; return; }
-      b.pays.push({ id: newId(), clientId: p.clientId, date: p.date, amount: p.amount, name: p.payer, src: 'carefor' }); add += 1;
-    });
-    return { add, dup, miss };
-  }
-
   /* 급여대장 → [{name, id, ins: {np, hi, ei, wc}, bank, account}] 급여가 없는 줄은 뺀다 */
   function readLedger(rows, staff) {
     const at = headAt(rows, ['직원명', '급여구분']), h = rows[at].map(flat), s1 = (rows[at + 1] || []).map(flat), find = finder(staff);
-    const cn = h.indexOf('직원명'), ded = h.indexOf('공제'), org = h.indexOf('기관부담금'), cb = h.indexOf('은행명'), ca = h.indexOf('계좌번호'), total = s1.indexOf('소득합계');
+    const who = wageWho(staff), cbd = h.indexOf('생년월일'), cn = h.indexOf('직원명'), ded = h.indexOf('공제'), org = h.indexOf('기관부담금'), cb = h.indexOf('은행명'), ca = h.indexOf('계좌번호'), total = s1.indexOf('소득합계');
     const after = (from, word) => (from < 0 ? -1 : s1.findIndex((c, i) => i >= from && c === word));
     const np = after(ded, '국민연금'), hi = after(ded, '건강보험'), ei = after(ded, '고용보험'), wc = after(org, '산재보험');
     if (cn < 0 || np < 0 || hi < 0 || ei < 0) return [];
     return rows.slice(at + 2).filter(isRow).filter((r) => total < 0 || money(r[total]) > 0).map((r) => { const name = String(r[cn] == null ? '' : r[cn]).trim();
-      return { name, id: find(name), ins: { np: money(r[np]) > 0, hi: money(r[hi]) > 0, ei: money(r[ei]) > 0, wc: wc < 0 ? true : money(r[wc]) > 0 },
+      return { name, id: (cbd >= 0 && who({ n: name, b: datesAll(r[cbd])[0] || '' })) || find(name), ins: { np: money(r[np]) > 0, hi: money(r[hi]) > 0, ei: money(r[ei]) > 0, wc: wc < 0 ? true : money(r[wc]) > 0 },
         bank: cb >= 0 && LTC.bankCode ? LTC.bankCode(r[cb]) || '' : '', account: ca >= 0 && LTC.accountOf ? LTC.accountOf(r[ca]) || '' : '' }; }).filter((x) => x.name);
   }
   /* 직원에게 4대보험 가입 여부와 계좌를 넣는다. 계좌는 over가 아니면 빈 칸만 */
@@ -130,6 +110,29 @@
     return { list, fix, miss };
   }
 
-  LTC.careforMore = { kindOf, readNotes, applyNotes, readPays, applyPays, readLedger, applyLedger, NOTE };
+  /* 급여대장의 모든 칸을 읽는다(달마다 칸이 다르다). 제목이 세 줄이라 맨 아래 있는 이름을 쓰고, 묶음(급여·공제·기관부담금·서비스별)으로 나눈다
+     → { ym, rows: [{ n 이름, b 생년월일, j 입사일, job, k 급여구분, h 근로시간, d 근로일수, pay {항목: 금액}, ded, org, svc, sum 소득합계, cut 공제합계, net 실수령액, bank, account }], off: 합계 줄과 다른 칸 } */
+  function readWages(rows) {
+    const at = headAt(rows, ['직원명', '급여구분']); if (at < 0) return null; const t = titleOf(rows), m = /(20\d{2})년(\d{1,2})월/.exec(t); if (!m) return null; const ym = `${m[1]}-${p2(m[2])}`;
+    const h = [0, 1, 2].map((i) => (isRow(rows[at + i]) ? [] : (rows[at + i] || []).map(flat))), w = Math.max(...h.map((x) => x.length)); let g = ''; const cols = [];
+    for (let i = 0; i < w; i += 1) { if (h[0][i]) g = h[0][i]; cols.push([g, h[2][i] || h[1][i] || h[0][i] || '']); }
+    const col = (n) => h[0].findIndex((c) => c === n || c.startsWith(n)), GR = { 급여: 'pay', 공제: 'ded', 기관부담금: 'org', 서비스별직원급여: 'svc' }, SUM = { 소득합계: 'sum', 공제합계: 'cut' }, last = rows.slice(at + 1).reverse().find((r) => (r || []).some((c) => flat(c) === '합계' || flat(c) === '총계')) || null;
+    const day = (v) => datesAll(String(v == null ? '' : v))[0] || '', txt = (r, n) => (col(n) < 0 ? '' : String(r[col(n)] == null ? '' : r[col(n)]).trim()), num = (v) => { const x = Number(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return Number.isFinite(x) ? x : 0; };
+    const list = rows.slice(at + 1).filter(isRow).map((r) => { const o = { n: txt(r, '직원명'), b: day(txt(r, '생년월일')), j: day(txt(r, '입사일')), job: txt(r, '직책'), k: txt(r, '급여구분'), h: num(txt(r, '근로시간')), d: num(txt(r, '근로일수')), pay: {}, ded: {}, org: {}, svc: {}, sum: 0, cut: 0, net: money(r[col('실수령액')]) };
+      cols.forEach(([grp, label], i) => { const k = GR[grp]; if (!k || !label) return; const v = money(r[i]); if (SUM[label]) { o[SUM[label]] = v; return; } if (v) o[k][label] = (o[k][label] || 0) + v; });
+      if (col('은행명') >= 0 && LTC.bankCode) o.bank = LTC.bankCode(r[col('은행명')]) || ''; if (col('계좌번호') >= 0 && LTC.accountOf) o.account = LTC.accountOf(r[col('계좌번호')]) || ''; return o; }).filter((x) => x.n);
+    const tot = (f) => list.reduce((a, x) => a + f(x), 0), off = []; if (last) cols.forEach(([grp, label], i) => { const k = GR[grp]; if (!k && label !== '실수령액') return; const want = money(last[i]), got = label === '실수령액' ? tot((x) => x.net) : SUM[label] ? tot((x) => x[SUM[label]]) : tot((x) => x[k][label] || 0); if (want !== got) off.push([label, want, got]); });
+    return { ym, rows: list, off, checked: !!last };
+  }
+
+  /* 급여대장의 사람을 직원과 맞춘다: 이름과 생년월(일)이 같은 한 명, 생일이 적혀 있지 않은 직원이면 이름이 같은 한 명 */
+  function wageWho(staff) {
+    const by = new Map(); (staff || []).forEach((s) => { const k = flat(s.name); if (k) by.set(k, (by.get(k) || []).concat(s)); });
+    return (x) => { const l = by.get(flat(x.n)) || [], b = l.filter((s) => s.birth && x.b && s.birth === x.b.slice(0, 7) && (!s.birthDay || Number(s.birthDay) === Number(x.b.slice(8)))), y = b.length ? b : l.filter((s) => !s.birth || !x.b); return y.length === 1 ? y[0].id : ''; };
+  }
+  /* 달마다의 합계(표 위에 바로 보일 것) */
+  const wageSum = (rows) => ({ sum: rows.reduce((a, x) => a + x.sum, 0), cut: rows.reduce((a, x) => a + x.cut, 0), net: rows.reduce((a, x) => a + x.net, 0), h: Math.round(rows.reduce((a, x) => a + x.h, 0) * 10) / 10, org: rows.reduce((a, x) => a + Object.values(x.org).reduce((b, v) => b + v, 0), 0) });
+
+  LTC.careforMore = { wageWho, wageSum, readWages, kindOf, readNotes, applyNotes, readLedger, applyLedger, NOTE };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
