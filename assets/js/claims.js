@@ -146,6 +146,8 @@
       if (v.hours !== null) g.hours += v.hours;
       if (v.kind.over) g.over += 1;
     });
+    // 방문마다의 날짜와 시각. 급여기록과 견줄 때 쓴다
+    out.lines = visits.map((v) => ({ client: { name: v.r.client, tail: LTC.clientImport.tailOf(v.r.no), no: LTC.clientImport.noOf(v.r.no) }, worker: v.workers.filter(Boolean).sort()[0] || '', service: v.kind.service, code: v.kind.code, date: v.r.date, start: v.r.start, end: v.r.end, bad: v.rejected }));
     out.visits = Object.values(groups).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko') || a.worker.localeCompare(b.worker, 'ko') || a.service.localeCompare(b.service));
     return sumUp(out);
   }
@@ -222,6 +224,7 @@
       return row;
     });
     target.visits = target.visits.filter((v) => keepManual && v.src !== 'claim').concat(rows);
+    if (LTC.precheck && month.lines) target.cv = LTC.precheck.pack(month.lines.map((x) => ({ x, c: findClient(data.clients, x.client), s: x.worker ? findStaff(data.staff, x.worker) : null })).filter((o) => o.c).map(({ x, c, s }) => ({ clientId: c.id, staffId: s ? s.id : '', service: x.service, code: x.code, date: x.date, start: x.start, end: x.end, bad: x.bad })));
     return added;
   }
 

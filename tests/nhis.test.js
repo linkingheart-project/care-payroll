@@ -132,6 +132,16 @@ test('공단 자료: 일정계획은 일정으로, RFID 전송내용은 기록�
   N.applyVisits(late, N.planVisits([files[1]], late, of2, newId), mo2); N.applyVisits(late, N.planVisits([files[0]], late, of2, newId), mo2);
   assert.deepEqual(late.months['2026-11'].plans.map((p) => [p.date, p.time, p.from || '']).sort(), [['2026-11-03', '09:00', '09:02'], ['2026-11-04', '14:00', '14:01'], ['2026-11-05', '09:00', '']]);
   const l3 = N.planVisits(files, late, of2, newId).months['2026-11']; assert.deepEqual([l3.add.length, l3.done.length, l3.same], [0, 0, 5]);
+  // 정한 분이 아닌 요양보호사가 가면 원래 정한 분을 남기고, 짝이 없는 태그는 계획에 없던 방문으로 표시한다. 순서를 바꿔 올려도, 다시 올려도 같다
+  const swap = N.read([head, rf('한도담', '11.요양보호사 1급', '요양', '2026-11-03 09:02:11', '92', 'Y'), rf('윤새봄', '11.요양보호사 1급', '요양', '2026-11-09 10:00:00', '92', 'Y')], TODAY);
+  [[files[0], swap], [swap, files[0]]].forEach((order) => {
+    const d = { clients: [{ id: 'c1', name: '강보리', no: 'L0000001234' }], staff: data.staff, months: {} }, mo = (ym) => (d.months[ym] = d.months[ym] || {}), of = (ym) => (d.months[ym] || {}).plans || [];
+    order.forEach((f) => N.applyVisits(d, N.planVisits([f], d, of, newId), mo));
+    const at = (day) => d.months['2026-11'].plans.find((p) => p.date === day && p.service === 'care');
+    assert.deepEqual([at('2026-11-03').staffId, at('2026-11-03').sid0, at('2026-11-03').time, at('2026-11-03').from], ['s2', 's1', '09:00', '09:02']);
+    assert.equal(at('2026-11-09').ex, 1); assert.ok(!at('2026-11-03').ex);
+    const re = N.planVisits([files[0], swap], d, of, newId).months['2026-11']; assert.deepEqual([re.add.length, re.done.length], [0, 0]);
+  });
 });
 
 test('옛 엑셀(.xls)도 읽고, 쪽마다 나뉜 시트는 이어 붙인 것을 맨 앞에 둔다', async () => {

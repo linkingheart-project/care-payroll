@@ -18,7 +18,7 @@
   /* A·D. 표: heads [글], rows [[{t, r(오른쪽), l(왼쪽), b(굵게), span}]] */
   function list(o) {
     const td = (c, tag) => { const x = c && typeof c === 'object' ? c : { t: c }; return `<${tag || 'td'}${x.span > 1 ? ` colspan="${x.span}"` : ''}${x.r ? ' class="r"' : x.l ? ' class="l"' : ''}>${x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)}</${tag || 'td'}>`; };
-    return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.roster ? 'pgrid ros' : o.heads.length > 25 ? 'pgrid' : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
+    return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.roster ? 'pgrid ros' : o.heads.length > 25 ? `pgrid${o.lim ? ' lim' : ''}` : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
   }
   /* B. 기록지: rows [[칸 이름, 글, 높이(tall)]], 글이 {html}이면 그대로 */
   const signs = (l) => (l && l.length ? `<div class="pp-sign">${l.map(([k, name]) => `<p><b>${esc(k)}</b><span>${esc(name || '')}</span><i>(서명 또는 인)</i></p>`).join('')}</div>` : '');
@@ -29,7 +29,7 @@
   function cal(o) {
     const n = lastDay(o.ym), pad = (dow(`${o.ym}-01`) + 6) % 7, cells = Array(pad).fill('').concat(Array.from({ length: n }, (_, i) => `${o.ym}-${p2(i + 1)}`)); while (cells.length % 7) cells.push('');
     let rows = ''; for (let i = 0; i < cells.length; i += 7) rows += `<tr>${cells.slice(i, i + 7).map((d) => `<td>${d ? `<b${dow(d) === 0 ? ' class="sun"' : ''}>${Number(d.slice(8))}</b>${(o.days[d] || []).map((x) => `<span>${esc(x)}</span>`).join('')}` : ''}</td>`).join('')}</tr>`;
-    return sheet(Object.assign({ land: true }, o, { body: `${o.who || ''}<table class="pp-c"><thead><tr>${[1, 2, 3, 4, 5, 6, 0].map((i) => `<th scope="col">${DAYS[i]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table><p class="pp-sum">${esc(o.sum || '')}</p>` }));
+    return sheet(Object.assign({ land: true }, o, { body: `${o.who || ''}<table class="pp-c${cells.length > 35 ? ' wk6' : ''}"><thead><tr>${[1, 2, 3, 4, 5, 6, 0].map((i) => `<th scope="col">${DAYS[i]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>${o.lim || ''}<p class="pp-sum">${esc(o.sum || '')}</p>` }));
   }
   /* E. 서명 목록: 좌우 2단 */
   function sign(o) {
@@ -249,6 +249,7 @@
   /* 일정표. who: 'c' 수급자, 's' 요양보호사. id가 없으면 기관 전체 */
   const SVC = { care: '요양', family: '가족', cognitive: '인지', bath: '목욕' }, plansOf = (data, ym) => (((data.months || {})[ym] || {}).plans || []).slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '99').localeCompare(String(b.time || '99')));
   const hm = (n) => `${Math.floor(n / 60)}시간${n % 60 ? ` ${n % 60}분` : ''}`;
+  const limLine = (data, ym, id) => { const x = LTC.precheck && LTC.precheck.limits(data, ym)[id]; return x ? `<p class="pp-lim"><span>월 한도액 <b>${R(x.limit).t}원</b></span><span>${x.from === 'claim' ? '청구한 금액' : '짜 둔 일정'} <b>${R(x.used).t}원</b></span>${x.over ? `<b class="x">${R(x.over).t}원 초과</b>` : `<b class="o">${R(x.left).t}원 남음</b>`}</p>` : ''; };
   function monthCal(data, ym, who, id) {
     const cl = {}, st = {}; (data.clients || []).forEach((c) => { cl[c.id] = c; }); (data.staff || []).forEach((s) => { st[s.id] = s; });
     const all = plansOf(data, ym).filter((p) => !id || (who === 'c' ? p.clientId === id : p.staffId === id || p.staffId2 === id)), days = {}, S = LTC.schedule, helpers = (p) => [p.staffId, p.staffId2].filter(Boolean).map((x) => (st[x] || {}).name || '').join('·');
@@ -256,12 +257,12 @@
     // 기관 전체는 같은 시각의 이름을 한 줄에 모은다
     if (!id) Object.keys(days).forEach((d) => { const g = {}; all.filter((x) => x.date === d).forEach((x) => { const t = x.time || '미정'; (g[t] = g[t] || []).push((cl[x.clientId] || {}).name || ''); }); days[d] = Object.keys(g).sort().map((t) => `${t} ${g[t].join(', ')}`); });
     const p = id ? (who === 'c' ? cl[id] : st[id]) || {} : null, by = {}, min = all.filter((x) => x.service !== 'bath').reduce((a, x) => a + S.minutesOf(x), 0); all.forEach((x) => { by[SVC[x.service] || '그 밖'] = (by[SVC[x.service] || '그 밖'] || 0) + 1; });
-    return cal({ title: `${ymText(ym)} 일정표`, left: p ? '' : '기관 전체', org: org(data), ym, days, who: p ? (who === 'c' ? clientLine(p) : staffLine(p)) : '', cls: id ? '' : 'many', sum: `모두 ${all.length}번${Object.keys(by).length ? ` (${Object.keys(by).map((k) => `${k} ${by[k]}`).join(', ')})` : ''}${min ? `, 방문요양 ${hm(min)}` : ''}` });
+    return cal({ title: `${ymText(ym)} 일정표`, left: p ? '' : '기관 전체', org: org(data), ym, days, who: p ? (who === 'c' ? clientLine(p) : staffLine(p)) : '', lim: p && who === 'c' ? limLine(data, ym, id) : '', cls: id ? '' : 'many', sum: `모두 ${all.length}번${Object.keys(by).length ? ` (${Object.keys(by).map((k) => `${k} ${by[k]}`).join(', ')})` : ''}${min ? `, 방문요양 ${hm(min)}` : ''}` });
   }
   function dayGrid(data, ym, who) {
     const n = lastDay(ym), all = plansOf(data, ym), D = Array.from({ length: n }, (_, i) => `${ym}-${p2(i + 1)}`), people = (who === 'c' ? data.clients : data.staff) || [], mine = (p) => all.filter((x) => (who === 'c' ? x.clientId === p.id : x.staffId === p.id || x.staffId2 === p.id));
-    const rows = people.map((p) => [p, mine(p)]).filter((x) => x[1].length).sort((a, b) => a[0].name.localeCompare(b[0].name, 'ko')).map(([p, l]) => [p.name].concat(D.map((d) => { const t = l.filter((x) => x.date === d); return !t.length ? '' : who === 'c' ? t.map((x) => (x.time ? `${Number(x.time.slice(0, 2))}${x.service === 'bath' ? '목' : ''}` : '?')).join(' ') : new Set(t.map((x) => x.clientId)).size; }), l.length));
-    return !rows.length ? '' : list({ title: `${ymText(ym)} ${who === 'c' ? '수급자별' : '요양보호사별'} 일정`, left: who === 'c' ? '숫자는 방문을 시작하는 시각, 목은 방문목욕' : '숫자는 그날 찾아가는 수급자 수', org: org(data), land: true, heads: [who === 'c' ? '수급자' : '요양보호사'].concat(D.map((d) => `${Number(d.slice(8))} ${DAYS[dow(d)]}`), '합계'), rows });
+    const lim = who === 'c' && LTC.precheck ? LTC.precheck.limits(data, ym) : null, rows = people.map((p) => [p, mine(p)]).filter((x) => x[1].length).sort((a, b) => a[0].name.localeCompare(b[0].name, 'ko')).map(([p, l]) => [p.name].concat(D.map((d) => { const t = l.filter((x) => x.date === d); return !t.length ? '' : who === 'c' ? t.map((x) => (x.time ? `${Number(x.time.slice(0, 2))}${x.service === 'bath' ? '목' : ''}` : '?')).join(' ') : new Set(t.map((x) => x.clientId)).size; }), l.length, lim ? [!lim[p.id] ? '' : lim[p.id].over ? { t: `${R(lim[p.id].over).t} 초과`, b: 1 } : R(lim[p.id].left).t] : []));
+    return !rows.length ? '' : list({ title: `${ymText(ym)} ${who === 'c' ? '수급자별' : '요양보호사별'} 일정`, left: who === 'c' ? '숫자는 방문을 시작하는 시각, 목은 방문목욕' : '숫자는 그날 찾아가는 수급자 수', org: org(data), land: true, heads: [who === 'c' ? '수급자' : '요양보호사'].concat(D.map((d) => `${Number(d.slice(8))} ${DAYS[dow(d)]}`), '합계', lim ? '한도 잔액' : []), rows, lim: !!lim });
   }
 
   /* 급여내역 안내 대장: 보낸 날, 방법, 받는 분. 직접 드린 것은 서명을 받는다 */

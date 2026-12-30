@@ -218,7 +218,7 @@
     const first = w.all[0], age = ageOf(c.birth, t), cert = c.certFrom || c.certTo ? `<span class="hint">(${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')})</span>` : '';
     const body = tab === 'start' ? stageCard('상담·계약', st, ['consult', 'contract', 'renew']) + LTC.docsUI.card(c, 'client') + LTC.notesUI.card(c, 'client', ['guide'])
       : tab === 'assess' ? LTC.notesUI.card(c, 'client', ['assess'])
-      : tab === 'staff' ? routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>` + LTC.notesUI.card(c, 'client', ['assign'])
+      : tab === 'staff' ? LTC.planUI.card(c, m.ym) + routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>` + LTC.notesUI.card(c, 'client', ['assign'])
       : tab === 'record' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
       : tab === 'case' ? LTC.notesUI.card(c, 'client', ['consult']) + meetCard(c)
       : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['notice']) + LTC.notesUI.card(c, 'client', ['due'])

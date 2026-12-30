@@ -70,6 +70,7 @@
     return Number.isFinite(n) ? n : 0;
   };
   const floor10 = (x) => Math.floor(x / 10 + 1e-7) * 10;
+  const round10 = (x) => Math.round(x / 10 + 1e-7) * 10; // 가산으로 나온 금액의 10원 미만은 반올림한다(고시 제52조제2항)
   const round = (x) => Math.round(x);
   const sum = (list, f) => list.reduce((a, x) => a + (f ? f(x) : x), 0);
 
@@ -174,7 +175,8 @@
 
   function visitPrice(service, code, r) {
     if (service === 'family') return r.care[code] || 0;
-    if (service === 'care' && String(code) === '270') return r.care['240'] + r.care['30'];
+    // 고시 제19조제5항: 270분 이상 이어서 하면 처음 270분은 240분 금액, 나머지는 그 시간의 금액. 480분 이상은 240분 금액을 두 번
+    if (service === 'care' && Number(code) >= 270) return r.care['240'] + (Number(code) >= 480 ? r.care['240'] : r.care[String(Number(code) - 270)] || 0);
     return (r[service] && r[service][code]) || 0;
   }
 
@@ -186,9 +188,9 @@
     let add = 0, severe = 0, nurse = 0;
     if (v.service === 'care' || v.service === 'nurse') {
       const hol = v.service === 'care' ? r.add.holiday : r.add.nurseHoliday;
-      add = floor10(price * r.add.sunday / 100) * num(v.sunday)
-        + floor10(price * hol / 100) * num(v.holiday)
-        + floor10(price * r.add.night / 100) * num(v.night);
+      add = round10(price * r.add.sunday / 100) * num(v.sunday)
+        + round10(price * hol / 100) * num(v.holiday)
+        + round10(price * r.add.night / 100) * num(v.night);
     }
     const heavy = client && (client.grade === '1' || client.grade === '2');
     if (heavy && v.service === 'care') severe = LTC.severeOf(r).care(Number(v.code)) * count;
@@ -896,7 +898,7 @@
     const days = num(s.days);
     let add = 0, absent = 0;
     if (s.service === 'day') {
-      add = floor10(price * r.add.dayHoliday / 100) * num(s.hol) + floor10(price * r.add.dayEvening / 100) * num(s.evening);
+      add = round10(price * r.add.dayHoliday / 100) * num(s.hol) + round10(price * r.add.dayEvening / 100) * num(s.evening);
       absent = floor10(Math.min(price, r.day[8][grade]) * 0.5) * Math.min(num(s.absent), 5);
     } else if (LTC.SERVICES[s.service].facility) {
       absent = floor10(price * 0.5) * Math.min(num(s.absent), 15);

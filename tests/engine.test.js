@@ -151,13 +151,13 @@ test('휴일 방문: 수가 가산과 임금 가산', () => {
     months: { [ym]: month({ visits: [{ clientId: 'c', staffId: 'a', service: 'care', code: '180', count: 10, sunday: 2, holiday: 1 }] }) },
   }), ym);
   const a = mk('2026-12');
-  // 일요일 57,020×30%=17,106→17,100원 ×2, 유급휴일 50%=28,510원
-  assert.equal(a.revenue.benefit, 570200 + 34200 + 28510);
+  // 일요일 57,020×30%=17,106→17,110원 ×2(고시 제52조제2항 반올림), 유급휴일 50%=28,510원
+  assert.equal(a.revenue.benefit, 570200 + 34220 + 28510);
   assert.equal(line(a.pays[0], 'holprem'), 9 * 13000 * 0.5);
   assert.equal(line(a.pays[0], 'paidhol'), 3 * 13000); // 공휴일 3시간은 유급휴일수당까지 2.5배
   const b = mk('2027-01');
   // 2027년 유급휴일 60%: 59,190×60%=35,514→35,510
-  assert.equal(b.revenue.benefit, 591900 + 17750 * 2 + 35510);
+  assert.equal(b.revenue.benefit, 591900 + 17760 * 2 + 35510);
 });
 
 test('중증 가산: 매출에 더하고 요양보호사에게 전액 지급, 한도·본인부담에서 제외', () => {

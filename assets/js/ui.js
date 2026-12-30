@@ -24,7 +24,7 @@
       '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''], ['trip?v=ask', '일정 수정 요청', ''],
       '기관 일정', ['calendar', '기관 연간 일정', '']] },
     { group: '급여청구', items: [['billing', '청구 전체 현황', ''],
-      '청구 전 확인', ['schedule?v=record', '급여기록 확인', ''], ['board?g=c-duty', '업무수행일지', ''],
+      '청구 전 확인', ['schedule?v=record', '급여기록 확인', '', ['schedule?v=check']], ['board?g=c-duty', '업무수행일지', ''],
       '청구 뒤 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
       '따로 쓰는 급여', ['equip', '복지용구', '']] },
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
@@ -77,7 +77,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
@@ -207,6 +207,7 @@
 
   // 페이지마다 맨 위에 놓는 줄
   const TWINS = [
+    [['schedule?v=record', '방문마다 보기', '방문 한 건씩 정한 시간, 기록, 청구한 시각을 견줌'], ['schedule?v=check', '청구 전 점검', '고시 규칙에 어긋난 것과 사유가 빠진 것을 한 분씩 모음']],
     [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];

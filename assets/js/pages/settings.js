@@ -70,7 +70,7 @@
         ${line('단기보호 1일', 'short.d')}${line('노인요양시설 1일', 'home.d')}${line('공동생활가정 1일', 'group.d')}
       </tbody></table></div>
       <h3>방문요양 1회 수가(원)</h3>
-      <div class="grid">${SERVICES.care.codes.filter((c) => c.id !== '270').map((c) => rate('care.' + c.id, c.label)).join('')}</div>
+      <div class="grid">${SERVICES.care.codes.filter((c) => Number(c.id) <= 240).map((c) => rate('care.' + c.id, c.label)).join('')}</div>
       <h3>방문목욕, 방문간호 1회 수가(원)</h3>
       <div class="grid">${SERVICES.bath.codes.map((c) => rate('bath.' + c.id, '목욕, ' + c.label)).join('')}${SERVICES.nurse.codes.map((c) => rate('nurse.' + c.id, '간호, ' + c.label)).join('')}</div>
       <h3>가산</h3>

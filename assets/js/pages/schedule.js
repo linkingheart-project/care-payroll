@@ -7,9 +7,10 @@
   const codeLabel = (p) => ((SERVICES[p.service] || { codes: [] }).codes.find((c) => String(c.id) === String(p.code)) || {}).label || '';
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-  const Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record'].includes(Q.get('v')) ? Q.get('v') : 'month';
+  const P = LTC.precheck, PU = LTC.planUI, Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record', 'check'].includes(Q.get('v')) ? Q.get('v') : 'month';
   const f = { q: '', svc: '', who: '', state: '', grade: '', range: Q.get('state') ? 'month' : '' };
   if (Q.get('state')) f.state = Q.get('state');
+  if (VIEW === 'check') { f.lv = ''; f.q = (store.data.clients.find((c) => c.id === Q.get('c')) || {}).name || ''; }
   if (VIEW === 'record') { f.res = Q.get('c') ? '' : 'todo'; f.q = (store.data.clients.find((c) => c.id === Q.get('c')) || {}).name || ''; }
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '';
 
@@ -59,8 +60,9 @@
   }
   /* 사람을 고르면 그 사람의 한 달. 빈 날을 누르면 일정을 넣는다 */
   function personCal(ym, x, rows, mine, name, add) {
-    if (!rows.length) return '<p class="hint">조건에 맞는 사람이 없습니다.</p>'; if (!rows.some((r) => r.id === one)) one = (rows.find((r) => mine(r).length) || rows[0]).id; const sel = rows.find((r) => r.id === one), l = mine(sel);
-    return pcal(rows.map((r) => { const m = mine(r); return [r.id, r.name, `${m.length}회`, m.filter((p) => x.clash.has(p.id) || S.statusOf(p, x.t) === 'miss').length]; }), one, cal(ym, (d) => ({ day: `data-goday="${d}"`, in: l.filter((p) => p.date === d).map((p) => chip(stateOf(p, x.t, x.clash), `${esc(p.time || '미정')} ${esc(name(p))}`, `data-plan="${p.id}"`, whoTip(p, x))).join('') + (add ? `<button type="button" class="cv-add" data-new="${one}|${d}" aria-label="${Number(d.slice(8))}일 일정 넣기">+</button>` : '') }), { label: `${sel.name} ${LTC.ui.monthLabel(ym)}` }));
+    if (!rows.length) return '<p class="hint">조건에 맞는 사람이 없습니다.</p>'; if (!one && rows.some((r) => r.id === Q.get('c'))) one = Q.get('c'); if (!rows.some((r) => r.id === one)) one = (rows.find((r) => mine(r).length) || rows[0]).id; const sel = rows.find((r) => r.id === one), l = mine(sel);
+    const wrap = (html, line) => (line ? html.replace('</nav>', `</nav><div class="pc-r">${line}`).replace(/<\/div>$/, '</div></div>') : html);
+    return wrap(pcal(rows.map((r) => { const m = mine(r); return [r.id, r.name, `${m.length}회`, m.filter((p) => x.clash.has(p.id) || S.statusOf(p, x.t) === 'miss').length]; }), one, cal(ym, (d) => ({ day: `data-goday="${d}"`, in: l.filter((p) => p.date === d).map((p) => chip(stateOf(p, x.t, x.clash), `${esc(p.time || '미정')} ${esc(name(p))}`, `data-plan="${p.id}"`, whoTip(p, x))).join('') + (add ? `<button type="button" class="cv-add" data-new="${one}|${d}" aria-label="${Number(d.slice(8))}일 일정 넣기">+</button>` : '') }), { label: `${sel.name} ${LTC.ui.monthLabel(ym)}` })), add ? PU.limitLine(sel.id, ym) : '');
   }
 
   /* 하루 일정: 시간 차례. '이달 전체'로 바꾸면 기록 없는 방문을 한꺼번에 볼 수 있다 */
@@ -79,12 +81,13 @@
   const hour = (p) => (p.time ? String(Number(p.time.slice(0, 2))) : '?');
 
   /* 수급자별: 한 줄에 한 분, 칸마다 방문 시각 */
+  const leftCell = (z) => (!z ? '–' : z.over ? `<b class="lim-x">${LTC.fmt(z.over)} 초과</b>` : `<b class="lim-o">${LTC.fmt(z.left)}</b>`);
   function clientView(ym, x) {
-    const H = heads(ym, x.t), hits = x.all.filter(x.hit), has = new Set(x.all.map((p) => p.clientId));
+    const lim = PU.limits(ym), H = heads(ym, x.t), hits = x.all.filter(x.hit), has = new Set(x.all.map((p) => p.clientId));
     const rows = store.data.clients.filter((c) => has.has(c.id) || !endOf(c) || endOf(c).slice(0, 7) >= ym).filter((c) => (!f.grade || c.grade === f.grade) && (!x.q || LTC.ui.has(c.name, x.q)) && (!(f.svc || f.state) || hits.some((p) => p.clientId === c.id))).sort(byName);
     return `<div class="bd-bar">${find('수급자')}${box('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label])))}${svcBox()}${box('state', '할 일', STATES)}${flags(x)}${modeBox('byclient')}<b class="bd-n">${rows.length}명</b></div>
-      ${mode('byclient') === 'cal' ? personCal(ym, x, rows, (c) => hits.filter((p) => p.clientId === c.id), (p) => x.names(p).join(', ') || '직원 미정', true) : `<div class="scroll bd-wrap"><table class="bd v2 sc-g" data-sort-keep>${COLS}<thead><tr><th scope="col" class="bd-name">수급자</th><th scope="col">등급</th><th scope="col">횟수</th>${H.map((h) => h.th).join('')}</tr></thead>
-        <tbody>${rows.map((c) => { const mine = hits.filter((p) => p.clientId === c.id); return `<tr><th scope="row" class="bd-name"><a href="${link('clients')}?sel=${encodeURIComponent(c.id)}&tab=staff">${esc(c.name)}</a></th><td>${esc(gradeOf(c))}</td><td class="nw">${mine.length}회</td>${H.map((h) => { const l = mine.filter((p) => p.date === h.d); return `<td class="dd ${h.cls}">${l.map((p) => `<button type="button" class="sc-c ${stateOf(p, x.t, x.clash)}${p.service === 'bath' ? ' bath' : ''}" data-plan="${p.id}" title="${esc(`${p.time || '시간 미정'} ${(SERVICES[p.service] || {}).label} ${x.names(p).join(', ')}`)}">${hour(p)}</button>`).join('') || `<button type="button" class="sc-add" data-new="${c.id}|${h.d}" aria-label="${esc(c.name)} ${Number(h.d.slice(8))}일 일정 넣기">+</button>`}</td>`; }).join('')}</tr>`; }).join('') || `<tr class="bd-none"><td colspan="${H.length + 3}">조건에 맞는 분이 없습니다.</td></tr>`}</tbody></table></div>`}
+      ${mode('byclient') === 'cal' ? personCal(ym, x, rows, (c) => hits.filter((p) => p.clientId === c.id), (p) => x.names(p).join(', ') || '직원 미정', true) : `<div class="scroll bd-wrap"><table class="bd v2 sc-g" data-sort-keep>${COLS.replace('</colgroup>', '<col style="width:104px"></colgroup>')}<thead><tr><th scope="col" class="bd-name">수급자</th><th scope="col">등급</th><th scope="col">횟수</th><th scope="col">한도 잔액</th>${H.map((h) => h.th).join('')}</tr></thead>
+        <tbody>${rows.map((c) => { const mine = hits.filter((p) => p.clientId === c.id); return `<tr><th scope="row" class="bd-name"><a href="${link('clients')}?sel=${encodeURIComponent(c.id)}&tab=staff">${esc(c.name)}</a></th><td>${esc(gradeOf(c))}</td><td class="nw">${mine.length}회</td><td class="r nw"${lim[c.id] ? ` title="월 한도액 ${LTC.fmt(lim[c.id].limit)}원, ${lim[c.id].from === 'claim' ? '청구한 금액' : '짜 둔 일정'} ${LTC.fmt(lim[c.id].used)}원"` : ''}>${leftCell(lim[c.id])}</td>${H.map((h) => { const l = mine.filter((p) => p.date === h.d); return `<td class="dd ${h.cls}">${l.map((p) => `<button type="button" class="sc-c ${stateOf(p, x.t, x.clash)}${p.service === 'bath' ? ' bath' : ''}" data-plan="${p.id}" title="${esc(`${p.time || '시간 미정'} ${(SERVICES[p.service] || {}).label} ${x.names(p).join(', ')}`)}">${hour(p)}</button>`).join('') || `<button type="button" class="sc-add" data-new="${c.id}|${h.d}" aria-label="${esc(c.name)} ${Number(h.d.slice(8))}일 일정 넣기">+</button>`}</td>`; }).join('')}</tr>`; }).join('') || `<tr class="bd-none"><td colspan="${H.length + 4}">조건에 맞는 분이 없습니다.</td></tr>`}</tbody></table></div>`}
       <p class="hint bd-legend">${mode('byclient') === 'cal' ? '' : '숫자는 방문을 시작하는 시각입니다. '}초록은 급여기록 있음, 노랑은 기록 없음, 빨강은 시간 겹침, 흰색은 예정입니다.${mode('byclient') === 'cal' ? ' 날짜 칸의 +를' : ' 밑줄은 방문목욕입니다. 빈칸을'} 누르면 일정을 넣습니다.</p>`;
   }
 
@@ -102,23 +105,38 @@
   /* 급여기록 확인: 청구하기 전에 다녀온 방문의 기록을 정한 시간과 견준다 */
   const mins = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   function checkOf(p, x) {
-    if (x.clash.has(p.id)) return ['over', '시간 겹침', '']; if (!p.done) return ['soon', '기록 없음', '']; if (p.diff) return p.why ? ['done', '다르게 제공', p.why] : ['todo', '다르게 제공', '까닭 없음'];
+    if (x.clash.has(p.id)) return ['over', '시간 겹침', '']; if (!p.done) return ['soon', '기록 없음', '']; if (p.diff && !p.why) return ['todo', '다르게 제공', '사유 없음'];
+    const b0 = (x.bad || {})[p.id]; if (b0) return [b0.lv === 'over' ? 'over' : 'todo', P.RULES[b0.rule][0], b0.why ? P.WHY[b0.why][0] : '']; if (p.diff) return ['done', '다르게 제공', p.why];
     const a = mins(p.from), b = mins(p.to), s = mins(p.time), len = Number(p.code) || 0; if (a === null || b === null || s === null) return ['done', '기록 있음', ''];
     const real = (b - a + 1440) % 1440, short = len - real, off = Math.abs(a - s); return short > 0 ? ['todo', `${short}분 짧음`, ''] : off > 30 ? ['todo', `${off}분 ${a > s ? '늦게' : '일찍'} 시작`, ''] : ['done', '기록 있음', ''];
   }
   function recordView(ym, x) {
+    const cv = P.pairs(store.data, ym), sayCv = (p) => { const z = cv.of.get(p.id); return !z ? '–' : !z.c ? '<span class="neg">청구 없음</span>' : `<span${z.state === 'same' ? '' : ' class="neg"'}>${esc(z.c.start)} ~ ${esc(z.c.end)}</span>${z.c.bad ? '<small class="neg">심사불능</small>' : ''}`; }, whoOf = (p) => `${esc(x.names(p).join(', ') || '직원 미정')}${p.sid0 ? `<small class="hint">정한 직원 ${esc((x.st[p.sid0] || {}).name || '')}</small>` : ''}${p.ex ? '<small class="hint">계획에 없던 방문</small>' : ''}`; x.bad = {}; P.all(store.data, ym, x.t).forEach((o) => o.ids.forEach((id) => { if (!x.bad[id]) x.bad[id] = o; }));
     const past = x.plans.filter((p) => p.date <= x.t && (p.date < x.t || p.done)).map((p) => ({ p, r: checkOf(p, x) })), n = past.filter((o) => o.r[0] !== 'done').length, list = past.filter((o) => !f.res || (f.res === 'todo') === (o.r[0] !== 'done'));
     return `<div class="bd-bar">${find('수급자, 요양보호사')}${box('res', '결과', [['', '전체'], ['todo', '확인할 것'], ['ok', '기록 있음']])}${svcBox()}${whoBox(x)}${n ? `<span class="tagu soon">확인할 것 ${n}</span>` : ''}${modeBox('record')}<b class="bd-n">${list.length}건</b></div>
-      ${mode('record') === 'cal' ? manyCal(ym, list, ({ p, r }) => chip(r[0], `${esc((x.cl[p.clientId] || {}).name || '')} ${esc(r[1])}`, `data-plan="${p.id}"`, `${p.time || ''} ${whoTip(p, x)}`), (d) => { const k = past.filter((o) => o.p.date === d && o.r[0] === 'done').length; return k && f.res !== 'ok' ? `<span class="cv-n0">기록 있음 ${k}</span>` : ''; }) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">정한 시간</th><th scope="col">급여기록</th><th scope="col">결과</th></tr></thead>
-        <tbody>${list.map(({ p, r }) => `<tr><td class="nw">${dayText(p.date)}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc((x.cl[p.clientId] || {}).name || '')}</a></th><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${esc(x.names(p).join(', ') || '직원 미정')}</td><td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '시각 없음') : '–'}</td><td class="bd-click" tabindex="0" role="button" data-plan="${p.id}"><span class="cb ${r[0]}"><span>${esc(r[1])}</span>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</span></td></tr>`).join('') || `<tr class="bd-none"><td colspan="7">${past.length ? '확인할 기록이 없습니다. 모두 맞습니다.' : '이달에 다녀온 방문이 없습니다.'}</td></tr>`}</tbody></table></div>`}
-      <p class="hint bd-legend">기록이 없거나, 정한 시간보다 짧거나, 30분 넘게 다르게 시작한 방문을 확인할 것으로 봅니다. 결과를 누르면 기록 창이 열립니다.</p>`;
+      ${mode('record') === 'cal' ? manyCal(ym, list, ({ p, r }) => chip(r[0], `${esc((x.cl[p.clientId] || {}).name || '')} ${esc(r[1])}`, `data-plan="${p.id}"`, `${p.time || ''} ${whoTip(p, x)}`), (d) => { const k = past.filter((o) => o.p.date === d && o.r[0] === 'done').length; return k && f.res !== 'ok' ? `<span class="cv-n0">기록 있음 ${k}</span>` : ''; }) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">정한 시간</th><th scope="col">급여기록</th>${cv.has ? '<th scope="col">청구한 시각</th>' : ''}<th scope="col">결과</th></tr></thead>
+        <tbody>${list.map(({ p, r }) => `<tr><td class="nw">${dayText(p.date)}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc((x.cl[p.clientId] || {}).name || '')}</a></th><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${whoOf(p)}</td><td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '시각 없음') : '–'}</td>${cv.has ? `<td class="nw">${sayCv(p)}</td>` : ''}<td class="bd-click" tabindex="0" role="button" data-plan="${p.id}"><span class="cb ${r[0]}"><span>${esc(r[1])}</span>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</span></td></tr>`).join('') || `<tr class="bd-none"><td colspan="${cv.has ? 8 : 7}">${past.length ? '확인할 기록이 없습니다. 모두 맞습니다.' : '이달에 다녀온 방문이 없습니다.'}</td></tr>`}</tbody></table></div>`}
+      <p class="hint bd-legend">기록이 없거나, 정한 시간보다 짧거나, 30분 넘게 다르게 시작했거나, 고시 규칙에 어긋난 방문을 확인할 것으로 봅니다. 결과를 누르면 기록 창이 열립니다.</p>`;
+  }
+
+  /* 청구 전 점검: 고시 규칙에 어긋나 청구가 막히거나 깎일 것, 기록지에 사유가 빠진 것을 한 분씩 모아 보인다 */
+  let checks = []; const LV = { over: ['over', '고치기'], soon: ['soon', '확인하기'], todo: ['todo', '사유 적기'] };
+  function checkView(ym, x) {
+    const all = P.all(store.data, ym, x.t, LTC.ui.month()), n = (k) => all.filter((o) => o.lv === k).length; if (!x.all.length) return empty(`이달 일정이 없습니다. <a href="${link('schedule')}">일정</a>을 넣거나 <a href="${link('nhis')}">공단 자료</a>를 올리면 점검합니다.`);
+    checks = all.filter((o) => (!f.lv || o.lv === f.lv) && (!f.rule || (o.why ? `why:${o.why}` : o.rule) === f.rule) && (!f.grade || (x.cl[o.clientId] || {}).grade === f.grade) && (!x.q || LTC.ui.has((x.cl[o.clientId] || {}).name || '', x.q)));
+    const kinds = [...new Map(all.map((o) => [o.why ? `why:${o.why}` : o.rule, o.why ? P.WHY[o.why][0] : P.RULES[o.rule][0]])).entries()], day = (o) => (o.dates.length ? `${o.dates.slice(0, 10).map((d) => Number(d.slice(8))).join(', ')}일${o.dates.length > 10 ? ` 외 ${o.dates.length - 10}일` : ''}` : '이달 전체');
+    return `<div class="bd-stat">${[['', all.length, '모두', 'schedule'], ['over', n('over'), '청구 막힘', 'case'], ['soon', n('soon'), '확인할 것', 'payroll'], ['todo', n('todo'), '사유 적을 것', 'plan']].map(([k, c, l, h]) => `<button type="button" data-lv="${k}" aria-pressed="${(f.lv || '') === k}"><b>${c}</b><span>${l}</span><i class="mdot d-${h}"></i></button>`).join('')}</div>
+      <div class="bd-bar">${find('수급자')}${box('rule', '점검 내용', [['', '전체']].concat(kinds))}${box('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label])))}<b class="bd-n">${checks.length}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 sc-t ck-t" data-sort-keep><thead><tr><th scope="col">수급자</th><th scope="col" class="ck-h">등급</th><th scope="col">점검 내용</th><th scope="col">날짜</th><th scope="col" class="ck-h">설명</th><th scope="col" class="ck-h">고시</th><th scope="col">할 일</th></tr></thead>
+        <tbody>${checks.map((o, i) => { const c = x.cl[o.clientId] || {}, r = P.RULES[o.rule]; return `<tr><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(o.clientId)}&tab=staff">${esc(c.name || '')}</a></th><td class="ck-h">${esc(gradeOf(c))}</td><td class="nw">${o.why ? P.WHY[o.why][0] : r[0]}</td><td class="ck-d">${day(o)}</td><td class="l ck-h">${esc(o.text)}</td><td class="nw ck-h">${o.why ? P.WHY[o.why][2] : r[2] || '–'}</td><td class="bd-click" tabindex="0" role="button" data-check="${i}"><span class="cb ${LV[o.lv][0]}"><span>${LV[o.lv][1]}</span></span></td></tr>`; }).join('') || `<tr class="bd-none"><td colspan="7">${all.length ? '조건에 맞는 것이 없습니다.' : '고칠 것이 없습니다. 이대로 청구해도 됩니다.'}</td></tr>`}</tbody></table></div>
+      <p class="hint bd-legend">짜 둔 일정과 급여기록을 고시와 견준 것입니다. 할 일을 누르면 그 방문이 열리고, 고쳐서 저장하면 목록에서 빠집니다.</p>`;
   }
 
   start(() => {
     const ym = LTC.ui.ym, t = today(); if (!day || day.slice(0, 7) !== ym) day = t.slice(0, 7) === ym ? t : `${ym}-01`;
     const x = pick(ym), ready = store.data.clients.length && store.data.staff.length;
-    app.innerHTML = `${bar('일정', VIEW === 'record' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
-      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' ? recordView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
+    app.innerHTML = `${bar('일정', VIEW === 'check' ? '' : VIEW === 'record' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
+      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' ? recordView(ym, x) : VIEW === 'check' ? checkView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
@@ -131,59 +149,7 @@
     dlg.showModal();
   }
 
-  function open(id, date, cid) {
-    const ym = LTC.ui.ym, plans = plansOf(ym), old = plans.find((p) => p.id === id), dlg = document.getElementById('dlg');
-    if (dlg.open) dlg.close();
-    const clients = store.data.clients.filter((c) => !endOf(c) || endOf(c).slice(0, 7) >= ym || (old && c.id === old.clientId)).sort(byName), staff = store.data.staff.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym || (old && [old.staffId, old.staffId2].includes(s.id))).sort(byName);
-    if (!clients.length || !staff.length) { toast('먼저 수급자와 직원을 등록하세요.'); return; }
-    // 새 일정은 그분의 마지막 방문이나 기본 이용 일정에서 급여·시각·직원을 가져온다
-    const guess = (c) => { const l = plans.filter((p) => p.clientId === c).slice(-1)[0], r = l || ((store.data.clients.find((y) => y.id === c) || {}).routine || [])[0] || {}; return { time: r.time || '09:00', staffId: r.staffId || '', staffId2: r.staffId2 || '', service: r.service || 'care', code: r.code || '180' }; };
-    const first = cid || clients[0].id, p = old || Object.assign({ date: date || (VIEW === 'day' ? day : ym === today().slice(0, 7) ? today() : ym + '-01'), clientId: first }, guess(first));
-    const people = [['', '직원 고르기']].concat(staff.map((s) => [s.id, s.name])), name = (clients.find((c) => c.id === p.clientId) || {}).name || '';
-    dlg.classList.remove('big');
-    const draw = (svc, code) => `<label class="f">급여${select(VISIT, svc, { name: 'service' })}</label><label class="f">제공시간${select(codes(svc), String(code), { name: 'code' })}</label>`;
-    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${old ? `${esc(name)} ${dayText(p.date)} 급여기록` : '일정 넣기'}</h2>
-      <div class="grid"><label class="f">수급자${select(clients.map((c) => [c.id, c.name]), p.clientId, { name: 'clientId' })}</label><label class="f">요양보호사${select(people, p.staffId, { name: 'staffId' })}</label></div>
-      <div class="grid" id="svc-box">${draw(p.service, p.code)}</div>
-      <div class="grid" id="s2-box"${p.service === 'bath' ? '' : ' hidden'}><label class="f">두 번째 직원${select(people, p.staffId2, { name: 'staffId2' })}</label></div>
-      <div class="grid"><label class="f">날짜<input type="date" name="date" value="${esc(p.date)}" min="${ym}-01" max="${ym}-${S.lastDay(ym)}"></label><label class="f">시작 시각<input type="time" name="time" value="${esc(p.time || '')}"></label></div>
-      ${old ? `<section class="sc-rec"><h3>다녀온 기록</h3><label class="check"><input type="checkbox" name="done"${p.done ? ' checked' : ''}> 급여를 제공했습니다</label>
-        <div class="grid"><label class="f">실제 시작<input type="time" name="from" value="${esc(p.from || '')}"></label><label class="f">실제 끝<input type="time" name="to" value="${esc(p.to || '')}"></label></div>
-        <div class="chips" role="radiogroup" aria-label="계획대로 했나">${[['', '계획대로'], ['1', '다르게 제공']].map(([v, l]) => `<label class="check"><input type="radio" name="diff" value="${v}"${(p.diff ? '1' : '') === v ? ' checked' : ''}> ${l}</label>`).join('')}</div>
-        <label class="f" id="why-box"${p.diff ? '' : ' hidden'}>다르게 한 사유<textarea name="why" rows="2">${esc(p.why || '')}</textarea></label>
-        <label class="f">특이사항<textarea name="note" rows="3">${esc(p.note || '')}</textarea></label></section>
-        <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}&tab=staff">기본 이용 일정</a></div><div><b>이어지는 곳</b><a href="${link('board?g=c-visit')}">급여제공기록</a><a href="${link('services')}">서비스 실적</a></div></div>`
-      : `<fieldset class="sc-rep"><legend>이달 말까지 같은 요일마다 넣기</legend><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<label class="check"><input type="checkbox" name="wd" value="${i}"> ${DAYS[i]}</label>`).join('')}</div><p class="hint">고르지 않으면 위 날짜 하루만 넣습니다.</p></fieldset>`}</div>
-      <div class="foot">${old ? '<button type="button" class="btn danger" id="p-del">일정 지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="p-cancel">닫기</button></div></form>`;
-    const form = dlg.querySelector('form'), g = (n) => form.elements.namedItem(n);
-    const svcSet = (svc, code) => { form.querySelector('#svc-box').innerHTML = draw(svc, code); form.querySelector('#s2-box').hidden = svc !== 'bath'; };
-    form.addEventListener('change', (e) => { const n = e.target.name;
-      if (n === 'service') svcSet(e.target.value, codes(e.target.value)[0][0]);
-      if (n === 'clientId' && !old) { const y = guess(e.target.value); svcSet(y.service, y.code); g('time').value = y.time; g('staffId').value = y.staffId; g('staffId2').value = y.staffId2; }
-      if (n === 'done' && e.target.checked && !g('from').value && g('time').value) { g('from').value = g('time').value; g('to').value = S.endText({ time: g('time').value, code: g('code').value }); }
-      if (n === 'diff') form.querySelector('#why-box').hidden = g('diff').value !== '1';
-    });
-    form.addEventListener('click', async (e) => {
-      if (e.target.id === 'p-cancel') dlg.close();
-      if (e.target.id === 'p-del') { if (!(await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === old.clientId) || {}).name || ''} ${old.date} ${old.time || ''} 일정을 지울까요?`, sections: LTC.links.plan(store.data, ym, old) }))) return; store.monthOf(ym).plans = plans.filter((y) => y.id !== id); store.save(); dlg.close(); render(); toast('일정을 지웠습니다.'); }
-    });
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const d = g('date').value, base = { time: g('time').value, clientId: g('clientId').value, staffId: g('staffId').value, staffId2: g('service').value === 'bath' ? g('staffId2').value : '', service: g('service').value, code: g('code').value };
-      if (!d || d.slice(0, 7) !== ym) { toast(`${LTC.ui.monthLabel(ym)} 안의 날짜를 넣어 주세요.`); return; }
-      const dates = old ? [d] : S.repeatDates(d, Array.from(form.querySelectorAll('[name=wd]:checked')).map((y) => y.value)), rest = old && g('done').checked ? null : resting([base.staffId, base.staffId2], dates); if (rest) { toast(rest); return; }
-      if (old) {
-        const diff = g('diff').value === '1', why = g('why').value.trim();
-        if (g('done').checked && diff && !why) { toast('다르게 제공한 사유를 적어 주세요.'); g('why').focus(); return; }
-        Object.assign(old, base, { date: d, done: g('done').checked, from: g('from').value, to: g('to').value, diff, why: diff ? why : '', note: g('note').value.trim() });
-      } else {
-        if (!dates.length) { toast('고른 요일이 이달 남은 날에 없습니다.'); return; }
-        dates.forEach((y) => plans.push(Object.assign({ id: store.id(), date: y, done: false, note: '' }, base)));
-      }
-      store.save(); dlg.close(); render(); toast(old ? '저장했습니다.' : '일정을 넣었습니다.');
-    });
-    dlg.showModal();
-  }
+  const open = (id, date, cid) => LTC.planUI.open(LTC.ui.ym, id, date || (id ? '' : VIEW === 'day' ? day : ''), cid);
 
   async function copyPrev() {
     const ym = LTC.ui.ym, prev = S.prevMonth(ym), src = (store.data.months[prev] || {}).plans || [], plans = plansOf(ym);
@@ -194,8 +160,6 @@
     next.forEach((p) => { if (gone.has(p.staffId)) p.staffId = ''; if (gone.has(p.staffId2)) p.staffId2 = ''; }); const n = freeRest(next); next.forEach((p) => plans.push(p));
     store.save(); render(); toast(`지난달 일정 ${next.length}건을 같은 주·같은 요일로 넣었습니다.${n ? ` 휴직 중인 직원의 ${n}건은 담당을 비웠습니다.` : ''}`);
   }
-  /* 그날 휴직 중인 직원에게는 방문을 넣지 않는다 */
-  const resting = (ids, dates) => { for (const id of ids.filter(Boolean)) { const s = store.data.staff.find((x) => x.id === id), d = s && dates.find((y) => LTC.leave.pauseOn(s, y)); if (d) return `${s.name} 님은 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일에 휴직 중입니다. 다른 직원을 골라 주세요.`; } return ''; };
   const freeRest = (list) => { let n = 0; list.forEach((p) => { let hit = false; ['staffId', 'staffId2'].forEach((k) => { const s = p[k] && store.data.staff.find((x) => x.id === p[k]); if (s && LTC.leave.pauseOn(s, p.date)) { p[k] = ''; hit = true; } }); if (hit) n += 1; }); return n; };
   /* 모든 수급자의 기본 이용 일정으로 그달을 채운다. 이미 있는 일정은 그대로 둔다 */
   async function fillAll() {
@@ -224,14 +188,14 @@
   function goDay(d) { const was = LTC.ui.ym; day = d; if (d.slice(0, 7) === was) { render(); return; } LTC.ui.goMonth(d.slice(0, 7)); }
 
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pcal], [data-goday], [data-plan], [data-new], [data-list], [data-step], #add-plan, #copy-prev, #fill-all, #sc-print');
+    const b = e.target.closest('[data-pcal], [data-lv], [data-check], [data-goday], [data-plan], [data-new], [data-list], [data-step], #add-plan, #copy-prev, #fill-all, #sc-print');
     if (!b) return;
     const d = b.dataset;
-    if (d.pcal !== undefined) { one = d.pcal; render(); return; }
+    if (d.pcal !== undefined) { one = d.pcal; render(); return; } if (d.lv !== undefined) { f.lv = d.lv; render(); return; } if (d.check !== undefined) { PU.openCheck(LTC.ui.ym, checks[Number(d.check)]); return; }
     if (b.id === 'add-plan') open('', ''); else if (b.id === 'copy-prev') copyPrev(); else if (b.id === 'fill-all') fillAll(); else if (b.id === 'sc-print') openPaper();
     else if (d.plan) open(d.plan); else if (d.new) { const [c, at] = d.new.split('|'); open('', at, c); } else if (d.list) openList(...d.list.split('|')); else if (d.step) step(Number(d.step)); else if (d.goday) location.href = `${link('schedule?v=day')}&d=${d.goday}`;
   });
-  app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td[data-plan]'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(td.dataset.plan); } });
+  app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td[data-plan], td[data-check]'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
   app.addEventListener('compositionend', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; render(); } });
   app.addEventListener('change', (e) => { const n = e.target.name || ''; if (n === 'sc-day') { const v = e.target.value; if (v) goDay(v); } else if (n.startsWith('f-')) { f[n.slice(2)] = e.target.value; render(); } });

@@ -323,16 +323,22 @@
     // 사회복지사·시설장 방문: 태그가 있으면 태그 시각, 없으면 계획한 시각
     const social = (x, tag) => { const ym = x.date.slice(0, 7), l = out.sw[ym] = out.sw[ym] || [], had = l.find((v) => v[0] === x.cid && v[1] === x.sid && v[2] === x.date.slice(8) && near(v[3], x.time) <= 120); if (had) { if (tag && !had[5]) { had[3] = x.time; had[4] = x.mins || had[4]; had[5] = 1; } return; } l.push([x.cid, x.sid, x.date.slice(8), x.time, x.mins || 0, tag ? 1 : 0]); };
 
+    const okay = new Set(), cov = {};   // 일정계획과 짝이 맞은 방문, 일정계획에 나온 수급자
     files.filter((f) => f.kind === 'sched').forEach((f) => { const rows = resolve(f); rows.filter((x) => x.social && x.time).forEach((x) => social(x, false));
       group(rows.filter((x) => !x.social && x.service && x.time)).forEach((g) => {
       const ym = g.date.slice(0, 7), list = listOf(g), more = {}; if (g.kin) more.kin = g.kin; if (g.cog) more.cog = 1; if (g.won) more.won = g.won; if (g.kc) more.kc = g.kc;
       const hit = list.find((p) => sameVisit(p, g)) || list.find((p) => p.rf && near(p.time, g.time) <= 120);
+      (cov[ym] = cov[ym] || new Set()).add(g.cid); if (hit) okay.add(hit);
       if (hit) {
-        const fresh = mo(ym).add.includes(hit), late = hit.rf && hit.from && hit.from === hit.time && hit.time !== g.time, fix = Object.assign(late ? { time: g.time } : {}, late || (hit.service === 'care' && g.service !== 'care') ? { service: g.service, code: codeFor(g) } : {}, more);   // 태그를 먼저 올린 방문에는 정한 시각과 급여를 채운다
+        const fresh = mo(ym).add.includes(hit), late = hit.rf && hit.from && hit.from === hit.time && hit.time !== g.time, fix = Object.assign(late ? { time: g.time } : {}, late || (hit.service === 'care' && g.service !== 'care') ? { service: g.service, code: codeFor(g) } : {}, more, hit.ex ? { ex: 0 } : {}, hit.rf && g.service !== 'bath' && g.sids[0] && hit.staffId && hit.staffId !== g.sids[0] ? { sid0: g.sids[0] } : {});   // 태그를 먼저 올린 방문에는 정한 시각과 급여를 채운다
         if (Object.keys(fix).every((k) => hit[k] === fix[k])) mo(ym).same += 1; else if (fresh) { Object.assign(hit, fix); } else mo(ym).done.push({ plan: hit, patch: fix }); return;
       }
       put(ym, Object.assign({ id: newId(), date: g.date, time: g.time, clientId: g.cid, staffId: g.sids[0] || '', staffId2: g.service === 'bath' ? g.sids[1] || '' : '', service: g.service, code: codeFor(g), done: false, note: '' }, more));
     }); });
+    // 태그를 먼저 올렸으면 이제 짝을 맞춰 보고, 짝이 없는 방문을 계획에 없던 방문으로 표시한다
+    Object.keys(cov).forEach((ym) => plansOf(ym).forEach((p) => { if (p.rf && p.ex === undefined && cov[ym].has(p.clientId) && !okay.has(p)) mo(ym).done.push({ plan: p, patch: { ex: 1 } }); }));
+    // 일정을 짜 둔 달에 짝이 없는 태그는 계획에 없던 방문으로 표시한다. 원래 정한 요양보호사(sid0)와 정한 시각(time)은 남긴다
+    const had0 = {}, planned = (ym) => (had0[ym] === undefined ? (had0[ym] = plansOf(ym).concat(mo(ym).add).some((p) => !p.rf)) : had0[ym]);
     files.filter((f) => f.kind === 'rfid').forEach((f) => {
       const rows = resolve(f);
       rows.filter((x) => x.social && x.used).forEach((x) => { out.visits.push({ cid: x.cid, date: x.date }); social(x, true); });
@@ -346,8 +352,8 @@
         const had = list.find((p) => tagged(p, g));
         if (had) { if (had.note === g.note && had.done) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
         const near0 = list.filter((p) => !p.rf && !taken.has(p) && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
-        if (near0) { taken.add(near0); if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (near0.note) delete patch.note; m.done.push({ plan: near0, patch }); }
-        else put(ym, Object.assign({ id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
+        if (near0) { taken.add(near0); if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (near0.note) delete patch.note; if (g.service !== 'bath' && near0.staffId && patch.staffId && near0.staffId !== patch.staffId) patch.sid0 = near0.staffId; m.done.push({ plan: near0, patch }); }
+        else put(ym, Object.assign(planned(ym) ? { ex: 1 } : {}, { id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
       });
     });
     files.filter((f) => f.kind === 'fixed').forEach((f) => f.list.forEach((x) => {

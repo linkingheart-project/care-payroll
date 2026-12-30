@@ -2294,3 +2294,18 @@ html[data-practice] .wm-out, html[data-practice] #railnew { display: none; }
   table.bd tr.bd-none td { white-space: normal !important; } table.bd tr.bd-none td { max-width: calc(100vw - 48px); }
 }
 @media print { body[data-page="payslip"] #app > :not(.print-only):not(:has(.paper)), body[data-page="labor"] #app > :not(.papers), body[data-page="labor"] #app details.lc-opts, .helpd, .fm-side { display: none !important; } .fm-two, .fm-view, .fm-sheet, .cl-two, .st-two { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: none !important; } }
+
+/* 청구 전 점검, 월 한도 줄, 방문 창 */
+@media screen {
+  .lim { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 0; max-width: none; padding: 7px 12px; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; font-size: 15px; line-height: 24px; color: #445064; } .lim b { color: #1f2937; } .lim .lim-o, .lim-o { color: #174a8c; } .lim .lim-x, .lim-x { color: #a2352b; } .lim-f { padding-left: 18px; border-left: 1px solid #dfe4ec; } .lim-f.lack { color: #5a140d; font-weight: 600; }
+  .dcard .lim { margin: 8px 0; } .pc-r { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; } .pc-r > .lim { flex: none; } .pc-r > .cal { flex: 1 1 auto; } .dcard .cv.mini .cv-add { height: 18px; line-height: 14px; }
+  .ck-t td.ck-d { white-space: normal; min-width: 110px; max-width: 220px; } .ck-t td.l { white-space: normal; min-width: 260px; }
+  .pl-bad { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; } .pl-bad li { padding: 7px 12px; border-radius: 8px; background: #fbf7e9; color: #403100; font-size: 15px; line-height: 22px; } .pl-bad li.over { background: #ebc4bd; color: #5a140d; } .pl-bad li.soon { background: #f0dca9; color: #3b2800; } .pl-bad b { margin-right: 6px; }
+  .pl-info { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: 15px; } form.win #cog-box { margin-top: 10px; } form.win #cog-box[hidden], .sc-rec[hidden] { display: none !important; } .rs-one + .rs-one { margin-top: 10px; } .rs-one .hint { margin: 4px 0 0; } .sc-t td small.hint { display: block; line-height: 17px; }
+}
+@media screen and (max-width: 760px) { .lim { gap: 2px 12px; padding: 6px 10px; font-size: 14px; } .lim-f { padding-left: 0; border-left: 0; } }
+.pp-lim { display: flex; justify-content: flex-end; gap: 6mm; margin-top: 2mm !important; } .pp-lim .o { color: #1C4F9C; } .pp-lim .x { color: #B3261E; }
+/* 휴대폰: 점검 목록과 청구 현황은 옆으로 밀지 않게 꼭 볼 칸만 남긴다. 설명은 누르면 열리는 창에 있다 */
+@media screen and (max-width: 760px) { #app table.ck-t { min-width: 0; width: 100%; } .ck-t .ck-h { display: none; } #app .ck-t td, #app .ck-t th { white-space: normal; padding-left: 5px; padding-right: 5px; } #app .ck-t td.ck-d { min-width: 0; } #app .ck-t .nw { white-space: normal; word-break: keep-all; } #app .ck-t.ck-t td.bd-click { min-width: 0 !important; width: 84px; } #app .ck-t .cb { min-width: 0 !important; width: 100%; padding: 0 4px; } }
+.pp.pgrid.lim th:last-child, .pp.pgrid.lim td:last-child { width: 18mm; white-space: nowrap; }
+.pp .pp-c.wk6 td { height: 20mm; }

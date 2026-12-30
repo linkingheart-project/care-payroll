@@ -74,7 +74,7 @@ test('저절로 채우기: 사업마다 나눈 금액의 합이 급여·청구 �
   const all = (...k) => k.reduce((a, c) => a + Object.values(y.by).reduce((s, v) => s + (v.auto[c] || 0), 0), 0), t = (f) => ms.reduce((a, m) => a + f(m), 0);
   assert.ok(y.by.care && y.by.bath);
   assert.deepEqual([all('i112'), all('i611'), all('i612'), all('o111', 'o112'), all('o115'), all('o116')], [t((m) => m.revenue.selfPay), t((m) => m.revenue.nhis), t((m) => m.revenue.grants), t((m) => m.cost.wage), t((m) => m.cost.severance), t((m) => m.cost.employer)]);
-  assert.deepEqual([all('i112'), all('i611'), all('i612'), all('o111', 'o112'), all('o115'), all('o116')], [5365500, 36437670, 2520000, 34596452, 2495968, 2929640]);
+  assert.deepEqual([all('i112'), all('i611'), all('i612'), all('o111', 'o112'), all('o115'), all('o116')], [5365510, 36437690, 2520000, 34596452, 2495968, 2929640]);
   Object.values(y.by).forEach((v) => B.PAY.forEach((k, i) => assert.equal(v.staff.reduce((a, p) => a + p.pay[i], 0), v.auto[k] || 0)));
   // 운영비 이름에 사업을 정하면 그 사업에만 들어간다
   const rent = y.info.names.find((n) => n.key === 'o136'), z = B.fillYear(d, '2026', { map: { [`o|${rent.name}`]: { key: 'o136', biz: 'bath' } } });
