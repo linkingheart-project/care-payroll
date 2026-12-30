@@ -52,14 +52,14 @@
   }
   function note(r, data, o) {
     const N = LTC.notes, T = N.TYPES[r.type], staff = T.who === 'staff', p = ((staff ? data.staff : data.clients) || []).find((x) => x.id === r.clientId) || {}, by = ((data.staff || []).find((s) => s.id === r.staffId) || {}).name || '', K = LTC.formKit, SP = K && K.SPECS[r.type], rows = [[T.dateLabel || (r.type === 'consult' ? '상담한 날' : r.type === 'guide' ? '제공한 날' : '평가한 날'), dot(r.date)]];
-    if (r.kind) rows.push(['구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : T.byLabel || '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
+    if (r.kind) rows.push([T.kindLabel || '구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : T.byLabel || '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
     if (T.score && r.score !== undefined && r.score !== '' && r.score !== null) rows.push(['점수', `${r.score}점, ${r.result || (T.judge ? T.judge(Number(r.score)) : '')}`]); else if (r.result) rows.push(['결과', r.result]);
     if (r.type === 'close') return closeSheet(r, p, data);
     if (T.fields) { const L = N.fieldRows(r, data.staff); (r.type === 'transfer' ? L : L.filter((x) => x[1])).forEach(([k, v, how]) => rows.push([k, v, how === 'area'])); }
     if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
     if (r.text || !SP) rows.push([(T.textLabel || (r.type === 'consult' ? '상담 내용' : '특이사항')).replace(/ \(.*\)$/, ''), r.text || '', true]); if (T.action) rows.push([T.action, r.action || '', true]);
-    const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서' }[r.type] || (SP ? SP.title : T.label);
-    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
+    const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서', notice: '급여내역 안내 확인서' }[r.type] || (SP ? SP.title : T.label);
+    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'notice' ? [['받은 분', (r.x || {}).to || '']] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
   }
   /* 연차 대장과 휴가 사용대장 */
   const jobName = (s) => ((LTC.JOBS || []).find((j) => j.id === (s.job || 'caregiver')) || { label: '' }).label.split(' · ')[0];
@@ -264,6 +264,9 @@
     return !rows.length ? '' : list({ title: `${ymText(ym)} ${who === 'c' ? '수급자별' : '요양보호사별'} 일정`, left: who === 'c' ? '숫자는 방문을 시작하는 시각, 목은 방문목욕' : '숫자는 그날 찾아가는 수급자 수', org: org(data), land: true, heads: [who === 'c' ? '수급자' : '요양보호사'].concat(D.map((d) => `${Number(d.slice(8))} ${DAYS[dow(d)]}`), '합계'), rows });
   }
 
-  LTC.papers = { leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
+  /* 급여내역 안내 대장: 보낸 날, 방법, 받는 분. 직접 드린 것은 서명을 받는다 */
+  const noticeBook = (rows, ym, data) => list({ title: '급여내역 안내 대장', left: `급여 월: ${ymText(ym)}`, org: org(data), heads: ['연번', '수급자', '등급', '보낸 날', '방법', '받는 분', '보낸 내용', '보낸 직원', '확인·서명'], rows: rows.flatMap((r) => r.recs.slice().reverse().map((x) => [r.c.name, gradeOf(r.c), dot(x.date), x.kind, (x.x || {}).to || '', ((x.x || {}).what || []).join(', '), nameOf(data, x.staffId), (x.x || {}).got || ''])).map((l, i) => [i + 1].concat(l)) });
+
+  LTC.papers = { noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

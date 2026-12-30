@@ -22,7 +22,7 @@
   }
 
   /* ---------- 수급자 서류 ---------- */
-  const CDOCS = [['rights', '인권 안내', 6], ['consult', '방문상담', 11], ['need', '욕구사정', 15], ['risk', '위험도', 16], ['plan', '계획·서명', '17·18'], ['change', '직원 변경', 19], ['case', '사례관리', 23], ['review', '결과평가', 24], ['weekly', '상태변화', 24]];
+  const CDOCS = [['rights', '인권 안내', 6], ['consult', '방문상담', 11], ['need', '욕구사정', 15], ['risk', '위험도', 16], ['plan', '계획·서명', '17·18'], ['change', '직원 변경', 19], ['case', '사례관리', 23], ['review', '결과평가', 24], ['given', '기록지 제공', 24], ['weekly', '상태변화', 24]];
   function uses(c, data, year, kind) {
     const seen = {}; (c.routine || []).forEach((r) => { seen[r.service] = 1; });
     Object.keys(data.months || {}).forEach((m) => { if (m.slice(0, 4) === year) (data.months[m].visits || []).forEach((v) => { if (v.clientId === c.id) seen[v.service] = 1; }); });
@@ -34,6 +34,8 @@
     const at = (type, kind) => ({ who: 'client', pid: c.id, type, kind: kind || '' }), of = (type, kind) => mine.filter((r) => r.type === type && (!kind || r.kind === kind)), H = P(B.halves(year)), Y = P(yearOf(year));
     const one = (type, periods, kind) => check(of(type, kind), periods, { today, year, n: at(type, kind) }), x = {};
     x.rights = one('guide', Y, '직원인권 보호지침'); x.consult = one('consult', P(monthsOf(year)));
+    { const T = LTC.notice, V = T ? P(monthsOf(year)).map((p) => [p, p[0].slice(0, 7)]).filter(([p, m]) => p[1] < today).map(([p, m]) => [p, m, T.visitsOf(data, m)[c.id]]).filter((v) => v[2]).map(([p, m, v]) => [p, m, T.stateOf(data, c.id, v.svc, m, today)]).filter((v) => v[2].st !== 'skip') : [], bad = V.filter((v) => v[2].st === 'todo' || v[2].st === 'again'), last = V.length ? V[V.length - 1] : null;
+      x.given = !V.length ? none() : bad.length ? { st: B.urgent(bad[0][2].by, today), t: '보내기', s: bad.length > 1 ? `${bad.length}달 빠짐` : bad[0][0][2], miss: bad.length, need: V.length, by: bad[0][2].by, n: Object.assign(at('notice'), { id: '', ym: bad[0][1] }) } : { st: 'done', t: last[2].recs[0] ? short(last[2].recs[0].date, year) : T.APP, s: '', miss: 0, need: V.length, n: at('notice') }; }
     x.act = check(of('consult').filter((r) => String(r.action || '').trim()), Y, { today, year, n: at('consult') });
     x.need = one('need', Y); x.fall = one('fall', H); x.sore = one('sore', H); x.cog = one('cog', H); x.fall.name = '낙상위험도'; x.sore.name = '욕창위험도'; x.cog.name = '인지기능';
     x.risk = join([x.fall, x.sore, x.cog]); x.make = one('plan', Y);
@@ -86,10 +88,10 @@
   // 평가기준마다 무엇으로 보는지: c:수급자 칸, s:직원 칸, o:기관 서류, x:그 밖
   const MAP = {
     care: { '1:1': 'o:rule', '2:1': 's:talk', '2:2': 'x:act', '3:1': 'x:career', '4:1': 's:bosu', '5:1': 'o:guides', '5:2': 's:ruleEdu', '5:3': 's:guideEdu', '6:2': 'c:rights', '7:1': 'o:ins5', '7:5': 'o:retire', '8:1': 'o:ratio', '8:3': 'o:survey', '8:4': 's:cogEdu', '9:1': 's:health', '11:1': 'c:consult', '11:2': 'c:act', '13:1': 'o:info', '14:1': 's:human', '14:5': 'o:lock',
-      '15:1': 'c:need', '16:1': 'c:fall', '16:2': 'c:sore', '16:3': 'c:cog', '17:1': 'c:make', '17:2': 'c:told', '23:1': 'x:meet', '23:2': 'c:case', '24:1': 'c:review', '24:2': 'c:again', '24:4': 'c:weekly' },
-    bath: { '1:1': 'o:rule', '2:1': 's:talk', '2:2': 'x:act', '3:1': 'x:career', '4:1': 's:bosu', '5:1': 'o:guides', '5:2': 's:ruleEdu', '5:3': 's:guideEdu', '6:2': 'c:rights', '7:1': 'o:ins5', '7:5': 'o:retire', '9:1': 'o:ratio', '9:3': 'o:survey', '10:1': 's:health', '12:1': 'c:consult', '14:1': 'o:info', '15:1': 's:human', '15:5': 'o:lock', '16:1': 'c:need', '17:1': 'c:fall', '17:2': 'c:sore', '17:3': 'c:cog', '18:1': 'c:make', '18:2': 'c:told' },
+      '15:1': 'c:need', '16:1': 'c:fall', '16:2': 'c:sore', '16:3': 'c:cog', '17:1': 'c:make', '17:2': 'c:told', '23:1': 'x:meet', '23:2': 'c:case', '24:1': 'c:review', '24:2': 'c:again', '24:3': 'c:given', '24:4': 'c:weekly' },
+    bath: { '1:1': 'o:rule', '2:1': 's:talk', '2:2': 'x:act', '3:1': 'x:career', '4:1': 's:bosu', '5:1': 'o:guides', '5:2': 's:ruleEdu', '5:3': 's:guideEdu', '6:2': 'c:rights', '7:1': 'o:ins5', '7:5': 'o:retire', '9:1': 'o:ratio', '9:3': 'o:survey', '10:1': 's:health', '12:1': 'c:consult', '12:2': 'c:given', '14:1': 'o:info', '15:1': 's:human', '15:5': 'o:lock', '16:1': 'c:need', '17:1': 'c:fall', '17:2': 'c:sore', '17:3': 'c:cog', '18:1': 'c:make', '18:2': 'c:told' },
   };
-  const LABEL = { rights: '인권 안내', consult: '방문상담', act: '상담 반영', need: '욕구사정', fall: '낙상', sore: '욕창', cog: '인지', make: '계획', told: '서명·통보', case: '반영·평가', review: '결과평가', again: '계획 다시 쓰기', weekly: '상태변화', talk: '상담', bosu: '보수교육', ruleEdu: '운영규정', guideEdu: '지침', cogEdu: '인지 교육', health: '검진', human: '인권교육' };
+  const LABEL = { rights: '인권 안내', consult: '방문상담', act: '상담 반영', need: '욕구사정', fall: '낙상', sore: '욕창', cog: '인지', make: '계획', told: '서명·통보', case: '반영·평가', review: '결과평가', again: '계획 다시 쓰기', given: '기록지 제공', weekly: '상태변화', talk: '상담', bosu: '보수교육', ruleEdu: '운영규정', guideEdu: '지침', cogEdu: '인지 교육', health: '검진', human: '인권교육' };
   // [평가자가 보는 것, 여는 화면]
   const LOOK = { '운영규정': ['비치한 규정과 고친 이력', 'office?v=docs'], '직원 상담관리': ['분기별 상담, 조치와 운영 반영', 'board?g=s-talk'], '경력직': ['2년 이상 근무한 직원 비율', 'board?g=s-basic'], '보수교육': ['대상자와 이수한 날', 'board?g=s-edu'], '직원교육': ['운영규정·지침 교육, 비치한 지침', 'board?g=s-edu2'], '직원인권보호': ['수급자에게 안내한 날과 방법', 'board?g=c-guide'],
     '직원권익향상': ['보험 완납, 분기별 복지, 고충처리', 'office?v=docs'], '질향상 노력': ['인건비 비율, 참여한 사업', 'office?v=docs'], '건강검진': ['직원별 검진한 날', 'board?g=s-health'], '급여제공 안내': ['계획서 부본, 받은 안내', 'board?g=c-guide'], '방문상담 관리': ['매월 상담과 급여 반영', 'board?g=c-consult'], '수급자 상담관리': ['매월 상담', 'board?g=c-consult'], '시간준수': ['정한 시간과 온 시간', 'schedule?v=record'],
@@ -132,6 +134,7 @@
     const out = rows.map((r) => ({ every: r.every, name: r.name, where: r.where, page: r.page, names: Object.values(r.who).sort((a, b) => a.localeCompare(b, 'ko')), u: r.u || 'done', left: '' }));
     const add = (every, name, page, left, by) => out.push({ every, name, where: '기관', page, names: [], u: left ? B.urgent(by, today) : 'done', left });
     if (LTC.selfcheck && Object.keys(data.selfcheck || {}).length) add('매월', '모니터링 자가진단', 'monitor', ['ok', 'bad'].includes(LTC.selfcheck.statusOf(data.selfcheck[ym])) ? '' : `${Number(ym.slice(5))}월분`, lastDay(ym));
+    if (LTC.notice) { const pm = LTC.notice.move(ym, -1), l = LTC.notice.todo(LTC.notice.rows(data, pm, today)); add('매월', '급여내역 안내', 'billing?v=notice', l.length ? `${Number(pm.slice(5))}월분 ${l.length}명` : '', lastDay(ym)); }
     const h = B.halves(year).filter((x) => x[0] <= today).find((x) => !(data.meetings || []).some((m) => m.kind === 'case' && m.date >= x[0] && m.date <= x[1])); add('반기', '사례관리 회의', 'meetings', h ? h[2] : '', h ? h[1] : '');
     { const l = ODOCS.map((d) => [d, officeDoc(d.id, data, { today, year })]).filter(([d, x]) => d.id !== 'liab' && x.miss); add('해마다', '기관 서류 확인', 'office?v=docs', l.map(([d]) => d.name).join(', '), `${year}-12-31`); const b = officeDoc('liab', data, { today, year }); add('해마다', '배상책임보험', 'office?v=info', b.miss ? b.t : '', (b.rec || {}).to); }
     if (LTC.budget) LTC.budget.schedule(year, data.budgetSched, today).filter((r) => r.at || r.left <= 60).forEach((r) => add('해마다', r.name, 'budget?t=sched', r.at ? '' : r.text, r.due));

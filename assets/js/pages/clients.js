@@ -184,7 +184,7 @@
       : tab === 'staff' ? routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>` + LTC.notesUI.card(c, 'client', ['assign'])
       : tab === 'record' ? schedCard(c, m, t) + LTC.notesUI.card(c, 'client', ['duty'])
       : tab === 'case' ? LTC.notesUI.card(c, 'client', ['consult']) + meetCard(c)
-      : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['due'])
+      : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['notice']) + LTC.notesUI.card(c, 'client', ['due'])
       : tab === 'end' ? endCard(c) : baseCards(c, m, st);
     return `<header class="pv-bar"><h2>${esc(c.name || '이름 없는 수급자')}</h2>
         <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '종결' && w.stage === '종결 중' ? w.stage : x)).map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>

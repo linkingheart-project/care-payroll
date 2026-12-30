@@ -2,7 +2,7 @@
    open({ title, fields(v) → [[이름, 글, 목록]], sign, jobs(v) → [() => 종이 글], none(v) → 자료가 없을 때의 글, start }) */
 (() => {
   const LTC = window.LTC, { esc, select } = LTC.ui, P = LTC.papers;
-  const text = (el) => { const act = el.querySelector && el.querySelector('.cb > span'); if (act && /(쓰기|넣기|열기|고치기|맞추기|보기)$/.test(act.textContent.trim())) return ''; const c = el.cloneNode(true); c.querySelectorAll('.sr,.no-print,i.mdot').forEach((x) => x.remove()); c.querySelectorAll('small,br').forEach((x) => x.before(' ')); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  const text = (el) => { const act = el.querySelector && el.querySelector('.cb > span'); if (act && /(쓰기|넣기|열기|고치기|맞추기|보기|보내기)$/.test(act.textContent.trim())) return ''; const c = el.cloneNode(true); c.querySelectorAll('.sr,.no-print,i.mdot').forEach((x) => x.remove()); c.querySelectorAll('small,br').forEach((x) => x.before(' ')); return c.textContent.replace(/\s+/g, ' ').trim(); };
   function open(o) {
     const v = Object.assign({ sign: true }, o.start); let turn = 0;
     const dlg = document.createElement('dialog'); dlg.id = 'pp-dlg'; dlg.setAttribute('aria-labelledby', 'pp-title');

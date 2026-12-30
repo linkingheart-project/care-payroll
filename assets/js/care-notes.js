@@ -24,6 +24,8 @@
       ['org', '받는 기관', 'text'], ['how', '전달 방법', 'select', ['우편', '팩스', '직접 전달']], ['gave', '제공한 급여', 'area'], ['state', '현재 심신기능 상태', 'area'], ['next', '종결 후 이용계획 (희망급여)', 'area']] },
     settle: { label: '정산·서류 확인', tab: 'close', every: 'once', dateLabel: '확인일', byLabel: '확인한 직원', textLabel: '비고', fields: [
       ['pay', '본인부담금', 'select', ['정산 완료', '미납 있음']], ['done', '확인한 것', 'checks', ['남은 일정 정리', '공단 계약 종료 확인', '요양보호사에게 알림', '기록지 모두 회수', '서류 보관']]] },
+    notice: { label: '급여내역 안내', tab: 'notice', every: 'once', kinds: ['알림톡', '문자', '이메일', '우편', '직접 드림', '공단 앱'], kindLabel: '방법', dateLabel: '보낸 날', byLabel: '보낸 직원', textLabel: '비고', fields: [
+      ['ym', '급여 월', 'month'], ['to', '받는 분', 'text'], ['got', '받은 것 확인', 'select', ['받음', '못 받음']], ['what', '보낸 내용', 'checks', ['급여제공내역', '급여제공기록지', '본인부담금 청구서', '납부확인서']]] },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
     edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
@@ -38,7 +40,7 @@
   const REQUIRED_EDU = LAW_EDU;
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
-  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['due', '미납 관리'], ['assign', '배정·인계'], ['close', '종결 서류']];
+  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['notice', '급여내역 안내'], ['due', '미납 관리'], ['assign', '배정·인계'], ['close', '종결 서류']];
   /* ---------- 기초평가 회차 ----------
      날짜가 달라도 같은 회차면 한 줄이다. 회차를 정하지 않은 기록은 날짜로 묶어 보여 주기만 하고, 회차를 고르거나 만들 때 비로소 적어 둔다.
      수급자.rounds = [{id, y: 연도, h: 1|2, why: 이유, at: 만든 날}], 기록.round = 회차 id */
@@ -98,7 +100,7 @@
     if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
     if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
     if (T.fields) { const x = {}, from = r.x || {}; T.fields.forEach(([k, , how, list]) => { const v = from[k];
-      if (how === 'checks') { const l = list.filter((o) => (Array.isArray(v) ? v : []).includes(o)); if (l.length) x[k] = l; } else if (how === 'date' ? isDate(v) : how === 'select' ? list.includes(v) : t(v)) x[k] = t(v); }); out.x = x; }
+      if (how === 'checks') { const l = list.filter((o) => (Array.isArray(v) ? v : []).includes(o)); if (l.length) x[k] = l; } else if (how === 'date' ? isDate(v) : how === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/.test(v) : how === 'select' ? list.includes(v) : t(v)) x[k] = t(v); }); out.x = x; }
     if (T.areas) { out.areas = {}; T.areas.forEach((a) => { const v = t((r.areas || {})[a]); if (v) out.areas[a] = v; }); }
     return out;
   }
@@ -108,7 +110,7 @@
     if (!c.id) c.id = newId();
     return { list: (list || []).filter((x) => x.id !== c.id).concat(c), rec: c };
   }
-  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'close' ? `${r.kind}${(r.x || {}).why ? ` · ${r.x.why}` : ''}` : r.type === 'transfer' ? (r.x || {}).org || '작성' : r.type === 'settle' ? (r.x || {}).pay || '확인' : r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
+  const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'notice' ? `${(r.x || {}).ym ? `${Number(r.x.ym.slice(5))}월분 ` : ''}${r.kind}` : r.type === 'close' ? `${r.kind}${(r.x || {}).why ? ` · ${r.x.why}` : ''}` : r.type === 'transfer' ? (r.x || {}).org || '작성' : r.type === 'settle' ? (r.x || {}).pay || '확인' : r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
   function touchFlow(client, rec) {
     if (rec.type === 'close') { client.flow = Object.assign({}, client.flow, { end: { date: rec.date, memo: [(rec.x || {}).why, (rec.x || {}).where].filter(Boolean).join(' · ') || rec.kind, rec: rec.id } }); return true; } // 종결 서류를 쓰면 종결한 날이 된다
@@ -155,6 +157,8 @@
   /* 새로 쓸 때 앞의 서류에서 미리 채우는 값 → {kind?, x} */
   function prefill(type, c, data, today, kind) {
     const notes = data.notes || [], mine = (k) => newest(notes.filter((r) => r.clientId === c.id && r.type === k)), need = mine('need'), area = (a) => ((need || {}).areas || {})[a] || '', x = {}, f = c.flow || {};
+    if (type === 'notice') { const last = mine('notice'), y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)); // 받는 분과 방법은 지난번대로, 급여 월은 지난달
+      return { kind: last && last.kind !== '공단 앱' ? last.kind : '알림톡', x: { ym: m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`, to: ((last || {}).x || {}).to || (c.guardian ? c.guardian + (c.guardianRel ? ` (${c.guardianRel})` : '') : `${c.name || ''} (본인)`), what: ((last || {}).x || {}).what || ['급여제공내역', '급여제공기록지'] } }; }
     if (type === 'assign') { const last = mine('assign'), mv = moved(c, data, today)[0], fam = (c.fam || {}).type, going = !!(f.service || {}).date && f.service.date < today;
       if (mv) Object.assign(x, { svc: mv.svc, from: mv.from, to: mv.to }); else if (last) x.from = (last.x || {}).to || ''; else if (going) x.from = mainOf(c, data, fam ? 'family' : 'care');
       x.fam = fam ? `${fam}분` : '아님'; if (fam) x.famWhy = (c.fam || {}).rel || ''; if (!x.svc) x.svc = fam ? SVC.family : SVC.care;
@@ -170,7 +174,7 @@
   /* ---------- 엑셀 ---------- */
   const HEAD = ['수급자명', '장기요양인정번호', '종류', '날짜', '작성자', '구분', '방법', '대상', '점수', '결과', '내용', '조치·급여반영'].concat(AREAS.map((a) => `욕구사정: ${a}`), ['서류 칸']);
   const SHEAD = ['직원명', '생년월일', '종류', '날짜', '작성자', '구분', '방법', '대상·번호', '결과', '내용', '조치', '서류 칸'];
-  const typeOf = (v, who) => { const k = key(v); return Object.keys(TYPES).filter((id) => whoOf(id) === (who || 'client')).find((id) => key(TYPES[id].label) === k || (k && key(TYPES[id].label).startsWith(k.slice(0, 2)))) || ''; };
+  const typeOf = (v, who) => { const k = key(v), ids = Object.keys(TYPES).filter((id) => whoOf(id) === (who || 'client')); return ids.find((id) => key(TYPES[id].label) === k) || (k && ids.find((id) => key(TYPES[id].label).startsWith(k.slice(0, 2)))) || ''; };
   const dayOf = (v) => { const s = t(v); if (/^\d{5}(\.\d+)?$/.test(s)) return new Date(Math.round((Number(s) - 25569) * 86400000)).toISOString().slice(0, 10); const m = /(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/.exec(s); return m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : ''; };
   const template = (who) => (who === 'staff' ? [SHEAD, ['나들꽃', '1970-03-01', '교육', '2026-03-10', '윤새봄', '노인인권', '', '2시간', '', '노인학대 유형과 신고 의무', ''], ['나들꽃', '1970-03-01', '건강검진', '2026-05-02', '', '일반 건강검진', '', '', '정상', '', ''], ['나들꽃', '1970-03-01', '자격증', '2020-01-15', '', '요양보호사', '', '2020-0000000', '', '시·도지사', '']] : [HEAD, ['강보리', 'L0000001234', '상담일지', '2026-01-15', '윤새봄', '방문상담(요양)', '방문', '보호자', '', '', '식사량이 줄어 죽으로 바꾸기로 함', '급여제공계획에 반영'], ['강보리', 'L0000001234', '낙상위험도', '2026-01-15', '윤새봄', '', '', '', '11', '', '', '']]);
   function rowsOf(list, clients, staff, who) {
@@ -200,7 +204,7 @@
       const areas = {}; AREAS.forEach((a) => { areas[a] = get(r, `욕구사정: ${a}`); });
       const rec = clean({ clientId: cs[0].id, x: readFields(typeOf(get(r, '종류'), who), get(r, '서류 칸'), staff), type: typeOf(get(r, '종류'), who), date: dayOf(get(r, '날짜')), staffId: ss.length === 1 ? ss[0].id : '', kind: get(r, '구분'), method: get(r, '방법'), to: get(r, '대상') || get(r, '대상·번호'), score: get(r, '점수'), result: get(r, '결과'), text: get(r, '내용'), action: get(r, '조치·급여반영'), areas });
       if (!rec) { res.bad += 1; return; }
-      const old = res.list.find((x) => x.clientId === rec.clientId && x.type === rec.type && (x.kind || '') === (rec.kind || '') && x.date === rec.date);
+      const old = res.list.find((x) => x.clientId === rec.clientId && x.type === rec.type && (x.kind || '') === (rec.kind || '') && x.date === rec.date && ((x.x || {}).ym || '') === ((rec.x || {}).ym || ''));
       if (old) { // 내용까지 같으면 넘기고, 다르면 견주어 고르게 모아 둔다
         const sig = (x) => JSON.stringify([x.to || '', x.score === undefined ? '' : x.score, x.result || '', x.text || '', x.action || '', x.areas || {}, fieldRows(x, staff).map((f) => f[1])]);
         if (sig(old) === sig(rec)) res.same += 1; else res.dups.push({ old, rec });

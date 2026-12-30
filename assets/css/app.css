@@ -1750,3 +1750,5 @@ p { max-width: none; } .prose p { max-width: 68ch; }
 .nt-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 8px 12px 10px; border: 1px solid #dfe4ec; border-radius: 4px; } .nt-checks legend { padding: 0 4px; font-weight: 600; }
 .nt-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0 0; padding: 9px 12px; background: #f7f9fc; border: 1px solid #dfe4ec; border-radius: 4px; }
 .pp-close { list-style: none; margin: 6mm 0 8mm; padding: 0; } .pp-close li { margin-bottom: 3mm; } .pp-close b { display: inline-block; min-width: 22mm; } .pp-say { margin: 0 0 6mm; line-height: 1.8; white-space: pre-wrap; } .pp-say.mid { text-align: center; } .pp-say.big { margin-top: 14mm; font-size: 12pt; } .pp-say .ck { margin-right: 4mm; white-space: nowrap; }
+.lk-win .nt-checks { margin: 12px 0; } table.nm .check { justify-content: center; margin: 0; } table.nm td input[type=text] { width: 100%; }
+@media (max-width: 760px) { .lk-win .grid2 { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
