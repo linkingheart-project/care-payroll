@@ -60,3 +60,16 @@ test('출력물: 만든 엑셀을 다시 읽으면 합계가 같고 직원 이�
   const r = D.revise(d); r.cost[0].price += 1250; const cr = one(r), u2 = L.sheet.writeBook([O.official(r, cr, 1, { now: '2026-12-30 10:00' })]), back = H.read(await L.sheet.readSheets(u2.buffer ? u2.buffer.slice(u2.byteOffset, u2.byteOffset + u2.byteLength) : u2)).list[0], ar = H.amounts(back, { unit: 1, rule: 1, type: 0 }); assert.equal(back.parts[0].pick[0].label, '경정예산액'); assert.deepEqual([ar.income, ar.cost], [cr.income, cr.expense]);
   const f = H.read(list).list[0], a = H.amounts(f, { unit: 1, rule: 1, type: 0 }); assert.deepEqual([a.income, a.cost, a.totalOk], [c.income, c.expense, true]); assert.ok(!JSON.stringify(a.rows).includes('가상이름'));
 });
+
+test('지금 이용 중인 수급자로 이용 그룹을 저절로 채운다', () => {
+  const v = (clientId, code, count, service) => ({ clientId, code, count, service: service || 'care' }), c = (id, grade, copay, more) => Object.assign({ id, name: `가상${id}`, grade, copay }, more);
+  const data = { clients: [c('a', '3', 'general'), c('b', '3', 'general'), c('d', '4', 'cut60'), c('e', '3', 'general', { flow: { end: { date: '2026-12-01' } } }), c('f', '2', 'general'), c('g', '5', 'general')],
+    months: { '2026-10': { visits: [v('a', '180', 10), v('d', '60', 18, 'family')] }, '2026-11': { visits: [v('a', '180', 20), v('b', '180', 24), v('e', '180', 20), v('b', 'in', 4, 'bath')] }, '2026-12': { visits: [], plans: [{ clientId: 'f', service: 'care', minutes: 120 }, { clientId: 'f', service: 'care', minutes: 120 }] } } };
+  const r = D.groupsNow(data, '2026-12-30', 0), row = (g) => [D.options(2026, 0)[g.tier], g.grade + 1, g.co, g.count, g.freq];
+  assert.deepEqual(r.groups.map(row), [['120분 이상', 2, 15, 1, 2], ['180분 이상', 3, 15, 2, 22], ['가족요양 60분', 4, 6, 1, 18]]); assert.deepEqual([r.people, r.none, r.months], [4, ['가상g'], ['2026-10', '2026-11', '2026-12']]);
+  assert.deepEqual(D.groupsNow(data, '2026-12-30', 1).groups.map((g) => [g.count, g.freq]), [[1, 4]]);
+  const d = D.blank(2027, 0); assert.equal(D.autoGroups(d, data, '2026-12-30'), true); assert.deepEqual([d.groups.length, D.isAuto(d), D.empty(d), D.empty(d, true)], [3, true, true, false]);
+  d.groups[0].count = 9; assert.equal(D.isAuto(d), false); assert.equal(D.autoGroups(d, data, '2026-12-30'), false); assert.equal(d.groups[0].count, 9);   // 고친 것은 건드리지 않는다
+  assert.equal(D.autoGroups(d, data, '2026-12-30', true), true); assert.equal(d.groups[0].count, 1);
+  d.groups = [D.newGroup(0)]; assert.equal(D.autoGroups(d, data, '2026-12-30'), false);   // 일부러 비운 것은 다시 채우지 않는다
+});

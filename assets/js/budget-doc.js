@@ -337,7 +337,8 @@
     });
     if (!d.groups.length) d.groups = [newGroup(d.type)]; if (!d.staff.length) d.staff = [newPerson(d.type)]; return d;
   }
-  const empty = (d) => !d.groups.some((g) => g.fix || g.count) && !d.staff.some((p) => p.fix || p.wage) && !d.income.length && !d.cost.length;
+  const isAuto = (d) => !!d.auto && d.auto.text === JSON.stringify(d.groups);   // 저절로 채운 뒤 아직 손대지 않은 이용 그룹
+  const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && !d.staff.some((p) => p.fix || p.wage) && !d.income.length && !d.cost.length;
   /* 추경인데 기정예산이 없으면(예전 화면에서 만든 추경) 앞 예산의 과목별 금액을 기정예산으로 놓는다 */
   function basePlan(d, prevPlan, title) {
     const c = calculate(d), rows = c.incoming.concat(c.outgoing), before = {}, lines = [], left = Object.assign({}, prevPlan); rows.forEach((r) => { const a = account(r.side, r.cat); if (!a || !left[a.key]) return; if (r.index != null) { const twin = rows.find((q) => q.index === r.index && q.dir !== r.dir), all = r.amount + twin.amount, mine = !all ? (r.dir ? 0 : left[a.key]) : r.dir ? Math.round(left[a.key] * r.amount / all) : left[a.key]; before[r.key] = mine; left[a.key] -= mine; } else { before[r.key] = left[a.key]; left[a.key] = 0; } });
@@ -355,6 +356,24 @@
     }); });
     return Object.values(by).filter((g) => g.n).map((g) => Object.assign(newGroup(t), { tier: g.tier, grade: g.grade, co: g.co, count: two(g.heads.size / m), period: '월', freq: Math.min(two(g.n / g.heads.size), g.tier === 8 && t === 0 ? 20 : 999), span: 12 })).filter((g) => g.count && g.freq).sort((a, b) => a.tier - b.tier || a.grade - b.grade || b.co - a.co);
   }
+  /* 지금 이용 중인 수급자로 이용 그룹을 만든다. 등급과 본인부담률은 지금 값, 횟수는 한 분마다 최근 석 달 안의 마지막 달 것. 청구 자료가 없으면 이달 일정으로 센다 */
+  function groupsNow(data, today, t) {
+    const ym = today.slice(0, 7), back = [0, 1, 2, 3].map((n) => { const m = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5)) - 1 - n; return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}`; }), stay = stays(t), key = stay ? 'stays' : 'visits', biz = BIZ[t];
+    const here = (data.clients || []).filter((c) => { const e = ((c.flow || {}).end || {}).date; return c.name && !(e && e <= today); }), mine = (v) => v.service === biz || (t === 0 && v.service === 'family'), rows = [], none = [], months = new Set();
+    const codeOf = (p) => { if (p.code) return String(p.code); const n = Number(p.minutes) || 0; if (p.service === 'family') return n >= 90 ? '90' : '60'; if (p.service !== 'care' && p.service !== 'nurse') return ''; return CODES[p.service === 'care' ? 0 : 3].filter((c) => Number(c) <= Math.max(n, 30)).pop(); };
+    const at = back.map((m) => { const mon = (data.months || {})[m] || {}, by = {}; (mon[key] || []).forEach((v) => { (by[v.clientId] = by[v.clientId] || []).push(v); }); const plan = {}; if (!stay) (mon.plans || []).forEach((p) => { if (codeOf(p)) (plan[p.clientId] = plan[p.clientId] || []).push({ service: p.service, clientId: p.clientId, code: codeOf(p), count: 1 }); }); return { m, by, plan }; });
+    here.forEach((c) => {
+      const a = at.find((x) => (x.by[c.id] || []).some(mine)), b = a ? null : at.slice(0, 2).find((x) => (x.plan[c.id] || []).some(mine)), got = a ? a.by[c.id] : b ? b.plan[c.id] : null;
+      if (got) { rows.push(...got.filter(mine)); months.add((a || b).m); } else if (!at.some((x) => x.by[c.id] || x.plan[c.id])) none.push(c.name);
+    });
+    const groups = groupsFrom({ clients: here, months: { [ym]: { [key]: rows } } }, [ym], t); return { groups, people: new Set(rows.map((v) => v.clientId)).size, none, months: Array.from(months).sort() };
+  }
+  /* 이용 그룹이 비어 있으면 지금 수급자로 채운다. force면 적어 둔 것도 바꾼다 */
+  function autoGroups(d, data, today, force) {
+    if (d.type === 7 || (!force && (d.groups.length !== 1 || d.groups[0].fix || d.groups[0].count || (d.auto && d.auto.type === d.type)))) return false;
+    const r = groupsNow(data, today, d.type); if (!r.groups.length) { if (!force) d.auto = { type: d.type, text: '' }; return false; }
+    d.groups = r.groups; d.auto = { type: d.type, text: JSON.stringify(r.groups), people: r.people, none: r.none.length, months: r.months }; return true;
+  }
   /* 급여 자료로 인력을 만든다. 시급 직원은 월평균 시간과 총시급, 월급 직원은 기본급과 수당. raise는 급여 인상률(%) */
   function staffFrom(data, yms, parts, t, raise) {
     const biz = BIZ[t], all = {}, up = 1 + (Number(raise) || 0) / 100; parts.forEach((p) => Object.values(p.staff).forEach((s) => { const v = s.amounts.map((x) => x[biz] || 0); if (!v.some(Boolean)) return; const a = all[s.id] = all[s.id] || { n: 0, hours: 0, v: [0, 0, 0, 0, 0] }; a.n += 1; a.s = s; a.hours += (s.w || {})[biz] || 0; v.forEach((x, i) => { a.v[i] += x; }); }));
@@ -368,6 +387,6 @@
     rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone };
   }
 
-  Object.assign(D, { TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

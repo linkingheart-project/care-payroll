@@ -75,9 +75,10 @@
   }
   function income(d, c) {
     return `${heading('수급자 및 세입', '이용 조건이 같은 수급자를 한 그룹으로 입력하세요. 인원·횟수·기간은 소수점 둘째 자리까지 입력할 수 있습니다.')}
-      ${d.type === 7 ? '' : ours([['fillg', '청구 자료로 이용 그룹'], ['filli', '작년 실적으로 추가 세입']])}
+      ${d.type === 7 ? '' : ours([['fillnow', '지금 수급자로 이용 그룹'], ['fillg', '지난 실적으로 이용 그룹'], ['filli', '작년 실적으로 추가 세입']])}
       ${autoGuide('gi', '본인부담금과 공단부담금은 어떻게 나뉘나요?', ['본인부담금수입', '장기요양급여수입'])}
       ${(d.revision || {}).external ? note(`기정 본인부담금 ${won(c.incoming[0].prev)} · 공단부담금 ${won(c.incoming[1].prev)}입니다. 이번 추경의 이용 인원과 횟수를 넣으면 경정액을 계산합니다.`) : ''}
+      ${D.isAuto(d) ? note(`지금 이용 중인 수급자 ${show(d.auto.people)}명으로 채웠습니다. 등급과 본인부담률은 지금 값이고, 횟수는 ${d.auto.months.map((m) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`).join(', ')} 이용 횟수입니다. 아래 칸에서 고칠 수 있습니다.${d.auto.none ? ` 최근 이용 기록이 없는 ${show(d.auto.none)}명은 넣지 않았습니다.` : ''}`) : ''}
       ${d.groups.map((g, i) => groupBox(d, c, g, i)).join('')}${more('gadd', '이용 그룹 추가', 'groups')}
       ${note(d.type === 7 ? '복지용구 고시에서 품목별 가격을 찾아 넣으세요. 대여는 한 달 단가와 빌려주는 개월 수로 계산합니다.' : '표준 기본수가를 적용합니다. 월 한도 및 급여 산정 요건을 확인하고, 중증·야간 등 가산액은 추가 세입에서 입력하세요.')}
       <div class="bw-sec">추가 세입 <small>선택</small></div>${extras(d, c, 'income')}`;
@@ -162,7 +163,7 @@
     if (k.length === 1) { d[path] = v; return; }
     at(d, k.slice(0, -1))[k[k.length - 1]] = v;
   }
-  const calc = () => { E.c = D.calculate(E.d); E.issues = new Map(D.issues(E.d, E.step).map((x) => [x.path, x.text])); E.shown.forEach((p) => { if (!E.issues.has(p)) E.shown.delete(p); }); };
+  const calc = () => { if (LTC.bwrite.fillNow) LTC.bwrite.fillNow(E.d); E.c = D.calculate(E.d); E.issues = new Map(D.issues(E.d, E.step).map((x) => [x.path, x.text])); E.shown.forEach((p) => { if (!E.issues.has(p)) E.shown.delete(p); }); };
   const root = () => document.getElementById('bw');
   const stash = () => { try { sessionStorage.setItem('ltc-bw', JSON.stringify({ d: E.d, ref: E.ref, step: E.step, dirty: E.dirty, saved: E.saved })); } catch (e) { /* 담지 못해도 화면은 그대로 쓴다 */ } };
   function paint(focus) {
