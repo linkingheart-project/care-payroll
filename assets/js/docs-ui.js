@@ -27,10 +27,12 @@
       <p class="hint">서류를 만든 날, 유효기간, 어디에 두었는지를 적어 두는 대장입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다. 인정 유효기간, 욕구사정·자격증·건강검진 기록, 서명한 근로계약서, 저장한 동의서 서식이 있으면 대장에 적지 않아도 ‘기록에서 확인’으로 갖춘 것으로 봅니다. 장기요양인정서, 개인별장기요양이용계획서, 복지용구 급여확인서는 ‘파일 올리기’로 PDF나 사진을 올리면 내용을 읽어 수급자 정보에 넣습니다.</p></section>`;
   }
 
+  const FORM = { client: { '장기요양급여 이용계약서': 'c-standard', '개인정보 수집·이용 동의서': 'c-agree' }, staff: { '개인정보 수집·이용 동의서': 's-agree' } };   // 서식 모음에 있는 서류
   function open(person, type, doc, name) {
     const d = doc || { name: name || '', kind: (D.BASE[type].find(([n]) => n === name) || [])[1] || D.KINDS[type][0][0] }, dlg = document.getElementById('dlg');
     dlg.classList.remove('big');
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(person.name || '')} · ${doc ? '서류 고치기' : '서류 넣기'}</h2>
+      ${FORM[type][d.name] ? `<p class="dc-form"><a class="btn small" href="forms.html?f=${FORM[type][d.name]}&p=${encodeURIComponent(person.id)}">서식 만들기</a><span>${esc(person.name || '')} 님의 정보를 채운 서식이 열립니다.</span></p>` : ''}
       <div class="grid"><label class="f">서류명<input type="text" name="name" value="${esc(d.name)}" maxlength="60"></label>
         <label class="f">종류${select(D.KINDS[type], d.kind, { name: 'kind' })}</label>
         <label class="f">작성일(받은 날)<input type="date" name="date" value="${esc(d.date || '')}" max="2099-12-31"></label>

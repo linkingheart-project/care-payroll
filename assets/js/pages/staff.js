@@ -652,26 +652,8 @@
     dlg.showModal();
   }
 
-  // 재직(경력)증명서 한 장을 만들어 인쇄한다
-  function proof(sid) {
-    const s = store.data.staff.find((x) => x.id === sid); if (!s) return;
-    const org = store.data.org || {}, d = new Date(), t = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`, end = s.leave || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const span = (a, b) => { if (!a) return ''; const m = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + (Number(b.slice(8, 10)) >= Number(a.slice(8, 10)) ? 0 : -1); return m >= 12 ? `${Math.floor(m / 12)}년 ${m % 12}개월` : `${Math.max(0, m)}개월`; };
-    const row = (k, v) => `<tr><th scope="row">${k}</th><td>${v || ''}</td></tr>`, old = document.getElementById('st-paper');
-    if (old) old.remove();
-    app.insertAdjacentHTML('beforeend', `<section id="st-paper" class="print-only"><h1>${s.leave ? '경 력 증 명 서' : '재 직 증 명 서'}</h1>
-      <table><tbody>${row('성명', esc(s.name))}${row('생년월일', esc(s.birth || ''))}${row('주소', esc(s.address || ''))}${row('소속', esc(org.name || ''))}${row('직종', esc(jobLabel(s.job)))}
-        ${row(s.leave ? '근무 기간' : '재직 기간', s.join ? `${esc(s.join)} ~ ${s.leave ? esc(s.leave) : '현재'} (${span(s.join, end)})` : '')}
-        ${(s.past || []).filter((p) => p && p.join && p.leave).map((p) => row('이전 근무', `${esc(p.join)} ~ ${esc(p.leave)} (${span(p.join, p.leave)})`)).join('')}${row('용도', '')}</tbody></table>
-      <p class="st-say">위 사람은 ${s.leave ? '위와 같이 근무하였음을' : '현재 위와 같이 재직하고 있음을'} 증명합니다.</p><p class="st-day">${t}</p>
-      <div class="st-org"><p>${esc(org.name || '')}</p>${org.address ? `<p>${esc(org.address)}</p>` : ''}<p>대표자 ${esc(org.owner || '')} <span class="st-seal">(인)${org.ownerSeal ? `<img src="${esc(org.ownerSeal)}" alt="">` : ''}</span></p></div></section>`);
-    document.body.classList.add('st-printing');
-    window.addEventListener('afterprint', () => document.body.classList.remove('st-printing'), { once: true });
-    setTimeout(() => window.print(), 50);
-  }
-
   app.addEventListener('click', async (e) => {
-    if (e.target.dataset.proof) { proof(e.target.dataset.proof); return; }
+    if (e.target.dataset.proof) { location.href = `forms.html?f=s-cert&p=${encodeURIComponent(e.target.dataset.proof)}`; return; }
     const b = e.target.closest('[data-edit]');
     if (b) open(b.dataset.edit);
     const d = e.target.closest('[data-detail]');

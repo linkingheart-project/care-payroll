@@ -50,7 +50,7 @@
       <div class="grid" id="s2-box"${p.service === 'bath' ? '' : ' hidden'}><label class="f">두 번째 직원${select(people, p.staffId2, { name: 'staffId2' })}</label></div>
       <div class="grid"><label class="f">날짜<input type="date" name="date" value="${esc(p.date)}" min="${ym}-01" max="${ym}-${S.lastDay(ym)}"></label><label class="f">시작 시각<input type="time" name="time" value="${esc(p.time || '')}"></label></div>
       <label class="check" id="cog-box"${p.service === 'bath' || p.service === 'nurse' ? ' hidden' : ''}><input type="checkbox" name="cog"${p.cog ? ' checked' : ''}> 인지활동형 방문요양</label>
-      ${old ? `<section class="sc-rec"><h3>다녀온 기록</h3><label class="check"><input type="checkbox" name="done"${p.done ? ' checked' : ''}> 급여를 제공했습니다</label>
+      ${old ? `<section class="sc-rec"><h3>다녀온 기록${LTC.careRecUI && p.service !== 'nurse' ? `<button type="button" class="btn small" id="p-rec">${LTC.careRec.has(p) ? '제공기록지 보기' : '제공기록지 쓰기'}</button>` : ''}</h3><label class="check"><input type="checkbox" name="done"${p.done ? ' checked' : ''}> 급여를 제공했습니다</label>
         <div class="grid"><label class="f">실제 시작<input type="time" name="from" value="${esc(p.from || '')}"></label><label class="f">실제 끝<input type="time" name="to" value="${esc(p.to || '')}"></label></div>
         <div class="chips" role="radiogroup" aria-label="계획대로 했나">${[['', '계획대로'], ['1', '다르게 제공']].map(([v, l]) => `<label class="check"><input type="radio" name="diff" value="${v}"${(p.diff ? '1' : '') === v ? ' checked' : ''}> ${l}</label>`).join('')}</div>
         <label class="f" id="why-box"${p.diff ? '' : ' hidden'}>다르게 한 사유<textarea name="why" rows="2">${esc(p.why || '')}</textarea></label>
@@ -75,7 +75,7 @@
       if (old && !/^rs-|note|why/.test(n)) drawRs();
     });
     form.addEventListener('click', async (e) => {
-      if (e.target.id === 'p-cancel') dlg.close(); if (e.target.dataset.prev) { g(`rs-${e.target.dataset.prev}`).value = lastWhy(Object.assign({}, old, { clientId: g('clientId').value }), e.target.dataset.prev); }
+      if (e.target.id === 'p-cancel') dlg.close(); if (e.target.id === 'p-rec') { form.dataset.next = 'rec'; form.requestSubmit(); if (dlg.open) delete form.dataset.next; return; } if (e.target.dataset.prev) { g(`rs-${e.target.dataset.prev}`).value = lastWhy(Object.assign({}, old, { clientId: g('clientId').value }), e.target.dataset.prev); }
       if (e.target.id === 'p-del') { if (!(await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === old.clientId) || {}).name || ''} ${old.date} ${old.time || ''} 일정을 지울까요?`, sections: LTC.links.plan(store.data, ym, old) }))) return; store.monthOf(ym).plans = plans.filter((y) => y.id !== id); store.save(); dlg.close(); render(); toast('일정을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
@@ -93,7 +93,7 @@
         if (!dates.length) { toast('고른 요일이 이달 남은 날에 없습니다.'); return; }
         dates.forEach((y) => plans.push(Object.assign({ id: store.id(), date: y, done: false, note: '' }, b)));
       }
-      store.save(); dlg.close(); render(); toast(old ? '저장했습니다.' : '일정을 넣었습니다.');
+      store.save(); dlg.close(); if (form.dataset.next === 'rec') LTC.ui.renderNow(); else render(); if (form.dataset.next === 'rec') { LTC.careRecUI.open(ym, old.id); return; } toast(old ? '저장했습니다.' : '일정을 넣었습니다.');
     });
     dlg.showModal();
   }
@@ -101,16 +101,17 @@
   /* 점검 한 줄을 누르면: 방문이 하나면 그 방문, 여럿이면 목록. 사유가 없는 것은 한 번에 적을 수 있다 */
   function openCheck(ym, x) {
     const dlg = document.getElementById('dlg'), all = plansOf(ym), l = x.ids.map((id) => all.find((p) => p.id === id)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)), c = store.data.clients.find((q) => q.id === x.clientId) || {}; if (dlg.open) dlg.close();
+    if (x.rule === 'give') { LTC.careRecUI.give(ym, x.clientId); return; } if (x.rule === 'norec' && l.length === 1) { LTC.careRecUI.open(ym, l[0].id); return; }
     if (!l.length) { const go = { limit: `schedule?v=client&c=${c.id}`, famless: `schedule?v=client&c=${c.id}`, conly: `billing?v=diff` }[x.rule]; location.href = go ? link(go) : `${link('clients')}?sel=${encodeURIComponent(c.id)}`; return; }
     if (l.length === 1 && !x.why) { open(ym, l[0].id); return; }
     dlg.classList.remove('big');
     dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '')} ${x.why ? P.WHY[x.why][0] : P.RULES[x.rule][0]}</h2><p>${esc(x.text)}</p>
       ${x.why ? `${whyBox(x.why, '', lastWhy(l[0], x.why))}<p class="hint">고른 방문에 같은 사유를 적습니다. 날마다 다르면 방문을 하나씩 열어 적으세요.</p>` : ''}
-      <table class="flowlog" data-sort-keep><thead><tr>${x.why ? '<th scope="col"><input type="checkbox" id="ck-all" checked aria-label="모두 고르기"></th>' : ''}<th scope="col">날짜</th><th scope="col">시간</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">열기</th></tr></thead><tbody>${l.map((p) => `<tr>${x.why ? `<td><input type="checkbox" name="ck" value="${p.id}" checked aria-label="${dayText(p.date)} 고르기"></td>` : ''}<th scope="row" class="nw">${dayText(p.date)}</th><td class="nw">${esc(p.from || p.time || '시간 미정')} ~ ${esc(p.from ? p.to || '' : S.endText(p))}</td><td>${esc((SERVICES[p.service] || {}).label || '')}</td><td>${esc([p.staffId, p.staffId2].map(staffName).filter(Boolean).join(', ') || '직원 미정')}</td><td><button type="button" class="link" data-pplan="${p.id}">기록 보기</button></td></tr>`).join('')}</tbody></table></div>
+      <table class="flowlog" data-sort-keep><thead><tr>${x.why ? '<th scope="col"><input type="checkbox" id="ck-all" checked aria-label="모두 고르기"></th>' : ''}<th scope="col">날짜</th><th scope="col">시간</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">열기</th></tr></thead><tbody>${l.map((p) => `<tr>${x.why ? `<td><input type="checkbox" name="ck" value="${p.id}" checked aria-label="${dayText(p.date)} 고르기"></td>` : ''}<th scope="row" class="nw">${dayText(p.date)}</th><td class="nw">${esc(p.from || p.time || '시간 미정')} ~ ${esc(p.from ? p.to || '' : S.endText(p))}</td><td>${esc((SERVICES[p.service] || {}).label || '')}</td><td>${esc([p.staffId, p.staffId2].map(staffName).filter(Boolean).join(', ') || '직원 미정')}</td><td><button type="button" class="link" ${x.rule === 'norec' ? `data-rec="${p.id}">기록지 쓰기` : `data-pplan="${p.id}">기록 보기`}</button></td></tr>`).join('')}</tbody></table></div>
       <div class="foot">${x.why ? '<button type="submit" class="btn main">저장</button>' : ''}<button type="button" class="btn" data-close>닫기</button></div></form>`;
     const form = dlg.querySelector('form');
     form.addEventListener('change', (e) => { if (e.target.id === 'ck-all') form.querySelectorAll('[name=ck]').forEach((b) => { b.checked = e.target.checked; }); });
-    form.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); const b = e.target.closest('[data-pplan]'); if (b) open(ym, b.dataset.pplan); if (e.target.dataset.prev) form.elements.namedItem(`rs-${x.why}`).value = lastWhy(l[0], x.why); });
+    form.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); const b = e.target.closest('[data-pplan]'); if (b) open(ym, b.dataset.pplan); const rc = e.target.closest('[data-rec]'); if (rc) LTC.careRecUI.open(ym, rc.dataset.rec); if (e.target.dataset.prev) form.elements.namedItem(`rs-${x.why}`).value = lastWhy(l[0], x.why); });
     form.addEventListener('submit', (e) => { e.preventDefault(); if (!x.why) return; const t = form.elements.namedItem(`rs-${x.why}`).value.trim(), on = Array.from(form.querySelectorAll('[name=ck]:checked')).map((b) => b.value); if (!t) { toast('사유를 적어 주세요.'); form.elements.namedItem(`rs-${x.why}`).focus(); return; } if (!on.length) { toast('방문을 하나 이상 고르세요.'); return; }
       l.filter((p) => on.includes(p.id)).forEach((p) => { p.rs = Object.assign({}, p.rs, { [x.why]: t }); }); store.save(); dlg.close(); render(); toast(`방문 ${on.length}건에 사유를 적었습니다.`); });
     dlg.showModal();

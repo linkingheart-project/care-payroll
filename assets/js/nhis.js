@@ -350,7 +350,7 @@
         if (g.hand) patch.hand = 1; if (g.half) patch.half = 1;   // 직접 넣은 기록, 끝 태그가 없는 기록
         if (g.mins) patch.to = after(g.time, g.mins);   // 정한 시각과 시간은 그대로 두고 태그 시각은 실제 시작·끝에 넣는다
         const had = list.find((p) => tagged(p, g));
-        if (had) { if (had.note === g.note && had.done) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
+        if (had) { if (had.done && (had.note === g.note || had.rec)) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
         const near0 = list.filter((p) => !p.rf && !taken.has(p) && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
         if (near0) { taken.add(near0); if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (near0.note) delete patch.note; if (g.service !== 'bath' && near0.staffId && patch.staffId && near0.staffId !== patch.staffId) patch.sid0 = near0.staffId; m.done.push({ plan: near0, patch }); }
         else put(ym, Object.assign(planned(ym) ? { ex: 1 } : {}, { id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));

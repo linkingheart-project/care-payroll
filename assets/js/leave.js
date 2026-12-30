@@ -58,6 +58,6 @@
   }
   /* 휴직 기간에 아직 이 직원 이름으로 남은 방문. 마감한 달은 뺀다 */
   const pauseVisits = (data, s, p) => Object.values(data.months || {}).filter((m) => !m.closed).flatMap((m) => m.plans || []).filter((v) => !v.done && v.date >= p.from && (!p.to || v.date <= p.to) && [v.staffId, v.staffId2].includes(s.id));
-  LTC.leave = { PAUSE_WHY, pausesOf, pauseOn, pauseAll, pauseBad, pauseVisits, dayAfter: plus, of, periodOf, daysOf, costs, lastOf, recsOf, visitsOn, weekly };
+  LTC.leave = { months, PAUSE_WHY, pausesOf, pauseOn, pauseAll, pauseBad, pauseVisits, dayAfter: plus, of, periodOf, daysOf, costs, lastOf, recsOf, visitsOn, weekly };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

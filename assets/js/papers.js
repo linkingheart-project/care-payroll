@@ -135,31 +135,38 @@
     const pages = []; Object.keys(weeks).sort().forEach((k) => { for (let i = 0; i < weeks[k].length; i += 7) pages.push(weeks[k].slice(i, i + 7)); });
     return (pages.length ? pages : [[]]).map((l) => careSheet(c, ym, data, l));
   }
+  const sgOf = (p, k) => { const d = LTC.careRec && p && p.rec && p.rec.sg ? LTC.careRec.clean(p.rec.sg[k]) : ''; return d ? `<svg class="sgv" viewBox="0 0 300 100"><path d="${d}"/></svg>` : ''; };
+  const byOf = (p, c) => { const by = p && p.rec && p.rec.sg && p.rec.sg.c ? p.rec.by : ''; return by ? esc(by === '본인' ? c.name || '' : `${c.guardian || ''}(${by})`) : ''; };
+  /* 특이사항 두 줄: 그날 적은 특이사항과 고시에 따라 적는 사유. 날이 많으면 둘째 줄에 날짜를 붙여 잇는다 */
+  function saidOf(l) {
+    const md = (p) => `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))}`, all = l.filter((p) => p && p.done).map((p) => [md(p), [LTC.careRec ? LTC.careRec.of(p).memo : '', p.diff && p.why, ...Object.values(p.rs || {})].filter(Boolean).join('. ')]).filter((x) => LTC.careRec && x[1]), by = []; all.forEach(([d, t]) => { const o = by.find((x) => x[1] === t); if (o) o[0].push(d); else by.push([[d], t]); });
+    const one = (x) => [x[0].join(', '), x[1]], rest = by.slice(1); return [by[0] ? one(by[0]) : ['', ''], rest.length === 1 ? one(rest[0]) : rest.length ? ['', rest.map((x) => `${x[0].join(', ')} ${x[1]}`).join(' / ')] : ['', '']];
+  }
   function careSheet(c, ym, data, l) {
-    const S = Array.from({ length: 7 }, (_, i) => l[i] || null), each = (f) => S.map((p) => `<td class="c">${f(p)}</td>`).join(''), box = each(() => '□'), min = S.map(() => '<td class="r">분</td>').join(''), times = S.map(timeOf), chg = '<span class="n3">1</span><span class="n3">2</span><span class="n3">3</span>';
+    const S = Array.from({ length: 7 }, (_, i) => l[i] || null), each = (f) => S.map((p) => `<td class="c">${f(p)}</td>`).join(''), times = S.map(timeOf), C = LTC.careRec, V = S.map((p) => (C && p && p.done ? C.of(p) : null)), ck = (i) => S.map((p, j) => `<td class="c">${V[j] && V[j].it.includes(i) ? '☑' : '□'}</td>`).join(''), mn = (k) => V.map((v) => `<td class="r">${(v && v.did[k]) || ''} 분</td>`).join(''), st = (k) => V.map((v) => `<td class="c">${['호전', '유지', '악화'].map((h, n) => `<span class="n3${v && v.state[k] === h ? ' on' : ''}">${n + 1}</span>`).join('')}</td>`).join(''), cnt = (k) => V.map((v) => `<td class="r">${(v && v[k]) || ''} 회</td>`).join(''), said = saidOf(l);
     const row = (t, v) => `<tr>${t}${v}</tr>`, th = (t, o) => `<th${o || ''}>${t}</th>`;
     return sheet({ law: true, cls: 'l12', body: `<p class="lw">■ 노인장기요양보험법 시행규칙 [별지 제12호서식] &lt;개정 2025. 12. 12.&gt;</p><h1>장기요양급여 제공기록지(방문요양)</h1><p class="lw-p">(앞쪽)</p>${idTable(c, data.org || {})}
       <table class="g"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:26%">${'<col>'.repeat(7)}</colgroup><tbody>
       ${row(th('일정<br>관리', ' rowspan="4"') + th(`( ${ym.slice(0, 4)} )년 &nbsp; 월/일`, ' colspan="2"'), each((p) => (p ? `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))}` : '/')))}
       ${row(th('제공<br>시간', ' rowspan="3"') + th('총시간'), times.map((t) => `<td class="r">${t.n} 분</td>`).join(''))}${row(th('시작시간'), times.map((t) => `<td class="c">${esc(t.a) || ':'}</td>`).join(''))}${row(th('종료시간'), times.map((t) => `<td class="c">${esc(t.b) || ':'}</td>`).join(''))}
-      ${row(th('서<br>비<br>스<br><br>제<br>공', ' rowspan="14"') + th('신체<br>활동<br>지원', ' rowspan="7"') + th('개인위생(옷갈아입기, 세면,<br>구강청결, 몸단장 도움 등 )'), box)}
-      ${['몸 씻기 도움', '식사 도움<br>(영양관리 등)', '체위변경', '이동 도움(보행,<br>보장구사용 등 도움)', '화장실이용하기'].map((t) => row(th(t), box)).join('')}${row(th('제공시간'), min)}
-      ${row(th('인지활동<br>지원', ' rowspan="2"') + th('인지자극활동'), min)}${row(th('일상생활 함께하기'), min)}${row(th('인지관리<br>지원') + th('인지행동변화 관리 등'), min)}${row(th('정서지원') + th('의사소통 도움 등<br>말벗, 격려'), min)}
-      ${row(th('가사 및<br>일상생활<br>지원', ' rowspan="3"') + th('식사준비, 청소 및 주변정리<br>정돈, 세탁 등'), box)}${row(th('개인활동지원<br>(외출시 동행 등)'), box)}${row(th('제공시간'), min)}
-      ${['신체기능', '식사기능', '인지기능'].map((t, i) => row((i ? '' : th('변화<br>상태', ' rowspan="5"')) + th(t) + th('<span class="n3">1</span>호전 <span class="n3">2</span>유지 <span class="n3">3</span>악화'), each(() => chg))).join('')}
-      ${row(th('배변변화', ' rowspan="2"') + th('대변 실수 횟수'), S.map(() => '<td class="r">회</td>').join(''))}${row(th('소변 실수 횟수'), S.map(() => '<td class="r">회</td>').join(''))}
-      ${row(th('특이<br>사항', ' rowspan="2"') + th('/'), '<td colspan="8"></td>')}${row(th('/'), '<td colspan="8"></td>')}
-      ${row(th('서명', ' colspan="2" rowspan="2"') + th('장기요양요원 성명<br>(서명)'), S.map((p) => `<td class="c sg">${esc(p ? [p.staffId, p.staffId2].filter(Boolean).map((x) => nameOf(data, x)).join(' ') : '')}</td>`).join(''))}${row(th('수급자 또는 보호자 성명<br>(서명)'), S.map(() => '<td class="sg"></td>').join(''))}</tbody></table><p class="lw-e">210mm×297mm[백상지 80g/㎡(재활용품)]</p>` });
+      ${row(th('서<br>비<br>스<br><br>제<br>공', ' rowspan="14"') + th('신체<br>활동<br>지원', ' rowspan="7"') + th('개인위생(옷갈아입기, 세면,<br>구강청결, 몸단장 도움 등 )'), ck(0))}
+      ${['몸 씻기 도움', '식사 도움<br>(영양관리 등)', '체위변경', '이동 도움(보행,<br>보장구사용 등 도움)', '화장실이용하기'].map((t, i) => row(th(t), ck(i + 1))).join('')}${row(th('제공시간'), mn('신체활동'))}
+      ${row(th('인지활동<br>지원', ' rowspan="2"') + th('인지자극활동'), mn('인지자극활동'))}${row(th('일상생활 함께하기'), mn('일상생활 함께하기'))}${row(th('인지관리<br>지원') + th('인지행동변화 관리 등'), mn('인지행동변화 관리'))}${row(th('정서지원') + th('의사소통 도움 등<br>말벗, 격려'), mn('정서지원'))}
+      ${row(th('가사 및<br>일상생활<br>지원', ' rowspan="3"') + th('식사준비, 청소 및 주변정리<br>정돈, 세탁 등'), ck(6))}${row(th('개인활동지원<br>(외출시 동행 등)'), ck(7))}${row(th('제공시간'), mn('가사 및 일상생활'))}
+      ${['신체기능', '식사기능', '인지기능'].map((t, i) => row((i ? '' : th('변화<br>상태', ' rowspan="5"')) + th(t) + th('<span class="n3">1</span>호전 <span class="n3">2</span>유지 <span class="n3">3</span>악화'), st(t))).join('')}
+      ${row(th('배변변화', ' rowspan="2"') + th('대변 실수 횟수'), cnt('soil'))}${row(th('소변 실수 횟수'), cnt('wet'))}
+      ${row(th('특이<br>사항', ' rowspan="2"') + th(said[0][0] || '/'), `<td colspan="8" class="say">${esc(said[0][1])}</td>`)}${row(th(said[1][0] || '/'), `<td colspan="8" class="say">${esc(said[1][1])}</td>`)}
+      ${row(th('서명', ' colspan="2" rowspan="2"') + th('장기요양요원 성명<br>(서명)'), S.map((p) => `<td class="c sg">${esc(p ? [p.staffId, p.staffId2].filter(Boolean).map((x) => nameOf(data, x)).join(' ') : '')}${sgOf(p, 'w')}</td>`).join(''))}${row(th('수급자 또는 보호자 성명<br>(서명)'), S.map((p) => `<td class="c sg">${byOf(p, c)}${sgOf(p, 'c')}</td>`).join(''))}</tbody></table><p class="lw-e">210mm×297mm[백상지 80g/㎡(재활용품)]</p>` });
   }
   /* 장기요양급여 제공기록지(방문목욕) (별지 제13호서식 <개정 2025. 12. 12.>): 한 장에 세 번 */
   function bathSheets(c, ym, data) {
     const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id && p.service === 'bath').sort((a, b) => a.date.localeCompare(b.date)), pages = [];
     for (let i = 0; i < Math.max(plans.length, 1); i += 3) pages.push([0, 1, 2].map((j) => plans[i + j] || null));
-    const k = (t) => `[ &nbsp; ] ${t}`, part = (p) => { const t = timeOf(p), d = p ? p.date : '';
+    const part = (p) => { const t = timeOf(p), d = p ? p.date : '', C = LTC.careRec, v = C && p && p.done && p.rec ? C.of(p) : null, place = v ? v.place : '', k = (x, on) => `[ ${on ? '✓' : '&nbsp;'} ] ${x}`, h = (g, x) => k(x, v && v[g].includes(x)), pl = (x) => k(x, place === x), note = p && p.done && C ? [C.of(p).memo, p.diff && p.why, ...Object.values(p.rs || {})].filter(Boolean).join('. ') : '';
       return `<table class="b"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:23%"><col style="width:23%"><col style="width:23%"></colgroup><tbody><tr><td colspan="5" class="t"><span>( ${d ? d.slice(0, 4) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} )년 &nbsp; ${d ? Number(d.slice(5, 7)) : '&nbsp;&nbsp;'} 월 &nbsp; ${d ? Number(d.slice(8)) : '&nbsp;&nbsp;'} 일</span><span>총시간 &nbsp; ${t.n} 분</span><span>시작시간 &nbsp; ${t.a || ':'}</span><span>종료시간 &nbsp; ${t.b || ':'}</span></td></tr>
-        <tr><th rowspan="2">차 량</th><th>차량 이용<br>※ 차량번호<br>( &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; )</th><td colspan="3" class="two"><span>${k('차량내 목욕')}</span><span>${k('가정내 목욕')}</span></td></tr><tr><th>차량 미이용</th><td>${k('가정내(이동식)욕조')}</td><td>${k('장기요양기관')}</td><td>${k('대중목욕탕')}</td></tr>
-        <tr><th colspan="2">제공 방법</th><td>${k('전신 입욕')}</td><td>${k('침상')}</td><td>${k('목욕의자')}</td></tr><tr><th rowspan="2">상 태<br>확 인</th><th>목욕 전</th><td>${k('배뇨·배변')}</td><td>${k('욕창')}</td><td>${k('얼굴색·피부색')}</td></tr><tr><th>목욕 후</th><td>${k('얼굴색·피부색')}</td><td>${k('몸단장')}</td><td>${k('주변정리')}</td></tr>
-        <tr class="sp"><th>특이<br>사항</th><td colspan="4"></td></tr><tr class="sg"><th>서명</th><th>장기요양요원<br>성명</th><td><p>${esc(p ? nameOf(data, p.staffId) : '')}<i>(서명)</i></p><p>${esc(p ? nameOf(data, p.staffId2) : '')}<i>(서명)</i></p></td><th>수급자 또는 보호자<br>성명</th><td class="r">(서명)</td></tr></tbody></table>`; };
+        <tr><th rowspan="2">차 량</th><th>차량 이용<br>※ 차량번호<br>( &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; )</th><td colspan="3" class="two"><span>${pl('차량내 목욕')}</span><span>${pl('가정내 목욕')}</span></td></tr><tr><th>차량 미이용</th><td>${pl('가정내(이동식)욕조')}</td><td>${pl('장기요양기관')}</td><td>${pl('대중목욕탕')}</td></tr>
+        <tr><th colspan="2">제공 방법</th><td>${h('way', '전신 입욕')}</td><td>${h('way', '침상')}</td><td>${h('way', '목욕의자')}</td></tr><tr><th rowspan="2">상 태<br>확 인</th><th>목욕 전</th><td>${h('pre', '배뇨·배변')}</td><td>${h('pre', '욕창')}</td><td>${h('pre', '얼굴색·피부색')}</td></tr><tr><th>목욕 후</th><td>${h('post', '얼굴색·피부색')}</td><td>${h('post', '몸단장')}</td><td>${h('post', '주변정리')}</td></tr>
+        <tr class="sp"><th>특이<br>사항</th><td colspan="4" class="say">${esc(note)}</td></tr><tr class="sg"><th>서명</th><th>장기요양요원<br>성명</th><td><p>${esc(p ? nameOf(data, p.staffId) : '')}${sgOf(p, 'w')}<i>(서명)</i></p><p>${esc(p ? nameOf(data, p.staffId2) : '')}${sgOf(p, 'w2')}<i>(서명)</i></p></td><th>수급자 또는 보호자<br>성명</th><td class="r">${byOf(p, c)}${sgOf(p, 'c')}(서명)</td></tr></tbody></table>`; };
     return pages.map((l) => sheet({ law: true, cls: 'l13', body: `<p class="lw">■ 노인장기요양보험법 시행규칙 [별지 제13호서식] &lt;개정 2025.12.12.&gt;</p><h1>장기요양급여 제공기록지(방문목욕)</h1><p class="lw-p">(앞쪽)</p>${idTable(c, data.org || {})}${l.map(part).join('')}<p class="lw-e">210mm×297mm[백상지 80g/㎡]</p>` }));
   }
   /* 장기요양급여 제공 계획서(방문요양, 방문목욕, 방문간호) (별지 제11호의3서식 <개정 2021. 6. 30.>) */

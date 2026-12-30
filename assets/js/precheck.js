@@ -14,7 +14,7 @@
     longday: ['긴 방문과 같은 날 다른 방문', 'over', '제19조 제2항·제5항'], longn: ['긴 방문 날 수 넘음', 'over', '제19조 제4항'], both: ['같은 시간 두 급여', 'over', '제14조'], cog1: ['인지활동형 하루 1회 넘음', 'over', '제17조 제5항'], cogt: ['인지활동형 시간', 'soon', '제17조 제5항·제19조 제13항'],
     fam1: ['가족요양 하루 1회 넘음', 'over', '제23조 제5항'], fam20: ['가족요양 월 20일 넘음', 'over', '제23조 제5항'], famother: ['가족요양과 같은 날 방문요양', 'over', '제23조 제5항'], fam160: ['가족요양보호사 다른 근무 160시간', 'over', '제23조 제3항'], famt: ['가족요양 시간 모자람', 'soon', '제23조 제4항'],
     solo: ['목욕 한 명', 'over', '제26조 제2항'], batht: ['목욕 시간 모자람', 'soon', '제26조 제1항'], staff: ['요양보호사 시간 겹침', 'over', '제15조 제2항'], stafft: ['근무하지 않는 직원', 'over', ''], limit: ['월 한도액 넘음', 'soon', '제13조 제6항'], why: ['기록지에 사유 없음', 'todo', ''],
-    famless: ['가족요양 모자란 날', 'soon', '제23조'], conly: ['기록 없이 청구한 방문', 'over', ''], cnone: ['청구하지 않은 방문', 'soon', ''], ctime: ['청구 시각이 기록과 다름', 'soon', ''],
+    famless: ['가족요양 모자란 날', 'soon', '제23조'], conly: ['기록 없이 청구한 방문', 'over', ''], norec: ['제공기록지 없음', 'todo', '제7조 제1항'], give: ['기록지 전달 전', 'soon', '제7조 제2항'], cnone: ['청구하지 않은 방문', 'soon', ''], ctime: ['청구 시각이 기록과 다름', 'soon', ''],
   };
   const mark = (p) => p.cog || /인지자극활동\s*[1-9]/.test(p.note || '');
   /* 방문의 시작과 끝(분). 다녀온 방문은 실제 시각, 아니면 정한 시각. 자정을 넘으면 1440을 넘긴다 */
@@ -130,6 +130,9 @@
   function all(data, ym, today, computed) {
     const m = (data.months || {})[ym] || {}, out = run(data, ym, today, computed), z = pairs(data, ym), by = {}; if (!(m.plans || []).length) return [];
     (data.clients || []).forEach((c) => { if (!m.plans.some((p) => p.clientId === c.id && p.service === 'family')) return; const f = family(data, ym, c, today); if (f && f.short) out.push({ rule: 'famless', lv: 'soon', clientId: c.id, staffId: '', ids: [], dates: f.code === '90' || f.miss.length < 12 ? f.miss : [], text: `${f.code}분 가족요양은 이달 ${f.need}일까지 할 수 있는데 ${f.got}일입니다. ${f.short}일이 모자랍니다.` }); });
+    if (LTC.careRec) { const R = LTC.careRec, on = (l, f) => { const g = {}; l.forEach((x) => { const o = g[x.clientId] = g[x.clientId] || { clientId: x.clientId, staffId: '', ids: [], dates: [] }; f(o, x); }); return Object.values(g); };
+      on(R.noSheet(data, ym), (o, p) => { o.ids.push(p.id); if (!o.dates.includes(p.date)) o.dates.push(p.date); }).forEach((o) => out.push(Object.assign(o, { rule: 'norec', lv: 'todo', text: '태그가 없는 방문입니다. 제공기록지를 직접 적고 서명을 받아야 합니다.' })));
+      on(R.toGive(data, ym, today).filter((x) => !x.gave), (o, x) => { o.dates.push(...x.dates); }).forEach((o) => out.push(Object.assign(o, { rule: 'give', lv: 'soon', text: '손으로 쓴 기록지는 한 주에 한 번 이상 드려야 합니다. 드린 날을 적어 주세요.' }))); }
     if (z.has) { const put = (rule, id, p, date, text) => { const k = `${rule}|${id}`, x = by[k] = by[k] || { rule, lv: RULES[rule][1], clientId: id, staffId: '', ids: [], dates: [], text }; if (p) x.ids.push(p.id); if (!x.dates.includes(date)) x.dates.push(date); };
       m.plans.filter((p) => z.of.has(p.id)).forEach((p) => { const r = z.of.get(p.id); if (r.state === 'none') put('cnone', p.clientId, p, p.date, '급여기록은 있는데 청구자료에 없습니다.'); if (r.state === 'time') put('ctime', p.clientId, p, p.date, '기록한 시작이나 끝 시각이 청구한 시각과 10분 넘게 다릅니다.'); });
       z.only.forEach((c) => put('conly', c.clientId, null, c.date, '청구자료에는 있는데 급여기록이 없습니다.')); }

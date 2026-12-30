@@ -804,7 +804,7 @@
   function toast(text) {
     // 창이 열려 있을 때 뜨는 말은 대개 빠진 칸 안내라, 창 맨 위에도 붉게 보여 준다
     const open = $$('dialog[open]').pop(), body = open && !open.classList.contains('ask') && $('.body', open);
-    if (body && !/했습니다\.?$|됐습니다\.?$/.test(text)) {
+    if (body && !/했습니다\.?$|됐습니다\.?$|불러왔습니다\.?$/.test(text)) {
       let warn = $('.dlg-err', body);
       if (!warn) { warn = document.createElement('p'); warn.className = 'notice error dlg-err'; warn.setAttribute('role', 'alert'); const h = $('h2', body); body.insertBefore(warn, h ? h.nextSibling : body.firstChild); }
       warn.textContent = text; body.scrollTop = 0;

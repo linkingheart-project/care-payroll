@@ -58,19 +58,19 @@
   function link(person, type, data) {
     const out = [], kindOf = (name) => (BASE[type].find(([n]) => n === name) || ['', ''])[1], add = (name, date, where, more) => out.push(Object.assign({ auto: true, name, kind: kindOf(name), date: isDate(date) ? date : '', until: '', sign: '', where, memo: '' }, more));
     const last = (list) => list.map((r) => r.date).filter(isDate).sort().pop();
-    const form = (fid) => last(((data && data.formDocs) || []).filter((d) => d.fid === fid && d.pid === person.id).map((d) => ({ date: String(d.at).slice(0, 10) })));
+    const form = (...fids) => last(((data && data.formDocs) || []).filter((d) => fids.includes(d.fid) && d.pid === person.id).map((d) => ({ date: String(d.at).slice(0, 10) })));
     if (type === 'client') {
       if (isDate(person.certTo)) add('장기요양인정서', person.certFrom, '수급자 정보의 인정 유효기간', { until: person.certTo });
       const need = last(((data && data.notes) || []).filter((r) => r.clientId === person.id && r.type === 'need')); if (need) add('욕구사정 평가서', need, '수급자 기록 (욕구사정)');
       if (((data && data.equip) || []).some((r) => r.clientId === person.id)) out.need = [[EQUIP, 'in']];   // 복지용구를 쓰는 분만 챙긴다
-      const f = form('c-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
+      const f = form('c-agree', 'c-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
     } else {
       const signed = ((data && data.org && data.org.laborSigned) || {}), ys = Object.keys(signed).filter((y) => signed[y] && signed[y][person.id]).sort(), y = ys.pop();
       if (y) add('근로계약서', String(signed[y][person.id].at || '').slice(0, 10), `${y}년 근로계약서 (서명 완료)`, { sign: 'done' });
       const mine = ((data && data.snotes) || []).filter((r) => r.clientId === person.id);
       const cert = mine.filter((r) => r.type === 'cert'); if (cert.length) add('자격증 사본', last(cert) || '', '직원 기록 (자격증)');
       const health = last(mine.filter((r) => r.type === 'health')); if (health) add('건강검진 결과서', health, '직원 기록 (건강검진)');
-      const f = form('s-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
+      const f = form('s-agree', 's-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
     }
     return out;
   }

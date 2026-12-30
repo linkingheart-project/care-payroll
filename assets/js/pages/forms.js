@@ -40,7 +40,7 @@
         <tr class="fm-h2"><th scope="row">급여제공 관련 유의사항 및 세부계획</th><td data-k="note"></td></tr></tbody></table>
       <div class="fm-sign2"><p>수급자(보호자) 성명:                       (서명)</p><p>급여제공자 성명:                       (서명)</p></div><p class="fm-note no-print">${BQ} 모니터링 점검항목(방문요양 사회복지사 등 배치 가산): 작성항목별(욕구사정, 급여제공계획, 상담) 작성, 급여종류별 작성, 급여제공시간 중 방문, 방문자·시설장 서명</p></section>`;
   }
-  const FORMS = [
+  const N = LTC.formPapers, FORMS = N.LIST.concat([
     { id: 'c-duty', who: 'client', title: '급여관리 업무수행 일지 (법정 서식)', html: dutySheet },
     { id: 's-phone', who: 'staff', title: '전송단말기 미사용 신청서', own: ['기관명', '신청자', '생년월일'], blank: ['기관기호', '해지요청 전화번호', '신청 사유'], say: '해당기관의 폐업 및 연락두절 등의 사유로 스마트폰 해지 처리가 불가하여 위와 같이 스마트폰 해지를 신청하오니 처리하여 주시기 바랍니다.', sign: ['신청자', '연락처'], foot: '국민건강보험공단 이사장 귀하' },
     { id: 'l-holiday', who: 'list', title: '유급휴일 근무 관리대장' },
@@ -59,15 +59,17 @@
     { id: 'l-staff', who: 'list', title: '종사자 관리 대장' },
     { id: 'l-edu', who: 'list', title: '교육시간 관리 대장' },
     { id: 'l-grief', who: 'list', title: '고충 접수 및 처리대장' },
-  ];
-  let who = 'client', pid = '', fid = 'c-duty', doc = '', from = null;
+  ]), OLD = Object.fromEntries(N.LIST.flatMap((f) => f.old.map((id) => [id, f.id])));
+  // 새 양식으로 바뀐 예전 서식은 저장해 둔 종이가 있을 때만 목록에 둔다
+  const shown = () => FORMS.filter((f) => !OLD[f.id] || (store.data.formDocs || []).some((d) => d.fid === f.id)), nameOf = (f) => (OLD[f.id] ? `${f.title} (예전 양식)` : f.title);
+  const Q0 = new URLSearchParams(location.search); let who = 'client', pid = Q0.get('p') || '', fid = Q0.get('f') || 'c-duty', doc = '', from = null, year = 0, keep = null;
   const today = () => { const d = new Date(); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
   const row = (k, v) => `<tr><th scope="row">${k}</th><td>${v || ''}</td></tr>`;
 
   function paper(f, p) {
     const org = store.data.org || {}, grade = p && who === 'client' ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '';
     const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 수급자명: esc(p.name), 성별: '', 등급: esc(gradeOf(p)), 생년월일: esc(p.birth || ''), 기관명: esc(org.name || ''), 신청자: esc(p.name), 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(p.slipPhone || p.phone || ''), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
-    if (f.html) return f.html(p, org);
+    if (f.html) return f.html(p, org, store.data, year);
     const info = f.own ? f.own.map((k) => row(k, OWN[k] || '')).join('') : !p ? '' : who === 'client'
       ? row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('장기요양인정번호 · 등급', [esc(p.no || ''), esc(grade)].filter(Boolean).join(' · ')) + row('주소', esc(p.addr || '')) + row('연락처', esc(p.tel || '')) + row('보호자 (관계) · 연락처', [esc(p.guardian || ''), p.guardianRel && `(${esc(p.guardianRel)})`, esc(p.guardianTel || '')].filter(Boolean).join(' '))
       : row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('직종', esc((LTC.JOBS.find((j) => j.id === p.job) || {}).label || '')) + row('입사일', esc(p.join || '')) + row('주소', esc(p.address || '')) + row('연락처', esc(p.slipPhone || p.phone || ''));
@@ -112,15 +114,16 @@
   const duties = () => (store.data.notes || []).filter((r) => r.type === 'duty' && r.clientId === pid).sort((a, b) => b.date.localeCompare(a.date));
   const fromId = () => (from !== null ? from : ((duties().find((r) => r.date.slice(0, 7) === LTC.ui.ym) || {}).id || ''));
   const isOn = (t) => t.classList.contains('on');
-  const flip = (t, on) => { t.classList.toggle('on', on); const i = t.classList.contains('fm-b') ? t.querySelector('i') : t.classList.contains('fm-t') ? t : null; if (i) i.textContent = on ? '☑' : '□'; };
+  const flip = (t, on) => { t.classList.toggle('on', on); const i = t.classList.contains('fm-b') ? t.querySelector('i') : t.classList.contains('fm-t') ? t : null; if (i) i.textContent = i.classList.contains('ov-c') ? (on ? '✓' : '') : on ? '☑' : '□'; };
   const marks = () => Array.from(document.querySelectorAll('#fm-paper .fm-b, #fm-paper .fm-t, #fm-paper .fm-check span'));
   const cells = () => Array.from(document.querySelectorAll('#fm-paper [contenteditable]'));
-  const grab = () => { const on = [], text = {}; marks().forEach((t, i) => { if (isOn(t)) on.push(i); }); cells().forEach((el, i) => { const v = el.innerText.replace(/\u00a0/g, ' '); if (v !== el.dataset.init) text[i] = v; }); return { on, text }; };
+  const grab = (all) => { const on = [], text = {}; marks().forEach((t, i) => { if (isOn(t)) on.push(i); }); cells().forEach((el, i) => { const v = el.innerText.replace(/\u00a0/g, ' '); if (all ? v.trim() || el.dataset.init.trim() : v !== el.dataset.init) text[i] = v; }); return { on, text }; };
   function enhance() {
     const paper = document.getElementById('fm-paper'); if (!paper || who === 'list') return;
-    paper.querySelectorAll('td, .fm-in, .fm-say, .fm-sign p, .fm-sign2 p').forEach((el) => { if (el.classList.contains('fm-t') || el.querySelector('table, .fm-b')) return; el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true'); });
+    const snap = (FORMS.find((x) => x.id === fid) || {}).snap; paper.querySelectorAll(snap ? 'td:not(.fx), .fm-e' : 'td, .fm-in, .fm-say, .fm-sign p, .fm-sign2 p').forEach((el) => { if (el.classList.contains('fm-t') || el.querySelector('table, .fm-b')) return; el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true'); });
     cells().forEach((el) => { el.dataset.init = el.innerText.replace(/\u00a0/g, ' '); });
-    const saved = (store.data.formDocs || []).find((d) => d.id === doc);
+    const saved = keep || (store.data.formDocs || []).find((d) => d.id === doc); keep = null;
+    if (!saved) paper.querySelectorAll('[data-on]').forEach((t) => flip(t, true));
     if (saved) { const m = marks(), c = cells(); (saved.on || []).forEach((i) => m[i] && flip(m[i], true)); Object.keys(saved.text || {}).forEach((i) => { if (c[i]) c[i].innerText = saved.text[i]; }); return; }
     const r = fid === 'c-duty' && pid ? duties().find((x) => x.id === fromId()) : null;   // 수급자 기록의 업무수행일지를 법정 서식 칸으로 옮긴다
     if (r) { const put = (k, v) => { const el = paper.querySelector(`[data-k="${k}"]`); if (el && v) el.innerText = v; }, [y, m, d] = r.date.split('-'), by = (store.data.staff.find((s) => s.id === r.staffId) || {}).name || '';
@@ -130,27 +133,28 @@
   const WHO = [['client', '수급자'], ['staff', '직원'], ['list', '대장']], KIND = { client: '수급자 서식', staff: '직원 서식', list: '대장' }; let only = '';
   start(() => {
     who = (FORMS.find((x) => x.id === fid) || {}).who || who;
-    const people = who === 'list' ? [] : (who === 'client' ? store.data.clients : store.data.staff.filter((s) => !s.leave)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    if (!FORMS.some((f) => f.id === fid)) fid = FORMS.find((f) => f.who === who).id;
+    const people = who === 'list' ? [] : (who === 'client' ? store.data.clients : store.data.staff.filter((s) => !s.leave || (FORMS.find((x) => x.id === fid) || {}).left || s.id === pid)).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    if (!FORMS.some((f) => f.id === fid)) fid = FORMS.find((f) => f.who === who).id; if (OLD[fid] && !shown().some((f) => f.id === fid)) fid = OLD[fid];
     if (!people.some((p) => p.id === pid)) pid = '';
-    const f = FORMS.find((x) => x.id === fid), p = people.find((x) => x.id === pid), box = (l, o, cur, name) => `<label class="fsel${cur ? ' on' : ''}"><span>${l}</span>${select(o, cur, { name })}</label>`;
+    const f = FORMS.find((x) => x.id === fid), p = people.find((x) => x.id === pid), saved = docs().find((d) => d.id === doc), Y = f.std ? N.yearsOf() : [], box = (l, o, cur, name) => `<label class="fsel${cur ? ' on' : ''}"><span>${l}</span>${select(o, cur, { name })}</label>`;
+    if (f.std && !Y.includes(year)) year = (saved || {}).year || N.yearOf(p);
     app.innerHTML = `${bar('서식 모음', `${who === 'list' ? '' : `${doc ? '<button type="button" class="btn danger" id="fm-del">지우기</button>' : ''}<button type="button" class="btn" id="fm-save">저장</button>`}<button type="button" class="btn main" id="fm-print">인쇄 · PDF 저장</button>`)}
       <div class="fm-two"><aside class="fm-side no-print" data-list><div>${LTC.ui.finder('forms', '서식 이름')}<div class="vmode" role="group" aria-label="대상">${[['', '전체']].concat(WHO).map(([k, l]) => `<button type="button" data-fwho="${k}" aria-pressed="${only === k}">${l}</button>`).join('')}</div></div>
-        <nav class="fm-l" aria-label="서식">${WHO.filter(([k]) => !only || only === k).map(([k]) => `<h3>${KIND[k]}</h3>${FORMS.filter((x) => x.who === k).map((x) => `<button type="button" data-fid="${x.id}" data-name="${esc(x.title)}" aria-pressed="${fid === x.id}">${esc(x.title)}</button>`).join('')}`).join('')}</nav></aside>
-        <section class="fm-view"><div class="bd-bar no-print">${who === 'list' ? `<span class="hint">직원 기록에 적은 내용으로 ${LTC.ui.ym.slice(0, 4)}년 대장이 채워집니다.</span>` : `${box(who === 'client' ? '수급자' : '직원', [['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.name])), pid, 'fm-pid')}${box('저장한 서식', [['', '새로 쓰기']].concat(docs().map((d) => [d.id, d.at])), doc, 'fm-doc')}${fid === 'c-duty' && pid ? box('기록에서 채우기', [['', '채우지 않음']].concat(duties().map((r) => [r.id, `${r.date} ${r.kind || ''}`])), fromId(), 'fm-from') : ''}`}${LTC.ui.help('<ul><li>네모 칸은 눌러서 체크하고, 빈칸은 눌러서 바로 적습니다.</li><li>사람을 고르면 저장된 정보로 채워집니다.</li><li>공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다.</li></ul>')}</div>
+        <nav class="fm-l" aria-label="서식">${WHO.filter(([k]) => !only || only === k).map(([k]) => `<h3>${KIND[k]}</h3>${shown().filter((x) => x.who === k).map((x) => `<button type="button" data-fid="${x.id}" data-name="${esc(nameOf(x))}" aria-pressed="${fid === x.id}">${esc(nameOf(x))}</button>`).join('')}`).join('')}</nav></aside>
+        <section class="fm-view"><div class="bd-bar no-print">${who === 'list' ? `<span class="hint">직원 기록에 적은 내용으로 ${LTC.ui.ym.slice(0, 4)}년 대장이 채워집니다.</span>` : `${box(who === 'client' ? '수급자' : '직원', [['', '고르지 않음 (빈 양식)']].concat(people.map((x) => [x.id, x.leave ? `${x.name} (퇴사)` : x.name])), pid, 'fm-pid')}${f.std ? box('금액 기준', Y.map((y) => [y, `${y}년`]), year, 'fm-year') : ''}${box('저장한 서식', [['', '새로 쓰기']].concat(docs().map((d) => [d.id, d.at])), doc, 'fm-doc')}${fid === 'c-duty' && pid ? box('기록에서 채우기', [['', '채우지 않음']].concat(duties().map((r) => [r.id, `${r.date} ${r.kind || ''}`])), fromId(), 'fm-from') : ''}`}${LTC.ui.help('<ul><li>네모 칸은 눌러서 체크하고, 빈칸은 눌러서 바로 적습니다.</li><li>사람을 고르면 저장된 정보로 채워집니다.</li><li>공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다.</li></ul>')}</div>
           <div class="fm-sheet">${who === 'list' ? listPaper(f) : paper(f, p)}</div></section></div>`;
     enhance(); document.querySelectorAll('.fm-side [data-find]').forEach((x) => { if (x.value) x.dispatchEvent(new Event('input', { bubbles: true })); });
   });
   app.addEventListener('click', async (e) => {
-    const t = e.target.closest('.fm-b,.fm-t,.fm-check span'); if (t && t.closest('#fm-paper')) { flip(t, !isOn(t)); return; }
+    const t = e.target.closest('.fm-b,.fm-t,.fm-check span'); if (t && t.closest('#fm-paper')) { const g = t.closest('.fm-one'), on = !isOn(t); if (g && on) g.querySelectorAll('.fm-b').forEach((x) => flip(x, false)); flip(t, on); return; }
     const b = e.target.closest('[data-fwho],[data-fid],#fm-print,#fm-save,#fm-del'); if (!b) return;
-    if (b.dataset.fwho !== undefined) { only = b.dataset.fwho; render(); } else if (b.dataset.fid) { const w0 = who; fid = b.dataset.fid; who = FORMS.find((x) => x.id === fid).who; if (who !== w0) pid = ''; doc = ''; from = null; render(); }
-    else if (b.id === 'fm-save') { const list = store.data.formDocs = store.data.formDocs || [], now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, st = grab();
+    if (b.dataset.fwho !== undefined) { only = b.dataset.fwho; render(); } else if (b.dataset.fid) { const w0 = who; fid = b.dataset.fid; who = FORMS.find((x) => x.id === fid).who; if (who !== w0) pid = ''; doc = ''; year = 0; from = null; render(); }
+    else if (b.id === 'fm-save') { const list = store.data.formDocs = store.data.formDocs || [], now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, f0 = FORMS.find((x) => x.id === fid) || {}, st = Object.assign(grab(f0.snap), f0.std ? { year } : {});
       const old = list.find((d) => d.id === doc); if (old) Object.assign(old, st, { at }); else { doc = store.id(); list.push(Object.assign({ id: doc, fid, pid, at }, st)); }
       store.save(); render(); LTC.ui.toast('서식을 저장했습니다.'); }
     else if (b.id === 'fm-del') { const d0 = (store.data.formDocs || []).find((d) => d.id === doc) || {}; if (!(await LTC.links.ask({ title: '저장한 이 서식을 지울까요?', sections: (d0.pid ? LTC.links.list('이 서식을 쓴 사람', LTC.links.STAY, [{ d: String(d0.at || '').slice(0, 10), t: (store.data.clients.concat(store.data.staff).find((p) => p.id === d0.pid) || {}).name || '' }]) : []).concat(LTC.links.any(store.data, d0)) }))) return; store.data.formDocs = (store.data.formDocs || []).filter((d) => d.id !== doc); doc = ''; store.save(); render(); LTC.ui.toast('저장한 서식을 지웠습니다.'); }
     else window.print();
   });
   app.addEventListener('change', (e) => { const n = e.target.name;
-    if (n === 'fm-pid') { pid = e.target.value; doc = ''; from = null; render(); } else if (n === 'fm-doc') { doc = e.target.value; render(); } else if (n === 'fm-from') { from = e.target.value; render(); } });
+    if (n === 'fm-pid') { pid = e.target.value; doc = ''; from = null; year = 0; render(); } else if (n === 'fm-year') { keep = grab(true); year = Number(e.target.value); render(); } else if (n === 'fm-doc') { doc = e.target.value; year = 0; render(); } else if (n === 'fm-from') { from = e.target.value; render(); } });
 })();
