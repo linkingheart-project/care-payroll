@@ -62,11 +62,12 @@
   }
   // 서버 자료의 지문. 무엇을 고쳤는지 가리는 데 쓴다. 남기지 못하면 다음에 서버에서 다시 읽는다
   // 빈 칸을 기본값으로 저절로 채운 것은 고친 것으로 세지 않는다
+  const PIECE = 600000; // 한 번에 올리는 글자 수
   function norm(data) {
     const raw = S.clean(data); if (!(Number(raw.version) >= 2)) return raw;
     const n = S.clean(store.normalize(S.clean(raw))); Object.keys(n).forEach((k) => { if (!(k in raw)) delete n[k]; }); return n;
   }
-  function keepBase(at, data) { const h = S.digest(norm(data)); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
+  function keepBase(at, data, mark) { const h = mark || S.digest(norm(data)); mem = { at, h }; try { localStorage.setItem(HKEY, LTC.pack.enc(JSON.stringify(mem))); } catch (e) { try { localStorage.removeItem(HKEY); } catch (x) { /* 무시 */ } } return h; }
   let mem = null, full = '', emptyTry = false, later = false;
   function baseOf(at) {
     if (!at) return null;
@@ -111,8 +112,17 @@
       }
       // 이 기기의 자료가 비어 있으면(브라우저 자료가 지워진 때) 서버 자료를 지우지 않는다
       if (!force && !hasData(doc) && ['staff', 'clients'].some((k) => base[k] && base[k].t === 'l')) return fail('이 컴퓨터의 자료가 비어 있어 서버에 올리지 않았습니다. 설정·백업에서 서버 자료 불러오기를 눌러 주세요.');
-      const patch = S.diff(base, doc);
+      let patch = S.diff(base, doc);
       if (!patch) return done(at, null, when);
+      // 한꺼번에 많이 넣었을 때는 서버가 버겁지 않게 나눠 올린다. 중간에 끊겨도 올린 데까지는 남고 다음에 이어서 올린다
+      for (let part = S.piece(patch, PIECE); part; part = S.piece(patch, PIECE)) {
+        r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch: part }), headers: { Prefer: 'return=representation' } }, await token() || t);
+        if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
+        if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }
+        at = r.body[0].updated_at; base = keepBase(at, null, S.advance(base, part)); s.at = at; write(); tell();
+        patch = S.diff(base, doc); if (!patch) return done(at, null, when);
+        await new Promise((ok) => setTimeout(ok, 400));
+      }
       r = await call(`${TABLE}?user_id=eq.${s.uid}&updated_at=eq.${encodeURIComponent(at)}&select=updated_at`, { method: 'PATCH', body: JSON.stringify({ patch }), headers: { Prefer: 'return=representation' } }, t);
       if (!r.ok || !Array.isArray(r.body)) return fail(message(r));
       if (!r.body.length) { if (force) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.'); return await join(); }

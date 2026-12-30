@@ -65,6 +65,23 @@
     return any ? p : null;
   }
 
+  /* 한꺼번에 보내기에 너무 큰 묶음에서 목록의 새 기록·고친 기록을 max 글자까지만 떼어 낸다. 나눌 것이 없으면 null.
+     떼어 낸 것을 올린 뒤에는 advance로 지문을 옮기고 diff를 다시 하면 남은 것만 나온다 */
+  function piece(p, max) {
+    if (JSON.stringify(p).length <= max) return null;
+    const out = { v: 1, keys: {}, drop: [], lists: {}, maps: {}, deep: {} }; let size = 0, n = 0, left = 0;
+    Object.keys(p.lists).forEach((k) => p.lists[k].set.forEach((x) => {
+      const len = JSON.stringify(x).length; if (left || (n && size + len > max)) { left += 1; return; }
+      size += len; n += 1; if (!has(out.lists, k)) put(out.lists, k, { set: [], del: [] }); out.lists[k].set.push(x);
+    }));
+    return n && left ? out : null;
+  }
+  function advance(base, p) {
+    const r = Object.assign({}, base);
+    Object.keys(p.lists).forEach((k) => { const m = new Map(r[k].v); p.lists[k].set.forEach((x) => m.set(x.id, hash(x))); put(r, k, { t: 'l', v: Array.from(m) }); });
+    return r;
+  }
+
   const mergeMap = (o, m) => { const r = {}; if (isMap(o)) Object.keys(o).forEach((k) => { if (!m.del.includes(k)) put(r, k, o[k]); }); Object.keys(m.set).forEach((k) => put(r, k, m.set[k])); return r; };
   function merge(data, p) {
     const d = clean(data);
@@ -99,6 +116,6 @@
     const b = new Set(units(theirs)), up = new Set(); b.forEach((u) => { const a = u.split('/'); for (let i = 1; i < a.length; i += 1) up.add(a.slice(0, i).join('/')); });
     return units(mine).filter((u) => { const a = u.split('/'); return up.has(u) || a.some((x, i) => b.has(a.slice(0, i + 1).join('/'))); }).length;
   }
-  LTC.sync = { digest, diff, merge, units, clash, text, clean };
+  LTC.sync = { digest, diff, piece, advance, merge, units, clash, text, clean };
   if (typeof module !== 'undefined') module.exports = LTC.sync;
 })(typeof window !== 'undefined' ? window : globalThis);

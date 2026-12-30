@@ -19,7 +19,7 @@
     try { const b = N.eduBook(list, store.data.staff, [], store.id); if (b && b.books) return { note: 'staff', label: '교육일지', info: `${b.books}장 · 참석 직원 ${b.add}건` }; } catch (e) { /* 다른 자료 */ }
     for (const [who, col, label] of [['client', '수급자명', '수급자 기록 양식'], ['staff', '직원명', '직원 기록 양식']]) if (some(list.slice(0, 1), (r) => r.some((x) => x.some((c) => flat(c) === col) && x.some((c) => flat(c) === '종류')))) return { note: who, label };
     try { const w = LTC.weekly.parseCarefor(list); if (w && w.length) return { hand: 'weekly' }; } catch (e) { /* 다른 자료 */ }
-    if (some(list, LTC.careforForms.readSheet) || some(list, LTC.careforMore.kindOf) || some(list, LTC.carefor.kindOf)) return { hand: 'carefor' };
+    if (some(list, LTC.careforForms.readSheet) || some(list, (r) => LTC.careforDuty.kindOf(r)) || some(list, LTC.careforMore.kindOf) || some(list, LTC.carefor.kindOf)) return { hand: 'carefor' };
     if (some(list, (r) => (LTC.nhis.kindOf(r) || {}).kind)) return { hand: 'nhis' };
     if (some(list, (r) => { const d = LTC.claims.detect(r); return d.header >= 0 && !LTC.claims.missing(d.mapping).length; })) return { hand: 'claims' };
     if (LTC.xlsRead.isXls(buf)) { try { if (LTC.statements.parse(LTC.statements.readXls(buf)).length) return { hand: 'claims' }; } catch (e) { /* 다른 자료 */ } }

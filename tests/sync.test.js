@@ -29,3 +29,9 @@ test('마구 고쳐 본 300번도 똑같이 합쳐진다', () => {
   let r = 7; const n = (k) => { r = (r * 48271) % 2147483647; return r % k; };
   for (let i = 0; i < 300; i += 1) go((d) => { for (let j = 0; j < 4; j += 1) { const w = n(6); if (w === 0) d.staff.splice(n(4), 0, { id: 'q' + i + j }); else if (w === 1) d.staff.splice(n(4), 1); else if (w === 2) d.staff.sort(() => n(3) - 1); else if (w === 3) d.months['2026-1' + n(3)] = { visits: [n(9)] }; else if (w === 4) d.org['k' + n(3)] = n(9); else if (d.staff[0]) d.staff[0].n = n(99); } });
 });
+test('큰 묶음은 나눠 보내도 한 번에 보낸 것과 같다', () => {
+  const was = { notes: [{ id: 'a', t: 1 }, { id: 'b', t: 1 }, { id: 'c', t: 1 }], staff: [{ id: 's' }], org: { n: 1 } }, now = JSON.parse(JSON.stringify(was));
+  now.notes.splice(1, 1); now.notes[0].t = 2; for (let i = 0; i < 300; i += 1) now.notes.push({ id: 'n' + i, t: '글'.repeat(50) }); now.staff.push({ id: 's2' }); now.org.n = 2;
+  let base = S.digest(was), srv = was, p = S.diff(base, now), n = 0, part; while ((part = S.piece(p, 3000))) { n += 1; assert.ok(JSON.stringify(part).length < 3200); srv = S.merge(srv, part); base = S.advance(base, part); assert.deepEqual(base, S.digest(srv)); p = S.diff(base, now); }
+  assert.ok(n > 5); assert.deepEqual(S.merge(srv, p), now); assert.equal(S.piece({ v: 1, keys: { x: 'z'.repeat(9000) }, drop: [], lists: {}, maps: {}, deep: {} }, 3000), null);
+});

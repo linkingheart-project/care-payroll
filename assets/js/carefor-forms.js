@@ -1,5 +1,5 @@
 /* 케어포 자료 옮겨 오기 3: 내용이 든 실제 기록 서식(욕구사정 평가지, 낙상위험도, 욕창위험도, 인지선별검사, 급여제공계획, 급여제공 결과평가).
-   한 파일에 한 수급자의 기록이 시트마다 한 건씩 들어 있다. 화면과 무관한 순수 함수만 둔다 */
+   시트마다 한 사람의 기록이 한 건씩 들어 있고, 한 파일에 여러 사람이 섞여 있어도 시트마다 따로 사람을 맞춘다. 화면과 무관한 순수 함수만 둔다 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
   const flat = (s) => String(s == null ? '' : s).replace(/\s/g, '');
@@ -8,7 +8,7 @@
   const dateOf = (v) => { const m = /(\d{4})\s*[.년-]\s*(\d{1,2})\s*[.월-]\s*(\d{1,2})/.exec(String(v == null ? '' : v)); return m && m[2] >= 1 && m[2] <= 12 && m[3] >= 1 && m[3] <= 31 ? `${m[1]}-${p2(m[2])}-${p2(m[3])}` : ''; };
   const title = (rows) => rows.slice(0, 2).map((r) => flat((r || []).join(''))).join('|');
   const KINDS = [['need', /욕구사정평가지/], ['fall', /^낙상위험도/], ['sore', /^욕창위험도/], ['cog', /인지선별검사/], ['plan', /급여제공계획수립|급여제공계획재작성/], ['review', /^급여제공결과평가/], ['talk', /^요양보호사상담일지/], ['consult', /수급자\(보호자\)와상담|^(방문요양|방문목욕)?상담일지/]];
-  const LABEL = { need: '욕구사정 평가지', fall: '낙상위험도', sore: '욕창위험도', cog: '인지선별검사', plan: '급여제공계획', review: '급여제공 결과평가', consult: '수급자 상담일지', talk: '요양보호사 상담일지' };
+  const LABEL = { need: '욕구사정 평가지', fall: '낙상위험도', sore: '욕창위험도', cog: '인지선별검사', plan: '급여제공계획', review: '급여제공 결과평가', consult: '수급자 상담일지', duty: '업무수행일지', talk: '요양보호사 상담일지' };
   const kindOf = (rows) => { const t = title(rows || []); return (KINDS.find(([, re]) => re.test(t)) || [null])[0]; };
   // 글자가 word로 시작하는 칸의 자리 [줄, 칸]
   const at = (rows, word, from) => { for (let i = from || 0; i < rows.length; i += 1) { const j = (rows[i] || []).findIndex((c) => flat(c).startsWith(word)); if (j >= 0) return [i, j]; } return null; };
@@ -121,6 +121,7 @@
   }
   /* 시트 한 장 → {kind, name, no, writer, rec} 날짜가 없으면 null */
   function readSheet(rows) {
+    if (LTC.careforDuty && LTC.careforDuty.kindOf(rows)) return LTC.careforDuty.read(rows); // 업무수행일지와 직원변경 상담일지
     const kind = kindOf(rows); if (!kind) return null;
     const head = rows.slice(0, 20), name = kind === 'plan' ? val(head, '성명') : kind === 'talk' ? val(head, '상담대상자명').replace(/\s*\(.*$/, '') : val(head, '수급자'), no = (/L\d{10}/.exec(head.map((r) => (r || []).join(' ')).join(' ')) || [''])[0];
     const body = kind === 'need' ? readNeed(rows) : kind === 'cog' ? readCog(rows) : kind === 'plan' ? readPlan(rows) : kind === 'review' ? readReview(rows) : kind === 'talk' || kind === 'consult' ? readTalk(rows, kind) : readScore(rows);
@@ -130,28 +131,38 @@
   }
   /* 수급자 맞추기: 인정번호가 같으면 그 사람, 없으면 이름이 같은 사람이 한 명일 때만 */
   function match(item, clients, staff) {
+    if (item.pick) { const w = (staff || []).filter((s) => flat(s.name) === flat(item.writer)); return { clientId: item.pick, staffId: w.length === 1 ? w[0].id : '' }; } // 확인 목록에서 직접 고른 사람
     const k = flat(item.name), byNo = item.no ? (clients || []).filter((c) => c.no === item.no) : [], byName = (clients || []).filter((c) => flat(c.name) === k && !(c.no && item.no && c.no !== item.no));
     const c = byNo.length === 1 ? byNo[0] : byName.length === 1 ? byName[0] : null, w = (staff || []).filter((s) => flat(s.name) === flat(item.writer));
     return { clientId: c ? c.id : '', staffId: w.length === 1 ? w[0].id : '' };
   }
   const sizeOf = (r) => [r.text, r.to, r.action, Object.values(r.areas || {}).join('')].join('').length;
   const bodyOf = (r) => JSON.stringify([r.score, r.result, r.kind, r.method, r.to || '', r.text || '', r.action || '', Object.keys(r.areas || {}).sort().map((k) => [k, r.areas[k]])]);
+  /* 상담일지: b의 글이 a에 모두 들어 있나(머리의 상담구분·상담종류 줄은 빼고 본다). 들어 있으면 a가 더 많이 적힌 같은 기록이다 */
+  const covers = (a, b) => { const body = flat(a.text), act = flat(a.action); return a.type === 'consult' && b.type === 'consult' && a.method === b.method && !!flat(b.text) && String(b.text).split('\n').filter((x) => x.trim() && !/^상담(구분|종류):/.test(x)).every((x) => body.includes(flat(x))) && (!flat(b.action) || act.includes(flat(b.action))); };
   /* 넣기. 같은 사람·종류·날짜가 있으면: 케어포 현황에서 날짜만 옮긴 기록이거나 over면 바꾸고, 내용이 같으면 건너뛰고,
      내용이 다르면 ask일 때 pairs로 돌려주어 고르게 하고 아니면 건너뛴다 → {list, add, fill, dup, filed, miss, touched, pairs} */
   function apply(list, items, clients, staff, newId, over, ask) {
     let out = (list || []).slice(), add = 0, fill = 0, dup = 0, filed = 0, named = 0; const miss = [], touched = [], pairs = [];
     const blank = (x) => String(x.text || '').startsWith('케어포에서 옮김') && !Object.keys(x.areas || {}).length;
-    items.forEach((it) => {
+    // 상담과 업무수행일지는 같은 날 요양·목욕·직원변경이 따로 있을 수 있어 구분까지, 그것도 같으면 시각까지 본다. 날짜만 옮긴 기록은 먼저 만난 것으로 채운다
+    const byKind = (it) => it.kind === 'consult' || it.kind === 'duty', used = new Set(), at = new Map(), keyAt = (c, k, d) => `${c}|${k}|${d}`;
+    out.forEach((x) => { const k = keyAt(x.clientId, x.type, x.date); at.set(k, (at.get(k) || []).concat(x.id)); });
+    const find = (it, cid) => { const ids = at.get(keyAt(cid, it.kind, it.rec.date)); if (!ids) return undefined; const same = ids.map((id) => out.find((x) => x.id === id)).filter(Boolean); if (!byKind(it)) return same[0];
+      if (it.list) return same[0]; const l = same.filter((x) => !used.has(x.id) && !blank(x) && (x.kind || '') === (it.rec.kind || '')); return l.find((x) => x.to === it.rec.to) || l[0] || same.find((x) => !used.has(x.id) && blank(x)); };
+    items.slice().sort((a, b) => (a.list ? 1 : 0) - (b.list ? 1 : 0)).forEach((it) => {
       const m = match(it, clients, staff); if (!m.clientId) { if (!miss.includes(it.name)) miss.push(it.name); return; }
-      let old = out.find((x) => x.clientId === m.clientId && x.type === it.kind && x.date === it.rec.date), only = false;
+      let old = find(it, m.clientId), only = false; if (it.list && old) { dup += 1; return; } // 내용 없는 목록: 그날 기록이 있으면 넣지 않는다
+      if (old && byKind(it)) used.add(old.id);
       if (old && !old.staffId && m.staffId) { const now = Object.assign({}, old, { staffId: m.staffId }); out = out.map((x) => (x === old ? now : x)); old = now; only = true; named += 1; } // 쓴 사람이 빠져 있던 기록: 이름을 채운다
       if (old && !blank(old) && !(over && sizeOf(it.rec) > 0)) {
         const neu = LTC.notes.clean(Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || old.staffId || '', id: old.id }));
         if (neu && neu.form && !old.form && bodyOf(neu) === bodyOf(old)) { out = out.map((x) => (x === old ? Object.assign({}, neu, { file: neu.file || old.file }) : x)); fill += 1; return; } // 내용은 같고 서식 칸만 비어 있던 기록: 칸을 채운다
-        if (ask && neu && bodyOf(neu) !== bodyOf(old)) { pairs.push({ old, rec: neu }); return; }
+        if (neu && bodyOf(neu) !== bodyOf(old) && covers(neu, old)) { const now = Object.assign({}, old, neu, { file: neu.file || old.file }); if (!now.file) delete now.file; out = out.map((x) => (x === old ? now : x)); fill += 1; return; } // 적힌 것은 그대로 있고 더 담긴 기록: 묻지 않고 채운다
+        if (ask && neu && bodyOf(neu) !== bodyOf(old) && !covers(old, neu)) { pairs.push({ old, rec: neu }); return; }
         if (!only) dup += 1; if (it.rec.file && !old.file) { out = out.map((x) => (x === old ? Object.assign({}, x, { file: it.rec.file }) : x)); filed += 1; } return; } // 내용은 두고 원본 파일만 붙인다
       const got = LTC.notes.put(out, Object.assign({}, it.rec, { clientId: m.clientId, staffId: m.staffId || (old && old.staffId) || '', id: old ? old.id : '' }), newId);
-      if (!got) return; out = got.list; if (old) fill += 1; else add += 1; touched.push(got.rec);
+      if (!got) return; out = got.list; if (!old) { const k = keyAt(m.clientId, it.kind, it.rec.date); at.set(k, (at.get(k) || []).concat(got.rec.id)); } if (byKind(it)) used.add(got.rec.id); if (old) fill += 1; else add += 1; touched.push(got.rec);
     });
     return { list: out, add, fill, dup, filed, named, miss, touched, pairs };
   }

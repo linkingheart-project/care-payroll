@@ -73,3 +73,11 @@ test('창을 열어 두고 적는 중이면 기다렸다가 합친다', async ()
 test('첫 로그인: 서버가 비어 있으면 통째로 올리고, 예시 자료는 올리지 않는다', async () => {
   const sv = server(null), a = pc(sv); a.edit((d) => { Object.assign(d, DATA()); }); await login(a); assert.equal(sv.row.data.staff.length, 60); assert.equal(a.st().dirty, false);
 });
+test('한꺼번에 많이 넣으면 나눠 올리고, 중간에 끊겨도 이어서 올린다', async () => {
+  const [sv, a, b] = await both(), many = (k) => Array.from({ length: 700 }, (_, i) => ({ id: k + i, clientId: 'c1', text: '나'.repeat(2000) })); sv.sizes = [];
+  a.edit((d) => { d.notes = d.notes.concat(many('m')); d.org.name = '바꾼 센터'; }); for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); }
+  assert.equal(sv.row.data.notes.length, 1100); assert.equal(sv.row.data.org.name, '바꾼 센터'); assert.ok(sv.sizes.length >= 3 && Math.max(...sv.sizes) < 620000, String(sv.sizes)); await b.sync(); assert.equal(b.d().notes.length, 1100);
+  const real = sv.fetch; let cut = 0; a.fetch = async (u, o) => { if (o && o.method === 'PATCH') { cut += 1; if (cut === 2) throw Error('net'); } return real(u, o); };
+  a.edit((d) => { d.notes = d.notes.concat(many('k')); });
+  for (let i = 0; i < 40 && a.st().dirty; i += 1) { await wait(60); await a.LTC.cloud.syncNow(); } assert.equal(sv.row.data.notes.length, 1800); assert.equal(new Set(sv.row.data.notes.map((x) => x.id)).size, 1800); assert.ok(cut > 3, '끊긴 뒤 이어서 올린다');
+});

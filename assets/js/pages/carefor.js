@@ -7,10 +7,25 @@
   const names = (list) => { const u = [...new Set(list)]; return u.length ? ` 등록되지 않은 이름 ${u.length}명(${esc(u.slice(0, 8).join(', '))}${u.length > 8 ? ' 등' : ''})은 넣지 않습니다. 수급자 목록·직원목록을 함께 올리면 먼저 등록한 뒤 넣습니다.` : ''; };
   let forms = []; // 내용이 든 실제 기록 서식에서 읽은 것 [{kind, name, no, writer, rec}]
   const F = LTC.careforForms, peopleOf = (k) => (k === 'talk' ? store.data.staff : store.data.clients);
+  let choice = {}; // 저절로 못 맞춘 사람을 직접 고른 것 {'종류|인정번호|이름': id}
+  const side = (x) => (x.kind === 'talk' ? 'staff' : 'client'), whoKey = (x) => `${side(x)}|${x.no || ''}|${x.name}`;
+  /* 기록을 사람별로 묶는다. 저절로 맞지 않은 사람만 확인 목록에 남긴다 */
+  function groups() {
+    const m = new Map(); forms.forEach((x) => { const k = whoKey(x); if (!m.has(k)) m.set(k, { key: k, side: side(x), name: x.name, no: x.no, n: 0, id: F.match(Object.assign({}, x, { pick: '' }), peopleOf(x.kind), []).clientId }); m.get(k).n += 1; });
+    const list = [...m.values()]; list.forEach((g) => { g.ask = !g.id; g.to = g.id || choice[g.key] || ''; }); return list;
+  }
+  const settle = () => { const by = new Map(groups().map((g) => [g.key, g])); forms.forEach((x) => { const g = by.get(whoKey(x)); x.pick = g && g.ask ? g.to : ''; }); };
+  function askTable(l) {
+    const flat = (v) => String(v || '').replace(/\s/g, ''), P = { client: store.data.clients, staff: store.data.staff }, say = (p) => [p.name, p.no ? `인정번호 ${p.no}` : p.join ? `입사 ${p.join}` : '', p.grade && `${p.grade}등급`].filter(Boolean).join(' · ');
+    const all = { client: P.client, staff: P.staff }; Object.keys(all).forEach((k) => { all[k] = all[k].filter((p) => p.name).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')); });
+    return `<div class="cf-ask"><h4>누구의 기록인지 확인할 사람 ${l.length}명</h4><p class="hint">같은 이름이 여럿이거나 등록되지 않은 사람입니다. 고르지 않으면 그 사람의 기록은 넣지 않습니다. 나머지는 저절로 맞췄습니다.</p><div class="scroll cf-scroll"><table data-sort-keep><thead><tr><th scope="col">파일 속 이름</th><th scope="col">기록</th><th scope="col">까닭</th><th scope="col">누구의 기록인가요</th></tr></thead><tbody>${l.map((g) => {
+      const same = P[g.side].filter((p) => flat(p.name) === flat(g.name)), rest = all[g.side].filter((p) => !same.includes(p));
+      return `<tr><th scope="row" class="nw">${esc(g.name)}${g.no ? `<span class="sub">${esc(g.no)}</span>` : ''}</th><td class="nw">${g.n}건</td><td>${!same.length ? '등록되지 않은 이름' : same.length > 1 ? `같은 이름이 ${same.length}명` : '인정번호가 다름'}</td><td>${LTC.ui.select([['', '넣지 않음']].concat(same.concat(rest).map((p) => [p.id, say(p)])), g.to, { name: 'cf-who', 'data-who': g.key })}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
   function formSection() {
     if (!forms.length) return '';
-    const kinds = [...new Set(forms.map((x) => x.kind))], miss = forms.filter((x) => !F.match(x, peopleOf(x.kind), store.data.staff).clientId).map((x) => x.name);
-    return `<section class="dcard cf-sec"><h3>내용이 든 기록 서식 ${forms.length}건</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${forms.filter((x) => x.kind === k).length}건`).join(', ')}을 내용까지 넣습니다. 올린 파일은 그 기록에 붙여 서버에 보관합니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 있는 기록과 내용이 같으면 건너뛰고, 다르면 나란히 보여 드려 고르게 합니다(위의 '덮어쓰기'를 켜면 묻지 않고 바꿉니다).${names(miss)}</p></section>`;
+    const real = forms.filter((x) => !x.list), kinds = [...new Set(real.map((x) => x.kind))], gs = groups(), ask = gs.filter((g) => g.ask), ok = gs.filter((g) => g.to), lists = forms.length - real.length;
+    return `<section class="dcard cf-sec"><h3>기록 ${forms.length}건을 ${ok.length}명으로 나눠 넣습니다</h3><p class="cf-sum">${kinds.map((k) => `${F.LABEL[k]} ${real.filter((x) => x.kind === k).length}건`).join(', ')}${real.length ? '을 내용까지 넣습니다. 한 파일에 여러 사람이 있으면 사람별로 나눕니다.' : ''}${lists ? ` 내용 없이 날짜만 있는 방문상담 목록 ${lists}건은 그날 상담일지가 없을 때만 날짜를 넣습니다.` : ''} 올린 파일은 그 기록에 붙여 서버에 보관합니다. 같은 날짜에 날짜만 옮겨 둔 기록이 있으면 내용을 채우고, 이미 있는 기록과 내용이 같으면 건너뛰고, 다르면 나란히 보여 드려 고르게 합니다(위의 '덮어쓰기'를 켜면 묻지 않고 바꿉니다).</p>${ask.length ? askTable(ask) : ''}</section>`;
   }
   /* 이미 내용이 있는 기록과 케어포 기록이 다를 때 나란히 보여 주고 고르게 한다. pairs: [{old, rec, key}] → 새것으로 바꾼 건수 */
   function compare(pairs) {
@@ -67,7 +82,7 @@
     const any = found.clients || found.staff || more.length || forms.length, n = ['clients', 'staff'].reduce((a, k) => a + (found[k] ? pick(found[k]).length : 0), 0);
     app.innerHTML = `${bar('시스템 옮겨 오기', '')}
       <section class="dcard"><h3>이렇게 옮깁니다</h3>
-        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 수급자 상담, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
+        <ol class="cf-steps"><li>케어포에서 <b>수급자 목록</b>, <b>직원목록</b>, <b>급여대장</b>, <b>본인부담금 입금내역</b>, <b>방문요양 상담일지 현황</b>, <b>사회복지사 업무수행일지 현황</b>, <b>수급자 기초평가 현황</b>, <b>요양보호사 상담일지 현황</b>을 엑셀로 내려받습니다. 내용까지 옮기려면 <b>욕구사정 평가지, 낙상위험도, 욕창위험도, 인지기능평가, 급여제공계획, 급여제공 결과평가, 방문상담일지, 직원변경 상담일지, 업무수행일지, 요양보호사 상담일지</b>를 인쇄 단추에서 엑셀로 받습니다.</li><li>아래에서 받은 파일을 고릅니다. 여러 파일을 한꺼번에 골라도 됩니다. 어떤 파일인지는 자동으로 알아봅니다.</li><li>미리보기를 확인하고 ‘옮겨 오기’를 누릅니다.</li></ol>
         <div class="actions"><button type="button" class="btn main" id="cf-pick">케어포 파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
         <p class="hint">파일은 이 컴퓨터에서만 읽습니다. 인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다. 급여계약 금액과 급여 실적·일정은 케어포 파일에 계약 조건과 방문별 내용이 없어 옮기지 못합니다. 급여계약은 급여계약 화면에서, 실적과 일정은 공단 자료 올리기·청구내역 올리기로 넣으세요.</p></section>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
@@ -85,8 +100,9 @@
     for (const file of files) {
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
-        const got = sheets.map((s) => F.readSheet(s.rows)).filter(Boolean);
-        if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
+        const U = LTC.careforDuty, got = [], bad = sheets.filter((s) => { if (U.kindOf(s.rows) === 'list') { got.push(...U.readList(s.rows)); return false; } const r = F.readSheet(s.rows); if (r) got.push(r); return !r && (U.kindOf(s.rows) || F.kindOf(s.rows)); }).length;
+        if (bad && got.length) skipped.push(`${file.name} (이름이나 날짜가 없는 ${bad}장)`);
+        if (got.length) { got.forEach((x) => { x.src = file; }); const keyOf = (x) => [x.kind, x.no || x.name, x.rec.date, x.rec.kind || '', x.rec.to || ''].join('|'), have = new Set(forms.map(keyOf)); forms = forms.concat(got.filter((x) => !have.has(keyOf(x)))); continue; }
         const extra = sheets.map((s) => [M.kindOf(s.rows), s.rows]).find(([k]) => k);
         if (extra) { more = more.filter((x) => x.kind !== extra[0]).concat({ kind: extra[0], rows: extra[1] }); continue; }
         const hit = sheets.map((s) => [K.kindOf(s.rows), s.rows]).find(([k]) => k);
@@ -100,7 +116,7 @@
   app.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.id === 'cf-pick') { const f = document.getElementById('cf-file'); f.value = ''; f.click(); return; }
-    if (t.id === 'cf-clear') { found = { clients: null, staff: null }; more = []; forms = []; skipped = []; render(); return; }
+    if (t.id === 'cf-clear') { found = { clients: null, staff: null }; more = []; forms = []; choice = {}; skipped = []; render(); return; }
     if (t.id !== 'cf-go') return;
     const parts = [];
     if (found.clients) { const r = K.applyClients(store.data.clients, pick(found.clients), store.id, over); store.data.clients = r.list; parts.push(`수급자 ${r.add}명 추가, ${r.fix}명 채움`); }
@@ -110,7 +126,9 @@
       else if (x.kind === 'ledger') { const r = M.applyLedger(store.data.staff, M.readLedger(x.rows, store.data.staff), over); store.data.staff = r.list; parts.push(`4대보험·계좌 ${r.fix}명`); }
       else { const key = x.kind === 'talk' ? 'snotes' : 'notes'; const r = M.applyNotes(Array.isArray(store.data[key]) ? store.data[key] : [], M.readNotes(x.kind, x.rows, store.data.clients, store.data.staff), store.id); store.data[key] = r.list; parts.push(`${MORE[x.kind].replace(' 현황', '')} ${r.add}건 추가${r.dup ? `, ${r.dup}건은 이미 있음` : ''}`); }
     });
+    const was = { notes: store.data.notes, snotes: store.data.snotes }; let full = false;
     if (forms.length) {
+      settle();
       const FS = LTC.cloud && LTC.cloud.files, srcs = [...new Set(forms.map((x) => x.src).filter(Boolean))]; let kept = 0, lost = 0;
       if (FS && FS.on) {
         t.disabled = true; toast(`원본 파일 ${srcs.length}개를 서버에 올리는 중입니다…`);
@@ -133,11 +151,13 @@
       if (pairs.length) { const n = await compare(pairs); parts.push(`내용이 다른 ${pairs.length}건 가운데 ${n}건을 케어포 것으로 바꿈`); }
       if (fileSay) parts.push(fileSay);
     }
-    store.save();
-    more = []; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
+    if (!store.save() && forms.length) { full = true; store.data.notes = was.notes; store.data.snotes = was.snotes; store.save(); } // 브라우저에 다 담지 못하면 기록은 넣기 전으로 되돌린다
+    if (full) { t.disabled = false; toast('저장 공간이 모자라 기록은 넣지 않았습니다. 파일을 나눠 올리세요.'); render(); return; }
+    more = []; choice = {}; forms = []; found = { clients: null, staff: null }; done = `옮겨 왔습니다: ${parts.join(' · ')}.`; render(); toast('케어포 자료를 옮겨 왔습니다.');
   });
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.name === 'cf-who') { choice[t.dataset.who] = t.value; render(); return; }
     if (t.id === 'cf-file' && t.files.length) { read([...t.files]); return; }
     if (t.id === 'cf-over') { over = t.checked; render(); }
     if (t.id === 'cf-inactive') { inactive = t.checked; render(); }

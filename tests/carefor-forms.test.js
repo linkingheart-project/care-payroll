@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'care-notes', 'form-kit', 'form-specs', 'carefor-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'care-notes', 'form-kit', 'form-specs', 'carefor-duty', 'carefor-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC, F = L.careforForms;
 let n = 0; const id = () => 'f' + (n += 1);
 const CL = [{ id: 'c1', name: '강보리', no: 'L1234567890' }], ST = [{ id: 's1', name: '윤새봄' }, { id: 's2', name: '한도담' }];
@@ -132,4 +132,56 @@ test('인지선별검사: 쓴 사람은 검사자 칸에서 읽고, 이름이 �
   const r = F.apply(first.list, [it], CL, ST, id, false, true);
   assert.deepEqual([r.list.length, r.list[0].staffId, r.named, r.dup, r.pairs.length], [1, 's2', 1, 0, 0]);
   assert.deepEqual([F.apply(r.list, [it], CL, ST, id, false).named, F.apply(r.list, [it], CL, ST, id, false).dup], [0, 1]);
+});
+
+/* 업무수행일지·직원변경 상담·내역 목록 (모두 가상) */
+const DUTY24 = '장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 세부사항 [별지 제24호의 서식]';
+const at = (o) => { const r = []; Object.keys(o).forEach((k) => { r[Number(k)] = o[k]; }); return Array.from(r, (x) => x || ''); };
+const dutyNew = (name, no, when, svc) => [[DUTY24], [], ['가정방문급여 급여관리 업무수행 일지'], [], ['가상센터'], [], ['1.기본정보'], at({ 0: '수급자', 3: name, 10: '생년월일 : 1940.01.01 (여)' }), at({ 10: `인정번호 : ${no}` }),
+  at({ 0: '방문정보', 3: `방문일시 : ${when}`, 21: '■ 급여제공 중 방문 □ 급여제공 외 시간 방문' }), at({ 3: '방문장소 : ■ 수급자 자택 □ 기타 장소( )' }), at({ 0: '방문자', 3: '한도담', 11: '(서명)', 15: '시설장(관리책임자)', 22: '윤새봄' }), [], ['2. 욕구조사'],
+  at({ 0: '가.보유질환', 3: '□ 없음' }), at({ 3: '■ 있음(당뇨, 기타(무릎 통증))' }), at({ 0: '나.영양상태', 3: '□ 양호' }), at({ 3: '■ 불량(식욕부진, 기타(적당))' }), at({ 0: '1) 보행상태', 3: '□ 자립보행 가능 □ 보행 불가', 13: '■ 보장구를 사용하여 자립보행 가능 □ 보장구를 사용하여 부축을 받아 보행 가능' }),
+  at({ 0: '2) 신체기능', 3: '바닥에 앉은 상태에서 일어서기', 10: '□ 혼자수행 ■ 지시(준비) 도움' }), at({ 3: '누운 상태에서 몸 일으켜 앉기', 10: '■ 혼자수행 □ 지시(준비) 도움' }), at({ 0: '1) 식사하기', 8: '[1]', 15: '3) 양치질하기(틀니관리)', 26: '[3]' }), at({ 0: '1) 인지기능', 3: '□ 양호 ■ 기억력 저하([V]단기, [ ]장기) □ 판단력 저하' }),
+  at({ 0: '심신상태 구분', 9: '유지', 12: '악화', 16: '호전', 18: '판단근거(구체적 변화 내용)' }), at({ 0: '가. 식사 및 영양상태', 9: '□', 12: '■', 16: '□', 18: '식사량이 줄었음' }), at({ 0: '나. 신체상태', 4: '가) 보행', 9: '■', 12: '□', 16: '□', 18: '전과 같음' }), ['사. 기타 및 종합의견'], ['전반적으로 안정적임'],
+  ['4. 급여제공계획 및 내용 확인'], at({ 0: '급여종류', 2: '필요영역', 7: '필요내용', 16: '계획에 따른 급여제공 확인내용' }), at({ 16: '필요내용 제공여부' }), at({ 0: svc, 2: '신체활동', 7: '몸 씻기 도움', 16: '■ 제공 □ 미제공', 19: '잘 제공됨' }), at({ 0: '방문간호', 16: '□ 제공 □ 미제공' }),
+  ['6. 수급자(보호자) 상담'], at({ 0: '상담자 성명 및 관계', 3: '가상딸 (자녀)' }), ['식사 준비를 더 부탁하심'], ['7. 향후계획 및 기타사항'], at({ 0: '수급자 욕구 확인', 3: '□ 서비스 욕구 변화 있음', 17: '■ 변화 없음' }), at({ 0: '급여제공계획 재작성 여부', 3: '■ 급여제공계획 유지 □ 욕구조사 재실시 및 급여제공계획서 재작성' }),
+  at({ 0: '급여제공 관련', 3: '식사량을 살펴보고' }), at({ 0: '유의사항 및 세부계획', 3: '다음 방문 때 확인함' }), at({ 0: '수급자(보호자) 성명', 5: name, 13: '급여제공자 성명', 23: '윤새봄', 27: '(서명)' })];
+const CL2 = CL.concat({ id: 'c2', name: '오나리', no: 'L2222222222' }, { id: 'c3', name: '차다온' }, { id: 'c4', name: '차다온' });
+
+test('업무수행일지 새 서식: 사람·시각·서식 칸을 읽고 갈라진 줄도 잇는다', () => {
+  const it = F.readSheet(dutyNew('강보리', 'L1234567890', '2026.03.10 10:00~10:40', '방문요양')), r = it.rec, SP = L.formKit.SPECS.duty, g = (re, sec) => r.form[L.formKit.keyOf(SP, re, sec)];
+  assert.deepEqual([it.kind, it.name, it.no, it.writer, r.date, r.kind, r.to], ['duty', '강보리', 'L1234567890', '한도담', '2026-03-10', '방문요양', '10:00~10:40 · 윤새봄']);
+  assert.equal(r.text, '전반적으로 안정적임\n영양상태 기타: 적당'); assert.equal(r.action, '식사량을 살펴보고\n다음 방문 때 확인함');
+  assert.deepEqual([g(/^방문장소$/), g(/보유질환/), r.form[L.formKit.keyOf(SP, /보유질환/) + ':1'], g(/영양상태$/, 1), r.form[L.formKit.keyOf(SP, /영양상태$/, 1) + '>1']], [0, 1, '당뇨, 기타(무릎 통증)', 1, [0, 3]]);
+  assert.deepEqual([g(/보행상태/), g(/바닥에/), g(/누운/), g(/식사하기/), g(/양치질/), g(/인지기능/, 1), r.form[L.formKit.keyOf(SP, /인지기능/, 1) + '>1']], [1, 1, 0, 1, 3, [1], [0]]);
+  assert.deepEqual([g(/식사 및 영양/), r.form[L.formKit.keyOf(SP, /식사 및 영양/) + ':why'], g(/— 보행/)], [1, '식사량이 줄었음', 0]); assert.deepEqual(g(/확인$/, 3), [['방문요양', '신체활동', '몸 씻기 도움', '제공', '잘 제공됨', '']]);
+  assert.equal(g(/^상담 내용$/), '상담자: 가상딸 (자녀)\n식사 준비를 더 부탁하심'); assert.deepEqual(g(/욕구 확인/), [1]); assert.equal(g(/재작성 여부/), 0);
+});
+
+test('한 파일에 섞인 여러 수급자를 사람별로 나눠 넣고, 같은 날 요양·목욕은 따로 둔다', () => {
+  const its = [dutyNew('강보리', 'L1234567890', '2026.03.10 10:00~10:40', '방문요양'), dutyNew('강보리', 'L1234567890', '2026.03.10 14:00~14:40', '방문목욕'), dutyNew('오나리', 'L2222222222', '2026.03.10 11:00~11:40', '방문요양'), dutyNew('차다온', '', '2026.03.11 11:00~11:40', '방문요양')].map(F.readSheet);
+  const r = F.apply([], its, CL2, ST, id, false, true); assert.deepEqual(r.list.map((x) => [x.clientId, x.kind]), [['c1', '방문요양'], ['c1', '방문목욕'], ['c2', '방문요양']]); assert.deepEqual(r.miss, ['차다온']);
+  const again = F.apply(r.list, its, CL2, ST, id, false, true); assert.deepEqual([again.add, again.dup, again.pairs.length], [0, 3, 0]);
+  const pick = F.apply(r.list, [Object.assign({}, its[3], { pick: 'c4' })], CL2, ST, id, false, true); assert.equal(pick.list[3].clientId, 'c4');
+  const blank = [{ id: 'b', clientId: 'c1', type: 'duty', date: '2026-03-10', kind: '방문요양', staffId: '', text: '케어포에서 옮김 (내용은 케어포 원본)' }], q = F.apply(blank, its.slice(0, 2), CL2, ST, id, false, true); assert.deepEqual([q.fill, q.add, q.list.length], [1, 1, 2]);
+  const twice = [its[0], F.readSheet(dutyNew('강보리', 'L1234567890', '2026.03.10 16:00~16:40', '방문요양'))], w = F.apply([], twice, CL2, ST, id, false, true); assert.equal(w.add, 2, '같은 날 두 번 방문은 두 건'); assert.equal(F.apply(w.list, twice, CL2, ST, id, false, true).dup, 2);
+});
+
+test('업무수행일지 옛 서식과 방문불가 서식', () => {
+  const old = [[DUTY24], [], ['사회복지사 업무수행일지'], [], ['가상센터'], [], at({ 0: '수급자명', 2: '강보리', 4: '등급', 5: '3등급', 8: '수급자(보호자)', 11: '강보리' }), at({ 4: '인정번호', 5: 'L1234567890' }), [], at({ 0: '욕구사정', 1: '신체상태', 3: '보행이 불편함' }), at({ 1: '종 합', 3: '.' }),
+    at({ 0: '급여제공', 1: '급여목표', 3: '낙상 예방' }), at({ 0: '계획', 3: '이어진 글' }), at({ 0: '급여제공계획', 1: '필요 급여내용', 3: '이동 도움' }), at({ 0: '보호자 상담', 3: '만족하심' }), at({ 0: '급여 및', 1: '확인내용', 3: '계획대로' }), at({ 0: '인지활동 프로그램 제공확인', 1: '조치사항', 3: '계속 살핌' }), at({ 1: '급여제공자', 3: '윤새봄', 6: '윤새봄' }),
+    at({ 0: '요양보호사 방문일정', 3: '2024.05.02 ( 09:00 ~ 12:00 )' }), at({ 0: '방문장소', 3: '수급자 가정' }), at({ 0: '급여제공 중 방문여부', 3: '방문' }), at({ 0: '방문불가 사유', 3: '해당없음' }), at({ 0: '방문 일시', 3: '2024.05.02 ( 10:00 ~ 10:30 )', 9: '방문자', 10: '한도담', 12: '한도담' })];
+  const it = F.readSheet(old), SP = L.formKit.SPECS.duty; assert.deepEqual([it.name, it.no, it.writer, it.rec.date, it.rec.to, it.rec.action], ['강보리', 'L1234567890', '한도담', '2024-05-02', '10:00~10:30 · 급여 09:00~12:00 윤새봄', '계속 살핌']);
+  assert.equal(it.rec.text, '신체상태: 보행이 불편함\n급여목표: 낙상 예방\n이어진 글'); assert.equal(it.rec.form[L.formKit.keyOf(SP, /^상담 내용$/)], '만족하심'); assert.deepEqual(it.rec.form[L.formKit.keyOf(SP, /확인$/, 3)], [['방문요양', '', '이동 도움', '', '계획대로', '']]);
+  const no = F.readSheet([[DUTY24], [], ['가정방문급여 급여관리 업무수행 일지'], [], ['가상센터'], [], ['1.기본정보'], ['수급자', '강보리'], ['', '', '', '', '인정번호 : L1234567890'], ['방문정보', '방문일시 : 2026.04.30'], ['방문불가 사유', '□ 사망 ■ 입원 □ 월 중 급여제공 종료 □ 기타( )'], ['', '내용 : 병원에 계심']]);
+  assert.deepEqual([no.rec.date, no.rec.text], ['2026-04-30', '방문하지 못함: 입원\n병원에 계심']);
+});
+
+test('직원변경 상담일지, 그리고 내용 없는 내역 목록은 상담일지가 없는 날만', () => {
+  const ch = F.readSheet([['직원변경 상담일지'], [], ['가상센터'], [], ['수급자', '강보리'], ['인정번호', 'L1234567890'], [], ['상담종류', '', '방문요양'], ['상담일시', '', '2026.02.06(금) 10:00 ~ 10:15', '', '', '', '', '상담구분', '', '기타'], ['상담대상자명 (관계)', '', '가상딸 (자녀)', '', '', '', '', '상담방법', '', '전화통화'], ['변경전직원', '', '윤새봄', '', '', '', '', '변경후직원', '', '한도담'], ['변경일', '', '2026.02.09'], ['상담직원명', '', '한도담'], ['상담내용', '', '직원이 바뀐다고 알려 드림'], ['조치내용', '', '인계함']]);
+  assert.deepEqual([ch.kind, ch.rec.kind, ch.rec.method, ch.rec.date, ch.rec.action], ['consult', '직원변경 상담', '전화', '2026-02-06', '인계함']); assert.match(ch.rec.text, /바뀌기 전 직원: 윤새봄 · 바뀐 직원: 한도담 · 바뀐 날: 2026\.02\.09/);
+  { const less = { kind: 'consult', name: '강보리', no: 'L1234567890', writer: '한도담', rec: { type: 'consult', date: '2026-02-06', kind: '직원변경 상담', method: '전화', to: '가상딸 (자녀)', text: '상담구분: 기타\n직원이 바뀐다고 알려 드림', action: '인계함' } }, one = F.apply([], [less], CL2, ST, id, false, true), two = F.apply(one.list, [ch], CL2, ST, id, false, true), back = F.apply(two.list, [less], CL2, ST, id, false, true);
+    assert.deepEqual([two.list.length, two.fill, two.pairs.length], [1, 1, 0]); assert.match(two.list[0].text, /바뀐 직원: 한도담/); assert.deepEqual([back.dup, back.pairs.length], [1, 0]); const edited = one.list.map((x) => Object.assign({}, x, { text: x.text + '\n손으로 더 적음' })); assert.equal(F.apply(edited, [ch], CL2, ST, id, false, true).pairs.length, 1, '손으로 고친 기록은 묻는다'); }
+  const rows = [['매월 방문상담 실시, 상담결과 반영(연 1회)'], ['조회기간 : 2026.01.01 ~ 2026.12.31 수급자명 : 강보리'], ['가상센터'], [], ['연번', '상담일시', '상담대상자', '', '', '상담종류', '상담직원'], ['1', '2026.02.06 10:00 ~ 10:15', '강보리', '', '', '방문', '한도담'], ['2', '2026.03.06 10:00 ~ 10:15', '강보리', '', '', '방문', '한도담']];
+  assert.equal(L.careforDuty.kindOf(rows), 'list'); const l = L.careforDuty.readList(rows); assert.deepEqual(l.map((x) => [x.name, x.rec.date]), [['강보리', '2026-02-06'], ['강보리', '2026-03-06']]);
+  const r = F.apply([], l.concat(ch), CL2, ST, id, false, true); assert.deepEqual([r.add, r.dup, r.list.map((x) => x.date)], [2, 1, ['2026-02-06', '2026-03-06']]); assert.equal(r.list[0].kind, '직원변경 상담');
 });

@@ -101,3 +101,22 @@ test('새 예산서는 10월부터 다음 해 수가로 시작한다', () => {
   const old = D.calculate(d).groups[0].total; d.year = 2027; assert.equal(D.lateYear(d, '2026-12-30'), false); assert.deepEqual([old, D.calculate(d).groups[0].total], [43430 * 240, 45080 * 240]);
   assert.equal(D.lateYear(Object.assign(D.blank(2026, 0), { yearSet: true }), '2026-12-30'), false); assert.equal(D.lateYear(Object.assign(D.blank(2026, 0), { kind: 1 }), '2026-12-30'), false);   // 고른 연도와 추경은 그대로
 });
+
+test('지금 급여계약으로 인력을 채운다: 예산 연도 계약, 예산 연도 최저임금, 최근 달 근무시간', () => {
+  const c = (o) => Object.assign({ id: 'k', target: 'base', code: '', from: '', to: '', payType: 'hourly', hourly: 0, juhyuIncluded: true }, o), s = (id, o) => Object.assign({ id, name: `가상${id}`, job: 'caregiver', join: '2024-01-02', longevity: 'none' }, o);
+  const v = (staffId, code, count, service) => ({ id: staffId + code + service, clientId: 'c', staffId, code: String(code), count, service: service || 'care' }), mon = (n) => ({ visits: [v('a', 180, n), v('b', 180, 20), v('d', 180, 30), v('x', 180, 20), v('b', 60, 20, 'family')], stays: [], work: { a: { fix: { pay: { 'base|기본급': 9990000 } }, allow: [{ name: '그달 상여', amount: 500000 }] } } });
+  const data = { org: { tenurePay: 0 }, rateOverrides: {}, clients: [{ id: 'c', name: '가상수급', grade: '3', copay: 'general' }],
+    staff: [s('a', { contracts: [c({ id: 'a1', hourly: 13000, to: '2026-12' }), c({ id: 'a2', hourly: 14000, from: '2027-01' })] }), s('b', { contracts: [c({ id: 'b1', target: 'care', hourly: 14000 }), c({ id: 'b2', target: 'family', hourly: 23000 })] }), s('d', { contracts: [c({ id: 'd1', hourly: 12500 })] }),
+      s('m', { job: 'social', contracts: [c({ id: 'm1', payType: 'monthly', monthly: 2500000, weekly: 40 })], join: '2026-12-15' }), s('n', { contracts: [c({ id: 'n1', hourly: 14000 })] }), s('x', { leave: '2026-12-20', contracts: [c({ id: 'x1', hourly: 14000 })] })],
+    months: { '2026-10': mon(20), '2026-11': mon(10) } };
+  const r = D.staffNow(data, '2026-12-30', 0, 2027), by = (n) => r.rows.find((p) => p.nickname === n);
+  assert.deepEqual(r.rows.map((p) => p.nickname).sort(), ['가상a', '가상b', '가상d', '가상m'], '그만둔 직원은 뺀다'); assert.deepEqual([r.months, r.min, r.none], [['2026-10', '2026-11'], 10700, ['가상n']]);
+  assert.deepEqual([by('가상a').targetHourly, by('가상a').hours], [14000, 45], '2027년 계약을 쓰고, 그달에 고친 금액과 상여는 뺀다');
+  assert.deepEqual([by('가상b').hours, by('가상b').targetHourly], [80, Math.ceil((60 * 14000 + 20 * 23000 + 4630) / 80)], '계약마다 일한 시간으로 나눠 셈하고 고용보험료 지원금을 더한다');
+  assert.deepEqual([by('가상m').basis, one(Object.assign(D.blank(2027, 0), { staff: [by('가상m')] })).staff[0].monthly], ['월급', 2500000], '이달 들어온 월급 직원도 한 달치로');
+  assert.deepEqual(r.low, ['가상d'], '12,500원은 2026년 기준(12,384원)은 넘지만 2027년 기준(12,840원)보다 낮다');
+  const d = D.blank(2027, 0); assert.equal(D.autoStaff(d, data, '2026-12-30'), true); assert.deepEqual([d.staff.length, D.isAutoStaff(d), D.empty(d), D.empty(d, true)], [4, true, true, false]); assert.equal(D.autoStaff(d, data, '2026-12-30'), false);
+  d.year = 2026; assert.equal(D.autoStaff(d, data, '2026-12-30'), true); assert.deepEqual([d.staff.find((p) => p.nickname === '가상a').targetHourly, d.autoStaff.low], [13000, []], '2026년 예산은 2026년 계약으로');
+  d.staff[0].count = 2; d.year = 2027; assert.equal(D.autoStaff(d, data, '2026-12-30'), false, '고친 인력은 건드리지 않는다'); assert.equal(D.empty(d), false);
+  assert.equal(data.months['2026-10'].work.a.fix.pay['base|기본급'], 9990000, '원래 자료는 그대로');
+});

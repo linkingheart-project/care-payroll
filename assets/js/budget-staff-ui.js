@@ -64,11 +64,14 @@
       <div class="bw-sum">${live(`${q}mm`, `월 보수 ${won(x.monthly)} / 인`)}${live(`${q}y`, `연 인건비 ${won(x.total)}`, 'b')}</div>`;
   }
 
+  const nameList = (l) => (l.length > 8 ? `${l.slice(0, 8).map(esc).join(', ')} 외 ${l.length - 8}명` : l.map(esc).join(', '));
+  const staffWhy = (d) => { const a = d.autoStaff; return `직원 ${show(d.staff.length)}명을 지금 급여계약으로 채웠습니다. 계약 금액에 ${a.months.map((m) => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월`).join(', ')} 평균 근무시간을 곱했고, 보험료는 ${d.year}년 요율로 계산했습니다. ${d.year}년 계약을 넣어 둔 직원은 그 계약을 씁니다. 아래에서 고칠 수 있습니다.${a.low.length ? `<br><b>${d.year}년 최저임금 ${won(a.min)}(주휴수당이 든 계약은 주휴수당 포함)보다 계약 금액이 낮은 직원 ${a.low.length}명</b>: ${nameList(a.low)}. ${d.year}년 계약 금액을 올린 뒤 다시 채우세요.` : ''}${a.none.length ? `<br>최근 근무시간이나 계약 금액이 없어 넣지 않은 직원 ${a.none.length}명: ${nameList(a.none)}` : ''}`; };
   W.panels[2] = (d, c) => {
     const miss = {}, now = E.view.open != null && E.view.open < d.staff.length ? E.view.open : null; D.issues(d, 2).forEach((x) => { const m = /^staff\.(\d+)/.exec(x.path); if (m) miss[m[1]] = (miss[m[1]] || 0) + 1; });
     const part = (dir) => sum(c.staff.filter((p) => p.direct === dir), (p) => p.total), check = c.staff.filter((p, i) => miss[i] || p.wageWarning).length;
     return `${heading('인력 및 인건비', '급여와 보험 조건이 같은 인력은 한 행에 묶어 입력하세요. 소수점 둘째 자리까지 입력할 수 있고 급여는 원 단위로 계산합니다.')}
-      ${W.ours([['fills', '급여 자료로 인력']])}${W.autoGuide('gs', '인건비에는 어떤 항목이 들어가나요?', D.PAYS)}
+      ${W.ours([['fillpay', '지금 급여계약으로 인력'], ['fills', '지난 급여 실적으로 인력']])}
+      ${D.isAutoStaff(d) ? note(staffWhy(d)) : ''}${W.autoGuide('gs', '인건비에는 어떤 항목이 들어가나요?', D.PAYS)}
       ${(d.revision || {}).external ? note(`기정 인건비는 ${won(sum(c.outgoing.filter((r) => r.index != null), (r) => r.prev))}입니다. 직원별 근무조건과 급여를 넣어 경정 인건비와 보수 일람표를 만드세요.`) : ''}
       ${fold('ins', `${ico('gear', 17)}사업장 보험요율 및 지출비율 설정`, rateForm(d), 'bw-set')}
       ${live('stot', `<div><dt>총인원</dt><dd>${show(sum(d.staff, (p) => p.count))}명</dd></div><div><dt>직접 인건비</dt><dd>${won(part(true))}</dd></div><div><dt>간접 인건비</dt><dd>${won(part(false))}</dd></div><div${check ? ' class="att"' : ''}><dt>확인 필요</dt><dd>${check}행</dd></div>`, 'dl', 'bw-stot')}

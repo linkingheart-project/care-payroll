@@ -346,7 +346,7 @@
   }
   const isAuto = (d) => !!d.auto && d.auto.text === JSON.stringify(d.groups);   // 저절로 채운 뒤 아직 손대지 않은 이용 그룹
   const isAutoAdd = (d, r) => !!d.autoAdd && !!d.autoAdd.uid && r.uid === d.autoAdd.uid && d.autoAdd.text === addText(r);
-  const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && !d.staff.some((p) => p.fix || p.wage) && !d.income.some((r) => all || !isAutoAdd(d, r)) && !d.cost.length;
+  const empty = (d, all) => ((!all && isAuto(d)) || !d.groups.some((g) => g.fix || g.count)) && ((!all && isAutoStaff(d)) || !d.staff.some((p) => p.fix || p.wage)) && !d.income.some((r) => all || !isAutoAdd(d, r)) && !d.cost.length;
   /* 추경인데 기정예산이 없으면(예전 화면에서 만든 추경) 앞 예산의 과목별 금액을 기정예산으로 놓는다 */
   function basePlan(d, prevPlan, title) {
     const c = calculate(d), rows = c.incoming.concat(c.outgoing), before = {}, lines = [], left = Object.assign({}, prevPlan); rows.forEach((r) => { const a = account(r.side, r.cat); if (!a || !left[a.key]) return; if (r.index != null) { const twin = rows.find((q) => q.index === r.index && q.dir !== r.dir), all = r.amount + twin.amount, mine = !all ? (r.dir ? 0 : left[a.key]) : r.dir ? Math.round(left[a.key] * r.amount / all) : left[a.key]; before[r.key] = mine; left[a.key] -= mine; } else { before[r.key] = left[a.key]; left[a.key] = 0; } });
@@ -410,16 +410,43 @@
   /* 급여 자료로 인력을 만든다. 시급 직원은 월평균 시간과 총시급, 월급 직원은 기본급과 수당. raise는 급여 인상률(%) */
   function staffFrom(data, yms, parts, t, raise) {
     const biz = BIZ[t], all = {}, up = 1 + (Number(raise) || 0) / 100; parts.forEach((p) => Object.values(p.staff).forEach((s) => { const v = s.amounts.map((x) => x[biz] || 0); if (!v.some(Boolean)) return; const a = all[s.id] = all[s.id] || { n: 0, hours: 0, v: [0, 0, 0, 0, 0] }; a.n += 1; a.s = s; a.hours += (s.w || {})[biz] || 0; v.forEach((x, i) => { a.v[i] += x; }); }));
-    const last = yms[yms.length - 1] || '', gone = [], rows = [];
+    const last = yms[yms.length - 1] || '', gone = [], rows = [], ids = new Map();
     Object.keys(all).forEach((id) => {
       const a = all[id], who = (data.staff || []).find((q) => q.id === id) || {}, avg = a.v.map((x) => Math.round(x * up / a.n)), hours = two(a.hours / a.n), hour = who.payType !== 'monthly' && a.s.job === 'caregiver' && hours > 0; if (LTC.employedRatio && who.id && !(LTC.employedRatio(who, last) > 0)) { gone.push(a.s.name); return; }
       const ins = LTC.insurance ? who.ins || {} : {}, on = (k) => ins[k] !== false, p = Object.assign(newPerson(t), { role: ROLES.includes(a.s.role) ? a.s.role : a.s.role === '시설장 · 센터장' ? '시설장' : a.s.role, customRole: !ROLES.includes(a.s.role), direct: roleOf(t, a.s.role).direct, nickname: a.s.name || '', cover: [on('np'), on('hi'), on('hi'), on('ei'), on('wc'), who.severance !== false] });
       if (hour) { const gross = Math.ceil((avg[0] + avg[1]) / hours); Object.assign(p, { basis: '시급', hours, targetHourly: gross, allowances: extras({ basis: '시급' }).map((r, i) => (i < 2 ? Object.assign(r, { auto: true }) : r)) }); p.wage = splitWage(gross, p.allowances).base; } else Object.assign(p, { basis: '월급', wage: avg[0], allowances: extras({ basis: '월급' }).slice(0, 2).concat({ name: '각종수당', unit: '월정액', amount: avg[1], customName: true }) });
-      rows.push(p);
+      rows.push(p); ids.set(p, id);
     });
-    rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone };
+    rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone, ids: rows.map((p) => ids.get(p)) };
+  }
+  /* 지금 급여계약으로 인력을 만든다. 예산 연도 1월에 쓰는 계약(새 계약이 없으면 지금 계약)의 금액에 최근 달 근무시간을 곱하고, 최저임금과 보험요율은 예산 연도 것을 쓴다.
+     그달에만 준 수당과 급여대장에서 직접 고친 금액, 끝난 계약의 금액은 넣지 않는다. 결과: {rows, months, low 최저임금보다 낮은 직원, none 근무시간이나 계약 금액이 없어 넣지 못한 직원} */
+  function staffNow(data, today, t, year) {
+    const got = addMonths(data, today, t), yms = got.length ? got : [today.slice(0, 7)], jan = `${year}-01`, day = (v) => /^\d{4}-\d\d-\d\d$/.test(v || ''), rate = LTC.ratesFor(jan, data.rateOverrides), min = rate.minWage, first = `${yms[0]}-01`;
+    const here = (data.staff || []).filter((s) => s.name && !(day(s.leave) && (s.leave <= today || s.leave < `${jan}-01`)) && !(day(s.join) && s.join > `${year}-12-31`));
+    const staff = here.map((s) => { let now = Object.values(LTC.termsAt(s, jan)); if (!now.length) now = Object.values(LTC.termsAt(s, `${year}-12`)); return Object.assign({}, s, { contracts: now.map((c) => Object.assign({}, c, { from: '', to: '' })), join: day(s.join) && s.join > first ? first : s.join, leave: '' }); });
+    const months = Object.assign({}, data.months), rateOverrides = Object.assign({}, data.rateOverrides);
+    yms.forEach((m) => {
+      const mon = months[m] || {}, work = {}, y = m.slice(0, 4); Object.keys(mon.work || {}).forEach((id) => { const e = Object.assign({}, mon.work[id], { allow: (mon.work[id].allow || []).filter((a) => a.grant) }); delete e.fix; delete e.absent; work[id] = e; });
+      months[m] = Object.assign({}, mon, { closed: null, snapshot: undefined, work }); rateOverrides[y] = Object.assign({}, rateOverrides[y], ...['minWage', 'np', 'hi', 'ltc', 'ei', 'eiStab'].map((k) => ({ [k]: rate[k] })));
+    });
+    const next = Object.assign({}, data, { staff, months, rateOverrides }), low = new Set(), all = new Set(), parts = yms.map((m) => { const r = LTC.computeMonth(next, m); r.pays.forEach((p) => { if (p.gross > 0) all.add(p.staff.id); if ((p.warnings || []).some((w) => /최저임금/.test(w.text))) low.add(p.staff.id); }); return B.monthParts(r); });
+    const f = staffFrom(next, yms, parts, t, 0);
+    f.rows.forEach((p, i) => {
+      const s = here.find((x) => x.id === f.ids[i]), base = staff.find((x) => x.id === f.ids[i]).contracts, begin = day(s.join) && s.join.slice(0, 4) === String(year) ? Number(s.join.slice(5, 7)) : 1, end = day(s.leave) && s.leave.slice(0, 4) === String(year) ? Number(s.leave.slice(5, 7)) : 12; p.start = begin; p.months = Math.max(1, end - begin + 1);
+      if (p.basis === '시급' && p.hours < 60 && !base.some((c) => c.juhyuIncluded || LTC.annualOn(c))) { p.allowances = p.allowances.map((r, j) => (j < 2 ? Object.assign({}, r, { auto: false, amount: 0 }) : r)); p.wage = splitWage(p.targetHourly, p.allowances).base; }   // 주휴·연차가 없는 짧은 근무
+    });
+    return { rows: f.rows, months: yms, low: here.filter((s) => low.has(s.id) && f.ids.includes(s.id)).map((s) => s.name), none: here.filter((s) => !all.has(s.id)).map((s) => s.name), min };
+  }
+  const isAutoStaff = (d) => !!d.autoStaff && d.autoStaff.text === JSON.stringify(d.staff);   // 저절로 채운 뒤 아직 손대지 않은 인력
+  /* 인력을 아직 적지 않은 예산서에 지금 급여계약을 넣는다. 고치지 않은 동안 연도를 바꾸면 그 연도 기준으로 다시 넣는다 */
+  function autoStaff(d, data, today, force) {
+    const fresh = isAutoStaff(d) && d.autoStaff.year !== d.year, p = d.staff[0] || {}, bare = d.staff.length === 1 && !p.fix && !p.wage && !String(p.nickname || '').trim();
+    if (d.type === 7 || (!force && !fresh && (!bare || (d.autoStaff && d.autoStaff.type === d.type)))) return false;
+    const r = staffNow(data, today, d.type, d.year); if (!r.rows.length) return false;
+    d.staff = r.rows; d.autoStaff = { type: d.type, year: d.year, text: JSON.stringify(r.rows), months: r.months, low: r.low, none: r.none, min: r.min }; return true;
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom, staffNow, autoStaff, isAutoStaff });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
