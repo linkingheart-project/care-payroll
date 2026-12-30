@@ -130,20 +130,22 @@
   }
   /* 기록지 시스템에서 바로 가져오기. quiet: 화면을 열 때 알아서 하는 경우(새 기록만 넣고 창은 띄우지 않는다) */
   let pulling = false;
+  const HOLD = 'ltc-weekly-hold', held = () => Date.now() < Number(localStorage.getItem(HOLD) || 0);   // 로그인이 거절되면 여섯 시간은 알아서 다시 하지 않는다. 틀린 비밀번호로 되풀이하면 기록지 시스템이 잠근다
   async function pull(quiet) {
     if (pulling || !ready || readOnly || !LTC.cloud || !LTC.cloud.state.on || store.data.sample) return;
+    if (quiet && held()) return;
     pulling = true;
     const now = W.weekOf(today()), weeks = Array.from(new Set([now, W.shift(now, -1)].concat(quiet ? [] : [week])));
     try {
       if (quiet && !(await LTC.cloud.weekly({ action: 'status' })).ready) return;
-      const got = await LTC.cloud.weekly({ action: 'pull', weeks });
+      const got = await LTC.cloud.weekly({ action: 'pull', weeks }); localStorage.removeItem(HOLD);
       const items = (got.items || []).map((x) => ({ name: x.recipient, staff: x.caregiver, week: x.week, raw: x.raw, text: x.text, written: x.week }));   // 작성일은 작성 주차
       const r = W.merge(recs(), items, store.data.clients, store.data.staff, store.id, today());
       if (r.add || r.dated) { setRecs(r.list); commit(true); }
       const msg = `기록지 시스템에서 ${items.length}건을 읽어 새로 ${r.add}건을 넣었습니다.${r.unknown.length ? ` 수급자 명단에서 찾지 못한 이름 ${r.unknown.length}명은 넣지 않았습니다.` : ''}`;
       if (quiet) { if (r.add) { render(); toast(`${msg}${r.conflicts.length ? ` 내용이 다른 ${r.conflicts.length}건은 ‘기록지에서 가져오기’를 누르면 견줘 볼 수 있습니다.` : ''}`); } }
       else if (r.conflicts.length) compare(r.conflicts, msg); else { render(); toast(msg); }
-    } catch (err) { if (!quiet) toast(err.message || '기록지 시스템에서 가져오지 못했습니다.'); } finally { pulling = false; }
+    } catch (err) { const m = err.message || ''; if (/\((401|429)\)/.test(m)) localStorage.setItem(HOLD, String(Date.now() + 6 * 3600000)); if (!quiet) toast(/\(401\)/.test(m) ? '서버에 등록한 기록지 관리자 비밀번호가 맞지 않아 가져오지 못했습니다. 비밀번호를 다시 등록해 주세요.' : /\(429\)/.test(m) ? '비밀번호가 여러 번 맞지 않아 기록지 시스템이 잠시 막았습니다. 15분 뒤에 다시 눌러 주세요.' : m || '기록지 시스템에서 가져오지 못했습니다.'); } finally { pulling = false; }
   }
   if (remote) boot().then(() => pull(true)); else setTimeout(() => pull(true), 1500);   // 화면을 열면 이번 주와 지난주 기록을 알아서 가져온다
   /* 이미 있는 기록과 내용이 다를 때: 나란히 보여 주고 어느 쪽을 둘지 고르게 한다 */

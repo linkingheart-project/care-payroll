@@ -27,7 +27,7 @@
       '따로 쓰는 급여', ['equip', '복지용구', '']] },
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', '']] },
-    { group: '직원 급여', items: [['index', '이달 급여 현황', ''],
+    { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
       '급여 정하기', ['contracts', '급여계약', ''], ['pays?v=rule', '수당·공제 기준', '', ['guide']], ['work', '근무·수당', ''],
       '지급과 신고', ['payroll', '급여대장', ''], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
@@ -119,7 +119,7 @@
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     $('#rail').innerHTML = `
-      <a class="brand" href="${link('index')}"><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
+      <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '요양기관 급여·수익')}</small></span></a>
       <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
           const ids = g.items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
@@ -178,7 +178,7 @@
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['index', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
+    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['index', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
     const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'schedule?v=day', 'trip?v=block'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
@@ -675,7 +675,7 @@
     if (store.data.loadError) out.push('<p class="notice error">저장된 자료를 읽지 못했습니다. 지금 입력하면 기존 자료를 덮어씁니다. 설정·백업에서 백업 파일을 먼저 불러오세요.</p>');
     if (month.month.closed) out.push(`<p class="notice">${monthLabel(month.ym)} 급여는 마감했습니다. 고치려면 <a href="${link('payroll')}">급여대장</a>에서 마감을 푸세요.</p>`);
     if (store.data.sample) out.push(`<p class="notice">예시 자료를 보고 있습니다. 실제 자료를 넣기 전에 <a href="${link('settings')}#data">설정·백업</a>에서 모두 지우세요.</p>`);
-    if (month.noPay && ['index', 'payroll', 'profit'].includes(document.body.dataset.page)) {
+    if (month.noPay && ['paynow', 'payroll', 'profit'].includes(document.body.dataset.page)) {
       out.push(`<p class="notice error">일한 직원 ${month.noPay}명의 급여가 빠져 있습니다${unready(month) ? '' : '. 실제로 남는 돈은 아래보다 적습니다'}. <a href="${link('contracts')}">급여계약에서 금액 정하기</a></p>`);
     }
     if (r.fallback) out.push(`<p class="notice error">${month.ym.slice(0, 4)}년 기준값이 없어 ${r.year}년 값으로 계산했습니다.${r.wageYear !== r.year ? ` 최저임금은 ${r.wageYear}년 값(${won(r.minWage)})을 썼습니다.` : ''} <a href="${link('settings')}">설정</a>에서 확인하세요.</p>`);
