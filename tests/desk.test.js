@@ -45,3 +45,9 @@ test('복지·포상: 제공한 날의 분기로 보고, 인정하지 않는 것
   const it = LTC.ready.items('care', d, { today: T, year: '2026' }).find((r) => r.it.no === 7); assert.deepEqual([it.cr[2].a.need, it.cr[2].a.done, it.cr[2].st], [4, 2, 'no']);
   const du = LTC.ready.duties(d, { today: T }).find((r) => r.name === '직원 복지·포상'); assert.deepEqual([du.every, du.left], ['분기', '2분기, 4분기']);
 });
+
+test('보낸 내역: 임금명세서와 근로계약서를 한 줄씩 모으고, 다시 보낸 뒤 옛 결과는 쓰지 않는다', () => {
+  const D = globalThis.LTC.desk, data = { staff: [{ id: 'a', name: '가온' }, { id: 'b', name: '나래' }], months: { '2026-11': { slips: { a: { state: 'ok', at: '2026-12-10T16:30:00.000Z', group: 'G1', res: { g: 'G1', s: 'ok', via: '알림톡', why: '' } }, b: { state: 'ok', at: '2026-12-11T01:00:00.000Z', group: 'G2', res: { g: 'G0', s: 'fail', via: '문자', why: '번호 없음' } }, z: { state: 'check', at: '2026-12-09T01:00:00.000Z' } } }, '2026-10': {} }, org: { laborSent: { 2026: { b: { state: 'ok', at: '2026-01-02T01:00:00.000Z', group: 'L', res: { g: 'L', s: 'fail', via: '알림톡', why: '차단' } } } } } };
+  assert.deepEqual(D.sentList(data).map((r) => [r.day, r.time, r.kind, r.term, r.name, r.s, r.via, r.why]), [['2026-12-11', '10:00', '임금명세서', '2026-11', '나래', 'got', '', ''], ['2026-12-11', '01:30', '임금명세서', '2026-11', '가온', 'ok', '알림톡', ''], ['2026-12-09', '10:00', '임금명세서', '2026-11', '지워진 직원', 'check', '', ''], ['2026-01-02', '10:00', '근로계약서', '2026', '나래', 'fail', '알림톡', '차단']]);
+  assert.deepEqual(D.sentList({}), []);
+});

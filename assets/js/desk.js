@@ -68,6 +68,17 @@
   // 그해에 그 직원이 받은 것
   const giftsTo = (data, id, year) => giftsOf(data, `${year}-01-01`, `${year}-12-31`).filter((r) => (r.ids || []).includes(id));
 
-  LTC.desk = { WKIND, WNOT, isOwner, giftLack, giftYear, giftsTo, KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
+  /* 알림톡·문자로 보낸 것: 임금명세서(달마다)와 근로계약서(해마다). 사람마다 마지막으로 보낸 것이 남아 있다 */
+  const RESULT = [['ok', '전달됨', 'done'], ['wait', '전달 중', 'soon'], ['fail', '실패', 'over'], ['none', '결과 확인 못함', 'todo'], ['got', '접수함', 'todo'], ['check', '접수 확인 필요', 'over']];
+  function sentList(data) {
+    const out = [], who = (id) => ((data.staff || []).find((s) => s.id === id) || {}).name || '지워진 직원', add = (kind, term, book) => Object.keys(book || {}).forEach((id) => {
+      const x = book[id]; if (!x || !x.at) return; const t = new Date(/^\d+$/.test(x.at) ? Number(x.at) : x.at); if (Number.isNaN(t.getTime())) return;
+      const r = x.res && x.res.g === x.group ? x.res : null, s = x.state === 'check' ? 'check' : r ? r.s : 'got', k = new Date(t.getTime() + 9 * 3600000).toISOString();
+      out.push({ kind, term, id, name: who(id), day: k.slice(0, 10), time: k.slice(11, 16), s: RESULT.some((q) => q[0] === s) ? s : 'got', via: (r && r.via) || '', why: (r && r.why) || '' });
+    });
+    Object.keys(data.months || {}).forEach((ym) => add('임금명세서', ym, (data.months[ym] || {}).slips)); Object.keys((data.org || {}).laborSent || {}).forEach((y) => add('근로계약서', y, data.org.laborSent[y]));
+    return out.sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time) || a.name.localeCompare(b.name, 'ko'));
+  }
+  LTC.desk = { sentList, RESULT, WKIND, WNOT, isOwner, giftLack, giftYear, giftsTo, KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
