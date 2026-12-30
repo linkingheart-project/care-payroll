@@ -133,10 +133,14 @@
   // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
   const noText = (c) => (c.no ? `인정번호 ${esc(c.no)}` : c.tail ? `인정번호 끝 ${esc(c.tail)}` : '');
   // 넣은 인정번호를 살펴 저장한다. 모양이 틀리거나 다른 수급자와 겹치면 false
-  function setNo(c, raw) {
-    const no = LTC.clientImport.noOf(raw);
+  const noBoxes = (c) => `<label class="f">발행번호<input type="text" name="issueNo" value="${esc(c.issueNo || '')}" maxlength="3" inputmode="numeric" placeholder="예: 102"><span class="hint">인정번호 뒤 -000</span></label>
+          <label class="f">시퀀스 번호<input type="text" name="seqNo" value="${esc(c.seqNo || '')}" maxlength="5" inputmode="numeric" placeholder="예: 002"><span class="hint">괄호 안 (000)</span></label>`;
+  function setNo(c, raw, form) {
+    const I = LTC.clientImport, no = I.noOf(raw), P = I.partsOf(raw), box = (k) => String(form.elements.namedItem(k).value).trim(), seq = box('issueNo') || P.issueNo, plan = box('seqNo') || P.seqNo;
+    if ((seq && !I.three(seq)) || (plan && !I.three(plan))) { toast('발행번호와 시퀀스 번호는 숫자 세 자리로 넣어 주세요.'); return false; }
     if (String(raw).trim() && !no) { toast('인정번호는 L과 숫자 10자리로 넣어 주세요.'); return false; }
     if (no && store.data.clients.some((x) => x !== c && x.no === no)) { toast('같은 인정번호의 수급자가 이미 있습니다.'); return false; }
+    [['issueNo', seq], ['seqNo', plan]].forEach(([k, x]) => { const v = I.three(x); if (v) c[k] = v; else delete c[k]; });
     c.no = no; if (no) c.tail = LTC.clientImport.tailOf(no);
     return true;
   }
@@ -208,7 +212,8 @@
     dlg.classList.remove('big');
     dlg.innerHTML = `<form id="cinfo" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '새 수급자')} 기본정보</h2>
           <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
-          <label class="f">인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="15" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
+          <label class="f">인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="24" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
+          ${noBoxes(c)}
             ${text('birth', '생년월일', 'date')}${text('tel', '연락처', 'tel')}<label class="f full">주소<input type="text" name="addr" value="${esc(c.addr || '')}"></label></div>
           <h3>인정·본인부담</h3><div class="grid"><label class="f">등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>
             <label class="f">본인부담${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label>
@@ -327,7 +332,7 @@
     if (!c) return;
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
-    if (!setNo(c, v('no'))) return;
+    if (!setNo(c, v('no'), e.target)) return;
     F.track(c, { certTo: v('certTo') }, today());
     const logged = ['grade', 'copay'].filter((k) => c[k] && v(k) && c[k] !== v(k));
     if (logged.length && !v('termAt')) { toast('변경 적용일을 넣어 주세요.'); return; }
@@ -430,7 +435,8 @@
     dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '이름 없는 수급자')} 수급자 상세정보</h2>
       <div class="dgrid"><section class="dcard"><h3>기본정보 · 인정 정보</h3>
         <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
-          <label class="f">장기요양인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="15" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
+          <label class="f">장기요양인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="24" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
+          ${noBoxes(c)}
           <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade' })}</label>
           <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay' })}</label></div>
         <dl class="dl2" style="margin-top:14px"><div><dt>${m.rates.year}년 월 한도액</dt><dd>${limit ? won(limit) : '<span class="hint">등급을 고르면 나옵니다</span>'}</dd></div></dl></section>
@@ -448,7 +454,7 @@
       e.preventDefault();
       const name = form.elements.namedItem('name').value.trim();
       if (!name) { toast('수급자명을 넣어 주세요.'); return; }
-      if (!setNo(c, form.elements.namedItem('no').value)) return;
+      if (!setNo(c, form.elements.namedItem('no').value, form)) return;
       c.name = name; c.grade = form.elements.namedItem('grade').value; c.copay = form.elements.namedItem('copay').value;
       store.save(); dlg.close(); render(); toast('저장했습니다.');
     });

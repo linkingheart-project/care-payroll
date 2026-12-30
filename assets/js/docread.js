@@ -111,7 +111,7 @@
       const g = /(?:장기요양)?등급(?:판정)?[:：]?(인지지원|[1-5])등급/.exec(body) || /(?:장기요양)?등급[:：]([1-5])/.exec(body); let gr = g ? g[1] : '';
       if (!gr) { const l = Array.from(new Set((body.match(/(인지지원|[1-5])등급/g) || []))); if (l.length === 1) gr = l[0].replace('등급', ''); }
       if (gr) v.grade = gr === '인지지원' ? '6' : gr;
-      const no = /L?(\d{10})-?(\d{3})?/.exec(String(text).replace(/\s/g, '').replace(/.*?(?=L\d{10})/, '')); if (no && /L\s*\d{10}/.test(String(text))) v.no = `L${no[1]}`;
+      const P = LTC.clientImport ? LTC.clientImport.partsOf(text) : {}; ['no', 'issueNo', 'seqNo'].forEach((x) => { if (P[x] && (x !== 'seqNo' || k.id === 'useplan')) v[x] = P[x]; });
       if (!v.no) { const n = /인정번호[^\d]{0,4}(\d{10})(?:\d{3})?(?!\d)/.exec(body); if (n) v.no = `L${n[1]}`; }
       const r = /본인(?:일부)?부담(?:금|금액)?(?:률|율|비율)?[^\d]{0,8}(15|9|6|0)%/.exec(body); if (r) v.copay = { 15: 'general', 9: 'cut40', 6: 'cut60', 0: 'none' }[r[1]];
     }
@@ -180,7 +180,10 @@
   function infoOf(c, r) {
     const k = kindOf(r.who, r.kind); if (!c || !k || !k.info || !isDate(r.until) || (isDate(c.certTo) && c.certTo > r.until)) return [];
     if (k.paper && isDate(c.certTo) && c.certTo >= r.until) return [];   // 급여확인서는 지금 유효기간보다 새로울 때만 바꾼다
-    return [['no', k.paper ? '' : r.v.no], ['grade', r.v.grade], ['copay', r.v.copay], ['certFrom', r.from], ['certTo', r.until]].filter(([f, v]) => v && !(r.leave && r.leave[f]) && String(c[f] || '') !== v && !(f === 'no' && String(c.no || '').replace(/\D/g, '').slice(0, 10) === v.replace(/\D/g, '').slice(0, 10))).map(([f, v]) => [f, c[f] || '', v]);
+    const out = [['no', k.paper ? '' : r.v.no], ['issueNo', k.paper ? '' : r.v.issueNo], ['seqNo', k.paper ? '' : r.v.seqNo], ['grade', r.v.grade], ['copay', r.v.copay], ['certFrom', r.from], ['certTo', r.until]].filter(([f, v]) => v && !(r.leave && r.leave[f]) && String(c[f] || '') !== v && !(f === 'no' && String(c.no || '').replace(/\D/g, '').slice(0, 10) === v.replace(/\D/g, '').slice(0, 10))).map(([f, v]) => [f, c[f] || '', v]);
+    // 인정서를 새로 받아 발행번호가 바뀌면 앞 발행번호에 딸린 시퀀스 번호는 비운다
+    if (c.issueNo && c.seqNo && !r.v.seqNo && out.some((x) => x[0] === 'issueNo') && !(r.leave && r.leave.seqNo)) out.push(['seqNo', c.seqNo, '']);
+    return out;
   }
   /* 수급자 정보를 바꾸지 않는 까닭: older(지금 유효기간보다 앞선 서류) · equal(급여확인서의 유효기간이 지금과 같음) */
   const staleOf = (c, r) => (!c || !isDate(r.until) || !isDate(c.certTo) ? '' : c.certTo > r.until ? 'older' : (kindOf(r.who, r.kind) || {}).paper && c.certTo === r.until ? 'equal' : '');
@@ -199,8 +202,8 @@
       const got = N.put(data[key] || [], rec, newId); if (!got) return null; data[key] = got.list; N.touchFlow(t.p, got.rec); return { act: 'new', box: got.rec, seal() {} };
     }
     const newer = !t.old || !t.old.date || r.date >= t.old.date, info = infoOf(t.p, r), F = LTC.clientFlow;
-    const doc = t.old && !newer ? t.old : LTC.docs.put(t.p, { id: t.old && t.old.id, name: t.name, kind: k.id === 'etc' ? (r.who === 'client' ? 'log' : 'etc') : k.doc[1], date: r.date, until: k.span ? r.until || (t.old || {}).until || '' : '', sign: (t.old || {}).sign, where: (t.old || {}).where, memo: (t.old || {}).memo }, newId);
-    if (info.length) { const on = r.from || r.date; info.forEach(([f, , v]) => { if (f === 'grade' || f === 'copay') F.logTerms(t.p, f, [{ at: on, to: v }], today, k.label); else { if (f === 'certTo') F.track(t.p, { certTo: v }, today); t.p[f] = v; } }); }
+    const doc = t.old && !newer ? t.old : LTC.docs.put(t.p, { id: t.old && t.old.id, name: t.name, kind: k.id === 'etc' ? (r.who === 'client' ? 'log' : 'etc') : k.doc[1], date: r.date, until: k.span ? r.until || (t.old || {}).until || '' : '', sign: (t.old || {}).sign, where: (t.old || {}).where, memo: (t.old || {}).memo, num: k.info ? [v0(r).issueNo, v0(r).seqNo && `(${v0(r).seqNo})`].filter(Boolean).join(' ') : '' }, newId);
+    if (info.length) { const on = r.from || r.date; info.forEach(([f, , v]) => { if (f === 'grade' || f === 'copay') F.logTerms(t.p, f, [{ at: on, to: v }], today, k.label); else { if (f === 'certTo') F.track(t.p, { certTo: v }, today); if (v) t.p[f] = v; else delete t.p[f]; if (f === 'no') t.p.tail = LTC.clientImport.tailOf(v); } }); }
     if (k.flow && !((t.p.flow || {})[k.flow] || {}).date) t.p.flow = Object.assign({}, t.p.flow, { [k.flow]: { date: r.date, memo: k.label } });
     /* 급여확인서의 품목과 적용구간: 유효기간이 남은 확인서이고 지금 것보다 앞서지 않을 때만 지금 정보로 쓴다 */
     let paper = ''; if (k.paper) { const was = t.p.equipCert, m = v0(r).marks || {}, on = Object.keys(m); if (!isDate(r.until) || r.until < today) paper = 'past'; else if (was && isDate(was.date) && was.date > r.date) paper = 'older'; else { t.p.equipCert = { date: r.date, from: isDate(r.from) ? r.from : '', until: r.until, limits: (r.v.limits || []).filter((x) => isDate(x.from) && isDate(x.to)), can: on.filter((x) => m[x] === 'can'), no: on.filter((x) => m[x] === 'no'), got: (r.v.got || []).map((g) => ({ name: String(g.name || '').slice(0, 30), code: String(g.code || '').slice(0, 30), id: g.id || '' })), docId: doc.id }; paper = 'now'; } }

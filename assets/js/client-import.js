@@ -15,6 +15,17 @@
   // L0012345678-101 처럼 뒤에 붙는 번호는 떼고 본번호의 끝 네 자리만 쓴다
   // 전체 번호: L0012345678 (뒤에 붙는 -101 같은 번호는 뗀다). 모양이 맞지 않으면 빈 값
   const noOf = (no) => { const m = /L\d{10}/i.exec(String(no).replace(/[\s-]/g, '').replace(/^(\d{10})$/, 'L$1')); return m ? m[0].toUpperCase() : ''; };
+  /* 서류에 적힌 번호 'L0012345678-102 (002)'를 셋으로 나눈다: 인정번호, 발행번호 102, 시퀀스 번호 002.
+     글자 읽기에서 L을 빠뜨리거나 1, I로 잘못 읽은 것은 뒤에 발행번호가 붙어 있을 때만 인정번호로 본다 */
+  const three = (v) => { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d && d.length <= 3 ? d.padStart(3, '0') : ''; };
+  function partsOf(text) {
+    const s = String(text == null ? '' : text).normalize('NFKC').replace(/[ \t\u00a0]+/g, '').replace(/[\u2010-\u2015\u2212~]/g, '-'), D = '[0-9Oo]', fix = (x) => String(x || '').replace(/o/gi, '0');
+    const seq = `(?:[(\\[{](${D}{3})[)\\]}])?`, m = new RegExp(`(?<![0-9A-Za-z])L(${D}{10})(?:-?(${D}{3}))?(?!${D})${seq}`, 'i').exec(s) || new RegExp(`(?<![0-9A-Za-z])[1I|!ㄴ]?(${D}{10})-(${D}{3})(?!${D})${seq}`).exec(s);
+    if (m) return { no: `L${fix(m[1])}`, issueNo: fix(m[2]), seqNo: fix(m[3]) };
+    /* 숫자가 하나 빠지거나 더 붙어 읽힌 인정번호는 넣지 않고(사람이 확인한다) 뒤의 두 번호만 읽는다 */
+    const h = new RegExp(`(?<!${D})(?:${D}{9}|${D}{11})-(${D}{3})(?!${D})${seq}`).exec(s);
+    return { no: '', issueNo: h ? fix(h[1]) : '', seqNo: h ? fix(h[2]) : '' };
+  }
   const tailOf = (no) => (/(\d{4})(?:-\d{1,3})?$/.exec(String(no).replace(/\s/g, '')) || ['', ''])[1];
 
   function parseGrade(text) {
@@ -92,9 +103,11 @@
         copay: read('copay', '본인부담 구분', parseCopay) || (defaults && defaults.copay) || '',
         tail: tailOf(get('tail')),
         no: noOf(get('tail')),
+        issueNo: partsOf(get('tail')).issueNo,
       };
       if (client.tail) given.add('tail');
       if (client.no) given.add('no');
+      if (client.issueNo) given.add('issueNo'); else delete client.issueNo;
       if (!client.grade && !get('grade')) notes.push('등급이 비어 있습니다.');
       if (!client.copay && !get('copay')) notes.push('본인부담 구분이 비어 있습니다.');
       if (/종료|해지|퇴소|사망|중단|상실/.test(get('status'))) problems.push(`이용 상태가 ‘${get('status').slice(0, 10)}’입니다.`);
@@ -113,7 +126,7 @@
   // 이미 있는 수급자: 표에 적힌 항목만 바꾼다
   function merge(old, item) {
     const next = Object.assign({}, old);
-    ['grade', 'copay', 'tail', 'no'].forEach((k) => { if (item.given.has(k)) next[k] = item.client[k]; });
+    ['grade', 'copay', 'tail', 'no', 'issueNo'].forEach((k) => { if (item.given.has(k)) next[k] = item.client[k]; });
     if (!next.copay) next.copay = item.client.copay;
     return next;
   }
@@ -123,6 +136,6 @@
   const filled = (clients) => [TEMPLATE].concat(clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'))
     .map((c) => [c.name, c.no || '', c.grade === '6' ? '인지지원등급' : c.grade ? c.grade + '등급' : '', COPAY_TEXT[c.copay] || '']));
 
-  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, noOf, sameClient };
+  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, noOf, partsOf, three, sameClient };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -36,7 +36,7 @@
         <label class="f">작성일(받은 날)<input type="date" name="date" value="${esc(d.date || '')}" max="2099-12-31"></label>
         <label class="f">유효기간 끝<input type="date" name="until" value="${esc(d.until || '')}" max="2099-12-31"><span class="hint">없으면 비워 두세요</span></label>
         <label class="f">서명${select(D.SIGNS, d.sign || '', { name: 'sign' })}</label>
-        <label class="f">보관 위치<input type="text" name="where" value="${esc(d.where || '')}" maxlength="60" placeholder="예: 사무실 캐비닛 2번, 수급자 파일"></label></div>
+        <label class="f">보관 위치<input type="text" name="where" value="${esc(d.where || '')}" maxlength="60" placeholder="예: 사무실 캐비닛 2번, 수급자 파일"></label>${UP[d.name] ? `<label class="f">발행번호 (시퀀스 번호)<input type="text" name="num" value="${esc(d.num || '')}" maxlength="30" placeholder="예: 102 (002)"><span class="hint">인정번호 뒤에 적힌 번호</span></label>` : ''}</div>
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="2">${esc(d.memo || '')}</textarea></label>
       <p class="hint">주민등록번호는 적지 마세요.</p></div>
       <div class="foot">${doc ? '<button type="button" class="btn danger" id="d-del">이 서류 지우기</button>' : ''}<button type="button" class="btn" id="d-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
@@ -49,7 +49,7 @@
       e.preventDefault();
       if (!v('name').trim()) { toast('서류명을 넣어 주세요.'); return; }
       if (v('date') && v('until') && v('date') > v('until')) { toast('유효기간 끝이 작성일보다 빠릅니다.'); return; }
-      D.put(person, { id: doc && doc.id, name: v('name'), kind: v('kind'), date: v('date'), until: v('until'), sign: v('sign'), where: v('where'), memo: v('memo') }, store.id);
+      D.put(person, { id: doc && doc.id, name: v('name'), kind: v('kind'), date: v('date'), until: v('until'), sign: v('sign'), where: v('where'), memo: v('memo'), num: form.elements.namedItem('num') ? v('num') : undefined }, store.id);
       store.save(); dlg.close(); render(); toast('저장했습니다.');
     });
     dlg.showModal();
