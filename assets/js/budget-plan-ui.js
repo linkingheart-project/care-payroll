@@ -101,7 +101,7 @@
           if (old && ['name', 'role', 'kind', 'months'].every((k) => x[k] === p[k]) && x.direct === !!p.direct && x.month.every((m, i) => m === p.month[i])) { dlg.close(); return; }
           save(Object.assign(x, p.own ? { own: true } : { hand: true, was: p.was }), '저장했습니다.');
         });
-        const kill = form.querySelector('#bp-off'); if (kill) kill.addEventListener('click', () => save(p.own ? null : Object.assign({}, holder().staff[id], { off: true }), p.own ? '지웠습니다.' : '이 예산에서 뺐습니다.'));
+        const kill = form.querySelector('#bp-off'); if (kill) kill.addEventListener('click', async () => (await LTC.links.ask({ title: `${p.name || '이 사람'}을(를) ${p.own ? '지울까요' : '이 예산에서 뺄까요'}?`, sections: LTC.links.list('인건비를 쓰는 곳', LTC.links.REDO, ['세출 인건비', '임직원 보수 일람표']), verb: p.own ? '지우기' : '빼기' })) && save(p.own ? null : Object.assign({}, holder().staff[id], { off: true }), p.own ? '지웠습니다.' : '이 예산에서 뺐습니다.'));
       });
     }
 

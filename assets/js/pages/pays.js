@@ -27,7 +27,7 @@
       ${K.flow(K.go('payroll', '급여대장'), K.go('profit', '수익률'))}`, `${old ? '<button type="button" class="btn danger" id="pv-del">지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
       const book = store.monthOf(ym).retire = store.monthOf(ym).retire || {}, done = (t) => { store.save(); dlg.close(); fresh(); render(); toast(t); };
       form.addEventListener('submit', () => { if (!el('date').value) { el('date').focus(); toast('넣은 날을 적어 주세요.'); return; } todo.forEach((r) => { book[r.id] = { date: el('date').value, amount: r.save, how: el('how').value }; }); done(`${todo.length}명을 저장했습니다.`); });
-      if (old) form.querySelector('#pv-del').addEventListener('click', () => { delete book[id]; done('넣은 기록을 지웠습니다.'); });
+      if (old) form.querySelector('#pv-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${LTC.kit.staffName(id)} 퇴직금 기록을 지울까요?`, sections: LTC.links.list('이 금액이 들어간 곳', LTC.links.REDO, [`${monthLabel(ym)} 퇴직금`, `${ym.slice(0, 4)}년 결산`]) }))) return; delete book[id]; done('넣은 기록을 지웠습니다.'); });
     });
   }
 
@@ -60,7 +60,7 @@
       const put = (ym, amount) => { if (r.pay) V.setEdu(store.monthOf(r.pay.ym), id, 0); if (ym) V.setEdu(store.monthOf(ym), id, amount); store.save(); dlg.close(); fresh(); renderRail(); render(); toast(ym ? `${monthLabel(ym)} 급여에 ${won(amount)}을 넣었습니다.` : '급여에서 뺐습니다.'); };
       const fill = form.querySelector('#pv-fill'); if (fill) fill.addEventListener('click', () => { el('amount').value = fmt(wage * 8); });
       form.addEventListener('submit', () => { const n = Math.max(0, num(el('amount').value)); if (!n) { el('amount').focus(); toast('금액을 넣어 주세요.'); return; } put(el('ym').value, n); });
-      if (r.pay) form.querySelector('#pv-del').addEventListener('click', () => put('', 0));
+      if (r.pay) form.querySelector('#pv-del').addEventListener('click', async () => { if (await LTC.links.ask({ title: `${LTC.kit.staffName(id)} 보수교육 급여를 뺄까요?`, sections: LTC.links.list('이 금액이 들어간 급여', LTC.links.REDO, [{ d: r.pay.ym, t: won(r.pay.amount) }]).concat(LTC.links.list('보수교육 기록', LTC.links.STAY, r.rec ? [{ d: r.rec.date, t: r.rec.text || '' }] : [])), verb: '빼기' })) put('', 0); });
     });
   }
 

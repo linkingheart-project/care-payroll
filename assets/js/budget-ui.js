@@ -112,7 +112,7 @@
           if (p.id && !p.manual && !p.own && ['name', 'role', 'kind'].every((k) => v[k] === (p[k] || '')) && v.direct === !!p.direct && v.pay.every((n, i) => n === p.pay[i])) { dlg.close(); return; }
           pays()[p.id || store.id()] = v; done(dlg, '저장했습니다.'); });
         const on = (q, fn) => { const n = form.querySelector(q); if (n) n.addEventListener('click', fn); };
-        on('#bg-auto', () => { delete pays()[p.id]; done(dlg, '급여 자료로 되돌렸습니다.'); }); on('#bg-off', () => { if (p.own) delete pays()[p.id]; else pays()[p.id] = { off: true }; done(dlg, p.own ? '지웠습니다.' : '이 사업에서 뺐습니다.'); });
+        on('#bg-auto', () => { delete pays()[p.id]; done(dlg, '급여 자료로 되돌렸습니다.'); }); on('#bg-off', async () => { if (!(await LTC.links.ask({ title: `${p.name || '이 사람'}을(를) ${p.own ? '지울까요' : '이 사업에서 뺄까요'}?`, sections: LTC.links.list('인건비를 쓰는 곳', LTC.links.REDO, ['결산 세출 인건비', '인건비 명세서']), verb: p.own ? '지우기' : '빼기' }))) return; if (p.own) delete pays()[p.id]; else pays()[p.id] = { off: true }; done(dlg, p.own ? '지웠습니다.' : '이 사업에서 뺐습니다.'); });
       });
     }
     function openRow(k, id) {
@@ -129,7 +129,7 @@
             if (r.from && r.from === r.to) { el('to').focus(); toast('줄인 과목과 늘린 과목이 같습니다.'); return; }
             const l = list(), at = l.findIndex((q) => q.id === id); if (at < 0) l.push(r); else l[at] = r; done(dlg, '저장했습니다.');
           });
-          const kill = form.querySelector('#bg-kill'); if (kill) kill.addEventListener('click', () => { bookOf()[k] = list().filter((q) => q.id !== id); done(dlg, '지웠습니다.'); });
+          const kill = form.querySelector('#bg-kill'); if (kill) kill.addEventListener('click', async () => { if (!(await LTC.links.ask({ title: '이 줄을 지울까요?', sections: LTC.links.list('이 줄을 쓰는 곳', LTC.links.REDO, ['결산 부속 서류']) }))) return; bookOf()[k] = list().filter((q) => q.id !== id); done(dlg, '지웠습니다.'); });
         });
     }
     function openBank() {

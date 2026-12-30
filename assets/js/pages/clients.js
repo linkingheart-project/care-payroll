@@ -299,9 +299,9 @@
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="3">${esc(rec.memo || '')}</textarea></label></div>
       <div class="foot">${rec.date ? '<button type="button" class="btn danger" id="s-clear">기록 지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="s-cancel">닫기</button></div></form>`;
     const form = dlg.querySelector('form');
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 's-cancel') dlg.close();
-      if (e.target.id === 's-clear') { const flow = Object.assign({}, c.flow); delete flow[sid]; c.flow = flow; store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 's-clear') { const b4 = (c.flow || {})[sid] || {}; if (!(await LTC.links.ask({ title: `${b4.date || ''} 단계 날짜를 지울까요?`, sections: LTC.links.any(store.data, []) }))) return; const flow = Object.assign({}, c.flow); delete flow[sid]; c.flow = flow; store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -316,7 +316,7 @@
   app.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-hdel]'); if (!b) return;
     const c = store.data.clients.find((x) => x.id === sel), h = c && (c.history || [])[Number(b.dataset.hdel)]; if (!h) return;
-    if (!(await LTC.ui.ask(`${h.at} ${h.label} 변경 이력을 지울까요? 그 뒤의 달은 바뀌기 전 값으로 다시 계산합니다.`))) return;
+    if (!(await LTC.links.ask({ title: `${h.at} ${h.label} 변경 이력을 지울까요?`, sections: LTC.links.months(store.data, c.id, h.at, '바뀌기 전 값으로 다시 계산하는 달') }))) return;
     c.history = c.history.filter((x) => x !== h); if (F.TERM[h.field]) { if (!c.history.some((x) => x.field === h.field && x.at > h.at) && h.from) c[h.field] = h.from; F.logTerms(c, h.field, [], today()); }
     store.save(); render(); toast('이력을 지웠습니다.');
   });
@@ -468,10 +468,9 @@
       setTimeout(() => { const el = document.querySelector(`[data-key="n-${c.id}"], #cinfo [name=name]`); if (el) el.focus(); }, 30);
     }
     if (e.target.dataset.pickDel === 'clients') {
-      const ids = LTC.ui.picked('clients');
+      const got = await LTC.links.askPerson('client', LTC.ui.picked('clients')), ids = got.ids; if (!got.how) return; if (got.how === 'alt') { LTC.ui.clearPicks('clients'); openStage(ids[0], 'end'); return; }
       const has = (m) => m.visits.some((v) => ids.includes(v.clientId)) || m.stays.some((s) => ids.includes(s.clientId));
       const open = Object.values(store.data.months).filter((m) => !m.closed && has(m));
-      if (!await LTC.ui.ask(`수급자 ${ids.length}명을 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''} 되돌릴 수 없습니다.`)) return;
       open.forEach((m) => { m.visits = m.visits.filter((v) => !ids.includes(v.clientId)); m.stays = m.stays.filter((s) => !ids.includes(s.clientId)); });
       store.data.clients = store.data.clients.filter((c) => !ids.includes(c.id));
       LTC.ui.clearPicks('clients'); store.save(); render(); toast(`수급자 ${ids.length}명을 삭제했습니다.`);
@@ -480,9 +479,8 @@
     const del = e.target.closest('[data-del]');
     if (!del) return;
     const id = del.dataset.del;
-    const c = store.data.clients.find((x) => x.id === id);
+    const got = await LTC.links.askPerson('client', [id]); if (!got.how) return; if (got.how === 'alt') { openStage(id, 'end'); return; }
     const open = Object.values(store.data.months).filter((m) => !m.closed && (m.visits.some((v) => v.clientId === id) || m.stays.some((s) => s.clientId === id)));
-    if (!await LTC.ui.ask(`${c.name || '이 수급자'}를 삭제할까요?${open.length ? ` 마감하지 않은 ${open.length}개월의 실적도 함께 지웁니다.` : ''}`)) return;
     open.forEach((m) => { m.visits = m.visits.filter((v) => v.clientId !== id); m.stays = m.stays.filter((s) => s.clientId !== id); });
     store.data.clients = store.data.clients.filter((x) => x.id !== id);
     store.save(); render(); toast('수급자를 삭제했습니다.');

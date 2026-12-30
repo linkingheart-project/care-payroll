@@ -163,9 +163,9 @@
       if (n === 'done' && e.target.checked && !g('from').value && g('time').value) { g('from').value = g('time').value; g('to').value = S.endText({ time: g('time').value, code: g('code').value }); }
       if (n === 'diff') form.querySelector('#why-box').hidden = g('diff').value !== '1';
     });
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 'p-cancel') dlg.close();
-      if (e.target.id === 'p-del') { store.monthOf(ym).plans = plans.filter((y) => y.id !== id); store.save(); dlg.close(); render(); toast('일정을 지웠습니다.'); }
+      if (e.target.id === 'p-del') { if (!(await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === old.clientId) || {}).name || ''} ${old.date} ${old.time || ''} 일정을 지울까요?`, sections: LTC.links.plan(store.data, ym, old) }))) return; store.monthOf(ym).plans = plans.filter((y) => y.id !== id); store.save(); dlg.close(); render(); toast('일정을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();

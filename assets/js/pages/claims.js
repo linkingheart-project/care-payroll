@@ -192,7 +192,7 @@
     if (e.target.id === 'clear') { files = []; stmts = []; modes = {}; skip.clear(); render(); }
     if (e.target.dataset.stmtDel) {
       const [ym, kind] = e.target.dataset.stmtDel.split('|');
-      if (!await LTC.ui.ask(`${monthLabel(ym)} ${KIND(kind)} 청구명세서 가산금을 지울까요? 수익률에는 다시 계산한 금액을 씁니다.`)) return;
+      if (!await LTC.links.ask({ title: `${monthLabel(ym)} ${KIND(kind)} 청구명세서 가산금을 지울까요?`, sections: LTC.links.list('이 가산금이 들어간 곳', LTC.links.REDO, [`${monthLabel(ym)} 수익률`, `${ym.slice(0, 4)}년 결산`]) })) return;
       const month = store.data.months[ym];
       if (month && month.addPaid) { delete month.addPaid[kind]; if (!Object.keys(month.addPaid).length) delete month.addPaid; }
       store.save(); render(); toast('지웠습니다.');

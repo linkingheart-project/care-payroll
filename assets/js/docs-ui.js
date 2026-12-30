@@ -39,9 +39,9 @@
       <p class="hint">주민등록번호는 적지 마세요.</p></div>
       <div class="foot">${doc ? '<button type="button" class="btn danger" id="d-del">이 서류 지우기</button>' : ''}<button type="button" class="btn" id="d-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), v = (k) => form.elements.namedItem(k).value;
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 'd-cancel') dlg.close();
-      if (e.target.id === 'd-del') { D.remove(person, doc.id); store.save(); dlg.close(); render(); toast('서류를 지웠습니다.'); }
+      if (e.target.id === 'd-del') { if (!(await LTC.links.ask({ title: `${person.name || ''} ${doc.name}을(를) 서류 대장에서 지울까요?`, sections: LTC.links.any(store.data, doc) }))) return; D.remove(person, doc.id); store.save(); dlg.close(); render(); toast('서류를 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();

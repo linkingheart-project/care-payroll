@@ -139,9 +139,9 @@
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="3">${esc(rec.memo || '')}</textarea></label></div>
       <div class="foot">${rec.date ? '<button type="button" class="btn danger" id="s-clear">기록 지우기</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="s-cancel">닫기</button></div></form>`;
     const form = dlg.querySelector('form');
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 's-cancel') dlg.close();
-      if (e.target.id === 's-clear') { const flow = Object.assign({}, s.flow); delete flow[stage]; s.flow = flow; store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 's-clear') { const b4 = (s.flow || {})[stage] || {}; if (!(await LTC.links.ask({ title: `${b4.date || ''} 단계 날짜를 지울까요?` }))) return; const flow = Object.assign({}, s.flow); delete flow[stage]; s.flow = flow; store.save(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -539,8 +539,7 @@
   }
 
   async function remove(s, dlg) {
-    const used = Object.values(store.data.months).some((m) => !m.closed && (m.work[s.id] || m.visits.some((v) => v.staffId === s.id || v.staffId2 === s.id)));
-    if (!await LTC.ui.ask(`${s.name} 님을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 퇴사한 직원이라면 삭제하지 말고 ‘퇴사 처리’를 하세요.`)) return;
+    const got = await LTC.links.askPerson('staff', [s.id], s.leave ? '' : '퇴사한 직원이라면 삭제하지 말고 퇴사 처리를 하세요.'); if (!got.how) return; if (got.how === 'alt') { dlg.close(); openRetire([s.id]); return; }
     store.data.staff = store.data.staff.filter((x) => x.id !== s.id);
     store.save(); dlg.close(); render(); toast('직원을 삭제했습니다.');
   }
@@ -644,9 +643,7 @@
     if (e.target.id === 'rehire') openRehire(LTC.ui.picked('staff'));
     if (e.target.id === 'rejoin') unleave(LTC.ui.picked('staff'));
     if (e.target.dataset.pickDel === 'staff') {
-      const ids = LTC.ui.picked('staff');
-      const used = ids.some((id) => Object.values(store.data.months).some((m) => !m.closed && (m.work[id] || m.visits.some((v) => v.staffId === id || v.staffId2 === id))));
-      if (!await LTC.ui.ask(`직원 ${ids.length}명을 삭제할까요?${used ? ' 마감하지 않은 달의 급여와 방문 실적에서도 빠집니다.' : ''} 되돌릴 수 없습니다. 퇴사한 직원이라면 삭제하지 말고 ‘퇴사 처리’를 하세요.`)) return;
+      const got = await LTC.links.askPerson('staff', LTC.ui.picked('staff'), '퇴사한 직원이라면 삭제하지 말고 퇴사 처리를 하세요.'), ids = got.ids; if (!got.how) return; if (got.how === 'alt') { openRetire(ids); return; }
       store.data.staff = store.data.staff.filter((s) => !ids.includes(s.id));
       LTC.ui.clearPicks('staff'); store.save(); render(); toast(`직원 ${ids.length}명을 삭제했습니다.`);
     }

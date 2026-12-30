@@ -38,7 +38,7 @@
     const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim();
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'in-cancel') dlg.close();
-      if (e.target.id === 'in-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${old.name} 상담을 지울까요? 되돌릴 수 없습니다.`))) return; store.data.intakes = list().filter((x) => x.id !== old.id); store.save(); render(); toast('상담을 지웠습니다.'); }
+      if (e.target.id === 'in-del') { dlg.close(); if (!(await LTC.links.ask({ title: `${old.date} ${old.name} 상담을 지울까요?`, sections: LTC.links.intake(store.data, old) }))) return; store.data.intakes = list().filter((x) => x.id !== old.id); store.save(); render(); toast('상담을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();

@@ -115,11 +115,11 @@
     'bg-xplan': openExcel, 'bg-pplan': () => printPlan(''), 'bg-only': () => { only = !only; render(); },
     'bg-xsettle': () => S.excel(now()), 'bg-psettle': () => S.print(now()),
     'bg-extra': () => openExtra(''), 'bg-xinfo': () => openExtra(ver),
-    'bg-del': async () => { if (!(await LTC.ui.ask('이 추경을 지울까요? 적어 둔 경정예산 금액이 사라집니다.'))) return; bookOf().extras.pop(); ver = ''; store.save(); render(); toast('추경을 지웠습니다.'); },
+    'bg-del': async () => { const x0 = (bookOf().extras || []).slice(-1)[0] || {}; if (!(await LTC.links.ask({ title: `${x0.name || '이 추경'}을 지울까요?`, sections: LTC.links.list('이 추경에 적은 것', LTC.links.GONE, Object.keys(x0.plan || {}).map((k) => { const A = (LTC.budget.ALL || []).find((a) => a.key === k); return { d: x0.date || '', t: A ? A.name : k }; })).concat(LTC.links.list('이 추경 금액을 쓰는 곳', LTC.links.REDO, bookOf().done ? ['결산'] : [])) }))) return; bookOf().extras.pop(); ver = ''; store.save(); render(); toast('추경을 지웠습니다.'); },
     'bg-fill': () => P.openNext(),
     'bg-ok': () => { delete bookOf().one; store.save(); render(); },
     'bg-move': async () => { if (!(await LTC.ui.ask(`${year()}년 예산과 적어 둔 결산을 방문목욕으로 옮길까요?`))) return; const all = store.data.budget, k = B.slot(year(), 'care'), b = all[k]; delete b.one; all[B.slot(year(), 'bath')] = b; delete all[k]; f.biz = 'bath'; ver = ''; store.save(); render(); toast('방문목욕으로 옮겼습니다.'); },
-    'bg-old': async () => { if (!(await LTC.ui.ask('지금 방문요양에 적은 예산과 결산을 지우고, 예전에 적은 것으로 바꿀까요?'))) return; const all = store.data.budget; all[B.slot(year(), 'care')] = Object.assign({}, all[year()], { one: true }); delete all[year()]; f.biz = 'care'; ver = ''; store.save(); render(); toast('바꿨습니다.'); },
+    'bg-old': async () => { if (!(await LTC.links.ask({ title: '지금 방문요양에 적은 예산과 결산을 지우고, 예전에 적은 것으로 바꿀까요?', sections: LTC.links.list('지워지는 것', LTC.links.GONE, [`${year()}년 방문요양 예산`, `${year()}년 방문요양 결산`]), verb: '지우고 바꾸기' }))) return; const all = store.data.budget; all[B.slot(year(), 'care')] = Object.assign({}, all[year()], { one: true }); delete all[year()]; f.biz = 'care'; ver = ''; store.save(); render(); toast('바꿨습니다.'); },
   });
   app.addEventListener('keydown', (e) => { if (e.target.matches && e.target.matches('tr.bg-row') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } });
   app.addEventListener('change', (e) => {

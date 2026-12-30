@@ -62,7 +62,7 @@
 
   const entry = (id) => { const w = store.monthOf(LTC.ui.ym).work; return (w[id] = w[id] || {}); };
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const tr = e.target.closest('[data-id]');
     if (!tr) return;
     const id = tr.dataset.id;
@@ -76,7 +76,7 @@
       store.save(); render();
     }
     if (e.target.matches('[data-rowdel]')) {
-      const r = e.target.closest('[data-kind]');
+      const r = e.target.closest('[data-kind]'), x0 = (entry(id)[r.dataset.kind] || [])[Number(r.dataset.i)] || {}; if (x0.amount && !(await LTC.links.ask({ title: `${x0.name || '이름 없는 항목'} ${LTC.ui.won(x0.amount)}을 지울까요?`, sections: LTC.links.list('이 금액이 들어간 곳', LTC.links.REDO, [`${(store.data.staff.find((s) => s.id === id) || {}).name || ''} ${LTC.ui.monthLabel(LTC.ui.ym)} 급여`]) }))) return;
       entry(id)[r.dataset.kind].splice(Number(r.dataset.i), 1);
       store.save(); render();
     }

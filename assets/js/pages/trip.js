@@ -230,7 +230,7 @@
       form.addEventListener('input', (e) => { const k = e.target.name; if (TIMES.includes(k)) { man[k] = e.target.value; draw(k); } else if (k === 'driveMin' || k === 'waitMin' || k === 'agree') draw(); });
       form.addEventListener('click', async (e) => {
         if (e.target.id === 'tr-cond') openCond(v.clientId);
-        if (e.target.id === 'tr-del') { dlg.close(); savePlan(T.removeVisit(plan, id), `${name} 방문을 뺐습니다. 뒤 순서의 시각을 다시 확인하세요.`); }
+        if (e.target.id === 'tr-del') { if (!(await LTC.links.ask({ title: `${name} ${dayText(v.day)} 방문을 뺄까요?`, sections: LTC.links.tripVisit(store.data, v, me), verb: '빼기' }))) return; dlg.close(); savePlan(T.removeVisit(plan, id), `${name} 방문을 뺐습니다. 뒤 순서의 시각을 다시 확인하세요.`); }
         if (e.target.id === 'tr-undo') { dlg.close(); if (await LTC.ui.ask(`${name} ${dayText(v.day)} 확정을 풀까요? 순서와 시각은 그대로 남습니다.`)) savePlan(T.unconfirm(plan, id), '확정을 풀었습니다.'); }
       });
       form.addEventListener('submit', () => {
@@ -246,7 +246,7 @@
     const old = own().blocks.find((b) => b.id === id), b = old || { clientId: cid || '', reason: REASONS[0], from: today(), to: '' }, C = clientMap();
     win(old ? `${(C[b.clientId] || {}).name || ''} 방문 불가 고치기` : '방문 불가 넣기', `<div class="grid"><label class="f">수급자 <span class="req">*</span>${select([['', '수급자 고르기']].concat(store.data.clients.slice().sort(byName).map((c) => [c.id, c.name])), b.clientId, { name: 'clientId' })}</label><label class="f">까닭 <span class="req">*</span>${select(REASONS.map((r) => [r, r]), b.reason, { name: 'reason' })}</label><label class="f">시작일 <span class="req">*</span><input type="date" name="from" value="${b.from}"></label><label class="f">끝일<input type="date" name="to" value="${b.to || ''}"></label></div><p class="hint">아직 입원 중이면 끝일을 비웁니다. 끝일은 방문할 수 없는 마지막 날입니다.</p>
       <div class="nt-flow"><div><b>앞에서 온 자료</b><a href="${link('board?g=c-end')}">종결 관리</a></div><div><b>이어지는 곳</b><a href="${link('trip')}">출장 짜기</a></div></div>`, `${old ? '<button type="button" class="btn danger" id="tr-del">지우기</button>' : ''}${SAVE}`, (form, g, dlg) => {
-      form.addEventListener('click', async (e) => { if (e.target.id !== 'tr-del') return; dlg.close(); if (!(await LTC.ui.ask('이 방문 불가를 지울까요? 이 기간에 다시 방문을 넣을 수 있게 됩니다.'))) return; const t = own(); t.blocks = t.blocks.filter((x) => x.id !== id); keep(); render(); toast('지웠습니다.'); });
+      form.addEventListener('click', async (e) => { if (e.target.id !== 'tr-del') return; dlg.close(); if (!(await LTC.links.ask({ title: '이 방문 불가를 지울까요?', sections: LTC.links.block(store.data, own().blocks.find((x) => x.id === id) || {}), note: '이 기간에 다시 방문을 넣을 수 있게 됩니다.' }))) return; const t = own(); t.blocks = t.blocks.filter((x) => x.id !== id); keep(); render(); toast('지웠습니다.'); });
       form.addEventListener('submit', () => {
         const x = { id: old ? old.id : store.id(), clientId: g('clientId').value, reason: g('reason').value, from: g('from').value, to: g('to').value }; if (!x.clientId || !x.from) { toast(x.clientId ? '시작일을 넣어 주세요.' : '수급자를 고르세요.'); return; } if (x.to && x.to < x.from) { toast('끝일이 시작일보다 앞섭니다.'); return; }
         const t = own(), n = visitsOf().filter((v) => v.clientId === x.clientId && x.from <= v.day && (!x.to || v.day <= x.to)).length; t.blocks = t.blocks.filter((y) => y.id !== x.id).concat(x); keep(); dlg.close(); render(); toast(n ? `저장했습니다. 이미 넣은 방문 ${n}건과 겹칩니다.` : '저장했습니다.');

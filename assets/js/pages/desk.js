@@ -22,7 +22,7 @@
     return { out, bad };
   }
   const saved = (dlg, bad) => { store.save(); dlg.close(); render(); toast(bad && bad.length ? `저장했습니다. 올리지 못한 파일: ${bad.join(', ')}` : '저장했습니다.'); };
-  async function remove(dlg, k, r, what) { dlg.close(); if (!(await LTC.ui.ask(`${what} 지울까요? 되돌릴 수 없습니다.`))) return; drop(k, r.id); store.save(); (r.files || []).forEach((x) => FS().remove(x.path)); render(); toast('지웠습니다.'); }
+  async function remove(dlg, k, r, what) { dlg.close(); if (!(await LTC.links.ask({ title: `${what} 지울까요?`, sections: LTC.links.any(store.data, r) }))) return; drop(k, r.id); store.save(); (r.files || []).forEach((x) => FS().remove(x.path)); render(); toast('지웠습니다.'); }
   const busy = (form) => { const b = form.querySelector('[type=submit]'); if (b.disabled) return true; b.disabled = true; b.textContent = '저장하는 중'; return false; };
 
   /* ---------- 공지·자료실 ---------- */
@@ -134,7 +134,7 @@
         const bad = on.map((o) => [o, o.r.clientId ? D.lackOf(o.r) : '수급자']).find(([, t]) => t); if (bad) { const [o, t] = bad; toast(`${o.r.clientId ? cn(o.r.clientId) + ': ' : ''}빈칸을 채워 주세요 (${t}).`); const n = !o.r.clientId ? 'cid' : !o.r.tub ? 'tub' : o.r.tub === D.NOTUB ? 'memo' : !o.r.product ? 'product' : 'by'; o.v(n).focus(); return; }
         l.forEach((o) => { if (o.x.rec && !o.on) drop('cleans', o.x.rec.id); }); on.forEach((o) => put('cleans', Object.assign({ id: o.x.rec ? o.x.rec.id : store.id(), date: cur }, o.r))); saved(dlg);
       });
-      if (has) form.querySelector('[data-del]').addEventListener('click', async () => { dlg.close(); if (!(await LTC.ui.ask(`${K.dayText(day)} 소독 기록을 모두 지울까요? 되돌릴 수 없습니다.`))) return; list.forEach((x) => { if (x.rec) drop('cleans', x.rec.id); }); store.save(); render(); toast('지웠습니다.'); });
+      if (has) form.querySelector('[data-del]').addEventListener('click', async () => { dlg.close(); if (!(await LTC.links.ask({ title: `${K.dayText(day)} 소독 기록을 모두 지울까요?`, sections: LTC.links.list('이날의 소독 기록', LTC.links.GONE, list.filter((x) => x.rec).map((x) => ({ d: x.rec.date, t: LTC.kit.staffName(x.rec.by) || '' }))).concat(LTC.links.any(store.data, list.map((x) => x.rec))) }))) return; list.forEach((x) => { if (x.rec) drop('cleans', x.rec.id); }); store.save(); render(); toast('지웠습니다.'); });
     }); dlg0.classList.add('big');
   }
   const printBath = () => { const ms = uniq([LTC.ui.ym].concat(all('cleans').map((r) => r.date.slice(0, 7)))).sort().reverse();

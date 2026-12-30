@@ -58,7 +58,7 @@
         const days = pick('day').map(Number).sort(), rec = { from: v('from').value, to: v('to').value, rest: Number(v('rest').value), days, start: v('start').value }; if (!A.isTime(rec.from) || !A.isTime(rec.to)) { toast('나오는 시각과 들어가는 시각을 넣어 주세요.'); return; } if (rec.from === rec.to) { toast('나오는 시각과 들어가는 시각이 같습니다.'); return; } if (!days.length) { toast('일하는 요일을 골라 주세요.'); return; }
         const all = store.data.workSet = Object.assign({}, store.data.workSet), ids = [id].concat(pick('also')); ids.forEach((x) => { all[x] = Object.assign({}, rec, { days: days.slice() }); }); done(`${ids.length}명의 시간을 정했습니다.`);
       });
-      if (old) form.querySelector('#at-del').addEventListener('click', () => { const all = store.data.workSet = Object.assign({}, store.data.workSet); delete all[id]; done('정한 시간을 지웠습니다.'); });
+      if (old) form.querySelector('#at-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${LTC.kit.staffName(id)} 정한 근무시간을 지울까요?`, sections: LTC.links.list('이미 적은 출퇴근', LTC.links.STAY, Object.keys(store.data.attend || {}).flatMap((k) => { const x = (store.data.attend[k] || {})[id]; return x ? [{ d: k, t: [x.in, x.out].filter(Boolean).join('~') }] : []; })) }))) return; const all = store.data.workSet = Object.assign({}, store.data.workSet); delete all[id]; done('정한 시간을 지웠습니다.'); });
     });
   }
 
@@ -73,7 +73,7 @@
       const sum = () => { const n = A.span(v('in').value, v('out').value, v('rest').value); form.querySelector('#at-sum').textContent = v('in').value && v('out').value ? A.hoursText(n) : v('in').value ? '퇴근 전' : '–'; }; sum(); form.addEventListener('input', sum); form.addEventListener('change', sum);
       form.addEventListener('click', (e) => { const b = e.target.closest('[data-now]'); if (!b) return; const n = new Date(), t = `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; if (b.dataset.now === 'plan') { v('in').value = x.from; v('out').value = x.to; if (w) v('rest').value = String(w.rest); } else v(b.dataset.now).value = t; sum(); });
       form.addEventListener('submit', () => { const a = v('in').value, b = v('out').value; if (!a) { toast('출근 시각을 넣어 주세요.'); v('in').focus(); return; } if (a === b) { toast('출근과 퇴근 시각이 같습니다.'); return; } if (d > today) { toast('앞날의 출퇴근은 적을 수 없습니다.'); return; } A.put(store.data, id, d, { in: a, out: b, rest: v('rest').value, memo: v('memo').value }); store.save(); dlg.close(); toast('저장했습니다.'); again(); });
-      if (had) form.querySelector('#at-del').addEventListener('click', () => { A.put(store.data, id, d, null); store.save(); dlg.close(); toast('이날의 출퇴근을 지웠습니다.'); again(); });
+      if (had) form.querySelector('#at-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${LTC.kit.staffName(id)} ${d} 출퇴근을 지울까요?`, sections: LTC.links.list('이날의 근무일지', LTC.links.STAY, (store.data.snotes || []).filter((n) => n.type === 'log' && n.clientId === id && n.date === d).map((n) => ({ d: n.date, t: n.text || '' }))) }))) return; A.put(store.data, id, d, null); store.save(); dlg.close(); toast('이날의 출퇴근을 지웠습니다.'); again(); });
     });
   }
 
@@ -238,7 +238,7 @@
         const rec = LTC.notes.clean(Object.assign({ id: store.id(), type: 'leave', clientId: id, staffId: '' }, on || u || {}, { date: d, kind: '유급휴일 대체', text: (on || u || {}).text || `${K.dayText(date)} ${A.holiday(date)} 근무`, x: Object.assign({}, (on || u || {}).x, { holi: date, to: '' }) }));
         store.data.snotes = list().filter((n) => n.id !== rec.id && !(u && n.id === u.id)).concat(rec); done('쓸 날을 정했습니다.');
       });
-      if (u) form.querySelector('#ho-off').addEventListener('click', () => { store.data.snotes = list().filter((n) => n.id !== u.id); done('정한 날을 지웠습니다.'); });
+      if (u) form.querySelector('#ho-off').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${u.date}에 쉬기로 한 것을 지울까요?`, sections: LTC.links.note(store.data, u, 'staff') }))) return; store.data.snotes = list().filter((n) => n.id !== u.id); done('정한 날을 지웠습니다.'); });
     });
   }
   /* 출퇴근이나 방문 기록이 없는 달의 유급휴일 근무를 손으로 넣는다 */
@@ -253,7 +253,7 @@
         if (carry > 480 || carry > Math.max(0, real - base() * 60)) { toast(`이월 가능시간은 월 기준 ${base()}시간을 넘은 만큼, 8시간까지입니다.`); return; } if (list().some((h) => h.id !== id && h.staffId === who && h.date === d)) { toast('이 직원의 이날 기록이 이미 있습니다.'); return; }
         store.data.holwork = list().filter((h) => h.id !== id).concat({ id: old ? id : store.id(), staffId: who, date: d, real, carry }); done('저장했습니다.');
       });
-      if (old) form.querySelector('#ho-del').addEventListener('click', () => { store.data.holwork = list().filter((h) => h.id !== id); done('지웠습니다.'); });
+      if (old) form.querySelector('#ho-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${old.date} 유급휴일 근무 기록을 지울까요?`, sections: LTC.links.list('이 근무로 정한 쉬는 날', LTC.links.STAY, (store.data.snotes || []).filter((n) => n.type === 'leave' && n.clientId === old.staffId && (n.x || {}).holi === old.date).map((n) => ({ d: n.date, t: n.kind }))).concat(LTC.links.any(store.data, old)) }))) return; store.data.holwork = list().filter((h) => h.id !== id); done('지웠습니다.'); });
     });
   }
   function printHoli() {

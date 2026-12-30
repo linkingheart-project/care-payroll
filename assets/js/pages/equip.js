@@ -63,9 +63,9 @@
       form.querySelector('#item-note').textContent = `${it.name}: ${Q.MODE[it.mode]}, 사용 가능 햇수 ${it.years ? it.years + '년' : '없음'}, 급여 한도 ${it.max}개`;
     };
     form.addEventListener('change', (e) => { if (e.target.name === 'itemId') form.querySelector('#kind-box').innerHTML = kindBox(e.target.value, f('kind').value); sync(); });
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 'q-cancel') dlg.close();
-      if (e.target.id === 'q-del') { store.data.equip = all.filter((x) => x.id !== id); store.save(); dlg.close(); render(); toast('지웠습니다.'); }
+      if (e.target.id === 'q-del') { if (!(await LTC.links.ask({ title: `${old.date} ${old.product || '복지용구'} 기록을 지울까요?`, sections: LTC.links.any(store.data, old) }))) return; store.data.equip = all.filter((x) => x.id !== id); store.save(); dlg.close(); render(); toast('지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();

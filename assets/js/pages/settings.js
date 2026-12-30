@@ -208,18 +208,18 @@
   app.addEventListener('click', async (e) => {
     if (e.target.dataset.sealDel) {
       const key = e.target.dataset.sealDel === 'ownerSeal' ? 'ownerSeal' : 'stamp', label = key === 'stamp' ? '직인' : '대표자 인장';
-      if (!await LTC.ui.ask(`등록한 ${label}을 지울까요?`)) return;
+      if (!await LTC.links.ask({ title: `등록한 ${label}을 지울까요?`, sections: LTC.links.list('이 도장이 찍히는 서류', '도장 없이 나옴', ['근로계약서', '급여명세서와 공문 등 기관 서류']) })) return;
       delete store.data.org[key]; store.save(); render(); toast(`${label}을 지웠습니다.`);
     }
     if (e.target.id === 'rate-reset') {
-      if (!await LTC.ui.ask(`${year}년 기준값을 모두 기본값으로 되돌릴까요?`)) return;
+      if (!await LTC.links.ask({ title: `${year}년 기준값을 모두 기본값으로 되돌릴까요?`, sections: LTC.links.list('이 기준으로 계산한 달', LTC.links.REDO, Object.keys(store.data.months).filter((m) => m.slice(0, 4) === String(year) && !store.data.months[m].closed).sort().reverse().map((m) => ({ d: m, t: '' }))), verb: '되돌리기' })) return;
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');
     }
     if (e.target.id === 'backup') LTC.ui.backup();
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
       const on = cloud && cloud.state.on;
-      if (!await LTC.ui.ask(on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요? 서버에 저장된 자료는 지우지 않습니다.' : '직원, 수급자, 실적, 설정을 모두 지울까요? 백업 파일이 없으면 되돌릴 수 없습니다.')) return;
+      if (!await LTC.links.ask({ title: on ? '이 기기의 직원, 수급자, 실적, 설정을 모두 지우고 서버에서 로그아웃할까요?' : '직원, 수급자, 실적, 설정을 모두 지울까요?', sections: LTC.links.whole(store.data), note: on ? '서버에 저장된 자료는 지우지 않습니다.' : '백업 파일이 없으면 되살릴 수 없습니다.' })) return;
       // 서버 자료까지 빈 자료로 덮지 않게 먼저 로그아웃한다
       (on ? cloud.signOut() : Promise.resolve()).then(() => { store.reset(); renderRail(); render(); toast(on ? '이 기기의 자료를 지우고 로그아웃했습니다.' : '모든 자료를 지웠습니다.'); });
     }
@@ -247,7 +247,7 @@
       if (!await LTC.ui.ask('보관한 자료로 되돌릴까요? 지금 자료는 그 자리에 보관해서 다시 되돌릴 수 있습니다.')) return;
       done(cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
     }
-    if (id === 'cloud-drop') { if (await LTC.ui.ask('보관한 자료를 지울까요? 되돌릴 수 없습니다.')) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
+    if (id === 'cloud-drop') { if (await LTC.links.ask({ title: '보관한 자료를 지울까요?', note: '지금 쓰는 자료에는 영향이 없습니다.' })) { cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
     if (id === 'cloud-out') cloud.signOut().then(() => done('로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'));
   });
   app.addEventListener('submit', (e) => {

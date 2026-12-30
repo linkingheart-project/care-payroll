@@ -127,7 +127,8 @@
   const told = (n) => [`미납 월까지 체크해 둔 것 ${n.done}건`, n.month ? `달을 골라야 할 것 ${n.month}건` : '', n.old ? `청구자료가 없는 달 ${n.old}건` : '', n.open ? `수급자를 골라야 할 것 ${n.open}건` : '', n.out ? `제외 ${n.out}건` : ''].filter(Boolean).join(', ') + (n.done ? '. 확인하고 ‘저장’을 누르세요' : '');
   async function killChecked() {
     const keys = Array.from(checked), paid = keys.filter((k) => k[0] === 'p').length; if (!keys.length) return;
-    if (!(await LTC.ui.ask(`고른 입금 ${keys.length}건을 지울까요?${paid ? ` 이 가운데 ${paid}건은 수급자에게 맞춘 입금이라, 지우면 그 급여 월이 다시 미납이 됩니다.` : ''} 지운 입금은 되돌릴 수 없습니다. 은행 기록에는 영향이 없습니다.`))) return;
+    const ks = new Set(keys.map((k) => k.slice(2))), rs = waiting().filter((d) => ks.has(d.id)).concat(paidAll().map((x) => x.p).filter((p) => ks.has(p.dep || p.id)));
+    if (!(await LTC.links.ask({ title: `고른 입금 ${keys.length}건을 지울까요?`, sections: LTC.links.pays(store.data, rs), note: `${paid ? `이 가운데 ${paid}건은 수급자에게 맞춘 입금입니다. ` : ''}은행 기록에는 영향이 없습니다.` }))) return;
     const kill = new Set(keys); store.data.deposits = adopt().filter((d) => !kill.has(`d|${d.id}`));
     Object.keys(store.data.months).forEach((ym) => { const b = store.data.months[ym].copay; if (b && b.pays) b.pays = b.pays.filter((p) => !kill.has(`p|${p.dep || p.id}`)); });
     keys.forEach((k) => draft.delete(k.slice(2))); checked.clear(); store.save(); render(); toast(`입금 ${keys.length}건을 지웠습니다.`);
@@ -189,7 +190,7 @@
           const same = (p) => p.id === old.id || (old.dep && old.sum && p.dep === old.dep), back = { id: old.dep || old.id, date: old.date, amount: old.sum || old.amount, name: old.name, hold: true }; if (old.memo) back.memo = old.memo;
           Object.values(store.data.months).forEach((m) => { if (m.copay && m.copay.pays) m.copay.pays = m.copay.pays.filter((p) => !same(p)); }); adopt().push(back); store.save(); dlg.close(); render(); toast('맞춤을 풀었습니다. ‘입금 맞추기’에서 다시 고르세요.');
         }
-        if (e.target.id === 'cp-del') { dlg.close(); if (!(await LTC.ui.ask(`${c.name} ${old.date} 입금 ${won(old.amount)} 기록을 지울까요? 지운 기록은 되돌릴 수 없습니다.`))) return; b.pays = b.pays.filter((p) => p.id !== pid); store.save(); render(); toast('입금 기록을 지웠습니다.'); }
+        if (e.target.id === 'cp-del') { dlg.close(); if (!(await LTC.links.ask({ title: `${c.name} ${old.date} 입금 ${won(old.amount)} 기록을 지울까요?`, sections: LTC.links.pays(store.data, [{ id: old.id }]) }))) return; b.pays = b.pays.filter((p) => p.id !== pid); store.save(); render(); toast('입금 기록을 지웠습니다.'); }
       });
       form.addEventListener('submit', () => {
         const no = g('rc').value.replace(/\D/g, ''), was = (r || {}).receipt || '', amount = money(), onlyRc = !old && !g('amount').value.trim() && no !== was;
@@ -231,7 +232,7 @@
       form.addEventListener('click', async (e) => {
         if (e.target.dataset.pick) { const [c, m] = e.target.dataset.pick.split('|'); g('cid').value = c; auto = false; one(m); tell(); }
         const tr = e.target.closest('tr[data-m]'); if (tr) toggle(tr.dataset.m); if (e.target.id === 'cp-all-m') { paidToo = !paidToo; table(); }
-        if (e.target.id === 'cp-kill1') { dlg.close(); if (!(await LTC.ui.ask(`${d.date} ${d.name || ''} ${won(d.amount)} 입금을 지울까요? 지운 입금은 되돌릴 수 없습니다. 은행 기록에는 영향이 없습니다.`))) return; store.data.deposits = adopt().filter((x) => x.id !== id); store.save(); render(); toast('입금을 지웠습니다.'); }
+        if (e.target.id === 'cp-kill1') { dlg.close(); if (!(await LTC.links.ask({ title: `${d.date} ${d.name || ''} ${won(d.amount)} 입금을 지울까요?`, sections: LTC.links.pays(store.data, [d]), note: '은행 기록에는 영향이 없습니다.' }))) return; store.data.deposits = adopt().filter((x) => x.id !== id); store.save(); render(); toast('입금을 지웠습니다.'); }
         if (e.target.id === 'cp-no') { adopt(); if (d.out) { delete d.out; d.hold = true; } else { d.out = '직접 뺌'; delete d.clientId; delete d.wait; } store.save(); dlg.close(); render(); toast(d.out ? '제외했습니다. ‘할 일’에서 ‘제외’를 고르면 다시 볼 수 있습니다.' : '제외를 풀었습니다.'); }
       });
       form.addEventListener('submit', () => {

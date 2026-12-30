@@ -22,7 +22,7 @@
       <label class="f">날짜<input type="date" name="date" value="${esc(old ? old.date : date)}"></label><label class="f" style="margin-top:14px">내용<input type="text" name="text" value="${esc(old ? old.text : '')}" maxlength="60" placeholder="예: 공단 현지조사, 직원 회식"></label></div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="cl-del">지우기</button>' : ''}<button type="button" class="btn" id="cl-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form');
-    form.addEventListener('click', (e) => { if (e.target.id === 'cl-cancel') dlg.close(); if (e.target.id === 'cl-del') { store.data.calendar = list.filter((m) => m.id !== old.id); store.save(); dlg.close(); render(); toast('메모를 지웠습니다.'); } });
+    form.addEventListener('click', async (e) => { if (e.target.id === 'cl-cancel') dlg.close(); if (e.target.id === 'cl-del') { if (!(await LTC.links.ask({ title: `${old.date} 메모를 지울까요?`, sections: LTC.links.any(store.data, old) }))) return; store.data.calendar = list.filter((m) => m.id !== old.id); store.save(); dlg.close(); render(); toast('메모를 지웠습니다.'); } });
     form.addEventListener('submit', (e) => { e.preventDefault(); const d = form.elements.date.value, text = form.elements.text.value.trim(); if (!d || !text) { toast('날짜와 내용을 넣어 주세요.'); return; }
       store.data.calendar = list.filter((m) => !old || m.id !== old.id).concat({ id: old ? old.id : store.id(), date: d, text }); store.save(); dlg.close(); render(); toast('저장했습니다.'); });
     dlg.showModal();

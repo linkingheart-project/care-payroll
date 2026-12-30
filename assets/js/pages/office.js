@@ -79,7 +79,7 @@
         if (`${el('from').value} ${el('fromT').value}` >= `${el('to').value} ${el('toT').value}`) { el('to').focus(); toast('종료일자가 시작일자보다 빠릅니다.'); return; }
         const n = {}; ['company', 'product', 'rider', 'no', 'apply', 'from', 'fromT', 'to', 'toT', 'memo'].forEach((k) => { n[k] = el(k).value.trim(); }); if (n.rider === I.NONE) n.rider = ''; book.liab = n; done('저장했습니다.');
       });
-      if (book.liab) form.querySelector('#of-del').addEventListener('click', () => { delete book.liab; done('지웠습니다.'); });
+      if (book.liab) form.querySelector('#of-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: '배상책임보험 기록을 지울까요?', sections: LTC.links.list('이 기록을 쓰는 곳', '미작성으로 바뀜', ['기관 서류', '기관 할 일', '평가 지표별 현황']) }))) return; delete book.liab; done('지웠습니다.'); });
     });
   }
   function openDoc(id) {
@@ -91,7 +91,7 @@
       const done = (t) => { store.save(); dlg.close(); render(); toast(t); };
       form.addEventListener('submit', () => { if (!el('at').value) { el('at').focus(); toast('확인한 날을 넣어 주세요.'); return; }
         book[id] = { memo: el('memo').value.trim(), at: el('at').value }; done('저장했습니다.'); });
-      if (book[id]) form.querySelector('#of-del').addEventListener('click', () => { delete book[id]; done('지웠습니다.'); });
+      if (book[id]) form.querySelector('#of-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `‘${d.name}’ 기록을 지울까요?`, sections: LTC.links.list('이 기록을 쓰는 곳', '미작성으로 바뀜', ['기관 할 일', '평가 지표별 현황']) }))) return; delete book[id]; done('지웠습니다.'); });
     });
   }
 

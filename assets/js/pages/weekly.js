@@ -88,9 +88,9 @@
     const cnt = () => { const n = W.count(f('text').value); form.querySelector('#wk-n').textContent = `${n}자${n && (n < W.MIN || n > W.MAX) ? ` (${W.MIN}~${W.MAX}자가 알맞습니다)` : ''}`; };
     f('text').addEventListener('input', cnt);
     f('text').addEventListener('paste', () => setTimeout(() => { const p = W.split(f('text').value); if (p.raw) { f('text').value = p.text; if (!f('raw').value) f('raw').value = p.raw; } cnt(); }));
-    form.addEventListener('click', (e) => {
+    form.addEventListener('click', async (e) => {
       if (e.target.id === 'wk-cancel') dlg.close();
-      if (e.target.id === 'wk-del') { setRecs(all.filter((r) => r !== old)); commit(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'wk-del') { if (!(await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === old.clientId) || {}).name || ''} ${old.week} 주 기록을 지울까요?`, sections: LTC.links.any(store.data, old) }))) return; setRecs(all.filter((r) => r !== old)); commit(); dlg.close(); render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();

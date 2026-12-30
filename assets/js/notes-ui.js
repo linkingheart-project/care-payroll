@@ -39,7 +39,7 @@
       <p class="hint">${g ? (g.recs.length ? `이 회차에 쓴 것: ${esc(g.recs.map((r) => `${N.TYPES[r.type].label} ${r.date.slice(5).replace('-', '.')}`).join(', '))}` : '아직 쓴 것이 없는 회차입니다.') : '회차를 만들면 표에 한 줄이 생깁니다. 필요한 평가만 골라 쓰면 됩니다.'}</p></div>
       <div class="foot nt-side"><button type="submit" class="btn main">저장</button><button type="button" class="btn" data-rx="close">닫기</button>${g && g.id && !g.recs.length ? '<button type="button" class="btn danger" data-rx="del">빈 회차 지우기</button>' : ''}</div></form>`;
     const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value;
-    form.addEventListener('click', (e) => { const x = e.target.dataset.rx; if (!x) return; dlg.close(); if (x === 'del') { c.rounds = c.rounds.filter((r) => r.id !== g.id); store.save(); render(); toast('빈 회차를 지웠습니다.'); } });
+    form.addEventListener('click', async (e) => { const x = e.target.dataset.rx; if (!x) return; if (x === 'del' && !(await LTC.links.ask({ title: '이 회차를 지울까요?', sections: LTC.links.any(store.data, g) }))) return; dlg.close(); if (x === 'del') { c.rounds = c.rounds.filter((r) => r.id !== g.id); store.save(); render(); toast('빈 회차를 지웠습니다.'); } });
     form.addEventListener('submit', (e) => { e.preventDefault();
       if (g) { const id = N.fixRounds(c, all(), y, store.id)[g.key], r = c.rounds.find((x) => x.id === id); r.h = Number(v('h')); r.why = v('why'); } else { yearOn = v('y'); N.addRound(c, all(), { y: v('y'), h: v('h'), why: v('why'), at: now }, store.id); }
       store.save(); dlg.close(); render(); toast(g ? '저장했습니다.' : '새 회차를 만들었습니다. 표에서 쓸 평가를 누르세요.'); });
@@ -154,11 +154,41 @@
     LTC.print.open({ title: `${name} ${N.TYPES[r.type].label} 인쇄`, start: { kind: KIND ? KIND[0][0] : 'one' }, fields: () => (KIND ? [['kind', '종이', KIND]] : []), sign: (v) => v.kind === 'one', back: (v) => v.kind === 'law',
       jobs: (v) => [() => (v.kind === 'law' ? P.planSheet(r, D) + (v.back ? P.back('plan') : '') : v.kind === 'edu' || v.kind === 'sign' ? P.eduSheet(same, D, v.kind === 'sign') : P.note(r, D, { sign: v.sign }))] });
   }
+  /* ---------- 이전에 쓴 자료 불러오기 ---------- */
+  const dotDay = (d) => String(d || '').replace(/-/g, '.'), BASIC = ['need', 'fall', 'sore', 'cog'];
+  // 그 사람이 쓴 같은 종류의 자료. 최근 것부터
+  const olderOf = (who, pid, ty, not) => recsOf(who).filter((x) => x.clientId === pid && x.type === ty && x.id && x.id !== not && x.date).sort((a, b) => b.date.localeCompare(a.date));
+  // 직전: 쓰는 날보다 앞선 것 가운데 가장 가까운 것. 구분(방문요양·방문목욕)이 있으면 같은 구분에서 찾는다
+  const lastOf = (list, date, kind) => { const l = kind && list.some((x) => x.kind === kind) ? list.filter((x) => x.kind === kind) : list; return l.find((x) => !date || x.date <= date) || l[0] || null; };
+  function gist(x) {
+    const T = N.TYPES[x.type], out = []; if (x.kind && T.kinds) out.push(x.kind); if (x.score !== undefined && x.score !== '') out.push(`${x.score}점`); if (x.result && T.results) out.push(x.result); else if (T.judge && x.score !== undefined && x.score !== '') out.push(T.judge(Number(x.score))); return out.join(' · ');
+  }
+  function roundName(p, x) { if (!N.ROUND.includes(x.type) || !p) return ''; const g = N.roundsOf(p, recsOf('client'), x.date.slice(0, 4)).find((q) => q.recs.includes(x)); return g ? `${g.h === 1 ? '상반기' : '하반기'} ${g.no}회차 ${g.why || ''}`.trim() : ''; }
+  // 적어 둔 내용을 읽는 글로
+  function lookAt(x) {
+    const T = N.TYPES[x.type], K = LTC.formKit, SP = K && K.SPECS[x.type], row = (a, b) => (b === undefined || b === null || String(b).trim() === '' ? '' : `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`); let h = '';
+    if (SP && x.form) { let sec = ''; K.rowsOf(SP).forEach((r) => { const t = r.type === 'h' ? '' : K.say(r, x.form); if (!t) return; if (r.sec !== sec) { sec = r.sec; h += `<h4>${esc(sec)}</h4>`; } h += row(r.sub && r.type === 's' ? `${r.sub.replace(/^[가-힣\d][.)]\s*/, '')} ${r.label}` : r.label, t); }); }
+    if (!h && x.areas) h += Object.keys(x.areas).map((k) => row(k, x.areas[k])).join('');
+    (T.fields || []).forEach(([k, l, how]) => { const v = (x.x || {})[k]; h += row(l, how === 'staff' ? sn(v) : Array.isArray(v) ? v.join(', ') : v); });
+    h += row(T.to || '대상', x.to) + row(T.textLabel || '특이사항', x.type === 'plan' && x.form ? '' : x.text) + row(T.action || '조치', x.action);
+    return h ? `<dl>${h}</dl>` : '<p class="hint">점수와 결과만 있고 적어 둔 내용은 없는 자료입니다.</p>';
+  }
+  /* 목록 불러오기: 위에서 고르면 아래에 내용이 나온다. 쓰던 창은 뒤에 그대로 있다 */
+  function pickOlder(who, pid, ty, list, use) {
+    const T = N.TYPES[ty], p = (who === 'staff' ? store.data.staff : store.data.clients).find((x) => x.id === pid) || {}, rounds = list.map((x) => roundName(p, x)), hasR = rounds.some(Boolean), gists = list.map(gist), hasG = gists.some(Boolean); let on = 0;
+    const d = document.createElement('dialog'); d.id = 'nt-pick'; d.setAttribute('aria-labelledby', 'ntp-t');
+    d.innerHTML = `<form method="dialog" novalidate><h2 id="ntp-t">${esc(p.name || '')} ${esc(T.label)} 목록에서 불러오기 <small>${list.length}건</small></h2><div class="scroll ntp-l"><table class="bd v2 lk" data-sort-keep data-nosort><thead><tr><th scope="col">${esc(T.dateLabel || '평가한 날')}</th>${hasR ? '<th scope="col">회차</th>' : ''}${hasG ? '<th scope="col">결과</th>' : ''}<th scope="col">작성자</th></tr></thead><tbody>${list.map((x, i) => `<tr data-i="${i}" tabindex="0"><td><label><input type="radio" name="ntp" value="${i}"${i ? '' : ' checked'}> ${dotDay(x.date)}</label></td>${hasR ? `<td>${esc(rounds[i] || '–')}</td>` : ''}${hasG ? `<td>${esc(gists[i] || '–')}</td>` : ''}<td>${esc(sn(x.staffId) || '–')}</td></tr>`).join('')}</tbody></table></div><div class="ntp-v" tabindex="0" aria-live="polite"></div><div class="foot"><button type="submit" class="btn main">불러오기</button><button type="button" class="btn" data-x>닫기</button></div></form>`;
+    const view = d.querySelector('.ntp-v'), show = (i) => { on = i; view.innerHTML = `<h3>${dotDay(list[i].date)}에 쓴 내용</h3>${lookAt(list[i])}`; view.scrollTop = 0; d.querySelectorAll('tbody tr').forEach((tr) => { const y = Number(tr.dataset.i) === i; tr.classList.toggle('on', y); tr.querySelector('input').checked = y; }); }, done = () => { d.close(); use(list[on]); };
+    d.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) { d.close(); return; } const tr = e.target.closest('tbody tr'); if (tr && Number(tr.dataset.i) !== on) show(Number(tr.dataset.i)); });
+    d.addEventListener('change', (e) => { e.stopPropagation(); if (e.target.name === 'ntp') show(Number(e.target.value)); });
+    d.addEventListener('dblclick', (e) => { if (e.target.closest('tbody tr')) done(); }); d.addEventListener('submit', (e) => { e.preventDefault(); done(); });
+    d.addEventListener('close', () => d.remove()); document.body.appendChild(d); show(0); d.showModal(); d.querySelector('input').focus();
+  }
   function open(who, sel, type, id, preset) {
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
-    const prev = !old ? recs().filter((x) => x.clientId === sel && x.type === (type) && x.id).sort((a, b) => b.date.localeCompare(a.date))[0] : null; // 이전 자료 불러오기용
-    const r = old || (preset && preset.from ? Object.assign({}, preset.from, { id: '', date: today(), file: null, more: null, round: '' }) : null) || { date: preset && preset.date !== undefined ? preset.date : today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
+    const older = olderOf(who, sel, ty, old && old.id), src = preset && preset.from, keep0 = (preset && preset.keep) || {}; // 불러오기: 내용만 가져오고 날짜·작성자·회차·붙인 파일은 쓰던 것을 둔다
+    const r = (old && src ? Object.assign({}, old, { form: src.form, areas: src.areas, score: src.score, result: src.result, text: src.text, action: src.action, x: src.x, method: src.method || old.method, kind: keep0.kind || old.kind, to: keep0.to || old.to || src.to }, keep0.date ? { date: keep0.date, staffId: keep0.staffId } : {}) : old) || (src ? Object.assign({}, src, { id: '', date: today(), file: null, more: null, round: '', link: '' }, keep0.date !== undefined ? { date: keep0.date, staffId: keep0.staffId } : {}) : null) || { date: preset && preset.date !== undefined ? preset.date : today(), staffId: (preset && preset.staffId) || '', to: (preset && preset.to) || '', kind: (preset && preset.kind) || (T.kinds || [])[0], method: (preset && preset.method) || (T.methods || [])[0] };
     if (T.fields && !old && !(preset && preset.from)) { const p = N.prefill(ty, pool().find((x) => x.id === sel) || {}, store.data, today(), preset && preset.kind); r.x = p.x; if (ty === 'notice' && preset && preset.ym) r.x.ym = preset.ym; if (ty === 'log') { r.staffId = r.staffId || sel; if (LTC.attend) r.x.did = LTC.attend.doneOn(store.data, { id: sel }, r.date); } if (ty === 'settle') r.x.pay = remains(sel).owe ? '미납 있음' : '정산 완료'; if (p.kind) r.kind = p.kind; if (p.date) r.date = p.date; if (p.text) r.text = p.text; }
     if (ty === 'notice' && preset && preset.from) r.x = Object.assign({}, r.x, { ym: preset.ym || N.prefill(ty, {}, { notes: [] }, today()).x.ym, got: '' }); // 지난달 것을 불러와도 급여 월은 그대로
     const xs = r.x || {}, xOpts = (id) => [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === id || ty === 'assign').sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.leave ? `${s.name} (퇴사)` : s.name]));
@@ -189,7 +219,7 @@
       <div class="nt-texts"><label class="f"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
       ${T.action ? `<label class="f">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}</div>
       ${fileIn ? (headN % 4 ? '' : fileBox) : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}${flowBox(who, sel, ty, r.date, old && old.link)}</div>
-      <div class="foot nt-side">${prev ? `<button type="button" class="btn" id="nt-prev" title="${esc(prev.date)}에 쓴 것을 불러옵니다">이전 자료 불러오기</button>` : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old && LTC.print ? '<button type="button" class="btn" id="nt-paper">인쇄</button>' : ''}${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
+      <div class="foot nt-side">${older.length || BASIC.includes(ty) ? '<div class="nt-load"><button type="button" class="btn" id="nt-load" aria-haspopup="menu" aria-expanded="false">불러오기</button><div class="nt-menu" role="menu" hidden></div></div>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old && LTC.print ? '<button type="button" class="btn" id="nt-paper">인쇄</button>' : ''}${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
     /* 구역이 많은 서식은 구역 이름 탭으로 나눠 한 화면에 한 구역씩 보여 준다 */
     { const secs = Array.from(form.querySelectorAll('.fk-sec'));
@@ -215,16 +245,33 @@
     if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
     form.addEventListener('click', (e) => { if (e.target.id !== 'nt-paper') return; if (dirty) { toast('바꾼 것을 먼저 저장해 주세요.'); return; } paper(old); });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });
-    let dirty = false; form.addEventListener('input', () => { dirty = true; });
+    let dirty = !!src, wrote = false; form.addEventListener('input', (e) => { dirty = true; if (!['date', 'staffId', 'kind', 'round', 'rh', 'rwhy', 'nfile', 'link'].includes(e.target.name)) wrote = true; });
+    /* 불러오기: 직전 것 하나, 또는 목록에서 골라서 */
+    const lb = form.querySelector('#nt-load'), menu = form.querySelector('.nt-menu'), shut = () => { if (menu && !menu.hidden) { menu.hidden = true; lb.setAttribute('aria-expanded', 'false'); return true; } return false; };
+    const take = async (from) => {
+      if (wrote && !(await LTC.ui.ask(`지금 창에 적은 내용이 ${dotDay(from.date)}에 쓴 내용으로 바뀝니다. 불러올까요?`))) return;
+      const files = f('nfile') ? f('nfile').files : null, rk = rb && rTouched ? { round: rb.value, rh: f('rh').value, rwhy: f('rwhy').value } : null, told = f('told') ? [f('told').value, f('sent').value] : null, lk = f('link') ? f('link').checked : null;
+      dlg.close(); open(who, sel, type, id, Object.assign({}, preset, { from, keep: { date: f('date').value, staffId: f('staffId').value, kind: f('kind') ? f('kind').value : '', to: f('to') ? f('to').value : '' } }));
+      const nf = dlg.querySelector('form'), g = (n) => nf.elements.namedItem(n), hit = (el) => el.dispatchEvent(new Event('change', { bubbles: true })); if (files && files.length && g('nfile')) g('nfile').files = files; if (told) { g('told').value = told[0]; g('sent').value = told[1]; } if (lk !== null) g('link').checked = lk;
+      if (rk && Array.from(g('round').options).some((o) => o.value === rk.round)) { g('round').value = rk.round; hit(g('round')); g('rh').value = rk.rh; g('rwhy').value = rk.rwhy; }
+      toast(`${dotDay(from.date)}에 쓴 내용을 불러왔습니다. 달라진 것을 고치고 저장하세요.`);
+    };
+    if (lb) {
+      const near = () => lastOf(older, f('date').value, f('kind') ? f('kind').value : '');
+      lb.addEventListener('click', () => { if (shut()) return; const p = near();
+        menu.innerHTML = `<button type="button" role="menuitem" data-load="last"${p ? '' : ' disabled'}><b>직전 불러오기</b><small>${p ? esc([dotDay(p.date), gist(p)].filter(Boolean).join(' · ')) : `이전에 쓴 ${esc(T.label)} 자료가 없습니다`}</small></button><button type="button" role="menuitem" data-load="list"${p ? '' : ' disabled'}><b>목록 불러오기</b><small>${p ? `${older.length}건을 보고 고릅니다` : '고를 자료가 없습니다'}</small></button>`; menu.hidden = false; lb.setAttribute('aria-expanded', 'true'); const b = menu.querySelector('button:not([disabled])'); if (b) b.focus(); });
+      menu.addEventListener('click', (e) => { const b = e.target.closest('[data-load]'); if (!b) return; shut(); if (b.dataset.load === 'last') take(near()); else pickOlder(who, sel, ty, older, take); });
+      menu.addEventListener('keydown', (e) => { const l = Array.from(menu.querySelectorAll('button:not([disabled])')), i = l.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); lb.focus(); } });
+      form.addEventListener('click', (e) => { if (!e.target.closest('.nt-load')) shut(); });
+    }
     form.addEventListener('click', async (e) => {
       const go = e.target.closest('[data-nlink]');
       if (go) { if (dirty) { toast('쓰던 내용을 먼저 저장해 주세요.'); return; } dlg.close(); open(who, sel, go.dataset.ntype || '', go.dataset.nlink, go.dataset.nkind ? { kind: go.dataset.nkind } : undefined); return; }
       if (SP && K.click(e)) return;
       if (e.target.dataset.ndl) { const x = [old.file].concat(old.more || [])[Number(e.target.dataset.ndl)]; if (x) download(x); return; }
       if (e.target.dataset.nrm) { const on = e.target.parentNode.classList.toggle('rm'); e.target.textContent = on ? '되돌리기' : '빼기'; return; }
-      if (e.target.id === 'nt-prev') { dlg.close(); open(who, sel, type, '', Object.assign({}, preset, { from: prev })); return; }
       if (e.target.id === 'nt-cancel') dlg.close();
-      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${T.label} 기록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); if (ty === 'close') { const c0 = pool().find((x) => x.id === sel); if (c0 && ((c0.flow || {}).end || {}).rec === old.id) { c0.flow = Object.assign({}, c0.flow); delete c0.flow.end; } } store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
+      if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.links.ask({ title: `${old.date} ${T.label} 기록을 지울까요?`, sections: LTC.links.note(store.data, old, who) }))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); if (ty === 'close') { const c0 = pool().find((x) => x.id === sel); if (c0 && ((c0.flow || {}).end || {}).rec === old.id) { c0.flow = Object.assign({}, c0.flow); delete c0.flow.end; } } store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

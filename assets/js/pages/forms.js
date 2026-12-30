@@ -144,14 +144,14 @@
       <p class="hint no-print">사람을 고르면 저장된 정보로 채워집니다. 공단 ‘장기요양기관 운영 관련 서식 모음집’ 가운데 방문요양·방문목욕·복지용구에 해당하는 서식만 넣었습니다. 대장은 직원 기록에 적은 내용으로 채워지고, 위쪽 달 고르기의 연도를 따릅니다.</p>`;
     enhance();
   });
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const t = e.target.closest('.fm-b,.fm-t,.fm-check span'); if (t && t.closest('#fm-paper')) { flip(t, !isOn(t)); return; }
     const b = e.target.closest('[data-fwho],[data-fid],#fm-print,#fm-save,#fm-del'); if (!b) return;
     if (b.dataset.fwho) { who = b.dataset.fwho; pid = ''; doc = ''; from = null; render(); } else if (b.dataset.fid) { fid = b.dataset.fid; doc = ''; from = null; render(); }
     else if (b.id === 'fm-save') { const list = store.data.formDocs = store.data.formDocs || [], now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, st = grab();
       const old = list.find((d) => d.id === doc); if (old) Object.assign(old, st, { at }); else { doc = store.id(); list.push(Object.assign({ id: doc, fid, pid, at }, st)); }
       store.save(); render(); LTC.ui.toast('서식을 저장했습니다.'); }
-    else if (b.id === 'fm-del') { store.data.formDocs = (store.data.formDocs || []).filter((d) => d.id !== doc); doc = ''; store.save(); render(); LTC.ui.toast('저장한 서식을 지웠습니다.'); }
+    else if (b.id === 'fm-del') { const d0 = (store.data.formDocs || []).find((d) => d.id === doc) || {}; if (!(await LTC.links.ask({ title: '저장한 이 서식을 지울까요?', sections: (d0.pid ? LTC.links.list('이 서식을 쓴 사람', LTC.links.STAY, [{ d: String(d0.at || '').slice(0, 10), t: (store.data.clients.concat(store.data.staff).find((p) => p.id === d0.pid) || {}).name || '' }]) : []).concat(LTC.links.any(store.data, d0)) }))) return; store.data.formDocs = (store.data.formDocs || []).filter((d) => d.id !== doc); doc = ''; store.save(); render(); LTC.ui.toast('저장한 서식을 지웠습니다.'); }
     else window.print();
   });
   app.addEventListener('change', (e) => { const n = e.target.name;

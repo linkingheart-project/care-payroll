@@ -32,7 +32,7 @@
       </fieldset>`;
   });
 
-  app.addEventListener('click', (e) => {
+  app.addEventListener('click', async (e) => {
     const month = store.monthOf(LTC.ui.ym);
     if (month.closed) return;
     const add = e.target.closest('[data-add]');
@@ -42,7 +42,7 @@
       setTimeout(() => { const el = document.querySelector(`[data-key="${x.name ? 'a' : 'n'}-${x.id}"]`); if (el) el.focus(); }, 30);
     }
     if (e.target.matches('[data-del]')) {
-      const tr = e.target.closest('[data-id]');
+      const tr = e.target.closest('[data-id]'), x0 = month[tr.dataset.kind].find((x) => x.id === tr.dataset.id) || {}; if (x0.amount && !(await LTC.links.ask({ title: `${x0.name || '이름 없는 항목'} ${LTC.ui.won(x0.amount)}을 지울까요?`, sections: LTC.links.list('이 금액이 들어간 곳', LTC.links.REDO, [`${LTC.ui.monthLabel(LTC.ui.ym)} 수익률`, `${LTC.ui.ym.slice(0, 4)}년 결산`]) }))) return;
       month[tr.dataset.kind] = month[tr.dataset.kind].filter((x) => x.id !== tr.dataset.id);
       store.save(); render();
     }

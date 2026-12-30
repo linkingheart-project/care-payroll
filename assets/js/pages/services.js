@@ -103,14 +103,14 @@
     const kind = e.target.dataset.pickDel;
     if (kind === 'visits' || kind === 'stays') {
       const ids = LTC.ui.picked(kind);
-      if (!await LTC.ui.ask(`${LTC.ui.monthLabel(LTC.ui.ym)} ${kind === 'visits' ? '방문 실적' : '이용일수'} ${ids.length}줄을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+      if (!await LTC.links.ask({ title: `${LTC.ui.monthLabel(LTC.ui.ym)} ${kind === 'visits' ? '방문 실적' : '이용일수'} ${ids.length}줄을 삭제할까요?`, sections: LTC.links.served(store.data, LTC.ui.ym, month[kind].filter((x) => ids.includes(x.id))), verb: '삭제하기' })) return;
       month[kind] = month[kind].filter((x) => !ids.includes(x.id));
       LTC.ui.clearPicks(kind); store.save(); render(); LTC.ui.toast(`${ids.length}줄을 삭제했습니다.`);
       return;
     }
     const del = e.target.closest('[data-del]');
     if (del) {
-      const id = del.closest('[data-id]').dataset.id;
+      const id = del.closest('[data-id]').dataset.id, row0 = month[del.dataset.del].find((x) => x.id === id) || {}; if (row0.clientId && !await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === row0.clientId) || {}).name || ''} ${del.dataset.del === 'visits' ? '방문 실적' : '이용일수'} 한 줄을 지울까요?`, sections: LTC.links.served(store.data, LTC.ui.ym, [row0]) })) return;
       month[del.dataset.del] = month[del.dataset.del].filter((x) => x.id !== id);
       store.save(); render();
     }

@@ -272,7 +272,7 @@
       if (e.target.id === 'cancel') dlg.close();
       if (e.target.id === 'from-now') { el('from').value = m.ym; el('from').dispatchEvent(new Event('change', { bubbles: true })); }
       if (e.target.id === 'remove') {
-        if (!await LTC.ui.ask(`‘${t.name}’ 급여 틀을 삭제할까요? 이미 적용한 계약은 그대로 남습니다.`)) return;
+        if (!await LTC.links.ask({ title: `‘${t.name}’ 급여 틀을 삭제할까요?`, sections: LTC.links.template(store.data, t), note: '이미 넣은 계약은 그대로 남습니다.', verb: '삭제하기' })) return;
         store.data.templates = templates().filter((x) => x.id !== t.id);
         store.save(); dlg.close(); render(); toast('급여 틀을 삭제했습니다.');
       }
@@ -368,7 +368,7 @@
       }
       if (b.dataset.cDel) {
         const c = LTC.contractsOf(staff()).find((x) => x.id === b.dataset.cDel);
-        if (!await LTC.ui.ask(`${contractName(c)} ${payText(c)} 계약을 지울까요? 마감하지 않은 달은 이 계약 없이 다시 계산합니다.`)) return;
+        if (!await LTC.links.ask({ title: `${contractName(c)} ${payText(c)} 계약을 지울까요?`, sections: LTC.links.contract(store.data, staff(), c), note: '마감하지 않은 달은 이 계약 없이 다시 계산합니다.' })) return;
         const next = LTC.withContract(staff(), c);
         next.contracts = next.contracts.filter((x) => x.id !== c.id);
         put(next); list(); render2();

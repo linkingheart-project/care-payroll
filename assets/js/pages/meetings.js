@@ -36,7 +36,7 @@
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'mt-cancel') dlg.close();
       if (e.target.id === 'mt-print') { dlg.close(); print(old.id); }
-      if (e.target.id === 'mt-del') { dlg.close(); if (!(await LTC.ui.ask(`${old.date} ${M.label(old.kind)} 회의록을 지울까요? 되돌릴 수 없습니다.`))) return; store.data.meetings = list().filter((x) => x.id !== old.id); store.save(); render(); toast('회의록을 지웠습니다.'); }
+      if (e.target.id === 'mt-del') { dlg.close(); if (!(await LTC.links.ask({ title: `${old.date} ${M.label(old.kind)} 회의록을 지울까요?`, sections: LTC.links.meeting(store.data, old) }))) return; store.data.meetings = list().filter((x) => x.id !== old.id); store.save(); render(); toast('회의록을 지웠습니다.'); }
     });
     form.addEventListener('change', (e) => { if (e.target.name === 'kind') open(e.target.value, '', { date: f2('date').value, place: f2('place').value, by: f2('by').value, others: f2('others').value, topic: f2('topic').value, text: f2('text').value, plan: f2('plan').value, staffIds: Array.from(form.querySelectorAll('[name=who]:checked')).map((x) => x.value) }); });
     form.addEventListener('submit', (e) => {

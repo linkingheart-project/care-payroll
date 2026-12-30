@@ -59,7 +59,7 @@
       ${K.flow(K.go('payroll', '급여대장'), K.go('payroll?bank=1', '이체 파일 받기'))}`, `${old ? '<button type="button" class="btn danger" id="pv-del">지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
       const book = store.monthOf(ym).payout = store.monthOf(ym).payout || {}, done = (t) => { store.save(); dlg.close(); render(); toast(t); };
       form.addEventListener('submit', () => { if (!el('date').value) { el('date').focus(); toast('보낸 날을 적어 주세요.'); return; } todo.forEach((r) => { book[r.id] = { date: el('date').value, amount: r.net }; }); done(`${todo.length}명을 저장했습니다.`); });
-      if (old) form.querySelector('#pv-del').addEventListener('click', () => { delete book[id]; done('이체 기록을 지웠습니다.'); });
+      if (old) form.querySelector('#pv-del').addEventListener('click', async () => { if (!(await LTC.links.ask({ title: `${LTC.kit.staffName(id)} 이체 기록을 지울까요?`, sections: LTC.links.list('이 급여', '이체 전으로 바뀜', [{ d: ym, t: old.amount ? LTC.ui.won(old.amount) : '' }]) }))) return; delete book[id]; done('이체 기록을 지웠습니다.'); });
     });
   }
   const openTodo = () => { const m = LTC.ui.month(); K.win(`${monthLabel(m.ym)} 확인할 일`, warningsHtml(m.warnings)); };
