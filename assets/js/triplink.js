@@ -66,9 +66,10 @@
     return (key) => { const p = key.split('|'); return 'vc'.includes(p[0]) ? !blind && staff.has(p[2]) && !!him.idOf[p[3]] : p[0] === 'd' ? !blind && staff.has(p[2]) : p[0] === 'l' || !!him.idOf[p[1]]; };
   }
   /* 무엇을 어느 쪽에 넣을지 정한다 → [{ key, kind, act: 'take'|'send'|'ask', mine, his }] */
-  function compare(mine, his, base, can) {
+  function compare(mine, his, base, can, wait) {
     const out = [], daysOf = (o) => { const s = new Set(); Object.keys(o).forEach((k) => { if (k[0] === 'v') { const p = k.split('|'); s.add(`${p[2]}|${o[k].val.day}`); } }); return s; }, md = daysOf(mine), hd = daysOf(his);
     Array.from(new Set(Object.keys(mine).concat(Object.keys(his)))).sort().forEach((key) => {
+      if (wait && wait.has('vc'.includes(key[0]) ? key.split('|')[3] : 'bp'.includes(key[0]) ? key.split('|')[1] : '')) return; // 같은 분인지 아직 고르지 않았다
       const kind = key[0], a = mine[key], b = his[key], sa = a ? a.sig : '-', sb = b ? b.sig : '-', was = sigs((base || {})[key]); if (sa === sb) return;
       let ca = was ? was[0] !== sa : !!a, cb = was ? was[1] !== sb : !!b;
       if (!b && can && !can(key)) cb = false;
@@ -81,6 +82,21 @@
       push(ca && cb ? 'ask' : ca ? 'send' : 'take');
     });
     return out;
+  }
+  /* 같은 분인지 아직 고르지 않은 수급자 */
+  const waiting = (him) => { const on = new Set(Object.keys(him.idOf)); return new Set(him.people.ask.flatMap((r) => r.list.map((c) => c.id)).filter((id) => !on.has(id))); };
+  /* 이름만 같은 분 가운데, 옮겨 온 일정에 이미 이어져 있는 한 분은 미리 골라 준다 */
+  function guess(him, plans) {
+    const got = new Set((plans || []).filter((p) => p.source === 'old').flatMap((p) => p.visits.map((v) => v.clientId))), out = {}, wait = waiting(him);
+    him.people.ask.forEach((r) => { const l = r.list.filter((c) => got.has(c.id) && wait.has(c.id)); if (l.length === 1 && r.list.length === 1) out[r.id] = l[0].id; });
+    return out;
+  }
+  /* 첫 연동: 우리 쪽은 출장 시스템에서 옮겨 온 복사본이라, 다른 것은 그 뒤에 출장 시스템에서 고친 것일 가능성이 크다.
+     그래서 저절로 보내지 않고 사람이 고르게 하되 출장 시스템 쪽(pre: 'take')을 먼저 골라 둔다. 우리가 새로 만든 계획과 자주 쓰는 장소는 그대로 보낸다 */
+  function first(list, link, plans) {
+    if ((link || {}).base || !(plans || []).some((p) => p.source === 'old')) return list;
+    const old = new Set(plans.filter((p) => p.source === 'old').map((p) => `${p.month}|${p.staffId}`)), ours = (k) => 'vd'.includes(k[0]) && !old.has(k.split('|').slice(1, 3).join('|'));
+    return list.map((x) => (x.act === 'take' || x.kind === 'l' || ours(x.key) ? x : Object.assign({}, x, { act: 'ask', pre: 'take' })));
   }
   /* 맞춘 뒤의 모습을 기억한다. done 에 없는 어긋난 것은 예전 기억을 그대로 두어 다음에 다시 살핀다 */
   function remember(mine, his, base, done, months) {
@@ -143,5 +159,5 @@
     });
     return { ops, no };
   }
-  LTC.tripLink = { vSig, dSig, pSig, users, people, theirs, ours, reach, compare, remember, take, send, ruleOut };
+  LTC.tripLink = { vSig, dSig, pSig, users, people, theirs, ours, reach, compare, waiting, guess, first, remember, take, send, ruleOut };
 }(typeof window !== 'undefined' ? window : globalThis));

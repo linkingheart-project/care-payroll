@@ -60,3 +60,14 @@ test('출장 시스템에 계정이 없는 직원과 명단에 없는 분은 까
   const s = synced(), t = copy(s.t); t.plans.push(Object.assign({}, copy(t.plans[0]), { staffId: 's2', days: [], visits: [Object.assign(copy(t.plans[0].visits[0]), { clientId: 'c3', consent: '' })] })); t.prefs.c9 = { blockedDays: [1], windows: [], excluded: [] };
   const him = L.theirs(s.msg, opt(s.link)), out = L.send(cmp(t, him, s.link), him, t.plans); assert.equal(out.ops.length, 0); assert.deepEqual(out.no.map((x) => x.why).sort(), ['출장 시스템 명단에 없는 분', '출장 시스템에 계정이 없는 직원']);
 });
+test('이름만 같은 분은 고르기 전에는 견주지 않고, 옮겨 온 일정에 이어진 분은 미리 골라 준다', () => {
+  const s = synced(), t = copy(s.t); t.plans.forEach((p) => { p.source = 'old'; }); const msg = copy(s.msg); msg.recipients[0].address = '가상시 다른구 다른로 9';
+  const him = L.theirs(msg, opt()); assert.equal(him.people.ask.length, 1); assert.deepEqual([...L.waiting(him)], ['c1']);
+  const list = L.compare(L.ours(t, M), him.items, undefined, L.reach(him), L.waiting(him)); assert.ok(!list.some((x) => x.key.includes('c1')));
+  assert.deepEqual(L.guess(him, t.plans), { r1: 'c1' }); const him2 = L.theirs(msg, Object.assign(opt(), { pick: { r1: 'c1' } })); assert.equal(L.waiting(him2).size, 0); assert.deepEqual(L.compare(L.ours(t, M), him2.items, undefined, L.reach(him2), L.waiting(him2)), []);
+});
+test('첫 연동에서는 옮겨 온 계획의 다른 것을 저절로 보내지 않고 출장 시스템 쪽을 먼저 골라 둔다', () => {
+  const s = synced(), t = copy(s.t); t.plans.forEach((p) => { p.source = 'old'; }); const msg = copy(s.msg), a = msg.months[0].authors[0]; a.visits[0].manualTimes = T4('13:00', '13:00', '13:40', '13:40'); a.visits.splice(1, 1);
+  const him = L.theirs(msg, opt()), raw = cmp(t, him), list = L.first(raw, {}, t.plans); assert.ok(raw.some((x) => x.act === 'send')); assert.ok(!list.some((x) => x.act === 'send')); assert.ok(list.filter((x) => x.act === 'ask').every((x) => x.pre === 'take'));
+  assert.deepEqual(L.first(raw, { base: {} }, t.plans), raw); t.plans.forEach((p) => { p.source = ''; }); assert.deepEqual(L.first(raw, {}, t.plans), raw);
+});
