@@ -38,6 +38,10 @@
     return { min: r.minWage, pension: two(r.np / 2), health: Number((r.hi / 2).toFixed(4)), care: CARE_RATE[y] && own.ltc === r.ltc && own.hi === r.hi ? CARE_RATE[y] : Number((r.hi * r.ltc / 100).toFixed(4)), accident: r.wc, employment: two(r.ei + r.eiStab), bounds: [[r.npMin, r.npMax], [r2.npMin, r2.npMax]], ratio: BIZ.map((b) => r.laborRatio[b] || 0), limits: six(r.limit),
       home: LTC.CARE_CODES.map((c) => r.care[c]), bath: ['in', 'home', 'none'].map((c) => r.bath[c]), nurse: ['15', '30', '60'].map((c) => r.nurse[c]), day: ['3', '6', '8', '10', '13'].map((c) => six(r.day[c])), short: five(r.short.d), facility: [three(r.home.d)].concat(FACILITY2[y] ? [FACILITY2[y]] : []), group: three(r.group.d) };
   }
+  /* 예산을 짤 해: 10월부터는 다음 해 예산을 짜는 때로 본다. 그해 수가가 아직 없으면 있는 가장 늦은 해 */
+  const budgetYear = (today) => Math.min(Number(today.slice(0, 4)) + (Number(today.slice(5, 7)) >= 10 ? 1 : 0), Math.max(...YEARS()));
+  /* 연도를 고르지 않은 채 올해로 시작했던 새 본예산을 예산을 짤 해로 옮긴다 */
+  const lateYear = (d, today) => !d.kind && !d.yearSet && d.year < budgetYear(today) && (!!d.auto || empty(d)) && !d.priorYear;
   // 하반기 국민연금 상·하한은 아직 정해지지 않은 해에는 예산서에서 직접 고칠 수 있다
   const openYear = (y) => !PAST[y] && y > 2026;
   const pensionBounds = (d) => { const [a, b] = rates(d).bounds; return openYear(d.year) ? [a, [d.pensionMin == null ? b[0] : d.pensionMin, d.pensionMax == null ? b[1] : d.pensionMax]] : [a, b]; };
@@ -416,6 +420,6 @@
     rows.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.nickname.localeCompare(b.nickname, 'ko')); return { rows, gone };
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

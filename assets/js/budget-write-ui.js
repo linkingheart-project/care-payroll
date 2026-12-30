@@ -153,7 +153,7 @@
   function edit(path, v) {
     const d = E.d, k = path.split('.'), i = Number(k[1]);
     if (k[0] === 'previous') { d.previous = Object.assign({}, d.previous, { [path.slice(9)]: v }); return; }
-    if (path === 'year') { Object.assign(d, { year: v, accident: null, pensionMin: null, pensionMax: null, ratioOverride: null }); if (d.type === 5 && v >= 2027) d.groups.forEach((g) => { g.tier = 0; }); return; }
+    if (path === 'year') { Object.assign(d, { year: v, yearSet: true, accident: null, pensionMin: null, pensionMax: null, ratioOverride: null }); if (d.type === 5 && v >= 2027) d.groups.forEach((g) => { g.tier = 0; }); return; }
     if (path === 'code') { d.code = String(v).replace(/\D/g, '').slice(0, 11); d.regime = D.regimeOf(d); return; }
     if (k[0] === 'groups') {
       const g = d.groups[i]; if (k[2] === 'fix') { g.fix[k[3]] = v; return; }

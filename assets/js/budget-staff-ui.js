@@ -14,7 +14,7 @@
       ${open ? `${fld('하반기 국민연금 하한액', num('pensionMin', b[0], { unit: '원', max: 99999999 }), { path: 'pensionMin' })}${fld('하반기 국민연금 상한액', num('pensionMax', b[1], { unit: '원', max: 99999999 }), { path: 'pensionMax' })}${d.type === 7 ? '' : fld('인건비 지출비율 참고 기준', num('ratioOverride', D.threshold(d), { unit: '%', max: 100 }), { path: 'ratioOverride' })}` : ''}</div>
       ${open ? `<p class="bw-mut">${LAST}</p>` : ''}<p class="bw-mut">산재보험 기본값은 보건 및 사회복지사업 요율에 출퇴근재해를 더한 것입니다. 우리 기관 고지서와 다르면 고지서대로 고치세요.</p>${btn('ratereset', '연도별 기본값 복원', 'link')}`;
   }
-  const LAST = '고용·산재보험료율, 인건비 지출비율, 하반기 국민연금 상·하한은 아직 정해지지 않아 올해 값을 참고로 씁니다.';
+  const LAST = '고용보험은 확정된 1.25%(실업급여 1.0% + 고용안정·직업능력개발 0.25%)입니다. 산재보험 0.66%는 2026년 12월 31일 고시 예정인 고시안과 같습니다. 인건비 지출비율과 하반기 국민연금 상·하한은 아직 정해지지 않아 올해 값을 참고로 씁니다.';
 
   function role(d, p, q) {
     const own = p.customRole || !D.ROLES.includes(p.role), main = D.MAIN[d.type], op = (n) => `<option value="${esc(JSON.stringify(n))}"${!own && n === p.role ? ' selected' : ''}>${esc(n)}</option>`;

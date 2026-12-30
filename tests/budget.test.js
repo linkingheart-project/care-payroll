@@ -171,7 +171,8 @@ test('인건비: 급여 자료 월평균으로 채우고, 직원별 합과 과�
 test('인건비: 예산 연도 1월에 일하지 않는 직원은 빼고, 보험료는 그해 요율로 바뀐다', () => {
   const d = L.store.sample('2026-12'), { yms, parts } = ref(d), id = Object.keys(parts[0].staff)[0]; d.staff.find((s) => s.id === id).leave = '2026-12-31';
   const r = B.staffBase(d, { yms, parts, year: '2027', biz: 'care', raise: 0 }); assert.ok(!r.rows[id]); assert.equal(r.gone.length, 1);
-  const same = B.staffBase(d, { yms, parts, year: '2026', biz: 'care', raise: 0 }).rows; const has = (k) => parts.some((p) => p.staff[k] && p.staff[k].ins.hi); Object.keys(r.rows).forEach((k) => assert.ok(has(k) ? r.rows[k].month[4] > same[k].month[4] : r.rows[k].month[4] === same[k].month[4], '2027년 연금·건강 요율이 더 높고, 고용·산재는 같다'));
+  const same = B.staffBase(d, { yms, parts, year: '2026', biz: 'care', raise: 0 }).rows; const has = (k) => parts.some((p) => p.staff[k] && p.staff[k].ins.hi); Object.keys(r.rows).forEach((k) => assert.ok(has(k) ? r.rows[k].month[4] > same[k].month[4] : r.rows[k].month[4] >= same[k].month[4], '2027년 연금·건강·고용 요율이 더 높고, 산재는 같다'));
+  const own = ['2026-12', '2027-01'].map((m) => { const e = L.insurance({}, 1000000, L.ratesFor(m)).employer; return [e.ei, e.wc]; }); assert.deepEqual(own, [[11500, 6600], [12500, 6600]]);
   const c = B.costOf(1200000, null, '2027', d); assert.equal(c.retire, 100000); assert.equal(c.ins, L.insurance({}, 1200000, L.ratesFor('2027-12')).employer.total);
 });
 

@@ -3,7 +3,7 @@
   const LTC = window.LTC, { store } = LTC, B = LTC.budget, K = LTC.kit, W = LTC.bwrite, H = LTC.bhome;
   const { app, bar, esc, won, start, render, select, toast, link } = LTC.ui;
   const arg = (re) => (re.exec(location.search) || [])[1] || '';
-  const f = { q: '', year: arg(/[?&]y=(20\d\d)\b/), biz: arg(/[?&]b=(\w+)/) || 'care', view: { plan: 'write' }[arg(/[?&]t=(\w+)/)] || arg(/[?&]t=(write|list|settle|rates|sched)\b/) || 'now', side: '', basis: '' }, { box, find, hit, line } = K.filters(f);
+  const f = { q: '', year: arg(/[?&]y=(20\d\d)\b/), biz: arg(/[?&]b=(\w+)/) || 'care', asked: !!arg(/[?&]y=(20\d\d)\b/), view: { plan: 'write' }[arg(/[?&]t=(\w+)/)] || arg(/[?&]t=(write|list|settle|rates|sched)\b/) || 'now', side: '', basis: '' }, { box, find, hit, line } = K.filters(f);
   const VIEWS = [['now', '한눈에'], ['write', '예산서 작성'], ['list', '내 예산서'], ['settle', '결산서'], ['rates', '수가·보험요율'], ['sched', '연간 일정·문서']];
   const year = () => f.year || LTC.ui.ym.slice(0, 4);
   const years = () => { const y = Number(K.today().slice(0, 4)), set = new Set([y + 1, y, y - 1].map(String).concat(Object.keys(B.adopt(store.data)).map((k) => k.slice(0, 4)), Object.keys(store.data.months).map((m) => m.slice(0, 4)))); return Array.from(set).filter((v) => /^20\d\d$/.test(v)).sort().reverse().map((v) => [v, v]); };
@@ -29,7 +29,10 @@
   const go = (v) => { f.view = v; LTC.ui.renderNow(); window.scrollTo(0, 0); };
   H.init({ go, draw: () => LTC.ui.renderNow(), part, last: lastActual, openOrg: S.openOrg, year: (y, b) => { S.start(String(y), b); } });
   // 작성 화면을 열면 적던 것, 그해 저장한 예산서, 빈 예산서 차례로 보인다
-  function ready() { W.restore(); if (W.E.d) return; const l = H.rows().filter((r) => !r.draft && r.year === Number(year()) && r.biz === f.biz), r = l[0]; if (r) W.open(H.docOf(r), { ref: { year: r.year, biz: r.biz, id: r.id }, saved: r.saved }); else W.open(H.fresh(Number(year()), Math.max(0, LTC.bdoc.BIZ.indexOf(f.biz))), {}); }
+  const D = LTC.bdoc, writeYear = () => (f.asked || year() !== LTC.ui.ym.slice(0, 4) ? Number(year()) : D.budgetYear(K.today()));
+  function ready() {
+    W.restore(); if (W.E.d) { if (!W.E.ref && D.lateYear(W.E.d, K.today())) { const y = D.budgetYear(K.today()); W.change('year', y, null, true); delete W.E.d.yearSet; W.stash(); toast(`${y}년 예산서로 바꾸고 ${y}년 수가와 보험요율로 다시 계산했습니다.`); } return; }
+    const y = writeYear(), l = H.rows().filter((r) => !r.draft && r.year === y && r.biz === f.biz), r = l[0]; if (r) W.open(H.docOf(r), { ref: { year: r.year, biz: r.biz, id: r.id }, saved: r.saved }); else { const d = H.fresh(y, Math.max(0, D.BIZ.indexOf(f.biz))); if (f.asked) d.yearSet = true; W.open(d, {}); } }
 
   /* ---------- 화면 ---------- */
   const nav = () => `<div class="bw-nav" role="group" aria-label="예산·결산 화면">${VIEWS.map(([k, t]) => `<button type="button" data-btab="${k}" class="${f.view === k ? 'on' : ''}" aria-pressed="${f.view === k}">${t}</button>`).join('')}</div>`;
@@ -63,7 +66,7 @@
       ${line(`${f.view === 'now' ? find('항목') : ''}${box('biz', '사업', x.bizList)}${box('year', '연도', years())}${f.view === 'now' ? box('side', '구분', [['', '전체'], ['i', '세입'], ['o', '세출']]) : ''}`, f.view === 'sched' ? '' : `${cur.name}, 세입 ${won(ti)}`)}${body}${K.DIALOG}`;
   });
 
-  K.clicks({ btab: (t) => { if (t === 'list') H.H.mode = ''; go(t); }, bset: () => S.start(year(), f.biz) }, {
+  K.clicks({ btab: (t, el) => { f.asked = !!(el && el.closest && !el.closest('.bw-nav')); if (t === 'list') H.H.mode = ''; go(t); }, bset: () => S.start(year(), f.biz) }, {
     'bg-xsettle': () => S.excel(now()), 'bg-psettle': () => S.print(now()),
     'bg-ok': () => { delete bookOf().one; store.save(); render(); },
     'bg-move': async () => { if (!(await LTC.ui.ask(`${year()}년 예산과 적어 둔 결산을 방문목욕으로 옮길까요?`))) return; const all = store.data.budget, k = B.slot(year(), 'care'), b = all[k]; delete b.one; all[B.slot(year(), 'bath')] = b; delete all[k]; f.biz = 'bath'; store.save(); render(); toast('방문목욕으로 옮겼습니다.'); },

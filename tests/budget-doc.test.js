@@ -95,3 +95,9 @@ test('가산금수입을 최근 달 가산금으로 저절로 넣고 이용 그�
   const h = D.blank(2026, 0); h.income = [D.newLine('가산금수입', 5000, 12)]; assert.equal(D.autoAdds(h, data, '2026-12-30', () => assert.fail()), false); assert.equal(h.income[0].price, 5000);   // 금액이 있으면 그대로
   d.income = []; assert.equal(D.autoAdds(d, data, '2026-12-30', () => assert.fail()), false);   // 지우면 다시 넣지 않는다
 });
+test('새 예산서는 10월부터 다음 해 수가로 시작한다', () => {
+  assert.deepEqual(['2026-09-30', '2026-10-01', '2026-12-30', '2027-01-02', '2099-12-01'].map(D.budgetYear), [2026, 2027, 2027, 2027, Math.max(...D.YEARS())]);
+  const d = D.blank(2026, 0); assert.equal(D.lateYear(d, '2026-12-30'), true); d.groups = [Object.assign(D.newGroup(0), { count: 1, freq: 20, span: 12, tier: 3 })]; d.auto = { type: 0, text: JSON.stringify(d.groups) }; assert.equal(D.lateYear(d, '2026-12-30'), true);
+  const old = D.calculate(d).groups[0].total; d.year = 2027; assert.equal(D.lateYear(d, '2026-12-30'), false); assert.deepEqual([old, D.calculate(d).groups[0].total], [43430 * 240, 45080 * 240]);
+  assert.equal(D.lateYear(Object.assign(D.blank(2026, 0), { yearSet: true }), '2026-12-30'), false); assert.equal(D.lateYear(Object.assign(D.blank(2026, 0), { kind: 1 }), '2026-12-30'), false);   // 고른 연도와 추경은 그대로
+});
