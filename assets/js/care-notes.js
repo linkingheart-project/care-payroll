@@ -99,6 +99,7 @@
     { const more = (Array.isArray(r.more) ? r.more : []).filter((x) => x && x.path).map((x) => ({ path: String(x.path), name: t(x.name), size: Number(x.size) || 0 })); if (more.length) { if (!out.file) out.file = more.shift(); if (more.length) out.more = more; } } // 더 붙인 파일
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
+    if ((r.type === 'duty' || r.type === 'consult') && r.link) out.link = String(r.link); // 서로 이어진 업무수행일지와 상담일지
     if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
     if (T.fields) { const x = {}, from = r.x || {}; T.fields.forEach(([k, , how, list]) => { const v = from[k];
       if (how === 'checks') { const l = list.filter((o) => (Array.isArray(v) ? v : []).includes(o)); if (l.length) x[k] = l; } else if (how === 'date' ? isDate(v) : how === 'month' ? /^\d{4}-(0[1-9]|1[0-2])$/.test(v) : how === 'select' ? list.includes(v) : t(v)) x[k] = t(v); }); out.x = x; }
@@ -110,6 +111,16 @@
     const c = clean(rec); if (!c) return null;
     if (!c.id) c.id = newId();
     return { list: (list || []).filter((x) => x.id !== c.id).concat(c), rec: c };
+  }
+  /* 업무수행일지 → 상담일지 연동. talk: 넘길 내용 { text, action }, was: 앞서 넘긴 내용.
+     이어진 상담일지(없으면 같은 날 같은 급여의 상담일지)를 맞추고, 없으면 새로 만든다. 상담일지에서 따로 고친 글은 바꾸지 않는다 → { list, duty, consult, act } */
+  function linkConsult(list, duty, talk, was, newId) {
+    const kind = duty.kind === '방문목욕' ? '상담(목욕)' : '방문상담(요양)', all = list || [];
+    const old = all.find((x) => x.type === 'consult' && (x.id === duty.link || x.link === duty.id)) || all.find((x) => x.type === 'consult' && x.clientId === duty.clientId && x.date === duty.date && x.kind === kind && !x.link), mine = old && old.link === duty.id;
+    const keep = (k) => { const v = t(old && old[k]); return v && !(mine && v === t((was || {})[k])) ? v : t(talk[k]); };
+    const got = put(all, Object.assign({ method: '방문', to: '수급자(보호자)' }, old, { clientId: duty.clientId, type: 'consult', date: duty.date, staffId: duty.staffId || (old || {}).staffId || '', kind, text: keep('text'), action: keep('action'), link: duty.id }), newId);
+    const two = put(got.list, Object.assign({}, duty, { link: got.rec.id }), newId);
+    return { list: two.list, duty: two.rec, consult: got.rec, act: !old ? 'new' : mine ? 'sync' : 'join' };
   }
   const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'notice' ? `${(r.x || {}).ym ? `${Number(r.x.ym.slice(5))}월분 ` : ''}${r.kind}` : r.type === 'close' ? `${r.kind}${(r.x || {}).why ? ` · ${r.x.why}` : ''}` : r.type === 'transfer' ? (r.x || {}).org || '작성' : r.type === 'settle' ? (r.x || {}).pay || '확인' : r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
@@ -249,7 +260,7 @@
         const at = box.tagName === 'FIELDSET' ? box.querySelector('legend') : null; if (at) at.appendChild(b); else if (form.classList.contains('lk-win') && box.firstChild.nodeType === 3) { const sp = form.ownerDocument.createElement('span'); sp.textContent = box.firstChild.textContent.trim() + ' '; box.replaceChild(sp, box.firstChild); sp.appendChild(b); } else box.insertBefore(b, box.firstChild.nextSibling); any = true; }); }));
     const body = form.querySelector('.body'); if (any && body) body.insertAdjacentHTML('beforeend', '<p class="hint req-note"><b class="req">*</b> 평가 매뉴얼 필수사항 · <b class="req blue">*</b> 모니터링 점검항목</p>');
   }
-  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
