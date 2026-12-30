@@ -30,9 +30,14 @@
   const BASE = (k) => k.startsWith('base') || k.startsWith('visit-') || ['absent', 'juhyu', 'annual-in'].includes(k);
   const kindOf = (job) => (!job || job === 'caregiver' ? 'care' : job === 'social' ? 'social' : 'etc');
 
+  /* 직접 인건비에 들어가는 장기요양요원은 급여유형마다 다르다: 「장기요양급여 제공기준 및 급여비용 산정방법 등에 관한 고시」 제11조의2 제1항의 표(보건복지부고시 제2026-189호에서 확인).
+     방문요양의 간호(조무)사와 사회복지사는 제5항 제2호에 따라 가산인정 인원수만큼만 든다 */
+  const STAY = ['caregiver', 'social', 'nurse', 'nurseaide', 'therapist'], DIRECT = { care: ['caregiver', 'social', 'nurse', 'nurseaide'], bath: ['caregiver'], nurse: ['nurse', 'nurseaide', 'dental'], day: STAY, short: STAY, home: STAY, group: STAY };
+  const directOf = (biz, job) => (DIRECT[biz] || DIRECT.care).includes(job || 'caregiver');
+
   /* 한 달을 사업별로 나눈다. m: computeMonth 결과 */
   function monthParts(m) {
-    const out = { ym: m.ym, benefit: {}, self: {}, grants: {}, clients: {}, staff: {} }, fixed = ((m.month.copay || {}).fixed) || {};
+    const out = { ym: m.ym, benefit: {}, self: {}, grants: {}, clients: {}, staff: {}, grades: {} }, fixed = ((m.month.copay || {}).fixed) || {};
     m.visits.forEach(({ v, rev }) => { add(out.benefit, bizOf(v.service), rev.benefit); add(out.grants, bizOf(v.service), rev.severe + rev.nurse); });
     m.stays.forEach(({ s, rev }) => add(out.benefit, s.service, rev.benefit));
     m.bills.forEach((b) => {
@@ -44,13 +49,15 @@
       const mine = share(self, part), pay = share(b.fromPay || 0, part);
       Object.keys(mine).forEach((k) => add(out.self, k, mine[k]));
       out.clients[b.client.id] = { w: part, pay };
+      // 예산의 급여수입을 어림할 때 쓰는 등급별 인원과 금액
+      Object.keys(by).forEach((k) => { const g = out.grades[k] = out.grades[k] || {}, x = g[b.client.grade || ''] = g[b.client.grade || ''] || { people: 0, benefit: 0, self: 0 }; x.people += 1; x.benefit += n(by[k]); x.self += mine[k] || 0; });
     });
     (m.adds || []).forEach((a) => Object.keys(a.split).forEach((k) => add(out.grants, bizOf(k), n(a.split[k]))));
     m.pays.forEach((p) => {
       const w = weights(p), first = n(p.lines.filter((l) => BASE(l.key)).reduce((a, l) => a + l.amount, 0)), job = LTC.JOBS.find((j) => j.id === p.staff.job) || LTC.JOBS[0];
       const amounts = [first, n(p.gross) - first, 0, n(p.severance), n(p.employer.total)].map((v) => share(v, w)), grant = share(p.lines.filter((l) => l.key !== 'severe').reduce((a, l) => a + (l.grant || 0), 0), w);
       Object.keys(grant).forEach((k) => add(out.grants, k, grant[k]));
-      out.staff[p.staff.id] = { id: p.staff.id, name: p.staff.name, role: String(job.label).split(' · ')[0], kind: kindOf(p.staff.job), direct: !!job.careWorker, w, amounts };
+      out.staff[p.staff.id] = { id: p.staff.id, name: p.staff.name, role: String(job.label).split(' · ')[0], kind: kindOf(p.staff.job), job: p.staff.job || 'caregiver', ins: p.employer, w, amounts };
     });
     return out;
   }
@@ -81,8 +88,8 @@
 
     /* 인건비: 급여대장. 퇴직적립금은 넣은 기록이 있으면 그 금액, 하나도 없으면 계산한 적립액 */
     const book = all.flatMap((ym) => Object.keys(months[ym].retire || {}).map((id) => Object.assign({ ym, id }, months[ym].retire[id]))).filter((r) => (paid ? String(r.date || r.ym).slice(0, 4) : r.ym.slice(0, 4)) === String(y));
-    const person = (k, s) => { const l = biz(k).people; return (l[s.id] = l[s.id] || { id: s.id, name: s.name, role: s.role, kind: s.kind, direct: s.direct, pay: [0, 0, 0, 0, 0] }); };
-    const give = (s, i, o2) => Object.keys(o2).forEach((k) => { const r = person(k, s); r.pay[i] += o2[k]; r.name = s.name; r.role = s.role; r.kind = s.kind; r.direct = s.direct; });
+    const person = (k, s) => { const l = biz(k).people; return (l[s.id] = l[s.id] || { id: s.id, name: s.name, role: s.role, kind: s.kind, direct: directOf(k, s.job), pay: [0, 0, 0, 0, 0] }); };
+    const give = (s, i, o2) => Object.keys(o2).forEach((k) => { const r = person(k, s); r.pay[i] += o2[k]; r.name = s.name; r.role = s.role; r.kind = s.kind; r.direct = directOf(k, s.job); });
     live.forEach((ym) => Object.values(at(ym).staff).forEach((s) => s.amounts.forEach((o2, i) => { if (i === 3 && book.length) { if (Object.keys(o2).length && !(months[ym].retire || {})[s.id]) info.noRetire += 1; return; } give(s, i, o2); })));
     book.forEach((r) => { const s = ((at(r.ym) || {}).staff || {})[r.id]; if (s) give(s, 3, share(r.amount, s.w)); });
     info.retire = book.length > 0;
@@ -116,6 +123,6 @@
     Object.keys(c).forEach((k) => { from[k] = ['', `${Number(y) - 1}년 결산`]; });
     return { auto: Object.assign({}, x.auto, c), from, staff: x.staff };
   }
-  Object.assign(B, { guessOut, guessIn, slotOf, share, monthParts, fillYear: year, fillOne: one, carryIn });
+  Object.assign(B, { directOf, guessOut, guessIn, slotOf, share, monthParts, fillYear: year, fillOne: one, carryIn });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

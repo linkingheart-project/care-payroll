@@ -75,16 +75,19 @@
     return [Object.assign(totals(r), { law: '', left })].concat(F.order.flatMap((k) => make[k]().map((f, i) => Object.assign({ id: i ? `${k}${i}` : k, tab: k, title: F[k][1], name: F[k][1], law: F[k][0] ? `■ ${law} [별지 ${F[k][0]}서식]` : '', left }, f))));
   }
 
-  /* 예산서: 세입과 세출 한 장씩. v 이번 예산, prev 견주는 예산(추경은 기정예산, 본예산은 지난해 예산), o {org, year, biz, rule} */
+  /* 예산서: 세입·세출명세서(별지 제1호서식)를 세입과 세출 한 장씩, 직원별 인건비가 있으면 임직원 보수 일람표(별지 제2호서식)도 붙인다(규칙 제5조).
+     별지 제1호·제2호서식의 칸은 국가법령정보센터에 있는 서식(보건복지부령 제832호)에서 확인했다. 추경은 같은 칸에 기정예산과 경정예산을 적는다
+     v 이번 예산, prev 견주는 예산(추경은 기정예산, 본예산은 지난해 예산), o {org, year, biz, rule} */
   function planForms(v, prev, o) {
-    const F = FORMS[o.rule || 1], again = !!v.round, left = [`${String(o.org.name || '').trim()}${o.org.careNo ? ` (${o.org.careNo})` : ''}`, B.projectOf(o.biz), `${o.year}년 ${v.name}`, v.date ? `확정일 ${dot(v.date)}` : ''].filter(Boolean).join(' · '), val = (p, k) => sum([k], () => ((p || {}).plan || {})[k]);
+    const F = FORMS[o.rule || 1], again = !!v.round, law = (k) => `■ ${B.RULES[o.rule || 1].name} [별지 ${F[k][0]}서식]`, left = [`${String(o.org.name || '').trim()}${o.org.careNo ? ` (${o.org.careNo})` : ''}`, B.projectOf(o.biz), `${o.year}년 ${v.name}`, v.date ? `확정일 ${dot(v.date)}` : ''].filter(Boolean).join(' · '), val = (p, k) => sum([k], () => ((p || {}).plan || {})[k]);
+    const staff = B.staffOf(v), pays = staff.length ? [Object.assign({ id: 'staff', name: '임직원 보수 일람표', title: F.staff[1], law: law('staff'), left }, payroll({ staff }))] : [];
     return [['i', '세입'], ['o', '세출']].map(([side, name]) => {
       // 없앤 과목도 기정예산에 금액이 있으면 남겨 전액 줄어든 것으로 보인다
-      const rows = B.ALL.filter((a) => a.side === side && (val(v, a.key) || val(prev, a.key))).map((a) => Object.assign(B.accountOf(a.key, o.rule), { was: val(prev, a.key), now: val(v, a.key), why: (v.whys || {})[a.key] || '' })), group = (list, k) => Array.from(new Set(list.map((r) => r[k])));
+      const rows = B.ALL.filter((a) => a.side === side && (val(v, a.key) || val(prev, a.key))).map((a) => Object.assign(B.accountOf(a.key, o.rule), { was: val(prev, a.key), now: val(v, a.key), why: B.whyOf(v, a.key) })), group = (list, k) => Array.from(new Set(list.map((r) => r[k])));
       const end = (label, cs, list) => { const w = sum(list, (r) => r.was), n = sum(list, (r) => r.now); return [b(label, { cs }), b(w), b(n), b(n - w), b('')]; };
       const body = group(rows, 'gwan').flatMap((g) => { const list = rows.filter((r) => r.gwan === g), hs = group(list, 'hang'); return hs.flatMap((h) => { const hl = list.filter((r) => r.hang === h); return hl.map((r) => [[r.gwan, r.hang, l(`${r.code} ${r.name}`), r.was, r.now, r.now - r.was, l(r.why)]]).concat(hs.length > 1 ? [[[b(g)].concat(end(`${h} 소계`, 2, hl))]] : []); }).concat([[end(`${g} 합계`, 3, list)]]); });
-      return { id: side, name: `${name}${again ? '추경' : ''}예산서`, title: `${o.year}년 ${name}${again ? ` ${v.name}서` : '예산서'}`, law: `■ ${B.RULES[o.rule || 1].name} [별지 ${F.plan[0]}서식] ${F.plan[1]}`, left, land: true, widths: [15, 15, 22, 15, 15, 15, 30], head: [['관', '항', '목', again ? '기정예산액\n(가)' : '지난해 예산액\n(가)', again ? '경정예산액\n(나)' : '예산액\n(나)', '증감\n(나−가)', again ? '추경 사유' : '산출근거']], body: rows.length ? body.concat([[end(`${name} 총계`, 3, rows)]]) : NONE(7), note: again && v.why ? `추경 사유: ${v.why}` : '' };
-    });
+      return { id: side, name: `${name}${again ? '추경' : ''}예산서`, title: `${F.plan[1]}(${name})`, law: law('plan'), left, widths: [12, 12, 14, 15, 15, 15, 31], head: [[{ v: '과목', cs: 3 }, { v: again ? '기정\n예산액' : '전년도\n예산액', rs: 2 }, { v: again ? '경정\n예산액' : '당해 연도\n예산액', rs: 2 }, { v: '증감', rs: 2 }, { v: again ? '산출근거\n(추경 사유)' : '산출근거', rs: 2 }], ['관', '항', '목']], body: rows.length ? body.concat([[end(`${name} 총계`, 3, rows)]]) : NONE(7), note: again && v.why ? `추경 사유: ${v.why}` : '' };
+    }).concat(pays);
   }
 
   /* 종이 한 장의 글. 증감이 0보다 작으면 ▲ */

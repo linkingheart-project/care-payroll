@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 global.localStorage = global.localStorage || { getItem() { return null; }, setItem() {}, removeItem() {} };
-['tax-table', 'rates', 'engine', 'pack', 'store', 'sheet', 'budget', 'budget-fill', 'budget-forms'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'pack', 'store', 'sheet', 'budget', 'budget-fill', 'budget-forms', 'budget-plan'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const L = globalThis.LTC, B = L.budget, F = L.budgetForms, ORG = { name: '가상센터', careNo: '31234567890' };
 const row = (r, k) => r[k[0]].rows.find((x) => x.key === k), book = (o) => Object.assign(B.blank(), o);
 const texts = (l) => l.map((x) => x.text).join('\n');
@@ -120,4 +120,87 @@ test('엑셀: 금액은 숫자 칸으로 들어가고 칸 합치기와 시트 �
   assert.match(xml, /name="세입 결산"/); assert.match(xml, /name="세입 결산 2"/);
   assert.ok(Number(/<col min="3" max="3" width="([\d.]+)"/.exec(xml)[1]) >= 13);
   const old = Buffer.from(L.sheet.writeXlsx([['가', '1,000']], '표')).toString('utf8'); assert.match(old, /1,000/);
+});
+
+/* ---------- 예산 편성: 산출 줄 · 급여수입 · 인건비 · 점검 ---------- */
+const V = (h) => B.versions(Object.assign(B.blank(), h))[0], ref = (d) => { const yms = B.liveMonths(d); return { yms, parts: yms.map((ym) => B.monthParts(L.computeMonth(d, ym))) }; };
+
+test('산출 줄: 단가 × 수량 × 개월의 합이 예산액이 되고 예산서 산출근거에 그대로 나온다', () => {
+  const h = { main: {} };
+  B.setAccount(h, 'o136', { lines: [{ name: '임차료', price: 600000, months: 12 }, { name: '관리비', price: 1500.5, qty: 30, unit: '평', months: 12 }, { name: '', price: 0 }], why: '보증금 별도' });
+  assert.equal(h.main.o136, 7740180); assert.equal(h.lines.o136.length, 2);
+  assert.equal(B.whyOf(V(h), 'o136'), '임차료 600,000원 × 12개월 = 7,200,000원\n관리비 1,500.5원 × 30평 × 12개월 = 540,180원\n보증금 별도');
+  assert.equal(B.whyShort(V(h), 'o136'), '임차료 600,000원 × 12개월 외 1줄\n보증금 별도');
+  const [, out] = F.planForms(V(h), null, { org: ORG, year: '2027', biz: 'care', rule: 1 }), r = flat(out).find((x) => x.includes(7740180)); assert.ok(r.includes(B.whyOf(V(h), 'o136')));
+  B.setAccount(h, 'o136', { amount: 500, lines: [] }); assert.equal(h.main.o136, 500); assert.equal(h.lines, undefined); assert.equal(h.whys.o136, '보증금 별도');
+  assert.equal(B.lineSum({ price: 0.1, qty: 3, months: 10 }), 3); assert.equal(B.lineText({ name: '보험', price: 5000 }), '보험 5,000원');
+});
+
+test('금액만 적은 옛 예산은 그대로 보이고, 읽거나 점검해도 바뀌지 않는다', () => {
+  const old = { main: { i611: 1000, o111: 900, o136: 100 }, whys: { o136: '월 임차료' }, extras: [{ id: 'x', plan: { i611: 1200 } }], actual: {} }, d = { budget: { '2026:care': JSON.parse(JSON.stringify(old)) } }, b = B.read(d, '2026', 'care'), v = B.versions(b)[0];
+  assert.deepEqual([v.lines, v.staff, v.income], [{}, null, null]); assert.equal(B.whyOf(v, 'o136'), '월 임차료');
+  B.planReview(v, { year: '2026', biz: 'care', rule: 1, org: ORG, target: 87 }); F.planForms(v, null, { org: ORG, year: '2026', biz: 'care', rule: 1 });
+  assert.deepEqual(d.budget['2026:care'], old); assert.equal(F.planForms(v, null, { org: ORG, year: '2026', biz: 'care', rule: 1 }).length, 2);
+});
+
+test('급여수입: 등급별 인원과 1인 월 급여비용이 청구 실적과 맞고, 인상률을 더해 세 과목에 들어간다', () => {
+  const d = L.store.sample('2026-12'), { yms, parts } = ref(d), real = B.sum(yms, (ym) => L.computeMonth(d, ym).visits.filter((x) => ['care', 'family'].includes(x.v.service)).reduce((a, x) => a + x.rev.benefit, 0)), b = B.incomeBase(parts, 'care');
+  assert.equal(b.benefit, real); assert.equal(b.months, yms.length); assert.ok(b.rows.length > 1);
+  const h = { main: { i612: 777 } }, x = { from: yms[0], to: yms[yms.length - 1], who: 'avg', raise: 10, months: 12, add: 0, rows: [{ grade: '3', people: 2, each: 1000000, self: 15 }, { grade: '4', people: 1.5, each: 800000, self: 0 }, { grade: '5', people: 0, each: 5, self: 0 }] }, r = B.setIncome(h, x);
+  assert.deepEqual([h.main.i112, h.main.i611, h.main.i612], [165000 * 2 * 12, 935000 * 2 * 12 + 880000 * 1.5 * 12, 777]);
+  assert.equal(r.total, 1100000 * 24 + 880000 * 18); assert.equal(h.income.rows.length, 2); assert.ok(h.lines.i611.every((l) => l.by === 'income'));
+  B.setIncome(h, Object.assign({}, x, { add: 100 })); assert.equal(h.main.i612, 1200); B.setIncome(h, x); assert.equal(h.main.i612, undefined);
+});
+
+test('수가 인상률: 같은 방문을 새 수가로 다시 셈한 비율이고, 수가표가 없는 해는 비운다', () => {
+  const d = L.store.sample('2026-12'), yms = B.liveMonths(d), up = B.raiseOf(d, yms, 'care', '2027');
+  assert.ok(up > 0 && up < 10); assert.equal(B.raiseOf(d, yms, 'care', '2026'), 0); assert.equal(B.raiseOf(d, yms, 'care', '2099'), null);
+});
+
+test('인건비: 급여 자료 월평균으로 채우고, 직원별 합과 과목 합이 같으며 고친 직원은 그대로 둔다', () => {
+  const d = L.store.sample('2026-12'), { yms, parts } = ref(d), o = { yms, parts, year: '2026', biz: 'care', raise: 0 }, { rows } = B.staffBase(d, o), h = { main: { o113: 50000 } }, id = Object.keys(rows)[0];
+  const avg = B.sum(parts, (p) => B.sum(p.staff[id].amounts, (a) => a.care || 0)) / parts.length; assert.ok(Math.abs(B.sum(rows[id].month, (x) => x) - avg) <= 3);
+  B.setStaff(h, rows); const v = V(h), x = B.laborOf(v, 87); assert.equal(x.listed, x.all - 50000); assert.equal(h.main.o113, 50000); assert.ok(B.fromStaff(v, 'o111')); assert.ok(!B.fromStaff(v, 'o113'));
+  B.PAY.forEach((k, i) => { if (k !== 'o113') assert.equal(B.sum(x.rows, (p) => p.pay[i]), h.main[k] || 0); });
+  const up = B.staffBase(d, Object.assign({}, o, { raise: 10 })).rows[id]; assert.ok(Math.abs(up.month[0] - rows[id].month[0] * 1.1) <= 1);
+  const hand = Object.assign({}, rows, { [id]: Object.assign({}, rows[id], { month: [1, 0, 0, 0, 0], hand: true }) }), again = B.mergeStaff(hand, rows); assert.deepEqual(again[id].month, [1, 0, 0, 0, 0]);
+  B.setStaff(h, { [id]: Object.assign({}, rows[id], { off: true }) }); assert.equal(h.main.o111, undefined); assert.equal(h.main.o113, 50000);
+  assert.ok(!JSON.stringify(v.lines).includes(rows[id].name), '산출근거에 이름을 적지 않는다');
+});
+
+test('인건비: 예산 연도 1월에 일하지 않는 직원은 빼고, 보험료는 그해 요율로 바뀐다', () => {
+  const d = L.store.sample('2026-12'), { yms, parts } = ref(d), id = Object.keys(parts[0].staff)[0]; d.staff.find((s) => s.id === id).leave = '2026-12-31';
+  const r = B.staffBase(d, { yms, parts, year: '2027', biz: 'care', raise: 0 }); assert.ok(!r.rows[id]); assert.equal(r.gone.length, 1);
+  const same = B.staffBase(d, { yms, parts, year: '2026', biz: 'care', raise: 0 }).rows; const has = (k) => parts.some((p) => p.staff[k] && p.staff[k].ins.hi); Object.keys(r.rows).forEach((k) => assert.ok(has(k) ? r.rows[k].month[4] > same[k].month[4] : r.rows[k].month[4] === same[k].month[4], '2027년 연금·건강 요율이 더 높고, 고용·산재는 같다'));
+  const c = B.costOf(1200000, null, '2027', d); assert.equal(c.retire, 100000); assert.equal(c.ins, L.insurance({}, 1200000, L.ratesFor('2027-12')).employer.total);
+});
+
+test('직접 인건비 비율: 고시 제11조의2의 표대로 직종을 고르고 소수 둘째 자리에서 반올림하며 부족액을 셈한다', () => {
+  assert.deepEqual([['care', 'social'], ['bath', 'social'], ['bath', 'caregiver'], ['nurse', 'caregiver'], ['nurse', 'dental'], ['home', 'therapist'], ['care', 'director']].map(([b, j]) => B.directOf(b, j)), [true, false, true, false, true, true, false]);
+  const r = L.ratesFor('2026-12').laborRatio; assert.deepEqual([r.care, r.bath, r.nurse, r.day, r.short, r.home, r.group], [87, 49.7, 60.2, 48.6, 58.9, 62.6, 65.2]);
+  const mk = (pay) => { const h = { main: { i611: 8500, i112: 1500 } }; B.setStaff(h, { a: { name: '가상', role: '요양보호사', kind: 'care', direct: true, month: [pay, 0, 0, 0, 0], months: 1 }, b: { name: '가상', role: '시설장', kind: 'etc', direct: false, month: [500, 0, 0, 0, 0], months: 1 } }); return B.laborOf(V(h), 87); };
+  assert.deepEqual([mk(8000).ratio, mk(8000).need, mk(8000).ok], [80, 700, false]); assert.deepEqual([mk(8700).ratio, mk(8700).need, mk(8700).ok], [87, 0, true]); assert.deepEqual([mk(8695).ratio, mk(8695).ok, mk(8694).ratio, mk(8694).ok], [87, true, 86.9, false]);
+});
+
+test('차액 맞추기: 고른 과목만 바뀌고 세입과 세출이 같아진다. 급여수입과 인건비는 고를 수 없다', () => {
+  const mk = () => { const h = { main: { i611: 10000, o111: 6000, o133: 1000, i1012: 5000 } }; B.setAccount(h, 'o136', { lines: [{ name: '임차료', price: 100, months: 10 }] }); B.setAccount(h, 'i1014', { lines: [{ name: '강사료', price: 1500, qty: 1, months: 6 }] }); return h; };
+  const h0 = mk(), gap = B.gapOf(V(h0)), list = B.fixChoices(V(h0), 1); assert.equal(gap, 16000);
+  assert.ok(list.every((c) => !B.PAY.includes(c.key) && !B.CARE_IN.includes(c.key) && c.to >= 0)); assert.ok(!list.some((c) => c.key === 'i1012' || c.key === 'i1014'), '차액보다 적은 과목은 줄일 수 없다');
+  assert.deepEqual(h0, mk(), '목록만 보아서는 바뀌지 않는다');
+  list.forEach((c) => { const h = mk(), was = Object.assign({}, h.main); B.applyFix(h, c, '까닭'); assert.equal(B.gapOf(V(h)), 0, c.id); Object.keys(was).filter((k) => k !== c.key).forEach((k) => assert.equal(h.main[k], was[k])); assert.match(B.whyOf(V(h), c.key), /까닭/); });
+  const s = { main: { i611: 1000, o111: 1500 } }; B.setAccount(s, 'o133', { lines: [{ name: '전화', price: 100, months: 12 }, { name: '우편', price: 7, qty: 3, months: 100 }] }); B.setAccount(s, 'i611', { amount: 3000 });
+  const cut = B.fixChoices(V(s), 1).filter((c) => c.key === 'o133'); assert.equal(B.gapOf(V(s)), -1800); assert.deepEqual(cut.map((c) => [c.kind, c.at, c.price]), [['price', 1, 1]]); B.applyFix(s, cut[0], '우편을 줄임'); assert.equal(B.gapOf(V(s)), 0); assert.equal(s.whys.o133, '우편을 줄임');
+});
+
+test('추경은 앞 예산의 산출 줄과 직원을 따로 복사해, 고쳐도 앞 예산이 바뀌지 않는다', () => {
+  const h = { main: { i611: 100 } }; B.setAccount(h, 'o136', { lines: [{ name: '임차료', price: 100, months: 12 }], why: '첫 사유' }); B.setStaff(h, { a: { name: '가상', role: '요양보호사', kind: 'care', direct: true, month: [10, 0, 0, 0, 0], months: 12 } });
+  const e = B.copyPlan(V(h)), before = JSON.stringify(h); assert.deepEqual(e.plan, h.main); assert.deepEqual(e.whys, {}); e.lines.o136[0].price = 5; e.staff.a.month[0] = 99; B.setStaff(e, e.staff); assert.equal(e.plan.o111, 1188); assert.equal(JSON.stringify(h), before);
+});
+
+test('예산 점검: 틀린 곳마다 고치는 자리를 알리고, 맞으면 비며 임직원 보수 일람표가 붙는다', () => {
+  const o = { year: '2027', biz: 'bath', rule: 1, org: ORG, target: 49.7 }, h = { main: { i611: 1000 } }; B.setStaff(h, { a: { name: '가상', role: '요양보호사', kind: 'care', direct: true, month: [50, 0, 0, 0, 0], months: 12 } }); B.setAccount(h, 'o133', { amount: 400 });
+  let r = B.planReview(V(h), o); assert.deepEqual([r.errors, r.notes], [[], []]);
+  const forms = F.planForms(V(h), null, { org: ORG, year: '2027', biz: 'bath', rule: 1 }); assert.equal(forms[2].name, '임직원 보수 일람표'); assert.match(forms[2].law, /제2호/); assert.ok(flat(forms[2]).some((x) => x.includes(600)));
+  h.main.o133 = 500; h.lines.o133 = [{ name: '전화', price: 1, qty: 1, months: 12 }]; r = B.planReview(V(h), Object.assign({}, o, { org: {}, target: 87 })); assert.deepEqual(r.errors.map((e) => e.go), ['org', 'fix', 'table', 'staff']); assert.match(texts(r.errors), /270원/);
+  assert.equal(B.planReview(V({ main: {} }), o).errors.length, 1);
 });
