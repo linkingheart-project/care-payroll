@@ -30,8 +30,8 @@
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
     { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
-      '급여 정하기', ['contracts', '급여계약', ''], ['pays?v=rule', '수당·공제 기준', '', ['guide']], ['work', '근무·수당', ''],
-      '지급과 신고', ['payroll', '급여대장', ''], ['pays?v=old', '지난 급여대장', ''], ['pays?v=deal', '지난 근로계약', ''], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
+      '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide']], ['work', '근무·수당', ''],
+      '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
     { group: '기관 운영', items: [['office', '기관 할 일', ''],
@@ -206,6 +206,10 @@
   }
 
   // 페이지마다 맨 위에 놓는 줄
+  const TWINS = [
+    [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
+    [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
+  ];
   function bar(given, actions) {
     const title = !hereItem || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
@@ -222,9 +226,11 @@
         <label><span class="sr">작업 월 선택</span><input type="month" id="month-input" data-key="month" value="${ym}" min="${FIRST_MONTH}" max="2099-12"><span aria-hidden="true">${monthLabel(ym)}</span></label>
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
+    // 같은 자료의 다른 모습은 메뉴를 늘리지 않고 화면 위에서 오간다
+    const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), tabs = twin ? `<nav class="vmode twin" aria-label="함께 보는 화면">${twin.map(([id, l, t]) => `<a href="${link(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
     if (LTC.up) actions = LTC.up.btn(here === 'index' ? 'home' : here) + (actions || '');
-    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
-    return `<div class="pagehead slim pay"><h1>${title}</h1>${picker}
+    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    return `<div class="pagehead slim pay"><h1>${title}</h1>${tabs}${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
       ${staffN || clientN ? `<span class="counts">직원 ${staffN}명 · 수급자 ${clientN}명</span>` : ''}
       <div class="actions">${actions || ''}<span class="bar-go">${here === 'claims' ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${here === 'payroll' ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
