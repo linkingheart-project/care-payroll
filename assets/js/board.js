@@ -150,7 +150,7 @@
     const inYear = who === 'clients'
       ? (c) => { const s = flowDate(c, 'service') || flowDate(c, 'contract'), e = flowDate(c, 'end'); return !!seen[c.id] || (!(e && e < Ya) && (s ? s <= Yb : nowYear)); }
       : (s) => !!seen[s.id] || (!(s.leave && s.leave < Ya) && (s.join ? s.join <= Yb : nowYear));
-    const people = (who === 'clients' ? data.clients : data.staff).filter((p) => opts.all || (opts.byYear ? inYear(p) : !(who === 'clients' ? F.ended(p) : p.leave))).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const people = (who === 'clients' ? data.clients : data.staff).filter((p) => (!opts.named || String(p.name || '').trim()) && (opts.all || (opts.byYear ? inYear(p) : !(who === 'clients' ? F.ended(p) : p.leave)))).slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     let cols = [], cellsOf = () => [];
     if (id === 'c-basic') {
       cols = ['인정번호', '등급', '본인부담', '생년월일', '인정 만료', '이용 시작', '연락처', '보호자', '기본 일정'];

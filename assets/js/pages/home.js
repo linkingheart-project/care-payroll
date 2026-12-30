@@ -20,10 +20,10 @@
     const months = Array.from({ length: 12 }, (_, i) => { let y = Number(ym.slice(0, 4)), m = Number(ym.slice(5)) - 11 + i; if (m < 1) { m += 12; y -= 1; } return `${y}-${String(m).padStart(2, '0')}`; });
     const rows = months.map((m) => [m, (((D.months || {})[m] || {}).visits || []).reduce((a, v) => a + (Number(v.count) || 0), 0)]), top = Math.max(1, ...rows.map((r) => r[1])), last = rows.filter((r) => r[1]).pop();
     if (!last) return ['', '<p class="mut">청구자료를 올리면 달마다 방문 횟수가 나옵니다.</p>'];
-    return [`${Number(last[0].slice(5))}월 ${LTC.fmt(last[1])}회`, `<ol class="hm-bars">${rows.map(([m, n]) => `<li tabindex="0" title="${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월 ${LTC.fmt(n)}회" aria-label="${Number(m.slice(5))}월 ${n}회"><em>${n === top || m === last[0] ? LTC.fmt(n) : ''}</em><i style="height:${n ? Math.max(2, Math.round(n / top * 100)) : 0}%"></i><span>${Number(m.slice(5))}월</span></li>`).join('')}</ol>`];
+    return [`${Number(last[0].slice(5))}월 ${LTC.fmt(last[1])}회`, `<ol class="hm-bars">${rows.map(([m, n]) => `<li tabindex="0" title="${Number(m.slice(0, 4))}년 ${Number(m.slice(5))}월 ${LTC.fmt(n)}회" aria-label="${Number(m.slice(5))}월 ${n}회"><em>${n === top || m === last[0] ? LTC.fmt(n) : ''}</em><i style="height:calc((100% - 20px) * ${n ? Math.max(.02, n / top).toFixed(3) : 0})"></i><span>${Number(m.slice(5))}월</span></li>`).join('')}</ol>`];
   }
   function care(D, t, ym) {
-    const o = { today: t, ym, byYear: true, all: false, weekly: weekly || [], copay }, sum = (id, re) => { const b = B.build(id, D, o); return b.cols.reduce((a, c, i) => (re.test(c.label) ? [a[0] + b.count[i].done, a[1] + b.count[i].target] : a), [0, 0]); };
+    const o = { today: t, ym, byYear: true, all: false, named: true, weekly: weekly || [], copay }, sum = (id, re) => { const b = B.build(id, D, o); return b.cols.reduce((a, c, i) => (re.test(c.label) ? [a[0] + b.count[i].done, a[1] + b.count[i].target] : a), [0, 0]); };
     return [['욕구사정', 'c-assess', /욕구사정/], ['낙상위험도', 'c-assess', /낙상/], ['욕창위험도', 'c-assess', /욕창/], ['인지기능', 'c-assess', /인지/], ['급여제공계획', 'c-plan', /^계획서/], ['결과평가', 'c-review', /^결과평가/], ['건강검진', 's-health', new RegExp(`^${t.slice(0, 4)}년`)], ['직원상담', 's-talk', /분기/]].map(([n, id, re]) => [n, `board?g=${id}`, ...sum(id, re)]).filter((r) => r[3]);
   }
 
@@ -32,7 +32,7 @@
   }
   function home() {
     loadWeekly(); const D = store.data, t = K.today(), ym = t.slice(0, 7);
-    const F = LTC.clientFlow, using = D.clients.filter((c) => B.stageOf(c, D) !== '초기상담' && !F.ended(c)).length, working = D.staff.filter((s) => !s.leave || s.leave >= t).length;
+    const F = LTC.clientFlow, using = D.clients.filter((c) => String(c.name || '').trim() && B.stageOf(c, D) !== '초기상담' && !F.ended(c)).length, working = D.staff.filter((s) => !s.leave || s.leave >= t).length;
     const plans = (((D.months || {})[ym] || {}).plans || []).filter((p) => p.date === t).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')), done = plans.filter((p) => p.done).length;
     const trips = ((D.trips || {}).plans || []).filter((p) => p.month === ym).map((p) => ({ p, l: T.dayVisits(p, t) })).filter((x) => x.l.length), nTrip = trips.reduce((a, x) => a + x.l.length, 0);
     const jobs = R.duties(D, { today: t, ym, weekly: weekly || undefined, copay }).filter((r) => r.u !== 'done').sort((a, b) => RANK[a.u] - RANK[b.u]), late = jobs.filter((r) => r.u === 'over').length;

@@ -99,7 +99,7 @@
     '응급상황 대응': ['상황별 대처 방법', 'eval?ask=1'], '수급자 낙상예방': ['낙상 요인과 예방 방법', 'eval?ask=1'], '수급자 낙상 예방': ['낙상 요인과 예방, 2인 부축', 'eval?ask=1'], '수급자 인지돌봄': ['치매 증상 알기', 'eval?ask=1'], '사례관리': ['반기별 회의, 반영과 평가', 'meetings'], '급여제공 결과평가': ['반기별 평가, 계획 다시 쓰기', 'board?g=c-review'], '등급현황': ['등급이 유지·호전된 분', 'board?g=c-basic'], '제도안내': ['연명의료결정 제도 안내', 'office?v=docs'],
     '목욕장비': ['용품, 욕조 소독일지', 'desk?v=bath'], '목욕 급여제공': ['욕조 청결, 위생용품', 'eval?ask=1'], '성폭력 예방': ['유형과 예방·대응 방법', 'eval?ask=1'] };
   const NHIS = ['경력직', '등급현황'];
-  const people = (g, data, o) => { const ids = B.build(g, data, { today: o.today, ym: `${o.year}-12`, byYear: true }).rows.map((r) => r.id), all = g === 'c-flow' ? data.clients : data.staff; return ids.map((id) => all.find((p) => p.id === id)); };
+  const people = (g, data, o) => { const ids = B.build(g, data, { today: o.today, ym: `${o.year}-12`, byYear: true, named: true }).rows.map((r) => r.id), all = g === 'c-flow' ? data.clients : data.staff; return ids.map((id) => all.find((p) => p.id === id)); };
   const clientRows = (data, o) => people('c-flow', data, o).filter((c) => !['초기상담', '시작 준비'].includes(B.stageOf(c, data))).map((c) => ({ p: c, stage: B.stageOf(c, data), docs: clientDocs(c, data, o) }));
   const staffRows = (data, o) => people('s-flow', data, o).map((s) => ({ p: s, stage: B.staffStage(s, o.today), docs: staffDocs(s, data, o) }));
   function items(kind, data, o) {
@@ -130,7 +130,7 @@
     ['필요할 때', '수급자 계약과 서류', '수급자', /./, 'board?g=c-docs'], ['필요할 때', '직원 정보와 서류', '직원', /./, 'board?g=s-docs']];
   function duties(data, o) {
     const rows = DUTY.map(([every, name, where, re, page]) => ({ every, name, where, re, page, who: {}, u: '' })), { today } = o, year = today.slice(0, 4), ym = today.slice(0, 7);
-    const put = (where, p, t) => { const r = rows.find((x) => x.where === where && x.re.test(t.text)); r.who[p.id] = p.name; if (!r.u || RANK[t.u] < RANK[r.u]) r.u = t.u; };
+    const put = (where, p, t) => { const r = rows.find((x) => x.where === where && x.re.test(t.text)); if (!String(p.name || '').trim()) return; r.who[p.id] = p.name; if (!r.u || RANK[t.u] < RANK[r.u]) r.u = t.u; };
     (data.clients || []).forEach((c) => B.workOf(c, data, o).all.forEach((t) => put('수급자', c, t))); (data.staff || []).forEach((s) => B.staffWork(s, data, o).all.forEach((t) => { if (!/기록 없는 방문/.test(t.text)) put('직원', s, t); }));
     const out = rows.map((r) => ({ every: r.every, name: r.name, where: r.where, page: r.page, names: Object.values(r.who).sort((a, b) => a.localeCompare(b, 'ko')), u: r.u || 'done', left: '' }));
     const add = (every, name, page, left, by) => out.push({ every, name, where: '기관', page, names: [], u: left ? B.urgent(by, today) : 'done', left });
