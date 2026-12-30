@@ -237,11 +237,31 @@
     const scrollers = $$('.scroll').map((x) => x.scrollLeft);
     draw();
     $$('.scroll').forEach((x, i) => { x.scrollLeft = scrollers[i] || 0; });
-    if (key) {
+    if (key && !(document.activeElement === a && a.isConnected)) {
       const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (el) { el.focus({ preventScroll: true }); if (el.select && el.tagName === 'INPUT' && el.type === 'text') el.select(); }
     }
   }
+  /* 한글을 치는 동안 화면을 다시 그려도 치던 칸은 그대로 둔다: 그 칸이 든 줄기만 남기고 앞뒤를 새것으로 바꾼다. 칸을 갈아 끼우면 조합하던 글자가 끊긴다 */
+  { const box = $('#app'), raw = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    if (box) Object.defineProperty(box, 'innerHTML', { configurable: true, get() { return raw.get.call(box); }, set(html) {
+      const el = document.activeElement, key = el && el.dataset ? el.dataset.key : ''; if (!key || !box.contains(el) || !el.matches('input[type=search], input[type=text]') || el.closest('dialog, table')) { raw.set.call(box, html); return; }
+      const t = document.createElement('template'); raw.set.call(t, html); const next = t.content.querySelector(`[data-key="${CSS.escape(key)}"]`), way = (n, top) => { const o = []; for (let x = n; x && x !== top; x = x.parentNode) o.unshift(x); return o; };
+      const a = way(el, box), b = next ? way(next, t.content) : []; if (!next || a.length !== b.length || a.some((x, i) => x.tagName !== b[i].tagName)) { raw.set.call(box, html); return; }
+      a.forEach((x, i) => { const y = b[i]; while (x.previousSibling) x.previousSibling.remove(); while (x.nextSibling) x.nextSibling.remove(); x.before(...Array.from(y.parentNode.childNodes).slice(0, Array.from(y.parentNode.childNodes).indexOf(y))); let after = y.nextSibling, at = x; while (after) { const n = after.nextSibling; at.after(after); at = after; after = n; }
+        if (x !== el) { Array.from(x.attributes).forEach((q) => { if (!y.hasAttribute(q.name)) x.removeAttribute(q.name); }); Array.from(y.attributes).forEach((q) => { if (x.getAttribute(q.name) !== q.value) x.setAttribute(q.name, q.value); }); } });
+    } }); }
+  /* 글자를 다 맞추기 전이라도 잠깐 멈추면 그때까지 친 것으로 찾는다 */
+  let typed = 0; document.addEventListener('input', (e) => { const el = e.target; if (!e.isComposing || !el.matches || !el.matches('input[type=search]')) return; clearTimeout(typed); typed = setTimeout(() => { if (el.isConnected) el.dispatchEvent(new Event('input', { bubbles: true })); }, 180); });
+  /* 이름 찾기: 마지막 글자는 받침이 없거나 첫소리만 쳐도 맞는 것으로 본다 (심ㅇ, 시 → 심영) */
+  const FIRST = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function has(text, q) {
+    const t = String(text || '').replace(/\s/g, ''), s = String(q || '').replace(/\s/g, ''); if (!s || t.includes(s)) return true;
+    const head = s.slice(0, -1), last = s.slice(-1), n = last.charCodeAt(0) - 0xac00, f = FIRST.indexOf(last), fit = (c) => { const k = c ? c.charCodeAt(0) - 0xac00 : -1; return k >= 0 && k < 11172 && (f >= 0 ? Math.floor(k / 588) === f : n >= 0 && n < 11172 && n % 28 === 0 && Math.floor(k / 28) === n / 28); };
+    for (let i = t.indexOf(head); i >= 0 && i < t.length; i = t.indexOf(head, i + 1)) if (fit(t[i + head.length])) return true;
+    return false;
+  }
+
   function draw() { renderPage(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
 
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
@@ -271,7 +291,9 @@
     });
     units.forEach((u) => { u.text = cellValue(u.row.cells[state.col]); u.num = numberOf(u.text); });
     const numeric = units.every((u) => u.text === '' || u.num !== null);
+    const last = (u) => (u.row.hasAttribute('data-gone') ? 1 : 0); // 종결한 분과 퇴사한 직원은 늘 뒤에 모은다
     units.sort((a, b) => {
+      if (last(a) !== last(b)) return last(a) - last(b);
       if ((a.text === '') !== (b.text === '')) return a.text === '' ? 1 : -1; // 빈칸은 늘 아래
       return (numeric ? a.num - b.num : collator.compare(a.text, b.text)) * state.dir;
     });
@@ -319,7 +341,9 @@
     if (state.on && state.col === col) state.dir = -state.dir; else { state.col = col; state.dir = 1; state.on = true; }
     applySort(table, state);
   });
-  function render() { pending = true; setTimeout(flush, 0); }
+  function render() { pending = true; setTimeout(() => { if (pending) flush(); }, 0); }
+  /* 곧바로 다시 그린다. 이어서 창을 열 때 쓴다: 나중에 그리면 방금 연 창까지 지워진다 */
+  function renderNow() { pointerDown = false; flush(); }
 
   /* 날짜 칸에 붙여 넣기: 2026-11-03, 2026.11.3., 26.11.03, 2026년 11월 3일, 20261103 같은 글을 날짜로 넣는다. 복사는 2026-11-03으로 */
   function dateText(text) {
@@ -337,6 +361,24 @@
   });
   document.addEventListener('copy', (e) => { const el = e.target; if (el && el.tagName === 'INPUT' && ['date', 'month'].includes(el.type) && el.value && e.clipboardData) { e.clipboardData.setData('text/plain', el.value); e.preventDefault(); } });
 
+  /* 보는 방식(달력·목록)과 표의 칸 너비. 다른 컴퓨터에서도 그대로 보이게 자료와 함께 서버에 둔다 */
+  const look = (k) => ((store.data.look || {})[k]) || {}, setLook = (k, id, v) => { const all = Object.assign({}, store.data.look), o = Object.assign({}, all[k]); if (v === undefined) delete o[id]; else o[id] = v; all[k] = o; store.data.look = all; store.save(); };
+  const mode = (key) => (look('mode')[key] === 'list' ? 'list' : 'cal');
+  const modeBox = (key) => `<span class="vmode" role="group" aria-label="보는 방식">${[['cal', '달력보기'], ['list', '목록보기']].map(([k, l]) => `<button type="button" data-vmode="${key}|${k}" data-key="vm-${key}-${k}" aria-pressed="${mode(key) === k}">${l}</button>`).join('')}</span>`;
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-vmode]'); if (!b) return; const [key, k] = b.dataset.vmode.split('|'); if (mode(key) === k) return; setLook('mode', key, k === 'list' ? 'list' : undefined); if (b.closest('dialog')) document.dispatchEvent(new CustomEvent('ltc-mode', { detail: key })); else render(); });
+  /* 월 달력. at(날짜) → {in: 칸 안, day: 날짜 단추의 data 속성, off: 회색 칸}. mini는 상자·창 안에 넣는 작은 달력 */
+  const CAL_W = ['월', '화', '수', '목', '금', '토', '일'];
+  function cal(ym, at, o) {
+    const opt = o || {}, y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, now = new Date(), t = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const l = Array.from({ length: lead }, () => '').concat(Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)); while (l.length % 7) l.push('');
+    const one = (d, i) => { if (!d) return '<div class="cal-d off" role="gridcell"></div>'; const c = at(d) || {}, hol = LTC.attend ? LTC.attend.holiday(d) : '', cls = i % 7 === 6 || hol ? 'sun' : i % 7 === 5 ? 'sat' : '', no = `${Number(d.slice(8))}${hol ? `<small>${esc(hol)}</small>` : ''}${d === t ? '<i>오늘</i>' : ''}`;
+      return `<div class="cal-d${d === t ? ' today' : ''}${c.off ? ' gray' : ''}" role="gridcell"><div class="cv-t">${c.day ? `<button type="button" class="cv-n ${cls}" ${c.day}>${no}</button>` : `<b class="cv-n ${cls}">${no}</b>`}${c.top || ''}</div><div class="cv-in">${c.in || ''}</div></div>`; };
+    return `<div class="cal cv ${opt.mini ? 'mini' : 'sc'}" role="grid" aria-label="${esc(opt.label || monthLabel(ym))} 달력"><div class="cal-h" role="row">${CAL_W.map((w, i) => `<span role="columnheader"${i === 6 ? ' class="sun"' : i === 5 ? ' class="sat"' : ''}>${w}</span>`).join('')}</div>${Array.from({ length: l.length / 7 }, (_, r) => `<div class="cal-w" role="row">${l.slice(r * 7, r * 7 + 7).map(one).join('')}</div>`).join('')}</div>`;
+  }
+  const chip = (st, html, data, tip) => (data ? `<button type="button" class="sc-one ${st || ''}" ${data}${tip ? ` title="${esc(tip)}"` : ''}>${html}</button>` : `<span class="sc-one ${st || ''}"${tip ? ` title="${esc(tip)}"` : ''}>${html}</span>`);
+  /* 왼쪽에 사람, 오른쪽에 그 사람 달력. list = [[아이디, 이름, 건수, 확인할 것]] */
+  const pcal = (list, sel, inner) => `<div class="pcal"><nav class="pc-l" aria-label="사람 고르기">${list.map(([id, name, n, warn]) => `<button type="button" data-pcal="${esc(id)}" data-key="pc-${esc(id)}"${id === sel ? ' aria-current="true"' : ''}><span>${esc(name)}</span>${warn ? `<i class="tagu soon">확인 ${warn}</i>` : ''}<small>${esc(n)}</small></button>`).join('')}</nav>${inner}</div>`;
+
   /* 순번: 목록 표의 맨 앞에 늘 1부터 매긴 번호를 보인다. 숫자는 화면에서 위에서부터 세므로 정렬하거나 골라 보아도 1, 2, 3… 그대로다.
      인쇄물, 달력·반기 표, 이미 연번·순서가 있는 표에는 넣지 않는다 */
   const NO_NUM = '.nt-g, .ledger, .paysplit, .by, .cal, .papers *, .paper, .paper *, .pp *, .slip *, .static *, .print-only *, .fk-t, .fm-paper *, #lg-paper *, [data-nonum]';
@@ -348,7 +390,37 @@
     if (!h.classList.contains('nh')) { if (!add.length) return; const col = t.querySelector('colgroup > col'); if (col && /px$/.test(col.style.width)) col.style.width = `${parseFloat(col.style.width) + 34}px`; else if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width; if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
     add.forEach((c) => c.classList.add('n0'));
   }
-  const numberAll = () => $$('table').forEach(numberTable);
+  /* 표의 칸 너비: 제목 줄의 칸 사이를 끌면 왼쪽 칸이 넓어지고 좁아진다. 두 번 누르면 원래대로 */
+  const NO_SIZE = '.ff-cal, .papers *, .paper, .paper *, .pp *, .print-only *, .fm-paper *, #lg-paper *', kept = new WeakMap();
+  const colKey = (t) => `${document.body.dataset.page || ''}${(/[?&]v=(\w+)/.exec(location.search) || ['', ''])[1]}|${Array.from(t.tHead.rows[0].cells).slice(0, 5).map((h) => h.textContent.replace(/[▲▼\s]/g, '').slice(0, 8)).join('|')}`;
+  const canSize = (t) => t && t.tHead && t.tHead.rows.length && !t.tHead.querySelector('[rowspan]') && t.tHead.rows[0].cells.length > 1 && !Array.from(t.tHead.rows[0].cells).some((h) => h.colSpan > 1) && !t.matches(NO_SIZE);
+  function sizeTable(t, set) {
+    const heads = Array.from(t.tHead.rows[0].cells), box = t.parentElement; let k = kept.get(t);
+    if (!k) { const w = heads.map((h) => h.getBoundingClientRect().width); if (!w.every(Boolean)) return; let g = t.querySelector('colgroup'); if (!g) { g = document.createElement('colgroup'); t.insertBefore(g, t.firstChild); } const own = g.children.length; while (g.children.length < heads.length) g.appendChild(document.createElement('col')); k = { w, g, own, css: Array.from(g.children).map((c) => c.style.width) }; kept.set(t, k); }
+    const ids = Object.keys(set).filter((i) => i < heads.length); if (!ids.length) { t.classList.remove('szd'); t.style.width = ''; Array.from(k.g.children).forEach((c, i) => { c.style.width = k.css[i]; }); if (!k.own) k.g.remove(); kept.delete(t); return; }
+    const w = k.w.map((n, i) => (set[i] ? Number(set[i]) : n)), room = box.clientWidth - 2, sum = w.reduce((a, n) => a + n, 0), first = Math.min(...ids.map(Number)); let free = w.map((_, i) => i).filter((i) => !set[i] && i > first); if (!free.length) free = w.map((_, i) => i).filter((i) => !set[i]);
+    if (sum < room && free.length) { const s = free.reduce((a, i) => a + w[i], 0); free.forEach((i) => { w[i] *= (s + room - sum) / s; }); }
+    t.classList.add('szd'); t.style.width = `${Math.round(w.reduce((a, n) => a + n, 0))}px`; Array.from(k.g.children).forEach((c, i) => { c.style.width = `${w[i].toFixed(1)}px`; });
+  }
+  const sizeAll = () => { const all = look('cols'); if (Object.keys(all).length) $$('table').forEach((t) => { if (!kept.has(t) && canSize(t) && t.offsetParent) { const set = all[colKey(t)]; if (set) sizeTable(t, set); } }); };
+  function edgeOf(e) {
+    const th = e.target.closest && e.target.closest('thead th'); if (!th || e.pointerType === 'touch') return null; const t = th.closest('table'), r = th.getBoundingClientRect(), i = th.cellIndex; if (!canSize(t)) return null;
+    return r.right - e.clientX <= 6 ? { t, i } : e.clientX - r.left <= 5 && i > 0 ? { t, i: i - 1 } : null;
+  }
+  let drag = null, skip = false;
+  document.addEventListener('pointermove', (e) => {
+    if (drag) { const n = Math.max(drag.i ? 28 : 60, Math.round(drag.w + e.clientX - drag.x)); if (n !== drag.set[drag.i]) { drag.moved = true; drag.set[drag.i] = n; sizeTable(drag.t, drag.set); } e.preventDefault(); return; }
+    const at = edgeOf(e), old = document.querySelector('th.szh'), th = at && at.t.tHead.rows[0].cells[at.i]; if (old && old !== th) old.classList.remove('szh'); if (th) th.classList.add('szh'); document.documentElement.classList.toggle('szc', !!th);
+  });
+  document.addEventListener('pointerdown', (e) => { const at = e.button === 0 && edgeOf(e); if (!at) return; e.preventDefault(); skip = true; const key = colKey(at.t); drag = Object.assign(at, { key, x: e.clientX, w: at.t.tHead.rows[0].cells[at.i].getBoundingClientRect().width, set: Object.assign({}, look('cols')[key]) }); }, true);
+  const drop = () => { if (!drag) return; const d = drag; drag = null; if (d.moved) setLook('cols', d.key, d.set); setTimeout(() => { skip = false; }, 0); };
+  document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
+  document.addEventListener('click', (e) => { if (skip && e.target.closest && e.target.closest('thead')) { e.preventDefault(); e.stopPropagation(); } skip = false; }, true);
+  document.addEventListener('dblclick', (e) => { const at = edgeOf(e); if (!at) return; e.preventDefault(); const key = colKey(at.t), set = Object.assign({}, look('cols')[key]); if (!set[at.i]) return; delete set[at.i]; setLook('cols', key, Object.keys(set).length ? set : undefined); sizeTable(at.t, set); });
+  window.addEventListener('beforeprint', () => $$('table.szd').forEach((t) => { sizeTable(t, {}); }));
+  window.addEventListener('afterprint', () => sizeAll());
+  let wait = 0; window.addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { $$('table.szd').forEach((t) => sizeTable(t, {})); sizeAll(); }, 150); });
+  const numberAll = () => { $$('table').forEach(numberTable); sizeAll(); };
   new MutationObserver((l) => { if (l.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1))) numberAll(); }).observe(document.body, { childList: true, subtree: true });
 
   function start(fn) {
@@ -418,7 +490,7 @@
   function applyFind(el) {
     const text = el.value.replace(/\s/g, '');
     finds[el.dataset.find] = el.value;
-    $$('[data-name]', el.closest('[data-list]')).forEach((x) => { x.hidden = !!text && !x.dataset.name.replace(/\s/g, '').includes(text); });
+    $$('[data-name]', el.closest('[data-list]')).forEach((x) => { x.hidden = !has(x.dataset.name, text); });
   }
   document.addEventListener('input', (e) => { if (e.target.dataset.find) applyFind(e.target); });
 
@@ -761,7 +833,7 @@
   const onSort = (cls, ord) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord) ord.d = -ord.d; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
   LTC.ui = {
-    sortHead, onSort, listWidth, longest, dateText,
+    sortHead, onSort, listWidth, longest, dateText, has, renderNow, mode, modeBox, cal, chip, pcal,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,

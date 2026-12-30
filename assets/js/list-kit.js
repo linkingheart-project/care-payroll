@@ -4,7 +4,9 @@
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'], p2 = (n) => String(n).padStart(2, '0'), squash = (s) => String(s || '').replace(/\s/g, '');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
   const dayText = (d) => (d ? `${Number(d.slice(5, 7))}.${d.slice(8)} (${DAYS[new Date(d + 'T00:00:00Z').getUTCDay()]})` : '');
-  const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+  // 종결한 분과 퇴사한 직원은 뒤에 모으고, 그 안에서 이름 차례
+  const goneAt = (p) => (((p.flow || {}).end || {}).date) || p.leave || '', isGone = (p) => { const d = goneAt(p); return d && d <= today() ? 1 : 0; };
+  const byName = (a, b) => isGone(a) - isGone(b) || a.name.localeCompare(b.name, 'ko');
   const gradeOf = (c) => String((LTC.GRADES.find((g) => g.id === (c || {}).grade) || {}).label || '–').replace('등급', '');
   const GRADE = () => [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label]));
   const rateOf = (c) => `${(LTC.COPAY[(c || {}).copay] || LTC.COPAY.general).home}%`;
@@ -29,7 +31,7 @@
     return {
       box: (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`,
       find: (ph) => `<input type="search" class="find" id="lk-q" data-key="lk-q" placeholder="${ph}" aria-label="찾기" value="${esc(f.q)}">`,
-      hit: (...w) => !f.q || squash(w.join(' ')).includes(squash(f.q)),
+      hit: (...w) => !f.q || LTC.ui.has(w.join(' '), f.q),
       line: (inner, n) => `<div class="bd-bar">${inner}<b class="bd-n">${n}</b></div>`,
     };
   }

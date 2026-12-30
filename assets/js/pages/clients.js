@@ -111,9 +111,9 @@
     const ST = { done: ['ok', '기록함'], miss: ['err', '기록 없음'], plan: ['gray', '예정'] }, stOf = (p) => (p.done ? 'done' : p.date < t ? 'miss' : 'plan');
     const n = { done: plans.filter((p) => stOf(p) === 'done').length, miss: plans.filter((p) => stOf(p) === 'miss').length };
     return `<section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 방문 일정과 기록</h3>
-      ${plans.length ? `<p>일정 ${plans.length}회 · 기록함 ${n.done}회${n.miss ? ` · <span class="neg">기록 없음 ${n.miss}회</span>` : ''}</p>
-        <div class="scroll"><table class="flowlog" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">담당 직원</th><th scope="col">서비스</th><th scope="col">기록 상태</th></tr></thead>
-        <tbody>${plans.map((p) => `<tr><th scope="row" class="nw">${p.date.slice(5).replace('-', '.')}</th><td class="nw">${esc(p.time || '시간 미정')}</td><td>${[p.staffId, p.staffId2].filter(Boolean).map((id) => esc(nameOfStaff(id))).join(', ') || '직원 미정'}</td><td>${esc(svcLabel(p.service))}</td><td><span class="pill ${ST[stOf(p)][0]}">${ST[stOf(p)][1]}</span></td></tr>`).join('')}</tbody></table></div>`
+      ${plans.length ? `<p>일정 ${plans.length}회 · 기록함 ${n.done}회${n.miss ? ` · <span class="neg">기록 없음 ${n.miss}회</span>` : ''}</p><div class="vm-r">${LTC.ui.modeBox('clientday')}</div>
+        ${LTC.ui.mode('clientday') === 'cal' ? LTC.ui.cal(m.ym, (d) => ({ in: plans.filter((p) => p.date === d).map((p) => LTC.ui.chip({ done: 'done', miss: 'soon', plan: '' }[stOf(p)], `${esc(p.time || '미정')} ${esc(svcLabel(p.service))}`, '', `${[p.staffId, p.staffId2].filter(Boolean).map(nameOfStaff).join(', ') || '직원 미정'}, ${ST[stOf(p)][1]}`) + `<span class="cv-n0">${[p.staffId, p.staffId2].filter(Boolean).map((id) => esc(nameOfStaff(id))).join(', ') || '직원 미정'}</span>`).join('') }), { mini: true }) : `<div class="scroll"><table class="flowlog" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">시각</th><th scope="col">담당 직원</th><th scope="col">서비스</th><th scope="col">기록 상태</th></tr></thead>
+        <tbody>${plans.map((p) => `<tr><th scope="row" class="nw">${p.date.slice(5).replace('-', '.')}</th><td class="nw">${esc(p.time || '시간 미정')}</td><td>${[p.staffId, p.staffId2].filter(Boolean).map((id) => esc(nameOfStaff(id))).join(', ') || '직원 미정'}</td><td>${esc(svcLabel(p.service))}</td><td><span class="pill ${ST[stOf(p)][0]}">${ST[stOf(p)][1]}</span></td></tr>`).join('')}</tbody></table></div>`}`
       : '<p class="hint">이달에 넣은 일정이 없습니다.</p>'}
       <p class="hint">일정을 넣고 한 일을 기록하는 곳은 <a href="${LTC.ui.link('schedule')}">일정·기록</a>, 주간 상태변화 기록은 <a href="${LTC.ui.link('weekly')}">주간 상태변화 기록</a>입니다.</p></section>`;
   }
@@ -223,7 +223,7 @@
           <p class="hint">주민등록번호는 넣지 마세요. 이 프로그램은 주민등록번호를 저장하지 않습니다.</p></div>
         <div class="foot"><button type="button" class="btn danger" data-del="${c.id}">수급자 삭제</button><button type="submit" class="btn main">저장</button><button type="button" class="btn" id="ci-close">닫기</button></div></form>`;
     dlg.querySelector('#ci-close').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { if (fresh !== c.id) return; fresh = ''; if (c.name) return; store.data.clients = store.data.clients.filter((x) => x !== c); sel = ''; store.save(); render(); }, { once: true }); // 이름도 넣지 않고 닫으면 방금 더한 빈 줄을 뺀다
+    dlg.addEventListener('close', () => { if (fresh !== c.id) return; fresh = ''; if (c.name) return; store.data.clients = store.data.clients.filter((x) => x.id !== c.id); sel = ''; render(); }, { once: true }); // 이름도 넣지 않고 닫으면 방금 더한 빈 줄을 뺀다
     dlg.showModal();
   }
 
@@ -245,7 +245,8 @@
     const svcHit = (c) => { const i = svcF ? svcOfClient(c) : null; return !svcF || (i ? i.items : []).some((g) => g.service === svcF) || (svcF === 'family' && !!(c.fam || {}).type); };
     const shown = list.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => a.name.localeCompare(b.name, 'ko')), keyBy = {};
     if (ord.k !== 'name') shown.forEach((c) => { const s = kindsOf(c).map(([k]) => MARK.findIndex((x) => x[0] === k)); keyBy[c.id] = ord.k === 'rate' ? (COPAY[c.copay] ? String(COPAY[c.copay].home).padStart(2, '0') : '힣') : ord.k === 'grade' ? String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '') || '힣' : ord.k === 'svc' ? s.join('') || '9' : String(['초기상담', '시작 준비', '이용 중', '종결 중', '종결'].indexOf(work[c.id].stage)); });
-    shown.sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || ord.d * (ord.k === 'name' ? a.name.localeCompare(b.name, 'ko') : keyBy[a.id].localeCompare(keyBy[b.id], 'ko', { numeric: false })));
+    const gone = (c) => (work[c.id].stage === '종결' ? 1 : 0); // 종결한 분은 늘 뒤에
+    shown.sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || gone(a) - gone(b) || ord.d * (ord.k === 'name' ? a.name.localeCompare(b.name, 'ko') : keyBy[a.id].localeCompare(keyBy[b.id], 'ko', { numeric: false })));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
     return `<div class="cl2 pv" data-list style="${LTC.ui.listWidth([LTC.ui.longest(shown.map((c) => c.name || '이름 없음'), 3) * 14 + 8, 46, 58, shown.reduce((a, c) => Math.max(a, kindsOf(c).length * 27 + 2), 58), shown.some((c) => work[c.id].stage.length > 4) ? 62 : shown.some((c) => work[c.id].stage.length > 3) ? 56 : 50], picking ? 28 : 0)}"><section class="cl-list${picking ? ' picking' : ''}" aria-label="수급자 명단">
@@ -455,7 +456,8 @@
     if (det) { openDetail(det.dataset.detail); return; }
     if (e.target.id === 'add') {
       const c = { id: store.id(), name: '', grade: '', copay: '' };
-      store.data.clients.unshift(c); store.save(); sel = c.id; filt = 'all'; svcF = ''; tab = 'base'; fresh = c.id; render(); if (view === 'list') openInfo();
+      store.data.clients.unshift(c); sel = c.id; // 이름을 넣고 저장할 때 서버에 올린다. 빈 줄이 남지 않게 여기서는 저장하지 않는다
+      filt = 'all'; svcF = ''; tab = 'base'; fresh = c.id; LTC.ui.renderNow(); if (view === 'list') openInfo();
       setTimeout(() => { const el = document.querySelector(`[data-key="n-${c.id}"], #cinfo [name=name]`); if (el) el.focus(); }, 30);
     }
     if (e.target.dataset.pickDel === 'clients') {

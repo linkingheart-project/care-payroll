@@ -75,6 +75,7 @@
     if (isH) { list = list.filter((r) => !f.work || !r.cells.work.by[f.work] || r.cells.work.by[f.work].list.length);
       if (f.sort === 'urgent') list.sort((a, b) => { const x = a.cells.work.all[0], y = b.cells.work.all[0]; return (x ? RANK[x.u] : 9) - (y ? RANK[y.u] : 9) || ((x && x.by) || '9').localeCompare((y && y.by) || '9') || a.name.localeCompare(b.name, 'ko'); });
       if (f.sort === 'flow') list.sort((a, b) => S.findIndex(([s]) => s === a.stage) - S.findIndex(([s]) => s === b.stage) || a.name.localeCompare(b.name, 'ko')); }
+    { const last = (r) => r.stage === out || !r.name; list = list.filter((r) => !last(r)).concat(list.filter((r) => r.name && last(r)), list.filter((r) => !r.name)); } // 종결·퇴사는 이용·근무 중인 분들 뒤에, 이름이 빈 줄은 맨 끝에
     return Object.assign(t, { shown: list, stages });
   }
   // 연도를 고른 표에서는 같은 해 날짜의 연도를 빼고 보여 준다: 26.12.22 → 12.22
@@ -109,14 +110,14 @@
       <div class="scroll bd-wrap"><table class="bd v2${home ? ' home' : ''}${t.cols.length > 11 ? ' many months' : ''}${gid.endsWith('-basic') || gid === 's-leave' ? ' flat' : ''}" data-sort-keep data-sort-head><thead><tr><th scope="col" class="bd-name">${isC ? '수급자' : '직원'}</th><th scope="col" class="bd-g">${isC ? '등급' : '직종'}</th><th scope="col" class="bd-st">상태</th>${t.cols.map((c) => `<th scope="col"${c.hue ? ` class="hue d-${c.hue}"` : ''}>${esc(c.label)}</th>`).join('')}${home ? '<th scope="col" class="bd-next">먼저 할 일</th>' : ''}</tr>
         ${home || gid === 's-griev' || gid === 's-out' || gid === 's-leave' ? '' : `<tr class="bd-count"><td colspan="2">쓴 사람 / 대상</td><td class="bd-g"></td>${t.count.map((c) => `<td>${c.done} / ${c.target}</td>`).join('')}</tr>`}</thead>
         <tbody>${t.shown.map((r) => { const w = r.cells.work, n1 = w && w.all[0], hue = (STG.find(([s]) => s === r.stage) || ['', 'record'])[1];
-          return `<tr data-q="${esc([r.name].concat(isC ? helperOf(r.id) : []).join(' '))}"><th scope="row" class="bd-name"><a href="${link(isC ? 'clients' : 'staff')}?sel=${encodeURIComponent(r.id)}">${esc(r.name)}</a></th><td class="bd-g">${esc(isC ? String((LTC.GRADES.find((g) => g.id === r.p.grade) || {}).label || '–').replace('등급', '') : ((LTC.JOBS.find((j) => j.id === r.p.job) || {}).label || '–').split(' · ')[0])}</td><td class="bd-st"><i class="mdot d-${hue}"></i> ${r.stage}</td>${r.cells.map((c) => td(c, r)).join('')}${home ? `<td class="bd-next">${n1 ? `<span class="tagu ${n1.u}">${B.tagOf(n1, today())}</span> ${esc(n1.text)}${w.all.length > 1 ? ` 외 ${w.all.length - 1}` : ''}` : '<span class="mut">없음</span>'}</td>` : ''}</tr>`; }).join('') || none}</tbody></table></div>
+          return `<tr${r.stage === (isC ? '종결' : '퇴사') || !r.name ? ' data-gone' : ''} data-q="${esc([r.name].concat(isC ? helperOf(r.id) : []).join(' '))}"><th scope="row" class="bd-name"><a href="${link(isC ? 'clients' : 'staff')}?sel=${encodeURIComponent(r.id)}">${esc(r.name)}</a></th><td class="bd-g">${esc(isC ? String((LTC.GRADES.find((g) => g.id === r.p.grade) || {}).label || '–').replace('등급', '') : ((LTC.JOBS.find((j) => j.id === r.p.job) || {}).label || '–').split(' · ')[0])}</td><td class="bd-st"><i class="mdot d-${hue}"></i> ${r.stage}</td>${r.cells.map((c) => td(c, r)).join('')}${home ? `<td class="bd-next">${n1 ? `<span class="tagu ${n1.u}">${B.tagOf(n1, today())}</span> ${esc(n1.text)}${w.all.length > 1 ? ` 외 ${w.all.length - 1}` : ''}` : '<span class="mut">없음</span>'}</td>` : ''}</tr>`; }).join('') || none}</tbody></table></div>
       ${NOTE[gid] || (gid === 'c-home' && failed) ? `<p class="hint bd-legend">${esc(gid === 'c-home' ? '서버에 닿지 않아 상태변화기록은 할 일에서 뺐습니다.' : NOTE[gid])}</p>` : ''}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog><dialog id="bd-frame" class="big" aria-label="자세히 보기"><div class="sheet"><iframe title="자세히 보기"></iframe><div class="foot"><button type="button" class="btn main" id="bd-close">확인</button></div></div></dialog>`;
     find();
   });
   function find() {
     const q = f.q.replace(/\s/g, ''); let n = 0;
-    app.querySelectorAll('table.bd tbody tr[data-q]').forEach((tr) => { const on = !q || tr.dataset.q.replace(/\s/g, '').includes(q); tr.hidden = !on; if (on) n += 1; });
+    app.querySelectorAll('table.bd tbody tr[data-q]').forEach((tr) => { const on = tr.dataset.q.split(' ').some((x) => LTC.ui.has(x, q)) || LTC.ui.has(tr.dataset.q, q); tr.hidden = !on; if (on) n += 1; });
     const el = document.getElementById('bd-n'); if (el) el.textContent = `${n}명`;
   }
 
