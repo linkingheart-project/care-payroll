@@ -374,8 +374,9 @@
   }
   /* 이용 그룹이 비어 있으면 지금 수급자로 채운다. force면 적어 둔 것도 바꾼다 */
   function autoGroups(d, data, today, force) {
-    if (d.type === 7 || (!force && (d.groups.length !== 1 || d.groups[0].fix || d.groups[0].count || (d.auto && d.auto.type === d.type)))) return false;
-    const r = groupsNow(data, today, d.type); if (!r.groups.length) { if (!force) d.auto = { type: d.type, text: '' }; return false; }
+    const old = isAuto(d) && joined(d.type) && d.groups.some((g) => g.grade !== band(d.type, g.grade));   // 등급을 묶기 전에 저절로 채운 것은 새 묶음으로 다시 채운다
+    if (d.type === 7 || (!force && !old && (d.groups.length !== 1 || d.groups[0].fix || d.groups[0].count || (d.auto && d.auto.type === d.type)))) return false;
+    const r = groupsNow(data, today, d.type); if (!r.groups.length) return false;
     d.groups = r.groups; d.auto = { type: d.type, text: JSON.stringify(r.groups), people: r.people, none: r.none.length, months: r.months }; return true;
   }
   /* 가산금수입을 저절로 셈한다. 최근 달의 가산금을 이용 그룹에 맞춰 늘리고 줄인다.
@@ -395,9 +396,10 @@
   /* 저절로 넣은 줄은 고치지 않은 동안만 이용 그룹을 따라간다. force면 새로 넣는다. partsOf(달들)은 달마다 monthParts 결과 */
   function autoAdds(d, data, today, partsOf, force) {
     if (d.type === 7) return false; const cat = '가산금수입';
-    if (force || (!d.autoAdd && d.auto && isAuto(d) && !d.income.some((r) => nameOf(r.cat) === cat))) {
-      const base = addBase(partsOf(addMonths(data, today, d.type)), d.type); d.autoAdd = { uid: uid(), base, text: '' }; const list = addItems(d); if (!list.length) { d.autoAdd.uid = ''; return false; }
-      const row = Object.assign(newLine(cat, 0, 1), { uid: d.autoAdd.uid, detailed: true, details: list }); d.income.push(row); d.autoAdd.text = addText(row); return true;
+    const blankAdd = (r) => r.cat === cat && !String(r.memo || '').trim() && !(r.byPoint && r.points) && !Number(r.price) && !(r.details || []).some((x) => Number(x.price)), hole = d.income.find((r) => blankAdd(r) && !(d.autoAdd && d.autoAdd.uid === r.uid));   // 금액을 적지 않은 가산금 줄
+    if (force || (!d.autoAdd && (hole || (d.auto && isAuto(d) && !d.income.some((r) => nameOf(r.cat) === cat))))) {
+      const was = d.autoAdd, base = addBase(partsOf(addMonths(data, today, d.type)), d.type); d.autoAdd = { uid: (hole && hole.uid) || uid(), base, text: '' }; const list = addItems(d); if (!list.length) { if (was) d.autoAdd = was; else delete d.autoAdd; return false; }
+      const row = Object.assign(hole || newLine(cat, 0, 1), { uid: d.autoAdd.uid, detailed: true, byPoint: false, details: list }); if (!hole) d.income.push(row); d.autoAdd.text = addText(row); return true;
     }
     const row = d.autoAdd && d.autoAdd.text && d.income.find((r) => isAutoAdd(d, r)); if (row) { const list = addItems(d); row.details = list.length ? list : [{ name: '', price: 0, qty: 1, times: 12 }]; d.autoAdd.text = addText(row); } return false;
   }
