@@ -163,7 +163,19 @@
         ${K.click(`deal=${x.s.id}`, x.open ? K.cell('soon', '금액 없음', '급여가 빠짐') : !x.terms.length ? K.cell('todo', '쓰기') : x.end ? K.cell('soon', '기간 끝남') : K.cell('done', x.from ? `${x.from.replace('-', '.')}부터` : '있음', x.terms.length > 1 ? `${x.terms.length}건` : ''))}</tr>`), { hint: '급여계약 칸을 누르면 그 직원의 계약을 쓰고 고치는 창이 열립니다. 여러 명에게 한꺼번에 넣으려면 보기에서 ‘급여 틀’을 고르세요.' })}`;
   }
 
+  /* 옮겨 온 급여대장이 있는 지난 해: 그때 급여대장으로 정리한 계약을 보여 준다 */
+  const DL = LTC.dealsUI({ f, line, find, box, hit }), Y = LTC.dealsYear;
+  function pastView(y) {
+    const st = LTC.dealsReady(); if (st === 'wait' || st === 'bad') return Y.note(st); const all = Y(y), jobIn = (x) => LTC.payview.jobOf(x.s).label, one = (l, g) => l.map((v) => `<span class="pd-l">${g(v)}</span>`).join(''), dot = (d) => d.slice(2).replace(/-/g, '.');
+    if (!all.length) return empty(`${y}년 급여대장이 없습니다.`, `<a class="btn main" href="${link('upload')}">급여대장 파일 올리기</a>`);
+    const formOf = (x) => (x.ds.some((d) => d.unit === 'month') ? '월급' : '시급'), rows = all.filter((x) => hit(x.s.name) && (!f.job || jobIn(x) === f.job) && (!f.form || formOf(x) === f.form) && (!f.todo || (f.todo === 'yes') === !!x.cs.length));
+    return `<p class="notice">${y}년은 옮겨 온 급여대장을 바탕으로 정리한 계약입니다(서명본 아님).</p>${line(`${find('직원')}${box('todo', '확인할 달', [['', '전체'], ['yes', '있음'], ['no', '없음']])}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map(jobIn))).map((j) => [j, j])))}${box('form', '급여 형태', [['', '전체'], ['시급', '시급'], ['월급', '월급']])}`, `${rows.length}명`)}
+      ${K.table(['직원', '직종', '근무', '계약 기간', '급여 형태', '시급·기본급', '급여계약'], rows.map((x) => `<tr><th scope="row">${K.staffLink(x.s.id, x.s.name, 'pay')}</th><td>${esc(jobIn(x))}</td><td>${one(x.ds, (d) => esc(Y.nameOf(d))) || '–'}</td><td>${one(x.ds, (d) => `${dot(d.from)} ~ ${dot(d.to)}`) || '–'}</td><td>${one(x.ds, (d) => (d.unit === 'month' ? '월급' : '시급')) || '–'}</td><td>${one(x.ds, (d) => `<b>${LTC.ui.won(d.rate)}</b>`) || '–'}</td>
+        <td class="pd-act">${x.ds.map((d) => `<button type="button" class="pd-b" data-pdeal="${x.s.id}|${d.id}">${d.ok ? K.cell('done', d.hand ? '고침' : '확인함') : K.cell('done', '계약 보기')}</button>`).join('')}${x.cs.map((c) => `<button type="button" class="pd-b" data-pdeal="${x.s.id}||${c.ym}|${c.svc}">${K.cell('todo', `${Number(c.ym.slice(5))}월 확인`)}</button>`).join('')}</td></tr>`), { cls: 'pd-t', hint: '급여계약 칸을 누르면 달마다의 근거를 보고 기간과 금액을 고칩니다. 확인할 달은 받은 금액이 앞뒤 달의 계약과 맞지 않는 달입니다.' })}`;
+  }
   start(() => {
+    const y = LTC.ui.ym.slice(0, 4);
+    if (y <= Y.UNTIL && LTC.dealsReady() !== 'none') { app.innerHTML = `${bar('급여계약', '')}${pastView(y)}<dialog id="dlg" aria-labelledby="dlg-title"></dialog>`; return; }
     const m = LTC.ui.month(), t = termNow(); viewBox = box('view', '보기', VIEWS);
     const ended = m.month.closed ? 0 : store.data.staff.filter((s) => endedOf(s, m.ym).length).length;
     app.innerHTML = `
@@ -411,7 +423,7 @@
   }
 
   /* ---------- 누르기 ---------- */
-  K.clicks({ deal: (id) => openStaff(id), go: (v) => { LTC.ui.goTo(link(v)); } });
+  K.clicks({ pdeal: DL.open, deal: (id) => openStaff(id), go: (v) => { LTC.ui.goTo(link(v)); } });
 
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button');

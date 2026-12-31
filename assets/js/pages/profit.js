@@ -73,7 +73,7 @@
 
   function byMonth(m) {
     const months = Object.keys(store.data.months).filter((k) => k <= m.ym).sort().slice(-12)
-      .map((k) => (k === m.ym ? m : LTC.computeMonth(store.data, k))).filter((x) => x.hasData);
+      .map((k) => { if (k === m.ym) return m; const x = LTC.computeMonth(store.data, k); return LTC.pastPay ? LTC.pastPay.put(x) : x; }).filter((x) => x.hasData);
     if (months.length < 2) return '';
     const t = (f) => sum(months, f);
     const r = t((x) => x.revenue.total), p = t((x) => x.profit);
@@ -100,16 +100,16 @@
       app.innerHTML = `${bar('수익률')}${notices(m)}${empty('이달 실적이 없어 수익률을 계산할 수 없습니다.', `<a class="btn main" href="${link('services')}">서비스 실적 입력하기</a>`)}`;
       return;
     }
-    const headline = LTC.ui.unready(m) ? `매출은 ${won(m.revenue.total)}입니다. 급여계약을 정하면 수익률이 나옵니다.` : m.revenue.total
+    const headline = LTC.ui.unready(m) ? `매출은 ${won(m.revenue.total)}입니다. ${m.part ? '그달 방문 실적(청구자료)을 올리면' : '급여계약을 정하면'} 수익률이 나옵니다.` : m.revenue.total
       ? `수익률 ${pct(m.margin)}. ${won(m.revenue.total)}을 벌어 ${won(Math.abs(m.profit))}이 ${m.profit >= 0 ? '남았습니다' : '모자랐습니다'}.`
       : '매출이 아직 없습니다.';
     const ACT = `<a class="btn" href="${link('simulator')}">시급 시뮬레이션</a><button type="button" class="btn" id="pf-print">인쇄</button>`;
     if (f.view !== 'all' && !LTC.ui.unready(m)) { app.innerHTML = `${bar('수익률', ACT)}${notices(m)}${rowsView(m)}`; return; }
     app.innerHTML = `${bar('수익률', ACT)}${notices(m)}${LTC.ui.unready(m) ? '' : line(box('view', '보기', VIEWS), '')}
-      ${LTC.ui.kpis([['이달 총매출', won(m.revenue.total)], ['총 지출 (인건비 + 운영비)', won(m.cost.labor + m.cost.expenses), m.revenue.total && !LTC.ui.unready(m) ? `인건비 비율 ${pct(m.cost.labor / m.revenue.total)}` : '', 'plum'], LTC.ui.unready(m) ? ['이번 달 남는 돈', '–', '급여계약을 정하면 나옵니다'] : m.profit >= 0 ? [`이번 달 남는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(m.profit), '', 'surplus'] : [`이번 달 모자라는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(-m.profit), '', 'bad']], true)}
+      ${LTC.ui.kpis([['이달 총매출', won(m.revenue.total)], ['총 지출 (인건비 + 운영비)', won(m.cost.labor + m.cost.expenses), m.revenue.total && !LTC.ui.unready(m) ? `인건비 비율 ${pct(m.cost.labor / m.revenue.total)}` : '', 'plum'], LTC.ui.unready(m) ? ['이번 달 남는 돈', '–', m.part ? '방문 실적을 올리면 나옵니다' : '급여계약을 정하면 나옵니다'] : m.profit >= 0 ? [`이번 달 남는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(m.profit), '', 'surplus'] : [`이번 달 모자라는 돈<span class="chip">수익률 ${pct(m.margin)}</span>`, won(-m.profit), '', 'bad']], true)}
       <p class="headline">${headline}</p>
-      ${band(bandOf(m), { tall: true })}${legend()}
-      ${m.revenue.total ? goal(m) : ''}
+      ${m.part ? '' : band(bandOf(m), { tall: true }) + legend()}
+      ${m.revenue.total && !m.part ? goal(m) : ''}
       ${income(m)}${addsBox(m)}${byService(m)}${byStaff(m)}${byMonth(m)}`;
   });
 

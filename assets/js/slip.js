@@ -20,7 +20,7 @@
     <p class="hint">서비스마다 맺은 계약 금액입니다. 위 지급 항목에는 시급, 주휴·연차수당, 기타수당으로 나눠 적었습니다.</p>`);
 
   const slip = (p, m) => `<article class="slip">
-    <header><h2>${monthLabel(m.ym)} 임금명세서</h2><span>${esc(m.ctx.org.name || '')}${m.month.closed ? '' : ` <button type="button" class="btn small no-print" data-fix-open="${p.staff.id}">금액 고치기</button>`}</span></header>
+    <header><h2>${monthLabel(m.ym)} 임금명세서</h2><span>${esc(m.ctx.org.name || '')}${m.month.closed || m.ledger ? '' : ` <button type="button" class="btn small no-print" data-fix-open="${p.staff.id}">금액 고치기</button>`}</span></header>
     <dl class="who">${info('성명', p.staff.name)}${info('직종', (JOBS.find((j) => j.id === p.staff.job) || JOBS[0]).label)}${info('지급일', payDate(m.ym, m.ctx.org.payday))}${info('근무시간', fmt(Math.round(p.workedHours * 10) / 10) + '시간')}${p.staff.join ? info('입사일', p.staff.join) : ''}</dl>
     <p>연장근로 ${fmt(p.specialHours.ot)}시간　야간근로 ${fmt(p.specialHours.night)}시간　휴일근로 ${fmt(p.specialHours.holiday)}시간　(단위 원)</p>
     <div class="cols">

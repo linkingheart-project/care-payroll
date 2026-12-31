@@ -202,9 +202,9 @@
     const list = one ? [one] : ordered.filter((p) => p.gross > 0);
     const rows = one ? [] : LTC.slipTargets(m.pays, LTC.store.data.staff, logOf(m.ym));
     const who = `<label class="fsel"><span>직원</span>${select([['', '모든 직원']].concat(ordered.map((p) => [p.staff.id, p.staff.name])), id, { id: 'who', 'data-key': 'who', 'aria-label': '직원 선택' })}</label>`, n = (k) => rows.filter((r) => r.status === k).length;
-    app.innerHTML = `${bar('임금명세서', `${who}<a class="btn" href="${link('payroll')}">급여대장으로</a><button type="button" class="btn" id="print"${list.length ? '' : ' disabled'}>인쇄</button>${one ? (one.gross > 0 ? '<button class="btn main" id="deliver">알림톡 발송 준비</button>' : '') : `<button type="button" class="btn" id="slip-result"${n('sent') + n('check') ? '' : ' disabled'}>전달 결과 확인</button><button type="button" class="btn main" id="send-all"${m.month.closed && n('ready') ? '' : ' disabled'}>전체 직원 발송 (${n('ready')}명)</button>`}`)}
-      ${notices(m)}${one ? '' : bulkBox(m, rows)}<dialog id="delivery"></dialog>
-      ${list.length ? `<div class="${one ? '' : 'print-only'}">${list.map((p) => slip(p, m)).join('')}</div>` : empty('이달에 지급할 급여가 없습니다.')}`;
+    app.innerHTML = `${bar('임금명세서', `${who}<a class="btn" href="${link('payroll')}">급여대장으로</a><button type="button" class="btn" id="print"${list.length ? '' : ' disabled'}>인쇄</button>${one ? (one.gross > 0 && !m.ledger ? '<button class="btn main" id="deliver">알림톡 발송 준비</button>' : '') : m.ledger ? '' : `<button type="button" class="btn" id="slip-result"${n('sent') + n('check') ? '' : ' disabled'}>전달 결과 확인</button><button type="button" class="btn main" id="send-all"${m.month.closed && n('ready') ? '' : ' disabled'}>전체 직원 발송 (${n('ready')}명)</button>`}`)}
+      ${notices(m)}${one || m.ledger ? '' : bulkBox(m, rows)}<dialog id="delivery"></dialog>
+      ${list.length ? `<div class="${one || m.ledger ? '' : 'print-only'}">${list.map((p) => slip(p, m)).join('')}</div>` : empty('이달에 지급할 급여가 없습니다.')}`;
   });
 
   app.addEventListener('change', (e) => {

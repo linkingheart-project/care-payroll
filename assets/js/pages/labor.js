@@ -21,7 +21,16 @@
     return list;
   };
   /* 그 회계연도(1.1.~12.31.)에 일한 직원의 계약서. 그 해에 입사한 직원은 입사일부터 12월 말일까지로 적는다 */
+  /* 옮겨 온 급여대장이 있는 지난 해: 그때 급여를 받은 직원의 계약서를 정리한 계약으로 채운다 */
+  if (LTC.ui.ym.slice(0, 4) <= LTC.dealsYear.UNTIL) year = Number(LTC.ui.ym.slice(0, 4));   // 지난 해를 보다가 넘어오면 그 해의 계약서
+  const Y = LTC.dealsYear, old = (o) => String(o.year) <= Y.UNTIL && LTC.dealsReady() !== 'none';
+  const oldDocs = (o) => { const a = `${o.year}-01-01`, b = `${o.year}-12-31`; return Y(String(o.year)).filter((x) => x.ds.length).map(({ s, ds }) => {
+    const first = ds.map((d) => d.from).sort()[0], from = first > a ? first : a, d = laborDoc(Object.assign({}, s, { contracts: [], meal: 0, car: 0, join: s.join && s.join <= from ? s.join : from }), store.data.org, { signed: o.signed || from, from, to: b, workdays: o.workdays, retire: o.retire }, 0, null);
+    d.wages = ds.map((x) => ({ label: `${Y.nameOf(x)}${ds.filter((z) => z.svc === x.svc).length > 1 ? ` (${x.from.slice(5).replace('-', '.')}부터)` : ''}`, unit: x.unit === 'month' ? '월' : '1시간', amount: x.rate, rows: Y.partOf(x).length ? Y.partOf(x).map(([k, v]) => [({ 주휴: '주휴수당', 연차: '연차수당', '그 밖': '기타수당' })[k] || k, v]) : [[x.unit === 'month' ? '기본급' : '시간당 급여 (주휴·연차 포함)', x.rate]], form: x.unit === 'month' ? '월급제' : '시급제' }));
+    d.form = Array.from(new Set(d.wages.map((w) => w.form))).join('·'); d.span = [from, b]; d.missing = d.missing.filter((k) => !['급여계약', '계좌'].includes(k)); d.old = true; d.join = s.join;
+    d.copy = (s.docs || []).find((x) => /근로계약/.test(x.name || '') && x.file && [x].concat(x.more || []).some((z) => String((z || {}).date || (z.file || {}).date || '').startsWith(String(o.year)))) || null; return d; }); };
   const docs = (m, o) => {
+    if (old(o)) return oldDocs(o);
     const a = `${o.year}-01-01`, b = `${o.year}-12-31`;
     const min = LTC.ratesFor(a.slice(0, 7), store.data.rateOverrides).minWage;
     return store.data.staff.filter((s) => (!s.leave || s.leave >= a) && (!s.join || s.join <= b)).sort((x, y) => x.name.localeCompare(y.name, 'ko')).map((s) => {
@@ -227,7 +236,7 @@
     </div></article>`; };
 
   start(() => {
-    const m = LTC.ui.month(), o = opts(), list = docs(m, o), log = sentOf(o), sgs = signedBook(o);
+    const m = LTC.ui.month(), o = opts(), past = old(o), st = past ? LTC.dealsReady() : '', list = docs(m, o), log = sentOf(o), sgs = signedBook(o);
     if (!askedRes.has(o.year) && Object.values(log).some((x) => x.group && !(resOf(x) && !/^(wait|none)$/.test(resOf(x).s)))) { askedRes.add(o.year); setTimeout(() => checkResults(true), 0); }
     if (!asked.has(o.year) && list.some((d) => log[d.id] && !sgs[d.id])) { asked.add(o.year); setTimeout(() => checkSigned(true), 0); }
     const ids = new Set(list.map((d) => d.id));
@@ -237,24 +246,23 @@
     const shown = list.filter((d) => (!f.job || d.job === f.job) && (!f.sign || signOf(d) === f.sign) && (!f.lack || (d.missing.length ? 'y' : 'n') === f.lack) && F.hit(d.name)), md = (x) => esc(x.slice(5).replace('-', '.'));
     const HELP = `<ul><li>직원 정보와 <a href="${link('contracts')}">급여계약</a>으로 표준근로계약서(재가용)를 채웁니다. 기관 이름·주소·대표자·대표자 인장은 <a href="${link('settings')}">설정</a>에서, 계좌와 생년월일은 <a href="${link('staff')}">직원</a>에서 고칩니다.</li><li>계약기간은 회계연도(1월 1일~12월 31일) 기준입니다. ${o.year}년에 입사한 직원은 입사일부터 12월 31일까지로 적습니다.</li><li>출력을 누르면 인쇄 창이 열립니다. ‘PDF로 저장’을 고르면 파일로 보관할 수 있습니다. 빈칸으로 나오는 곳은 손으로 적을 수 있습니다.</li><li>발송을 누르면 직원 휴대전화로 알림톡이 가고, 직원은 이름과 생년월일 6자리를 넣어 계약서를 보고 서명합니다. 서명이 들어간 계약서를 출력할 수 있습니다.</li><li>근로계약일과 서명 아래의 서명일은 모두 근로 시작일로 적고, 실제로 서명한 날짜는 이 표에만 보입니다.</li><li>서명한 계약서는 서명 당시 내용으로 굳혀 보관하므로, 나중에 급여계약이나 직원 정보를 고쳐도 바뀌지 않습니다.</li></ul>`;
     app.innerHTML = `${bar(`${o.year}년 근로계약서`, list.length ? `
-        <button type="button" class="btn" id="lc-signed">서명 확인</button>
-        <button type="button" class="btn" id="lc-result">전달 결과 확인</button>
+        ${past ? '' : '<button type="button" class="btn" id="lc-signed">서명 확인</button><button type="button" class="btn" id="lc-result">전달 결과 확인</button>'}
         <button type="button" class="btn" id="lc-all">전체 직원 출력</button>
         <button type="button" class="btn" id="lc-picked"${picked.size ? '' : ' disabled'}>선택한 직원 출력</button>
-        <button type="button" class="btn main" id="lc-send"${picked.size ? '' : ' disabled'}>선택한 직원 알림톡 발송${picked.size ? ` (${picked.size}명)` : ''}</button>` : '')}${notices(m)}
-      ${list.length ? LTC.ui.kpis([['계약 대상 직원', `${list.length}명`], ['전자서명 완료', `${list.filter((d) => sgs[d.id]).length}명`, '', 'teal'], ['서명 대기 중', `${list.filter(waitS).length}명`], ((n) => ['전달 실패 · 빠진 정보', `${n}명`, '', n ? 'bad' : ''])(list.filter((d) => d.missing.length || bad(d)).length)]) : ''}
+        ${past ? '' : `<button type="button" class="btn main" id="lc-send"${picked.size ? '' : ' disabled'}>선택한 직원 알림톡 발송${picked.size ? ` (${picked.size}명)` : ''}</button>`}` : '')}${notices(m)}
+      ${past ? st ? Y.note(st) : `<p class="notice">${o.year}년은 옮겨 온 급여대장을 바탕으로 정리한 계약서입니다(서명본 아님). 서명한 계약서 사본은 7-12 첨부서류로 넣으면 직원 서류에서 봅니다.</p>` : list.length ? LTC.ui.kpis([['계약 대상 직원', `${list.length}명`], ['전자서명 완료', `${list.filter((d) => sgs[d.id]).length}명`, '', 'teal'], ['서명 대기 중', `${list.filter(waitS).length}명`], ((n) => ['전달 실패 · 빠진 정보', `${n}명`, '', n ? 'bad' : ''])(list.filter((d) => d.missing.length || bad(d)).length)]) : ''}
       <details class="lc-opts no-print"${openOpt ? ' open' : ''}><summary><b>계약서에 공통으로 적을 내용</b><span>${o.year}년 · 근로계약일은 ${o.signed || '근로 시작일'} · ${esc(o.retire)}</span></summary>
         <div><label>계약 연도${LTC.ui.select(years().map((y) => [y, `${y}년`]), o.year, { 'data-opt': 'year', 'data-key': 'lc-year' })}</label>${field('signed', '근로계약일 (비우면 근로 시작일)', 'date')}${field('retire', '퇴직급여제도의 종류')}${field('workdays', '근무일')}</div></details>
-      ${list.length ? `${F.line(`${F.find('직원')}${F.box('job', '직종', [['', '전체']].concat(Array.from(new Set(list.map((d) => d.job))).map((j) => [j, j])))}${F.box('sign', '서명', [['', '전체'], ['ok', '서명 완료'], ['wait', '서명 대기'], ['fail', '전달 실패'], ['none', '보내기 전']])}${F.box('lack', '빠진 정보', [['', '전체'], ['y', '있음'], ['n', '없음']])}${LTC.ui.help(HELP)}`, `${shown.length}명`)}<div class="scroll bd-wrap"><table class="bd v2 lk lcl">
-        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${shown.length && shown.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">계약기간</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th><th scope="col">알림톡</th><th scope="col">서명</th><th scope="col">처리</th></tr></thead>
+      ${list.length ? `${F.line(`${F.find('직원')}${F.box('job', '직종', [['', '전체']].concat(Array.from(new Set(list.map((d) => d.job))).map((j) => [j, j])))}${past ? '' : F.box('sign', '서명', [['', '전체'], ['ok', '서명 완료'], ['wait', '서명 대기'], ['fail', '전달 실패'], ['none', '보내기 전']])}${F.box('lack', '빠진 정보', [['', '전체'], ['y', '있음'], ['n', '없음']])}${LTC.ui.help(HELP)}`, `${shown.length}명`)}<div class="scroll bd-wrap"><table class="bd v2 lk lcl">
+        <thead><tr><th scope="col" class="w0"><input type="checkbox" id="lc-every" aria-label="모두 고르기"${shown.length && shown.every((d) => picked.has(d.id)) ? ' checked' : ''}></th><th scope="col">직원</th><th scope="col">직종</th><th scope="col">계약기간</th><th scope="col">급여 항목</th><th scope="col">빠진 정보</th>${past ? '' : '<th scope="col">알림톡</th><th scope="col">서명</th>'}<th scope="col">처리</th></tr></thead>
         <tbody>${shown.map((d) => { const t = targetOf(d, log), r = resOf(log[d.id]); return `<tr>
           <td class="w0"><input type="checkbox" data-pick="${esc(d.id)}" aria-label="${esc(d.name)} 고르기"${picked.has(d.id) ? ' checked' : ''}></td>
-          <th scope="row">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${md(d.span[0])}~${md(d.span[1])}${d.span[0].slice(5) !== '01-01' ? '<small>연중 입사</small>' : ''}</td>
+          <th scope="row">${esc(d.name)}</th><td class="nw">${esc(d.job)}</td><td class="nw">${md(d.span[0])}~${md(d.span[1])}${d.span[0].slice(5) !== '01-01' ? `<small>${d.old && !String(d.join || '').startsWith(String(o.year)) ? '급여대장부터' : '연중 입사'}</small>` : ''}</td>
           <td>${d.wages.map((w) => `${esc(w.label)} ${esc(w.unit)} ${won(w.amount)}`).join(', ') || '–'}</td>
           <td>${d.missing.length ? `<span class="tagu over">${esc(d.missing.join(', '))}</span>` : '없음'}</td>
-          <td>${t.reason ? `<span class="tagu over">${esc(t.reason)}</span>` : t.state === 'check' ? '<span class="tagu over">접수 확인 필요</span>' : t.state || log[d.id] ? `${r && r.s === 'fail' ? `<span class="tagu over">${esc(LTC.resultLabel(r))}</span>` : `<span class="tagu${r && r.s === 'ok' ? ' ok' : ''}">${r ? esc(LTC.resultLabel(r)) : '보냄'}</span>`}<small>${when(t.at || log[d.id].at)}</small>` : '<span class="mut">보내기 전</span>'}</td>
-          <td>${sgs[d.id] ? `<span class="tagu ok">서명 완료</span><small>${dayOf(sgs[d.id].at)}</small>` : waitS(d) && !bad(d) ? '<span class="tagu soon">서명 대기</span>' : '–'}</td>
-          <td class="nw"><button type="button" class="link" data-show="${esc(d.id)}">보기</button> <button type="button" class="link" data-print="${esc(d.id)}">출력</button>${t.reason || sgs[d.id] && !t.state ? '' : ` <button type="button" class="link" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('') || '<tr class="bd-none"><td colspan="9">조건에 맞는 직원이 없습니다.</td></tr>'}</tbody></table></div>` : empty('직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
+          ${past ? '' : `<td>${t.reason ? `<span class="tagu over">${esc(t.reason)}</span>` : t.state === 'check' ? '<span class="tagu over">접수 확인 필요</span>' : t.state || log[d.id] ? `${r && r.s === 'fail' ? `<span class="tagu over">${esc(LTC.resultLabel(r))}</span>` : `<span class="tagu${r && r.s === 'ok' ? ' ok' : ''}">${r ? esc(LTC.resultLabel(r)) : '보냄'}</span>`}<small>${when(t.at || log[d.id].at)}</small>` : '<span class="mut">보내기 전</span>'}</td>
+          <td>${sgs[d.id] ? `<span class="tagu ok">서명 완료</span><small>${dayOf(sgs[d.id].at)}</small>` : waitS(d) && !bad(d) ? '<span class="tagu soon">서명 대기</span>' : '–'}</td>`}
+          <td class="nw"><button type="button" class="link" data-show="${esc(d.id)}">보기</button> <button type="button" class="link" data-print="${esc(d.id)}">출력</button>${d.copy ? ` ${K.staffLink(d.id, '서명본', 'docs')}` : ''}${past || t.reason || sgs[d.id] && !t.state ? '' : ` <button type="button" class="link" data-send="${esc(d.id)}"${t.state ? ' data-again' : ''}>${t.state ? '다시 발송' : '발송'}</button>`}</td></tr>`; }).join('') || '<tr class="bd-none"><td colspan="${past ? 7 : 9}">조건에 맞는 직원이 없습니다.</td></tr>'}</tbody></table></div>` : st ? '' : empty(past ? `${o.year}년 급여대장이 없습니다.` : '직원이 없습니다. 직원 화면에서 먼저 등록하세요.')}
       <dialog id="delivery"></dialog>
       <div class="papers lc-papers">${list.filter((d) => showing.includes(d.id)).map(paper).join('')}</div>`;
   });

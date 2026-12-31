@@ -84,7 +84,7 @@
   }
   function payCard(s, m, terms) {
     const cur = m.ym, keys = Object.keys(store.data.months || {}).filter((k) => k <= cur).sort().reverse().slice(0, 6), rows = [];
-    keys.forEach((k) => { let pays; if (k === cur) pays = m.pays; else { try { pays = oldPays[k] = oldPays[k] || LTC.computeMonth(store.data, k).pays; } catch (e) { pays = []; } } const p = pays.find((x) => x.staff.id === s.id); if (p && (p.gross || p.workedHours)) rows.push([k, p]); });
+    keys.forEach((k) => { let pays; if (k === cur) pays = m.pays; else { try { pays = oldPays[k] = oldPays[k] || ((x) => (LTC.pastPay ? LTC.pastPay.put(x) : x))(LTC.computeMonth(store.data, k)).pays; } catch (e) { pays = []; } } const p = pays.find((x) => x.staff.id === s.id); if (p && (p.gross || p.workedHours)) rows.push([k, p]); });
     return `<section class="dcard"><h3>급여계약</h3>${terms.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">계약</th><th scope="col">금액</th><th scope="col">기간</th></tr></thead><tbody>${terms.map((c) => `<tr><th scope="row">${LTC.contractKey(c) === 'base' ? '기본 계약' : esc(contractName(c))}</th><td><b>${payText(c)}</b>${payNote(c) ? `<br><span class="hint">${payNote(c)}</span>` : ''}</td><td class="nw">${esc(periodText(c) || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="neg">급여계약이 없습니다.</p>'}
         <p class="hint">금액과 템플릿은 <a href="${link('contracts')}">급여계약</a>에서, 근로계약서는 <a href="${link('labor')}">근로계약</a>에서 고칩니다.</p></section>
       ${pastCard(s)}

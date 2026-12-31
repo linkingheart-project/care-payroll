@@ -14,6 +14,18 @@
   };
   const madeText = (r) => `지난 근로계약 ${fmt(r.n)}건을 정리했습니다.${r.checks ? ` 확인할 달 ${fmt(r.checks)}건은 목록에 남겼습니다.` : ''}${r.kept ? ` 확인한 ${fmt(r.kept)}건은 그대로 두었습니다.` : ''}`;
   LTC.dealsMake.text = madeText; let tried = false;
+  /* 지난 근로계약을 쓰는 화면에서 먼저 부른다 → '' 준비됨 · 'wait' 정리하는 중 · 'none' 급여대장 없음 · 'bad' 불러오지 못함 */
+  let making = '';
+  LTC.dealsReady = () => {
+    if (making) return making; if (store.data.staff.some((s) => (s.pastDeals || []).length || (s.pastChecks || []).length)) return ''; if (!wagesIn().length || (LTC.ui.me() && LTC.ui.level(5) < 2)) return 'none';
+    making = 'wait'; LTC.dealsMake().then((r) => { making = r.miss ? 'bad' : ''; render(); }); return making;
+  };
+  LTC.dealsReady.again = () => { making = ''; LTC.arch.again(); render(); };
+  /* 그 해에 걸친 계약과 확인할 달을 직원마다 */
+  LTC.dealsYear = (y) => store.data.staff.map((s) => ({ s, ds: (s.pastDeals || []).filter((d) => d.from.slice(0, 4) <= y && d.to.slice(0, 4) >= y), cs: (s.pastChecks || []).filter((c) => !c.ok && c.ym.slice(0, 4) === y) })).filter((x) => x.ds.length || x.cs.length).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
+  LTC.dealsYear.UNTIL = UNTIL.slice(0, 4); LTC.dealsYear.nameOf = nameOf; LTC.dealsYear.payOf = payOf; LTC.dealsYear.partOf = partOf;
+  LTC.dealsYear.note = (st) => (st === 'wait' ? '<p class="notice" role="status">옮겨 온 급여대장으로 그때 근로계약을 정리하는 중입니다…</p>' : st === 'bad' ? '<p class="notice error">지난 급여대장이나 일정을 불러오지 못했습니다. 인터넷과 서버 로그인을 확인하세요. <button type="button" class="btn small" id="dl-retry">다시 불러오기</button></p>' : '');
+  document.addEventListener('click', (e) => { if (e.target.id === 'dl-retry') LTC.dealsReady.again(); });
   LTC.dealsUI = ({ f, line, find, box, hit }) => {
     let busy = false; const all = () => store.data.staff.flatMap((s) => (s.pastDeals || []).map((d) => ({ s, d }))), marks = () => store.data.staff.flatMap((s) => (s.pastChecks || []).filter((c) => !c.ok).map((c) => ({ s, c }))), wages = wagesIn, sees = () => !(LTC.ui.me() && LTC.ui.level(5) < 2);
     function view() {

@@ -35,18 +35,18 @@
 
   /* 이달 급여 현황: 직원마다 지급, 공제, 실수령액, 명세서와 이체까지 한 줄로 */
   const f = { q: '', todo: '', job: '', form: '' }, { box, find, hit, line } = K.filters(f), { cell, click } = K;
-  const slipOf = (r) => { const x = r.slip, res = x && x.res && x.res.g === x.group ? x.res.s : ''; return !x || !x.group ? (x && x.state === 'sent' ? cell('done', '보냄') : cell('todo', '안 보냄')) : res === 'fail' ? cell('soon', '전달 실패') : cell('done', res === 'ok' ? '전달됨' : '보냄'); };
-  const outOf = (r) => (r.net <= 0 ? cell('none', '–') : r.outState === 'done' ? cell('done', K.dayText(r.out.date)) : r.outState === 'diff' ? cell('soon', '금액 바뀜', `${won(num(r.out.amount))} 보냄`) : !(r.p.staff.bank && r.p.staff.account) ? cell('soon', '계좌 없음') : cell('todo', '이체 전'));
-  const busy = (r) => r.noPay || (r.net > 0 && r.outState !== 'done') || !r.slip;
+  const slipOf = (r) => { if (r.p.ledger) return cell('none', '–'); const x = r.slip, res = x && x.res && x.res.g === x.group ? x.res.s : ''; return !x || !x.group ? (x && x.state === 'sent' ? cell('done', '보냄') : cell('todo', '안 보냄')) : res === 'fail' ? cell('soon', '전달 실패') : cell('done', res === 'ok' ? '전달됨' : '보냄'); };
+  const outOf = (r) => (r.net <= 0 || r.p.ledger ? cell('none', '–') : r.outState === 'done' ? cell('done', K.dayText(r.out.date)) : r.outState === 'diff' ? cell('soon', '금액 바뀜', `${won(num(r.out.amount))} 보냄`) : !(r.p.staff.bank && r.p.staff.account) ? cell('soon', '계좌 없음') : cell('todo', '이체 전'));
+  const busy = (r) => !r.p.ledger && (r.noPay || (r.net > 0 && r.outState !== 'done') || !r.slip);
   function overview() {
     const m = LTC.ui.month(), all = V.payRows(m), n = LTC.ui.groupWarnings(m.warnings).length, bad = m.warnings.some((w) => w.level === 'error'), paid = all.filter((r) => r.gross);
     const rows = all.filter((r) => hit(r.name) && (!f.job || r.job === f.job) && (!f.form || r.form === f.form) && (!f.todo || (f.todo === 'yes') === !!busy(r))), t = (k) => won(LTC.sum(rows, (r) => r[k]));
     const card = (v, l, hue) => `<div><b>${v}</b><span>${l}</span><i class="mdot d-${hue}"></i></div>`;
-    app.innerHTML = `${bar('이달 급여 현황', all.length ? `${n ? `<button type="button" class="btn${bad ? ' warn' : ''}" id="pv-todo">확인할 일 ${n}건</button>` : ''}<button type="button" class="btn" id="pv-out">이체한 날 적기</button>` : n ? `<button type="button" class="btn" id="pv-todo">확인할 일 ${n}건</button>` : '')}${notices(m)}
+    app.innerHTML = `${bar('이달 급여 현황', all.length ? `${n ? `<button type="button" class="btn${bad ? ' warn' : ''}" id="pv-todo">확인할 일 ${n}건</button>` : ''}${m.ledger ? '' : '<button type="button" class="btn" id="pv-out">이체한 날 적기</button>'}` : n ? `<button type="button" class="btn" id="pv-todo">확인할 일 ${n}건</button>` : '')}${notices(m)}
       ${!all.length ? LTC.ui.empty(`${monthLabel(m.ym)}에 넣은 실적이 없습니다.`, `<a class="btn main" href="${link('claims')}">청구자료 올리기</a><a class="btn" href="${link('services')}">서비스 실적 넣기</a>`) : `<div class="bd-stat three">${card(`${paid.length}명`, '급여 준 직원', 'consult')}${card(won(LTC.sum(all, (r) => r.gross)), '지급 합계', 'record')}${card(won(LTC.sum(all, (r) => r.deducted)), '공제 합계', 'close')}</div>
       ${line(`${find('직원')}${box('todo', '할 일', [['', '전체'], ['yes', '있음'], ['no', '없음']])}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((r) => r.job))).map((j) => [j, j])))}${box('form', '급여 형태', [['', '전체'], ['시급', '시급'], ['월급', '월급']])}`, `${rows.length}명`)}
       ${K.table(['직원', '직종', '급여 형태', '근무시간', '지급 합계', '공제 합계', '실수령액', '명세서', '이체'], rows.map((r) => `<tr><th scope="row">${K.staffLink(r.id, r.name)}</th><td>${LTC.ui.esc(r.job)}</td><td>${r.form}</td><td>${fmt(r.hours)}시간</td>${r.noPay ? click(`deal=${r.id}`, cell('soon', '급여계약 없음')) : `<td class="r">${won(r.gross)}</td>`}<td class="r">${won(r.deducted)}</td><td class="r"><b>${won(r.net)}</b></td>
-        ${click(`slip=${r.id}`, slipOf(r))}${r.net > 0 ? click(`out=${r.id}`, outOf(r)) : `<td>${outOf(r)}</td>`}</tr>`), { foot: `<tr><th scope="row" colspan="4">합계 ${rows.length}명</th><td class="r">${t('gross')}</td><td class="r">${t('deducted')}</td><td class="r">${t('net')}</td><td colspan="2"></td></tr>`, hint: '명세서 칸을 누르면 임금명세서가, 이체 칸을 누르면 보낸 날을 적는 창이 열립니다.' })}`}${K.DIALOG}`;
+        ${click(`slip=${r.id}`, slipOf(r))}${r.net > 0 && !r.p.ledger ? click(`out=${r.id}`, outOf(r)) : `<td>${outOf(r)}</td>`}</tr>`), { foot: `<tr><th scope="row" colspan="4">합계 ${rows.length}명</th><td class="r">${t('gross')}</td><td class="r">${t('deducted')}</td><td class="r">${t('net')}</td><td colspan="2"></td></tr>`, hint: '명세서 칸을 누르면 임금명세서가, 이체 칸을 누르면 보낸 날을 적는 창이 열립니다.' })}`}${K.DIALOG}`;
   }
   /* 이체는 은행에서 하고, 여기에는 보낸 날과 금액만 적어 둔다 */
   function openOut(id) {

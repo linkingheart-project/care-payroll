@@ -56,6 +56,8 @@
     } finally { busy.delete(K); } })(); busy.set(K, job); return job;
   }
   const waiting = (k, ym) => { const r = at(k, ym), m = mem.get(key(k, ym)); return !!r && (!m || !!m.wait) && !own(ym); };
+  /* 이미 불러온 내용만(없으면 null)과, 불러오지 못했는지 */
+  const peek = (k, ym) => { const r = at(k, ym), m = mem.get(key(k, ym)); return r && m && !m.wait && m.h === r.h ? m.v : null; }, lost = (k, ym) => bad.has(key(k, ym));
   const failed = (k, ym) => waiting(k, ym) && bad.has(key(k, ym));
   /* 그달 방문을 화면에 쓸 때 부른다. 아직이면 불러온 뒤 화면을 다시 그린다 → '' 준비됨 · 'wait' 불러오는 중 · 'bad' 불러오지 못함 */
   function need(ym) { if (!waiting(V, ym)) return ''; if (bad.has(key(V, ym))) return 'bad'; get(V, ym).then(() => { if (LTC.ui) LTC.ui.render(); }); return 'wait'; }
@@ -85,6 +87,6 @@
   /* 백업 파일: 보관한 내용까지 담고, 불러올 때 되돌린다 */
   async function dump() { const out = {}, miss = []; for (const [k, m] of Object.entries(data().arch || {})) for (const ym of Object.keys(m)) { const v = await get(k, ym); if (v) (out[k] = out[k] || {})[ym] = v; else miss.push([k, ym]); } return { out, miss }; }
   async function restore(all, next) { next.arch = next.arch || {}; for (const k of Object.keys(all || {})) for (const ym of Object.keys(all[k])) { const v = all[k][ym], s = JSON.stringify(v), h = print(s), was = (next.arch[k] || {})[ym] || {}; await here.set(`${key(k, ym)}.${h}`, await squeeze(s)); next.arch[k] = next.arch[k] || {}; next.arch[k][ym] = Object.assign({ n: Array.isArray(v) ? v.length : Object.keys(v).length, h, at: was.at || '' }, k === V ? { sum: sumOf(v) } : was.sum ? { sum: was.sum } : {}); } }
-  LTC.arch = { print, at, put, get, need, waiting, failed, again, attach, check, flush, keepVisits, sumOf, own, left, edge, rest, dump, restore, clear: () => { mem.clear(); return here.clear(); } };
+  LTC.arch = { print, at, put, get, need, waiting, failed, peek, lost, again, attach, check, flush, keepVisits, sumOf, own, left, edge, rest, dump, restore, clear: () => { mem.clear(); return here.clear(); } };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

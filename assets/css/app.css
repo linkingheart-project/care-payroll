@@ -2692,3 +2692,7 @@ body #app table.gn-r.gn-r :is(th, td) { min-width: 0 !important; } body #app tab
 }
 @media screen and (max-width: 760px) { .pk-in .actions, .pk-in .actions .btn { width: 100%; } dialog#dlg .pk-body.two { grid-template-columns: minmax(0, 1fr); } dialog#dlg ul.pk-n { grid-template-columns: 1fr 1fr; } dialog#dlg .pk-cap label { margin-left: 0; } dialog#dlg .pk-q p { flex-wrap: wrap; } dialog#dlg .pk-q select { flex: 1 1 100%; min-height: 44px; }
   dialog#dlg table.pk-t.pk-t { min-width: 0; width: 100%; } dialog#dlg table.pk-t.pk-t tr > :nth-last-child(1), dialog#dlg table.pk-t.pk-t tr > :nth-last-child(2), dialog#dlg table.pk-t.pk-t tr > :nth-last-child(9) { display: none; } dialog#dlg table.pk-t.pk-t th { white-space: normal; } dialog#dlg table.pk-t.pk-t td, dialog#dlg table.pk-t.pk-t th { padding-left: 5px; padding-right: 5px; } dialog#dlg table.pk-t.pk-t .colw, dialog#dlg table.pk-t.pk-t col { width: auto; } }
+
+/* 지난 해 급여계약: 한 사람의 여러 계약을 줄마다 */
+.pd-t .pd-l { display: block; line-height: 32px; white-space: nowrap; } .pd-t .pd-l + .pd-l { border-top: 1px solid #dbe4f0; }
+.pd-t .pd-act { padding: 3px 5px; } .pd-t .pd-b { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } .pd-t .pd-b + .pd-b { margin-top: 3px; }
