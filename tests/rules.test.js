@@ -322,7 +322,7 @@ test('수급자 전 과정: 기록한 단계는 done, 그다음 단계가 now, �
   const st = F.states(c, T);
   assert.deepEqual(st.slice(0, 4).map((x) => x.state), ['done', 'done', 'now', 'todo']);
   assert.equal(st[1].memo, '계약서 2부');
-  assert.deepEqual(F.todos(c, T), [{ level: 'info', text: '다음 단계: 욕구사정·위험도' }]);
+  assert.deepEqual(F.todos(c, T), [{ level: 'info', text: '다음 단계: 위험도·욕구사정' }]);
   assert.equal(F.status(c, T), 'ok');
   const over = Object.assign({}, c, { grade: '', flow: Object.assign({}, c.flow, { end: { date: '2026-12-01' } }) });
   assert.deepEqual(F.todos(over, T), []);

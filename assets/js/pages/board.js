@@ -29,7 +29,7 @@
     dlg.showModal();
   }
   /* 진행 단계 칸: 날짜가 아니라 그 단계의 서류를 연다 */
-  const REC = { consult: ['consult'], assess: ['need', 'fall', 'sore', 'cog'], plan: ['plan'], visit: ['duty'], review: ['review'] };
+  const REC = { consult: ['consult'], assess: ['fall', 'sore', 'cog', 'need'], plan: ['plan'], visit: ['duty'], review: ['review'] };
   function openStage(pid, id) {
     if (id === 'contract') { LTC.pactUI.open(pid); return true; } if (!REC[id]) return false;
     const l = (store.data.notes || []).filter((r) => r.clientId === pid && REC[id].includes(r.type)).sort((a, b) => b.date.localeCompare(a.date))[0]; LTC.notesUI.open('client', pid, l ? l.type : REC[id][0], l ? l.id : ''); return true;

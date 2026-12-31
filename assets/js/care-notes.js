@@ -56,7 +56,7 @@
   /* ---------- 기초평가 회차 ----------
      날짜가 달라도 같은 회차면 한 줄이다. 회차를 정하지 않은 기록은 날짜로 묶어 보여 주기만 하고, 회차를 고르거나 만들 때 비로소 적어 둔다.
      수급자.rounds = [{id, y: 연도, h: 1|2, why: 이유, at: 만든 날}], 기록.round = 회차 id */
-  const ROUND = ['need', 'fall', 'sore', 'cog', 'plan', 'review'], WHY = ['정기', '신규', '낙상·사고', '퇴원', '상태 변화', '상담 반영', '사례관리', '결과평가 반영', '등급 변경', '기타'];
+  const ROUND = ['fall', 'sore', 'cog', 'need', 'plan', 'review'], WHY = ['정기', '신규', '낙상·사고', '퇴원', '상태 변화', '상담 반영', '사례관리', '결과평가 반영', '등급 변경', '기타'];
   const slotOf = (r) => (r.type === 'plan' || r.type === 'review' ? `${r.type}|${r.kind || ''}` : r.type), dnum = (s) => Math.round(Date.parse(`${s}T00:00:00Z`) / 86400000);
   const NEAR = 45; // 정해 둔 회차에는 이 날수 안의 기록만 저절로 붙는다
   /* 그 해의 회차 → [{key, id, y, h, no, why, at, recs, from, to}] 반기·날짜 순 */
@@ -348,7 +348,7 @@
   const startOf = (c) => ((c.flow || {}).service || {}).date || ((c.flow || {}).contract || {}).date || '', endOf = (c) => ((c.flow || {}).end || {}).date || '', inP = (d, a, z) => !!d && d >= a && d <= z;
   const span = (a, z) => { const n = (Number(z.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(z.slice(5, 7)) - Number(a.slice(5, 7)); return n < 1 ? '달' : n < 3 ? '분기' : n < 6 ? '반기' : '해'; };
   const outOf = (c, a, z) => { const s = startOf(c), e = endOf(c); if ((Array.isArray(c.past) ? c.past : []).some((p) => p.from && p.from <= z && !(p.to && p.to < a))) return ''; return s && s > z ? '급여개시 전' : e && e < a ? '종결 후' : ''; };
-  const FIRST = ['need', 'fall', 'sore', 'cog', 'plan'], AFTER = ['consult', 'review', 'act', 'guide'];
+  const FIRST = ['fall', 'sore', 'cog', 'need', 'plan'], AFTER = ['consult', 'review', 'act', 'guide'];
   /* data를 주면 계약 중이어도 그달에 이용한 서비스가 없던 분의 업무수행일지·상담일지를 뺀다 */
   function freeOf(c, type, a, z, data) {
     const s = startOf(c), e = endOf(c), first = FIRST.includes(type);

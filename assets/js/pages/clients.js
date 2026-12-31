@@ -52,7 +52,7 @@
 
   // 전 과정 기록 가운데 고른 단계만 표로
   /* 단계마다 실제로 쓰는 기록 서식. 이 단계들은 '한 날·메모'가 아니라 그 서식 창이 열리고, 한 날은 가장 최근 기록의 날짜다 */
-  const STAGE_REC = { consult: ['consult'], assess: ['need', 'fall', 'sore', 'cog'], plan: ['plan'], visit: ['duty'], review: ['review'] };
+  const STAGE_REC = { consult: ['consult'], assess: ['fall', 'sore', 'cog', 'need'], plan: ['plan'], visit: ['duty'], review: ['review'] };
   const stageRecs = (cid, id) => (STAGE_REC[id] ? LTC.notesUI.recsOf('client').filter((r) => r.clientId === cid && STAGE_REC[id].includes(r.type)).sort((a, b) => b.date.localeCompare(a.date)) : []);
   const withRecs = (c, st) => st.map((x) => { const rs = stageRecs(c.id, x.id), pact = x.id === 'contract' ? LTC.pact.now(store.data, c.id, today()) : null, term = x.id === 'renew' ? T.nowOf(T.list(c, 'grade'), today()) : null;
     if (pact) return Object.assign({}, x, { date: pact.pact.date, memo: `이용계약서 ${pact.pact.signed ? '서명 완료' : '서명 전'}, ${pact.pact.from} ~ ${pact.pact.to}`, state: x.state === 'now' || x.state === 'todo' ? 'done' : x.state }); if (term && term.from) return Object.assign({}, x, { date: term.from, memo: `${LTC.GRADES.find((g) => g.id === term.grade) ? LTC.GRADES.find((g) => g.id === term.grade).label : ''}${term.to ? `, ${term.to}까지` : ''}` });

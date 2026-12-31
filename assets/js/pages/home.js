@@ -24,7 +24,7 @@
   }
   function care(D, t, ym) {
     const o = { today: t, ym, byYear: true, all: false, named: true, weekly: weekly || [], copay }, sum = (id, re) => { const b = B.build(id, D, o); return b.cols.reduce((a, c, i) => (re.test(c.label) ? [a[0] + b.count[i].done, a[1] + b.count[i].target] : a), [0, 0]); };
-    return [['욕구사정', 'c-assess', /욕구사정/], ['낙상위험도', 'c-assess', /낙상/], ['욕창위험도', 'c-assess', /욕창/], ['인지기능', 'c-assess', /인지/], ['급여제공계획', 'c-plan', /^계획서/], ['결과평가', 'c-review', /^결과평가/], ['건강검진', 's-health', new RegExp(`^${t.slice(0, 4)}년`)], ['직원상담', 's-talk', /분기/]].map(([n, id, re]) => [n, `board?g=${id}`, ...sum(id, re)]).filter((r) => r[3] && LTC.ui.canOpen(r[1]));
+    return [['낙상위험도', 'c-assess', /낙상/], ['욕창위험도', 'c-assess', /욕창/], ['인지기능', 'c-assess', /인지/], ['욕구사정', 'c-assess', /욕구사정/], ['급여제공계획', 'c-plan', /^계획서/], ['결과평가', 'c-review', /^결과평가/], ['건강검진', 's-health', new RegExp(`^${t.slice(0, 4)}년`)], ['직원상담', 's-talk', /분기/]].map(([n, id, re]) => [n, `board?g=${id}`, ...sum(id, re)]).filter((r) => r[3] && LTC.ui.canOpen(r[1]));
   }
 
   function first() {

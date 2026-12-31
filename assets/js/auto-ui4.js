@@ -1,7 +1,7 @@
 /* 급여제공계획 자동작성 창. 기초평가 네 가지와 이용할 급여, 지난 계획을 읽어 만든 계획표와 종합의견을 보여 준다. 만드는 일은 auto-plan.js가 한다 */
 (function () {
   const LTC = window.LTC, { store } = LTC, { esc } = LTC.ui, K = LTC.formKit, P = LTC.autoPlan, U = LTC.autoUI, G = LTC.gather, dot = (d) => String(d || '').replace(/-/g, '.');
-  const D = { need: '욕구사정', fall: '낙상위험도', sore: '욕창위험도', cog: '인지기능' }, KIN = (id) => P.ITEM[id][6] || '';
+  const D = { fall: '낙상위험도', sore: '욕창위험도', cog: '인지기능', need: '욕구사정' }, KIN = (id) => P.ITEM[id][6] || '';
   /* o {client, date, kind, not, form(작성 창에 적어 둔 값), staffId} */
   const MEMO = new Map(); // 창을 닫았다 다시 열어도 적던 말이 남게 한다
   function plan(o, done) {

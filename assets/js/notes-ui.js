@@ -27,10 +27,10 @@
         return `<td>${l.length ? l.map(done).join('') : must && why ? freeCell(why, attrs(t)) : must ? `<button type="button" class="nt-cell no ${LTC.board ? LTC.board.urgent(by, now) : ''}" ${attrs(t)}>쓰기</button>` : open ? `<button type="button" class="nt-cell add" ${attrs(t)} aria-label="${esc(N.TYPES[t].label)} 쓰기" title="이 회차에 쓰기">–</button>` : `<span class="nt-cell na">${outOf(p, a, z) || '–'}</span>`}</td>`; };
       const sign = hid('plan') ? '<td><span class="nt-cell na">숨김</span></td>' : `<td>${of('plan').map((r) => (r.told && r.sent ? `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>서명 ${md(r.told)}</b><small>통보 ${md(r.sent)}</small></button>` : `<button type="button" class="nt-cell no" data-nedit="${r.id}" ${at}>${r.told ? '통보일 넣기' : '서명 받기'}</button>`)).join('') || '<span class="nt-cell na">–</span>'}</td>`;
       const span = g.recs.length ? (g.from === g.to ? md(g.from) : `${md(g.from)} ~ ${md(g.to)}`) : '';
-      return `<th scope="row" class="nt-rn">${g.ph ? `<span class="nt-cell">1회차<small>정기</small></span>` : `<button type="button" class="nt-cell" data-nround="${g.key}" data-ny="${y}" ${at} title="회차의 반기와 이유 고치기"><b>${g.no}회차 ${esc(g.why)}</b><small>${span || '아직 쓴 것 없음'}</small></button>`}</th>${['need', 'fall', 'sore', 'cog', 'plan'].map(cell).join('')}${sign}${cell('review')}`;
+      return `<th scope="row" class="nt-rn">${g.ph ? `<span class="nt-cell">1회차<small>정기</small></span>` : `<button type="button" class="nt-cell" data-nround="${g.key}" data-ny="${y}" ${at} title="회차의 반기와 이유 고치기"><b>${g.no}회차 ${esc(g.why)}</b><small>${span || '아직 쓴 것 없음'}</small></button>`}</th>${['fall', 'sore', 'cog', 'need', 'plan'].map(cell).join('')}${sign}${cell('review')}`;
     };
     return `<table class="nt-g nt-r"><colgroup><col style="width:62px"><col style="width:150px"><col><col><col><col><col><col><col></colgroup><thead><tr><th scope="col" rowspan="2">반기</th><th scope="col" rowspan="2">회차</th><th scope="colgroup" colspan="4">기초평가</th><th scope="colgroup" colspan="2">급여제공계획</th><th scope="col" rowspan="2">결과평가<small>반기 1회</small></th></tr>
-      <tr><th scope="col">욕구사정<small>연 1회</small></th><th scope="col">낙상위험도<small>반기 1회</small></th><th scope="col">욕창위험도<small>반기 1회</small></th><th scope="col">인지기능<small>반기 1회</small></th><th scope="col">계획서<small>연 1회, 바뀔 때</small></th><th scope="col">설명·서명<small>공단 통보</small></th></tr></thead>
+      <tr><th scope="col">낙상위험도<small>반기 1회</small></th><th scope="col">욕창위험도<small>반기 1회</small></th><th scope="col">인지기능<small>반기 1회</small></th><th scope="col">욕구사정<small>연 1회</small></th><th scope="col">계획서<small>연 1회, 바뀔 때</small></th><th scope="col">설명·서명<small>공단 통보</small></th></tr></thead>
       ${H.map((x) => { const l = groups.filter((g) => g.h === x[0]), rows = l.length ? l : [{ key: `ph-${x[0]}`, ph: true, no: 1, recs: [] }]; return `<tbody>${rows.map((g, i) => `<tr>${i ? '' : `<th scope="rowgroup" rowspan="${rows.length}">${x[1]}</th>`}${line(x, g)}</tr>`).join('')}</tbody>`; }).join('')}</table><p class="hint">날짜가 달라도 같은 회차면 한 줄에 나옵니다. 회차를 누르면 이유를 고칩니다.</p>`;
   }
   const HALF = [['1', '상반기'], ['2', '하반기']];
@@ -106,7 +106,7 @@
     return true;
   }
   /* 서류가 이어지는 순서: [앞에서 온 자료, 이어지는 곳]. 누르면 그 기록이 열린다 */
-  const FLOW = { fall: [['consult'], ['plan']], sore: [['consult'], ['plan']], cog: [['consult'], ['plan']], need: [['consult', 'fall', 'sore', 'cog', 'review'], ['plan']], plan: [['need', 'fall', 'sore', 'cog'], ['duty', 'review']], duty: [['plan'], ['review']], consult: [['plan'], ['need', 'plan']], review: [['plan', 'duty'], ['need', 'plan']],
+  const FLOW = { fall: [['consult'], ['plan']], sore: [['consult'], ['plan']], cog: [['consult'], ['plan']], need: [['consult', 'fall', 'sore', 'cog', 'review'], ['plan']], plan: [['fall', 'sore', 'cog', 'need'], ['duty', 'review']], duty: [['plan'], ['review']], consult: [['plan'], ['need', 'plan']], review: [['plan', 'duty'], ['need', 'plan']],
     assign: [['need', 'plan'], ['consult|직원변경 상담']], close: [['consult', 'review'], ['transfer', 'settle']], transfer: [['close', 'need', 'review'], ['settle']], settle: [['close', 'transfer'], []] };
   function flowBox(who, pid, ty, date, link) {
     if (who !== 'client' || !FLOW[ty]) return '';
@@ -165,7 +165,7 @@
       jobs: (v) => [() => (v.kind === 'law' ? P.planSheet(r, D) + (v.back ? P.back('plan') : '') : v.kind === 'edu' || v.kind === 'sign' ? P.eduSheet(same, D, v.kind === 'sign') : P.note(r, D, { sign: v.sign }))] });
   }
   /* ---------- 이전에 쓴 자료 불러오기 ---------- */
-  const dotDay = (d) => String(d || '').replace(/-/g, '.'), BASIC = ['need', 'fall', 'sore', 'cog'], AUTO = { duty: 'duty', review: 'review', need: 'need', fall: 'risk', sore: 'risk', cog: 'risk', plan: 'plan' };
+  const dotDay = (d) => String(d || '').replace(/-/g, '.'), BASIC = ['fall', 'sore', 'cog', 'need'], AUTO = { duty: 'duty', review: 'review', need: 'need', fall: 'risk', sore: 'risk', cog: 'risk', plan: 'plan' };
   // 그 사람이 쓴 같은 종류의 자료. 최근 것부터
   const olderOf = (who, pid, ty, not) => recsOf(who).filter((x) => x.clientId === pid && x.type === ty && x.id && x.id !== not && x.date).sort((a, b) => b.date.localeCompare(a.date));
   // 직전: 쓰는 날보다 앞선 것 가운데 가장 가까운 것. 구분(방문요양·방문목욕)이 있으면 같은 구분에서 찾는다
