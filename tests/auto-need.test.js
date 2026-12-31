@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-['tax-table', 'rates', 'engine', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'auto-need'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+['tax-table', 'rates', 'engine', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'need-lines', 'med-read', 'auto-need'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
 const LTC = globalThis.LTC, N = LTC.autoNeed, K = LTC.formKit, R = K.rowsOf(K.SPECS.need), k = (s, re) => R.find((r) => r.type !== 'h' && r.secNo === s && re.test(r.label)).key, sec = (w, n) => (w.rows.find((r) => r.id === `s${n}`) || {}).value;
 const P = (t, l) => Object.fromEntries(K.rowsOf(K.SPECS[t]).filter((r) => r.type === 'p' || r.type === 'n').map((r, i) => [r.key, l[i]]).filter((q) => q[1] !== undefined));
 const F = { [k(1, /순환/)]: [0], [k(2, /세수/)]: 0, [k(2, /화장실/)]: 1, [k(2, /몸 씻/)]: 3, [k(3, /^보행상태/)]: [1], [k(3, /보장구/)]: [0], [k(5, /인지기능/)]: [1], [k(5, /인지기능/) + '>1']: [0], [k(6, /동거인/)]: [1] };
@@ -14,7 +14,7 @@ test('도움 수준을 묶어 한 문장으로 쓰고 조사를 맞춘다', () =
   assert.match(sec(N.write(F, {}), 2), /^세수는 스스로 할 수 있으나 화장실 이용은 지시나 준비 도움, 몸 씻기는 전적인 도움이 필요함\./); assert.match(sec(N.write(F, {}), 3), /^지팡이를 사용하여 스스로 보행할 수 있음\./); assert.match(sec(N.write(F, {}), 5), /^단기 기억력 저하가 있음\./);
 });
 test('같은 것을 체크하면 언제나 같은 글이고, 구역마다 맺는말이 다르다', () => {
-  const a = N.write(F, { grade: '3등급' }), b = N.write(JSON.parse(JSON.stringify(F)), { grade: '3등급' }); assert.deepEqual(a, b); const ends = a.rows.map((r) => r.value.split('. ').pop()); assert.equal(new Set(ends).size, ends.length); assert.match(sec(a, 9), /^장기요양 3등급이며 고혈압을 앓고 있음\./);
+  const a = N.write(F, { grade: '3등급' }), b = N.write(JSON.parse(JSON.stringify(F)), { grade: '3등급' }); assert.deepEqual(a, b); const ends = a.rows.map((r) => r.value.split('\n').pop()); assert.equal(new Set(ends).size, ends.length); assert.match(sec(a, 9), /^장기요양 3등급이며 고혈압을 앓고 있음\./);
 });
 test('면담에서 들은 말과 본 것은 말한 사람을 밝혀 넣는다', () => {
   const w = N.write(F, { memo: { 3: { client: '계단에서 무릎이 아파요' }, 6: { keeper: '주말마다 가요' } } }); assert.match(sec(w, 3), /수급자에 따르면 계단에서 무릎이 아프다고 함\./); assert.match(sec(w, 6), /보호자에 따르면/); assert.ok(w.rows.find((r) => r.id === 's3').why.some((t) => /수급자가 한 말/.test(t)));

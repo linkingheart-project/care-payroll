@@ -10,7 +10,8 @@
   function howOf(t) {
     const el = t.closest && t.closest('button, a, [role=button], td'); if (!el) return ''; if (el.matches('[data-pnew], [data-rd-edit]')) return 'write';
     if (el.closest('dialog')) return el.matches('[data-wgo]') ? 'same' : (el.type === 'submit' && /다음|저장/.test(el.textContent)) || (el.matches('button, a') && !el.matches('.bd-click *') && GO.test(say(el))) ? 'write' : '';
-    return el.matches('button.btn, a.btn') && !el.closest('td.bd-click') && GO.test(say(el)) ? 'write' : '';
+    if (el.closest('td.bd-click') || el.matches('.nt-cell')) return /^(다시 )?쓰기/.test(say(el)) ? 'write' : '';   // 표 칸의 '쓰기'도 바로 쓰는 창. 이미 쓴 칸은 읽기 화면 먼저
+    return el.matches('button.btn, a.btn') && GO.test(say(el)) ? 'write' : '';
   }
   document.addEventListener('click', (e) => { want = { at: Date.now(), how: howOf(e.target) }; }, true);
   const intent = () => (Date.now() - want.at < 6000 ? want.how : /[?&](write|new|add)=/.test(location.search) ? 'write' : '');
