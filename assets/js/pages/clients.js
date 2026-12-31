@@ -22,9 +22,9 @@
   const TABS = [['base', '기본정보', ''], ['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].filter(([k]) => !SHOW[k] || SHOW[k].some((id) => LTC.ui.canOpen(id)));
   const STEPS = ['초기상담', '시작 준비', '이용 중', '종결'], OLD = { sum: 'base', info: 'base', deal: 'start', docs: 'start', plan: 'assess', sched: 'record' }; // OLD: 전에 쓰던 탭 이름
   const tabOf = (k) => OLD[k] || (TABS.some(([x]) => x === k) ? k : 'base');
-  let view = 'list', sel = '', filt = 'on', tab = 'base', picking = false, fresh = ''; // picking: 여러 명 골라 지우기, fresh: 방금 더한 빈 줄
+  let view = 'list', sel = '', filt = 'on', tab = 'base', picking = false, fresh = '', draft = null; // picking: 여러 명 골라 지우기, fresh: 방금 더한 빈 줄, draft: 아직 저장하지 않은 새 수급자 { c, from: 초기상담 번호 }
   let work = {}; // 수급자마다 남은 일(board.js workOf)
-  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = tabOf(q.get('tab')); if (sel) filt = 'all'; if (q.get('tab') === 'info') LTC.whenReady(() => openInfo()); if (q.get('view') === 'table') view = 'table'; if (q.get('write')) LTC.whenReady(() => setTimeout(() => { let c = {}; try { c = JSON.parse(sessionStorage.getItem('ltc-carry') || '{}'); sessionStorage.removeItem('ltc-carry'); } catch (e) { c = {}; } const ty = q.get('write'); if (sel && ['consult', 'fall', 'sore', 'cog'].includes(ty)) LTC.notesUI.open('client', sel, ty, '', c.sel === sel && c.type === ty && c.text ? { from: { type: ty, clientId: sel, text: c.text } } : {}); history.replaceState(null, '', location.pathname + location.search.replace(/&write=[a-z]+/, '')); }, 200)); if (q.get('many')) LTC.whenReady(() => setTimeout(() => openMany(), 300)); }
+  { const q = new URLSearchParams(location.search); if (q.get('sel')) sel = q.get('sel'); if (q.get('tab')) tab = tabOf(q.get('tab')); if (sel) filt = 'all'; if (q.get('tab') === 'info') LTC.whenReady(() => openInfo()); if (q.get('view') === 'table') view = 'table'; if (q.get('write')) LTC.whenReady(() => setTimeout(() => { let c = {}; try { c = JSON.parse(sessionStorage.getItem('ltc-carry') || '{}'); sessionStorage.removeItem('ltc-carry'); } catch (e) { c = {}; } const ty = q.get('write'); if (sel && ['consult', 'fall', 'sore', 'cog'].includes(ty)) LTC.notesUI.open('client', sel, ty, '', c.sel === sel && c.type === ty && c.text ? { from: { type: ty, clientId: sel, text: c.text } } : {}); history.replaceState(null, '', location.pathname + location.search.replace(/&write=[a-z]+/, '')); }, 200)); if (q.get('new')) LTC.whenReady(() => setTimeout(() => fromIntake(q.get('new')), 0)); if (q.get('many')) LTC.whenReady(() => setTimeout(() => openMany(), 300)); }
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const labelOf = (list, v) => (list.find(([k]) => k === v) || ['', ''])[1];
   const PILL = { err: ['err', '수정 필요'], warn: ['warn', '기한 임박'], ok: ['ok', '갖춤'], end: ['gray', '종결'] };
@@ -250,6 +250,12 @@
       <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = (w.by[k] || { list: [] }).list; return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-ctab="${k}" aria-pressed="${tab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
       <div class="pv-body">${todoLine(tab === 'base' ? w.all : w.by[tab].list, w.all, tab === 'base' ? 4 : 8)}${body}</div>${sheet(c, t)}`;
   }
+  /* 초기상담에서 넘어온 새 수급자: 상담 내용이 채워진 기본정보 창을 연다. 저장해야 등록되고, 그냥 닫으면 초기상담으로 돌아간다 */
+  function fromIntake(id) {
+    const r = (store.data.intakes || []).find((x) => x.id === id), was = r && r.clientId && store.data.clients.find((c) => c.id === r.clientId); filt = 'all'; svcF = ''; tab = 'base';
+    if (was) sel = was.id; else if (r) { const c = F.fromIntake(r, store.id(), store.data.staff); store.data.clients.unshift(c); sel = c.id; fresh = c.id; draft = { c, from: r.id }; }
+    if (r) { view = 'list'; LTC.ui.renderNow(); openInfo(); } history.replaceState(null, '', location.pathname);
+  }
   /* 기본정보 고치기 창 */
   function openInfo() {
     const c = store.data.clients.find((x) => x.id === sel), dlg = document.getElementById('dlg'); if (!c) return;
@@ -281,7 +287,7 @@
     { const box = dlg.querySelector('#ct-rows'), add = dlg.querySelector('#ct-add'), full = () => { add.disabled = box.children.length >= 4; }; full();
       add.addEventListener('click', () => { box.insertAdjacentHTML('beforeend', moreRow({})); full(); box.lastElementChild.querySelector('input').focus(); }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-ctdel]'); if (b) { b.parentElement.remove(); full(); } }); }
     dlg.querySelector('#ci-close').addEventListener('click', () => dlg.close());
-    dlg.addEventListener('close', () => { if (fresh !== c.id) return; fresh = ''; if (c.name) return; store.data.clients = store.data.clients.filter((x) => x.id !== c.id); sel = ''; render(); }, { once: true }); // 이름도 넣지 않고 닫으면 방금 더한 빈 줄을 뺀다
+    dlg.addEventListener('close', () => { if (fresh !== c.id) return; const from = draft && draft.from; fresh = ''; draft = null; if (c.name && !from) return; store.data.clients = store.data.clients.filter((x) => x.id !== c.id); sel = ''; if (from) { LTC.ui.goTo(LTC.ui.link('intake')); return; } render(); }, { once: true }); // 이름도 넣지 않고 닫으면 방금 더한 빈 줄을 뺀다
     dlg.showModal();
   }
 
@@ -374,7 +380,7 @@
   app.addEventListener('submit', (e) => {
     if (e.target.id !== 'cinfo') return;
     e.preventDefault();
-    const c = store.data.clients.find((x) => x.id === sel), v = (k) => e.target.elements.namedItem(k).value.trim();
+    const mine = draft && draft.c.id === sel ? draft : null, c = store.data.clients.find((x) => x.id === sel) || (mine && mine.c), v = (k) => e.target.elements.namedItem(k).value.trim();
     if (!c) return;
     if (!v('name')) { toast('수급자명을 넣어 주세요.'); return; }
     if (v('certFrom') && v('certTo') && v('certFrom') > v('certTo')) { toast('인정 유효기간의 끝이 시작보다 빠릅니다.'); return; }
@@ -391,7 +397,9 @@
       if (F.FAM_REL.includes(c.guardianRel) && (fam.relFrom !== c.guardianRel || !fam.rel)) { fam.rel = c.guardianRel; fam.relFrom = c.guardianRel; } // 보호자 관계를 넣거나 바꾸면 요양보호사와의 관계도 따라간다
       fam.seeded = true; c.fam = fam; }
     { const by = store.data.staff.find((s) => s.id === c.guardianBy); if (c.guardianBy && (!by || by.name !== c.guardian)) delete c.guardianBy; F.guardFill(store.data); } // 직접 고친 보호자는 그대로 두고, 비우면 가족요양 요양보호사를 넣는다
-    fresh = ''; store.save(); render(); toast('저장했습니다.');
+    if (mine && !store.data.clients.includes(c)) store.data.clients.unshift(c);   // 쓰는 사이 서버 자료로 바뀌어도 새 수급자를 잃지 않는다
+    const talk = mine && mine.from ? (store.data.intakes || []).find((x) => x.id === mine.from) : null; if (talk) { talk.clientId = c.id; talk.state = 'in'; }
+    fresh = ''; draft = null; store.save(); if (talk) LTC.ui.renderRail(); render(); toast(talk ? '수급자로 등록했습니다. 다음은 계약과 동의서입니다.' : '저장했습니다.');
   });
   app.addEventListener('click', (e) => {
     if (LTC.docsUI.click(e) || LTC.notesUI.click(e)) return;
@@ -519,7 +527,7 @@
     if (e.target.id === 'add') {
       const c = { id: store.id(), name: '', grade: '', copay: '' };
       store.data.clients.unshift(c); sel = c.id; // 이름을 넣고 저장할 때 서버에 올린다. 빈 줄이 남지 않게 여기서는 저장하지 않는다
-      filt = 'all'; svcF = ''; tab = 'base'; fresh = c.id; LTC.ui.renderNow(); if (view === 'list') openInfo();
+      filt = 'all'; svcF = ''; tab = 'base'; fresh = c.id; draft = { c }; LTC.ui.renderNow(); if (view === 'list') openInfo();
       setTimeout(() => { const el = document.querySelector(`[data-key="n-${c.id}"], #cinfo [name=name]`); if (el) el.focus(); }, 30);
     }
     if (e.target.dataset.pickDel === 'clients') {

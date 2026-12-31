@@ -16,7 +16,7 @@
     const none = !all.length ? '아직 적어 둔 상담이 없습니다.<br>이용 문의가 오면 상담 쓰기로 적어 두세요. 계약이 되면 수급자로 등록을 눌러 그대로 넘깁니다.' : only === 'open' ? '진행 중인 상담이 없습니다.' : '조건에 맞는 상담이 없습니다.';
     app.innerHTML = `${bar('상담·접수', '<button type="button" class="btn main" id="in-new">상담 쓰기</button>')}
       ${K.stats([['open', all.filter(live).length, '진행 중', 'consult'], ['all', yr.length, `${y}년 상담`, 'schedule'], ['in', n('in'), '이용 시작', 'record'], ['out', n('out'), '이용 안 함', 'close']], only)}
-      ${F.line(`${F.find('이름, 문의한 사람, 연락처')}${F.box('want', '원하는 급여', [['', '전체']].concat(WANTS.map((w) => [w, w])))}${F.box('route', '알게 된 경로', [['', '전체']].concat(ROUTES.filter(Boolean).map((w) => [w, w])))}${LTC.ui.help('<p>수급자로 등록하면 이름·등급·보호자 정보와 상담한 날이 수급자 관리에 들어가고, 상태가 ‘이용 시작’으로 바뀝니다.</p><p>‘진행 중’은 해가 바뀌어도 남아 있는 상담까지 모두 보여 줍니다.</p>')}`, `${mine.length}건`)}
+      ${F.line(`${F.find('이름, 문의한 사람, 연락처')}${F.box('want', '원하는 급여', [['', '전체']].concat(WANTS.map((w) => [w, w])))}${F.box('route', '알게 된 경로', [['', '전체']].concat(ROUTES.filter(Boolean).map((w) => [w, w])))}${LTC.ui.help('<p>수급자로 등록을 누르면 이름·등급·보호자·상담한 날이 채워진 기본정보 창이 열립니다. 저장하면 수급자로 등록되고 상담 상태가 ‘이용 시작’으로 바뀝니다.</p><p>‘진행 중’은 해가 바뀌어도 남아 있는 상담까지 모두 보여 줍니다.</p>')}`, `${mine.length}건`)}
       ${K.table(['상담한 날', '이름', '등급', '문의한 사람 (관계)', '연락처', '원하는 급여', '다음 할 일', '상담자', '상태', '처리'], mine.map((r) => `<tr><td>${day(r.date, y)}</td><th scope="row"><button type="button" class="link in-n" data-edit="${r.id}">${esc(r.name)}</button></th><td>${esc((LTC.GRADES.find((g) => g.id === r.grade) || {}).label || '신청 중')}</td><td>${esc(r.guardian || '–')}${r.guardianRel ? ` (${esc(LTC.clientFlow.relOf(r.guardianRel) || r.guardianRel)})` : ''}</td><td>${esc(r.guardianTel || '–')}</td><td>${esc(r.want || '–')}</td><td class="l">${r.action && live(r) ? `<span class="tagu todo">${esc(r.action)}</span>` : esc(r.action || '–')}</td><td>${esc(sn(r.staffId) || '–')}</td><td><span class="cb ${r.state === 'in' ? 'done' : r.state === 'out' ? 'none' : 'todo'}"><span>${st(r.state)[1]}</span></span></td><td class="nw"><button type="button" class="link" data-edit="${r.id}">보기·고치기</button>${r.clientId ? '' : ` <button type="button" class="link" data-reg="${r.id}">수급자로 등록</button>`}</td></tr>`), { none, cls: 'inq' })}
       ${K.DIALOG}`;
   });
@@ -50,9 +50,8 @@
   async function register(id) {
     const r = list().find((x) => x.id === id); if (!r) return;
     const same = store.data.clients.find((c) => c.name === r.name);
-    if (!(await LTC.ui.ask(same ? `같은 이름의 수급자 ${r.name} 님이 이미 있습니다. 그래도 새 수급자로 등록할까요?` : `${r.name} 님을 수급자로 등록할까요?`))) return;
-    const c = { id: store.id(), name: r.name, grade: r.grade || '', copay: '', guardian: r.guardian || '', guardianRel: r.guardianRel || '', guardianTel: r.guardianTel || '', flow: { consult: { date: r.date } } };
-    store.data.clients.push(c); r.clientId = c.id; r.state = 'in'; store.save(); LTC.ui.renderRail(); render(); toast('수급자로 등록했습니다. 수급자 관리에서 나머지 정보를 넣어 주세요.');
+    if (same && !(await LTC.ui.ask(`같은 이름의 수급자 ${r.name} 님이 이미 있습니다. 그래도 새 수급자로 등록할까요?`))) return;
+    LTC.ui.goTo(LTC.ui.link(`clients?new=${encodeURIComponent(r.id)}`));   // 상담 내용이 채워진 기본정보 창이 열리고, 저장하면 등록된다
   }
   app.addEventListener('click', (e) => {
     const b = e.target.closest('#in-new,[data-edit],[data-reg],[data-stat]'); if (!b) return;

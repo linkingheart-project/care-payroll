@@ -176,6 +176,12 @@
   }
   /* 연락처: 본인, 보호자, 더 적어 둔 분(contacts). call은 방문 약속 때 연락할 분 */
   const contactsOf = (c) => [{ name: c.name, rel: '본인', tel: c.tel || '', call: !!c.telCall }, { name: c.guardian || '보호자', rel: c.guardianRel || '보호자', tel: c.guardianTel || '', call: !!c.guardianCall }].concat((c.contacts || []).map((x) => ({ name: x.name || '', rel: x.rel || '', tel: x.tel || '', call: !!x.call }))).filter((x) => x.tel);
-  LTC.clientFlow = { endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  /* 초기상담 한 건 → 새 수급자의 기본정보. 어르신이 직접 문의했으면 보호자 대신 본인 연락처로 넣는다 */
+  function fromIntake(r, id, staff) {
+    const own = String(r.guardian || '').trim() === String(r.name || '').trim() || r.guardianRel === '본인', by = (staff || []).find((s) => s.id === r.staffId);
+    const c = { id, name: r.name || '', grade: r.grade || '', copay: '', tel: own ? r.guardianTel || '' : '', guardian: own ? '' : r.guardian || '', guardianRel: own ? '' : relOf(r.guardianRel) || r.guardianRel || '', guardianTel: own ? '' : r.guardianTel || '', flow: { consult: { date: r.date } } };
+    if (by && ['social', 'director'].includes(by.job)) c.keeper = by.id; return c;
+  }
+  LTC.clientFlow = { fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
