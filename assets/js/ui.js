@@ -26,7 +26,7 @@
     { group: '급여청구', items: [['billing', '청구 전체 현황', ''],
       '청구와 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
       '따로 쓰는 급여', ['equip', '복지용구', '']] },
-    { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
+    { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', '', ['copay?v=proof']], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
     { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
       '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide', 'guide?v=news']], ['work', '근무·수당', ''],
@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.39.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.39.1'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));

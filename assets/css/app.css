@@ -2528,10 +2528,10 @@ body.solo #dv-dlg .dv { max-height: 100vh; height: 100vh; }
 @media (max-width: 760px) { dialog#dlg form.win.win .g3 > .two { grid-column: 1 / -1; } .cn { gap: 3px; } .cn.cn input, dialog#dlg form .cn.cn input { flex: 0 0 42px; min-width: 42px; height: 38px; padding: 0 2px; } .cn.cn input.cn-no, dialog#dlg form .cn.cn input.cn-no { flex: 1 1 118px; min-width: 116px; padding: 0 5px; } }
 
 /* 직원·수급자 목록상자의 이름 찾기 */
-.pf { position: fixed; inset: auto; z-index: 90; margin: 0; padding: 6px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid #a9c3e8; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(22, 40, 58, .22); overflow: hidden; color: #1f2937; }
-.pf input[type=search] { flex: none; width: 100% !important; height: 36px; min-height: 36px; margin: 0; padding: 0 10px; border: 1px solid #1c62c4; border-radius: 6px; font-size: 16px; font-weight: 400; }
-.pf ul { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; } .pf li { margin: 0; padding: 6px 10px; border-radius: 6px; font-size: 15.5px; line-height: 22px; cursor: pointer; } .pf li.on, .pf li[data-pf]:hover { background: #eaf1fb; } .pf li[aria-selected=true] { font-weight: 700; color: #174a8c; } .pf li.none { color: #445064; cursor: default; }
-@media (max-width: 760px) { .pf li { padding: 10px 12px; } .pf input[type=search] { height: 42px; } }
+.pf.no-print { position: fixed; inset: auto; z-index: 90; margin: 0; padding: 6px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; border: 1px solid #a9c3e8; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(22, 40, 58, .22); overflow: hidden; color: #1f2937; }
+.pf.no-print input[type=search] { flex: none; width: 100% !important; height: 36px; min-height: 36px; margin: 0; padding: 0 10px; border: 1px solid #1c62c4; border-radius: 6px; font-size: 16px; font-weight: 400; }
+.pf.no-print ul { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; } .pf.no-print li { margin: 0; padding: 6px 10px; border-radius: 6px; font-size: 15.5px; line-height: 22px; cursor: pointer; } .pf.no-print li.on, .pf.no-print li[data-pf]:hover { background: #eaf1fb; } .pf.no-print li[aria-selected=true] { font-weight: 700; color: #174a8c; } .pf.no-print li.none { color: #445064; cursor: default; }
+@media (max-width: 760px) { .pf.no-print li { padding: 10px 12px; } .pf.no-print input[type=search] { height: 42px; } }
 
 /* 인지기능평가: 답 체크 → 점수, 그리는 칸, 결과 */
 .fk-gone { display: none !important; } .fk-nav .btn[hidden] { display: none !important; } .cg-off { opacity: .45; pointer-events: none; }
@@ -2713,3 +2713,9 @@ body dialog#dlg:has(form.win.st-win) { width: min(560px, calc(100vw - 20px)) !im
 
 /* 휴대폰: 해지일·보류일을 급여 시작일 바로 밑에 */
 @media (max-width: 760px) { #app .pv .pv-info:has(> .out) > div:nth-child(n+6) { order: 2; } #app .pv .pv-info > div.out:nth-child(n) { order: 1; } }
+
+/* 표 제목 아래의 기록 출처, 입금액과 같은 달 표시 */
+table.bd.v2 thead .th-src { display: block; font-size: 13px; line-height: 17px; font-weight: 500; color: #445064; white-space: nowrap; } .cp-due label .eq { display: inline-block; padding: 0 7px; border-radius: 5px; background: #e4efe7; color: #1c5232; font-size: 13px; line-height: 20px; font-weight: 600; }
+.pf-how { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: #eaf1fb; color: #1f2937; font-size: 15px; line-height: 23px; }
+
+table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; top: 9px; right: 5px; width: auto; } table.bd.v2.cp-dep thead th .sort { white-space: nowrap; }
