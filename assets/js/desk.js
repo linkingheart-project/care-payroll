@@ -11,6 +11,9 @@
   const pinned = (p, today) => !!p.pin && !(p.pinTo && p.pinTo < today);
   const posts = (data, today) => (data.posts || []).slice().sort((a, b) => pinned(b, today) - pinned(a, today) || b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
 
+  /* 공지 목록: 출시노트를 날짜 자리에 함께 놓는다. one이면 가장 새 판 하나만(홈) */
+  const board = (data, today, one) => { const rel = LTC.releases ? LTC.releases.posts() : []; return posts({ posts: (data.posts || []).concat(one ? rel.slice(0, 1) : rel) }, today); };
+
   /* ---------- 업무 인계 ---------- */
   // 넘기는 사람이 맡은 수급자. 요양보호사: 가장 최근에 방문이 있는 두 달의 방문. 그 밖의 직원: 가장 최근에 업무수행일지나 방문상담을 쓴 직원(keep)
   function clientsOf(data, staffId, today, keep) {
@@ -79,6 +82,6 @@
     Object.keys(data.months || {}).forEach((ym) => add('임금명세서', ym, (data.months[ym] || {}).slips)); Object.keys((data.org || {}).laborSent || {}).forEach((y) => add('근로계약서', y, data.org.laborSent[y]));
     return out.sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time) || a.name.localeCompare(b.name, 'ko'));
   }
-  LTC.desk = { sentList, RESULT, WKIND, WNOT, isOwner, giftLack, giftYear, giftsTo, KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
+  LTC.desk = { sentList, RESULT, board, WKIND, WNOT, isOwner, giftLack, giftYear, giftsTo, KINDS, TO, WHY, GKIND, HOW, STATE, TUB, NOTUB, pinned, posts, clientsOf, leftText, goodsState, bathDays, cleanDraft, okRec, lackOf, bathYear, bathClaimed, last, plus };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

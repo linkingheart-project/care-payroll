@@ -28,12 +28,23 @@
   /* ---------- 공지·자료실 ---------- */
   const toText = (p) => (p.to === 'pick' ? ((p.toIds || []).length > 2 ? `${sn(p.toIds[0])} 외 ${p.toIds.length - 1}명` : (p.toIds || []).map(sn).join(', ')) : (D.TO.find(([k]) => k === p.to) || D.TO[0])[1]);
   function boardView() {
-    const l = all('posts'), rows = D.posts(store.data, K.today()).filter((p) => (!f.kind || p.kind === f.kind) && (!f.to || p.to === f.to) && hit(p.title, p.text));
-    return `${line(`${find('제목, 내용')}${box('kind', '종류', [['', '전체']].concat(D.KINDS.map((k) => [k, k])))}${box('to', '보는 사람', [['', '전체']].concat(D.TO))}`, `${rows.length}건`)}
-      ${K.table(['올린 날', '종류', '제목', '보는 사람', '붙인 파일', '쓴 직원'], rows.map((p) => `<tr><td class="nw">${$d(p.date)}</td><td class="nw">${esc(p.kind)}</td>${click(`post=${p.id}`, `${D.pinned(p, K.today()) ? '<span class="pill">위에 고정</span> ' : ''}<b>${esc(p.title)}</b>`, 'l')}<td>${esc(toText(p))}</td><td>${(p.files || []).length ? `<button type="button" class="link" data-files="${p.id}">${p.files.length > 1 ? `${p.files.length}개 받기` : '받기'}</button>` : DASH}</td><td class="nw">${esc(sn(p.by)) || DASH}</td></tr>`),
+    const l = D.board(store.data, K.today()), rows = l.filter((p) => (!f.kind || p.kind === f.kind) && (!f.to || p.to === f.to) && hit(p.title, p.text));
+    return `${line(`${find('제목, 내용')}${box('kind', '종류', [['', '전체'], ['출시노트', '출시노트']].concat(D.KINDS.map((k) => [k, k])))}${box('to', '보는 사람', [['', '전체']].concat(D.TO))}`, `${rows.length}건`)}
+      ${K.table(['올린 날', '종류', '제목', '보는 사람', '붙인 파일', '쓴 직원'], rows.map((p) => `<tr><td class="nw">${$d(p.date)}</td><td class="nw">${esc(p.kind)}</td>${click(`post=${p.id}`, `${D.pinned(p, K.today()) ? '<span class="pill">위에 고정</span> ' : ''}<b>${esc(p.title)}</b>`, 'l')}<td>${esc(toText(p))}</td><td>${(p.files || []).length ? `<button type="button" class="link" data-files="${p.id}">${p.files.length > 1 ? `${p.files.length}개 받기` : '받기'}</button>` : DASH}</td><td class="nw">${p.rel ? '마음이음' : esc(sn(p.by)) || DASH}</td></tr>`),
       { cls: 'od dk1', none: l.length ? '고른 조건에 맞는 글이 없습니다.' : '아직 올린 글이 없습니다. ‘공지 쓰기’로 공지나 자료를 올리세요.', hint: '제목을 누르면 내용이 열립니다. 인쇄하면 공지문과 직원 서명 목록이 나옵니다.' })}`;
   }
+  /* 출시노트: 읽기만 한다 */
+  const relRows = (r, fn) => LTC.releases.KINDS.map(([k, t]) => [t, LTC.releases.lines(r, k)]).filter(([, l]) => l.length).map(([t, l]) => fn(t, l));
+  function openRelease(v) {
+    const r = LTC.RELEASES.find((x) => x.v === v); if (!r) { toast('그 출시노트를 찾지 못했습니다.'); return; }
+    const i = LTC.RELEASES.indexOf(r), side = (x, t) => (x ? `<button type="button" class="btn" data-rel="${x.v}">${t}</button>` : '');
+    K.win(`v${r.v} ${r.title}`, `<p class="hint">${$d(r.date)} 출시</p>${relRows(r, (t, l) => `<h3>${t}</h3><ul class="dk-rel">${l.map((x) => `<li>${x.page && LTC.ui.canOpen(x.page) ? K.go(x.page, esc(x.where)) : `<b>${esc(x.where)}</b>`}<span>${esc(x.text)}</span></li>`).join('')}</ul>`).join('')}`, side(LTC.RELEASES[i + 1], '이전 판') + side(LTC.RELEASES[i - 1], '다음 판') + PRT(1), (form, el, dlg) => {
+      form.addEventListener('click', (e) => { const b = e.target.closest('[data-rel]'); if (b) openRelease(b.dataset.rel); });
+      form.querySelector('[data-prt]').addEventListener('click', () => { dlg.close(); LTC.print.open({ title: '출시노트 인쇄', start: { v }, fields: () => [['v', '판', LTC.RELEASES.map((x) => [x.v, `v${x.v} ${x.title}`])]], jobs: (o) => { const x = LTC.RELEASES.find((y) => y.v === o.v); return x ? [() => P.record({ title: '출시노트', left: `${$d(x.date)} 출시`, org: orgName(), rows: [['판', `v${x.v} ${x.title}`]].concat(relRows(x, (t, l) => [t, l.map((y) => `${y.where}: ${y.text}`).join('\n'), true])) })] : []; } }); });
+    });
+  }
   function openPost(id) {
+    if (/^rel:/.test(id || '')) { openRelease(id.slice(4)); return; }
     const old = one('posts', id), r = old || { date: K.today(), kind: f.kind || D.KINDS[0], to: 'all', toIds: [], files: [] }, cut = [];
     K.win(old ? r.title : '공지 쓰기', `<div class="grid2">${F('올린 날', date('date', r.date), 1)}${F('쓴 직원', pickStaff(r.by, 'by'))}</div><h3>종류</h3>${K.radios('kind', D.KINDS.map((k) => [k, k]), r.kind, '종류')}<h3>보는 사람</h3>${K.radios('to', D.TO, r.to, '보는 사람')}
       <div class="nt-people" id="dk-who"${r.to === 'pick' ? '' : ' hidden'}>${staffList(r.toIds).map((s) => `<label class="check"><input type="checkbox" name="who" value="${s.id}"${(r.toIds || []).includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>

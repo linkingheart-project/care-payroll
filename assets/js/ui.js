@@ -94,6 +94,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
+  const RELEASE = '0.12.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -162,7 +163,7 @@
           }).join('')}</div></div>`;
         }).join('')}
       </nav>
-      <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<small id="railsave"></small></div>`);
+      <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<div class="railbot"><small id="railsave"></small>${level(6) ? `<a class="railver" href="${link(`desk?open=rel:${RELEASE}`)}" title="출시노트 보기">v${RELEASE}</a>` : `<span class="railver">v${RELEASE}</span>`}</div></div>`);
     railSave(); showHere();
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
@@ -172,15 +173,15 @@
     for (let p = a.parentElement; p && p.id !== 'rail'; p = p.parentElement) { const over = a.getBoundingClientRect().bottom + 6 - p.getBoundingClientRect().bottom; if (p.scrollHeight > p.clientHeight + 1 && over > 0 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { p.scrollTop += over; return; } }
   }
   function railSave() {
-    const el = $('#railsave'), c = LTC.cloud;
+    const el = $('#railsave'), foot = el && el.closest('.railfoot'), row = el && el.parentElement, c = LTC.cloud;
     if (!el) return;
-    const add = el.parentElement.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) el.insertAdjacentHTML('afterend', '<button type="button" id="railnew">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
-    const gap = el.parentElement.querySelector('#raillost'), lost = !!(LTC.big && LTC.big.lost && !(LTC.cloud && LTC.cloud.state.on)); if (lost && !gap) el.insertAdjacentHTML('afterend', `<a id="raillost" href="${link('settings')}">기록 일부를 읽지 못했습니다<span>로그인하면 서버에서 다시 받습니다</span></a>`); else if (!lost && gap) gap.remove();
+    const add = foot.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) row.insertAdjacentHTML('afterend', '<button type="button" id="railnew">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
+    const gap = foot.querySelector('#raillost'), lost = !!(LTC.big && LTC.big.lost && !(LTC.cloud && LTC.cloud.state.on)); if (lost && !gap) row.insertAdjacentHTML('afterend', `<a id="raillost" href="${link('settings')}">기록 일부를 읽지 못했습니다<span>로그인하면 서버에서 다시 받습니다</span></a>`); else if (!lost && gap) gap.remove();
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
     const bad = !s || store.data.sample || window.LTC_PRACTICE_ON ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.full ? '서버 저장 한도를 넘었습니다' : s.error ? '서버에 올리지 못했습니다' : '';
-    el.parentElement.classList.toggle('bad', !!bad);
+    foot.classList.toggle('bad', !!bad);
     if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : s.full ? '이 컴퓨터에만 저장됨' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
     el.textContent = window.LTC_PRACTICE_ON ? '연습용 자료' : store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());

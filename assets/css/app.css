@@ -2407,3 +2407,9 @@ body.member [data-pick-del="staff"], body.member [data-pick-del="clients"], body
   @media (max-width: 1600px) { .pv-id { grid-template-columns: 116px minmax(0, 1fr); } .pv-who h2 { font-size: 24px; line-height: 30px; } #app .pv .pv-id .pv-info dt { flex-basis: 92px; min-width: 92px; padding: 6px 8px; } #app .pv .pv-id .pv-info dd { padding: 6px 8px; } }
   @media (max-width: 760px) { .pv-id { grid-template-columns: minmax(0, 1fr); } .pv-who { grid-row: auto; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; padding: 10px 12px; text-align: left; } .pv-who h2 { margin: 0; } .pv-who .sv { margin: 0; } }
 }
+/* 등급·부담률 창 아래의 이력 표, 출시노트, 왼쪽 메뉴의 판 번호 */
+.tm-list { margin-top: 4px; } .tm-list h3 { margin: 0 0 8px; } .tm-list .scroll { max-height: 38vh; overflow: auto; } .tm-list tr.on > * { background: #eaf1fb; } dialog#dlg:has(.tm-list) { width: min(860px, calc(100vw - 24px)) !important; max-width: 860px !important; }
+.dk-rel { margin: 0 0 6px; padding: 0; list-style: none; } .dk-rel li { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid var(--line); line-height: 1.5; } .dk-rel li > :first-child { font-weight: 600; } .dk-rel li span { overflow-wrap: anywhere; word-break: keep-all; }
+.railbot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .railbot .railver, .railfoot .railbot .railver { flex: none; display: inline; height: auto; padding: 0; font-size: 12px; font-weight: 600; color: #174a8c; background: none; white-space: nowrap; } .railbot a.railver:hover { text-decoration: underline; } .railbot span.railver { color: #445064; }
+.railfoot.bad .railbot { flex-wrap: wrap; } .railfoot.bad .railbot small { flex: 1 1 100%; }
+@media (max-width: 760px) { .dk-rel li { grid-template-columns: 1fr; } }
