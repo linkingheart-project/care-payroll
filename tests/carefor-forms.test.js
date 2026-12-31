@@ -210,3 +210,11 @@ test('욕구사정: 날짜로 시작하는 줄은 구역 제목으로 보지 않
   assert.match(JSON.stringify(more.rec), /150/); assert.match(JSON.stringify(more.rec), /48/);
   const a = F.apply([], [less], CL, ST, id, false), b = F.apply(a.list, [more], CL, ST, id, false); assert.deepEqual([b.list.length, b.fill, (b.pairs || []).length], [1, 1, 0]); assert.ok(b.list[0].areas['인지 상태']);
 });
+
+test('상담일지를 보여 줄 때 끊긴 관계와 두 번 나온 시간을 바로잡고, 저장된 자료는 그대로 둔다', () => {
+  const N = L.notes, K = L.formKit, SP = K.SPECS.consult, kr = K.keyOf(SP, /^관계$/), kt = K.keyOf(SP, /^상담시간$/), r = { type: 'consult', kind: '방문상담(요양)', to: '김보호(가족(자녀))', form: { [kr]: '가족(자녀', [kt]: '10:00~10:20' }, text: '상담구분: 방문상담 · 10:00~10:20\n식사를 잘 드심' }, was = JSON.stringify(r), v = N.consultView(r);
+  assert.deepEqual([v.to, v.form[kr], v.form[kt], v.text], ['김보호', '가족(자녀)', '10:00~10:20', '식사를 잘 드심']); assert.equal(JSON.stringify(r), was);
+  assert.equal(N.consultView({ type: 'consult', to: '수급자(보호자)', text: '잘 지내심' }).to, '수급자(보호자)');
+  const c = N.consultView({ type: 'consult', kind: '방문상담(요양)', to: '김보호(자녀)', text: '상담구분: 기타 (직원 인계인수) · 10:00~10:20\n안내함' }); assert.deepEqual([c.form[kr], c.form[kt], c.text], ['자녀', '10:00~10:20', '상담구분: 기타 (직원 인계인수)\n안내함']);
+  assert.equal(N.consultView({ type: 'consult', to: '김보호', text: '10시에 병원에 다녀오심' }).text, '10시에 병원에 다녀오심');
+});

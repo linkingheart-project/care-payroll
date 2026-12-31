@@ -126,7 +126,7 @@
     const when = val(rows, '상담일시'), time = (/\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2}/.exec(when) || [''])[0].replace(/\s/g, ''), how = val(rows, '상담방법'), sort = val(rows, '상담구분'), body = val(rows, '상담내용'), who = val(rows, '상담대상자명');
     if (kind === 'talk') { const need = val(rows, '조치대상'), act = val(rows, '조치내용'); return { date: dateOf(when), method: /전화/.test(how) ? '전화' : '대면', text: body, action: [need, act].filter(Boolean).join(' · ') }; }
     return { date: dateOf(when), kind: /직원/.test(sort) ? '직원변경 상담' : /목욕/.test(val(rows, '상담종류')) ? '상담(목욕)' : '방문상담(요양)', method: /전화/.test(how) ? '전화' : '방문', to: who,
-      text: [[sort && `상담구분: ${sort}`, time].filter(Boolean).join(' · '), body].filter(Boolean).join('\n'), action: val(rows, '조치내용'), form: (() => { const K = LTC.formKit, SP = K && K.SPECS.consult; if (!SP) return undefined; const o = {}, rel = (/\(([^)]*)\)/.exec(who) || ['', ''])[1]; if (rel) o[K.keyOf(SP, /^관계$/)] = rel; if (time) o[K.keyOf(SP, /^상담시간$/)] = time; return Object.keys(o).length ? o : undefined; })() };
+      text: [[sort && `상담구분: ${sort}`, time].filter(Boolean).join(' · '), body].filter(Boolean).join('\n'), action: val(rows, '조치내용'), form: (() => { const K = LTC.formKit, SP = K && K.SPECS.consult; if (!SP) return undefined; const o = {}, rel = LTC.notes.nameRel(who)[1]; if (rel) o[K.keyOf(SP, /^관계$/)] = rel; if (time) o[K.keyOf(SP, /^상담시간$/)] = time; return Object.keys(o).length ? o : undefined; })() };
   }
   /* 시트 한 장 → {kind, name, no, writer, rec} 날짜가 없으면 null */
   function readSheet(rows) {

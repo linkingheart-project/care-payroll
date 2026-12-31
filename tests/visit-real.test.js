@@ -26,6 +26,14 @@ test('다시 올려도 두 번 들어가지 않고, 옮기지 않기로 하면 �
   assert.deepEqual(at(keep, 's1', 'c2'), [['2026-11-10', '09:00', '09:20', true], ['2026-11-04', undefined, undefined, false]].sort());
   assert.deepEqual([at(keep, 's1', 'c3').length, at(keep, 's2', 'c3').length], [1, 1]);
 });
+test('방문비율관리(제출) 파일: 쪽마다 칸이 밀려도 날짜와 시각을 읽고, 이름과 생년월일로 찾는다', () => {
+  ['sheet', 'terms', 'client-import', 'staff-import', 'nhis'].forEach((f) => { try { require(`../assets/js/${f}.js`); } catch (e) { if (f === 'nhis') throw e; } });
+  const L = globalThis.LTC, H = ['NO', '수급자', '생년월일', '급여유형', '방문자', '직종', '', '', '시작시간', '익일', '', '종료시간', '일자', '', '방문\n시작시간', '익일', '방문\n종료시간', '입력방법', '', '미방문사유', '시간외방문', '비율포함'], B = ['', '', '', '', ''];
+  const rows = [B.concat('방문비율관리(제출)'), H, ['1', '가온', '1940-01-02', '방문요양', '한도담', '3.사회복지사', '', '', '08:30', 'N', '', '10:00', '2026-11-09', '', '09:32', 'N', '09:53', '자동', '', '', 'N', 'Y'], ['2', '가온', '1950-01-02', '방문요양', '한도담', '3.사회복지사', '', '08:30', 'N', '', '10:01', '2026-11-10', '09:32', 'N', '09:50', '직접', '', 'N', 'Y'], ['3', '나래', '1941-01-02', '방문요양', '', '', '', '', 'N', '', '', '', '', 'N', '', '', '', 'N']];
+  assert.equal(L.nhis.kindOf(rows).kind, 'ratio'); const f = L.nhis.read(rows, '2026-12-31'); assert.deepEqual(f.list.map((x) => [x.date, x.time, x.end, x.cbirth]), [['2026-11-09', '09:32', '09:53', '1940-01-02'], ['2026-11-10', '09:32', '09:50', '1950-01-02']]);
+  const d = { clients: [{ id: 'c1', name: '가온', birth: '1940-01-02', no: 'L1' }, { id: 'c2', name: '가온', birth: '1950-01-02' }], staff: [{ id: 's1', name: '한도담' }], months: {} }, p = L.nhis.planVisits([f], d, () => [], id);
+  assert.deepEqual(p.sent.map((x) => [x.cid, x.sid, x.date, x.start]), [['c1', 's1', '2026-11-09', '09:32'], ['c2', 's1', '2026-11-10', '09:32']]);
+});
 test('한 달에 두 번 간 것과 두 분이 함께 간 것은 모두 확정하고, 시각이 겹쳐도 막지 않는다', () => {
   const r = T.confirmReal(T.blank(), [{ cid: 'c1', sid: 's1', date: '2026-11-03', start: '07:30', end: '08:00' }, { cid: 'c2', sid: 's1', date: '2026-11-03', start: '07:50', end: '08:10' }, { cid: 'c1', sid: 's1', date: '2026-11-20', start: '10:00', end: '' }, { cid: 'c1', sid: 's2', date: '2026-11-03', start: '07:30', end: '08:00' }], o());
   assert.equal(r.by['2026-11'].add, 4); assert.deepEqual(at(r, 's1', 'c1')[1], ['2026-11-20', '10:00', '10:20', true], '끝난 시각이 없으면 20분 뒤');

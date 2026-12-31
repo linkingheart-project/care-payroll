@@ -22,8 +22,15 @@
   }
   /* B. 기록지: rows [[칸 이름, 글, 높이(tall)]], 글이 {html}이면 그대로 */
   const signs = (l) => (l && l.length ? `<div class="pp-sign">${l.map(([k, name, ink]) => `<p><b>${esc(k)}</b><span>${esc(name || '')}</span><i>${ink || '(서명 또는 인)'}</i></p>`).join('')}</div>` : '');
+  /* 짧은 칸은 두 개씩 한 줄에 놓아 빈 자리를 줄인다. 긴 글은 한 줄을 다 쓴다 */
+  const short = (r) => r && r[0] !== '#' && !r[2] && !(r[1] && typeof r[1] === 'object') && String(r[0]).length <= 9 && String(r[1] === undefined || r[1] === null ? '' : r[1]).length <= 22 && !/\n/.test(String(r[1] || ''));
+  function recordRows(rows) {
+    let out = '', i = 0; const one = ([k, v], wide) => `<th scope="row">${esc(k)}</th><td${wide ? ' colspan="3"' : ''}>${v && v.html !== undefined ? v.html : esc(v)}</td>`;
+    while (i < rows.length) { const r = rows[i], n = rows[i + 1]; if (r[0] === '#') out += `<tr class="hd"><th scope="colgroup" colspan="4" class="sec">${esc(r[1])}</th></tr>`; else if (short(r) && short(n)) { out += `<tr>${one(r)}${one(n)}</tr>`; i += 1; } else out += `<tr${r[2] ? ' class="tall"' : ''}>${one(r, true)}</tr>`; i += 1; }
+    return out;
+  }
   function record(o) {
-    return sheet(Object.assign({}, o, { body: `${o.who || ''}<table class="pp-r"><tbody>${o.rows.map(([k, v, tall]) => (k === '#' ? `<tr class="hd"><th scope="colgroup" colspan="2" class="sec">${esc(v)}</th></tr>` : `<tr${tall ? ' class="tall"' : ''}><th scope="row">${esc(k)}</th><td>${v && v.html !== undefined ? v.html : esc(v)}</td></tr>`)).join('')}</tbody></table>${o.after || ''}${signs(o.sign)}` }));
+    return sheet(Object.assign({}, o, { body: `${o.who || ''}<table class="pp-r two"><tbody>${recordRows(o.rows)}</tbody></table>${o.after || ''}${signs(o.sign)}` }));
   }
   /* C. 달력: days {날짜: [글]} */
   function cal(o) {
@@ -54,12 +61,13 @@
     return out;
   }
   function note(r, data, o) {
-    const N = LTC.notes, T = N.TYPES[r.type], staff = T.who === 'staff', p = ((staff ? data.staff : data.clients) || []).find((x) => x.id === r.clientId) || {}, by = ((data.staff || []).find((s) => s.id === r.staffId) || {}).name || '', K = LTC.formKit, SP = K && K.SPECS[r.type], rows = [[T.dateLabel || (r.type === 'consult' ? '상담한 날' : r.type === 'guide' ? '제공한 날' : '평가한 날'), dot(r.date)]];
+    r = LTC.notes.consultView(r); const N = LTC.notes, T = N.TYPES[r.type], staff = T.who === 'staff', p = ((staff ? data.staff : data.clients) || []).find((x) => x.id === r.clientId) || {}, by = ((data.staff || []).find((s) => s.id === r.staffId) || {}).name || '', K = LTC.formKit, SP = K && K.SPECS[r.type], rows = [[T.dateLabel || (r.type === 'consult' ? '상담한 날' : r.type === 'guide' ? '제공한 날' : '평가한 날'), dot(r.date)]];
     if (r.kind) rows.push([T.kindLabel || '구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : T.byLabel || '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
     if (T.score && r.score !== undefined && r.score !== '' && r.score !== null) rows.push(['점수', [`${r.score}점`, r.result || (T.judge ? T.judge(Number(r.score)) : '')].filter(Boolean).join(', ')]); else if (r.result) rows.push(['결과', r.result]);
     if (r.type === 'close') return closeSheet(r, p, data);
+    if (r.type === 'consult' && SP) { const v = (re) => String((r.form || {})[K.keyOf(SP, re)] || ''); rows.length = 0; rows.push(['상담한 날', dot(r.date)], ['상담시간', v(/^상담시간$/).replace('~', ' ~ ')], ['구분', r.kind || ''], ['방법', r.method || ''], ['상담 대상', r.to || ''], ['관계', v(/^관계$/)], ['상담한 직원', by]); }
     if (T.fields) { const L = N.fieldRows(r, data.staff); (r.type === 'transfer' ? L : L.filter((x) => x[1])).forEach(([k, v, how]) => rows.push([k, v, how === 'area'])); }
-    if (r.type === 'cog' && LTC.cogForm) rows.push(...LTC.cogForm.lines(r)); if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
+    if (r.type === 'cog' && LTC.cogForm) rows.push(...LTC.cogForm.lines(r)); if (SP && r.type !== 'consult') rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
     if (r.text || !SP) rows.push([(T.textLabel || (r.type === 'consult' ? '상담 내용' : '특이사항')).replace(/ \(.*\)$/, ''), r.text || '', true]); if (T.action) rows.push([T.action, r.action || '', true]);
     const A = LTC.agree; if (A && r.ag) rows.push(...A.rows(r, (id) => nameOf(data, id)));
     const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서', notice: '급여내역 안내 확인서', gear: '복지용구 급여제공기록 (정기점검)' }[r.type] || (SP ? SP.title : T.label);

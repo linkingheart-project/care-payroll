@@ -135,6 +135,18 @@
     const two = put(got.list, Object.assign({}, duty, { link: got.rec.id }), newId);
     return { list: two.list, duty: two.rec, consult: got.rec, act: !old ? 'new' : mine ? 'sync' : 'join' };
   }
+  /* 상담 대상 '이름(가족(자녀))' → 이름과 관계. 마지막 닫는 괄호까지 읽는다 */
+  const nameRel = (s) => { const t = String(s || '').trim(), i = t.indexOf('('), j = t.lastIndexOf(')'); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1, j > i ? j : undefined).trim()] : [t, '']; };
+  /* 상담일지를 보여 줄 모양으로 다듬는다. 저장된 자료는 그대로 두고, 예전에 옮겨 온 기록의 끊긴 관계·겹친 시간만 바로잡는다 */
+  function consultView(r) {
+    if (!r || r.type !== 'consult') return r; const K = LTC.formKit, SP = K && K.SPECS.consult; if (!SP) return r;
+    const kr = K.keyOf(SP, /^관계$/), kt = K.keyOf(SP, /^상담시간$/), form = Object.assign({}, r.form), out = Object.assign({}, r, { form }), [who, rel] = nameRel(r.to), had = String(form[kr] || '').trim();
+    if (who && rel && !/^(수급자|보호자)$/.test(who) && (!had || rel === had || rel.startsWith(had))) { out.to = who; form[kr] = rel; }
+    const L = String(r.text || '').split('\n'), m = /^(?:상담(?:구분|종류)\s*:\s*([^·\n]*?))?\s*(?:·\s*)?(\d{1,2}:\d{2}\s*~\s*\d{1,2}:\d{2})?$/.exec(L[0].trim());
+    if (L[0].trim() && m && (m[1] || m[2])) { const t = (m[2] || '').replace(/\s/g, ''), flat = (s) => String(s || '').replace(/[\s()]/g, ''), sort = flat(m[1]), kind = flat(r.kind); if (t && !form[kt]) form[kt] = t;
+      L.shift(); if (sort && !kind.includes(sort) && !/^(방문|정기|방문요양|방문목욕|방문상담|수급자상담)$/.test(sort)) L.unshift(`상담구분: ${m[1].trim()}`); out.text = L.join('\n').replace(/^\n+/, ''); }
+    return out;
+  }
   const summaryOf = (r) => { const T = TYPES[r.type]; return r.type === 'notice' ? `${(r.x || {}).ym ? `${Number(r.x.ym.slice(5))}월분 ` : ''}${r.kind}` : r.type === 'close' ? `${r.kind}${(r.x || {}).why ? ` · ${r.x.why}` : ''}` : r.type === 'transfer' ? (r.x || {}).org || '작성' : r.type === 'settle' ? (r.x || {}).pay || '확인' : r.type === 'duty' || r.type === 'due' ? r.kind : r.type === 'health' ? `${r.kind} · ${r.result}` : r.type === 'talk' ? r.method : r.type === 'grief' ? (r.action ? '처리함' : '처리 전') : T.score ? [r.score !== undefined ? `${r.score}점` : '', r.result].filter(Boolean).join(' ') : T.areas ? `작성 ${Object.keys(r.areas || {}).length}/${T.areas.length}` : r.type === 'consult' ? `${r.kind} · ${r.method}` : r.kind; };
   /* 기록을 넣으면 수급자 전 과정의 날짜도 맞춘다(더 최근일 때만) → 바뀌었는지 */
   function touchFlow(client, rec) {
@@ -313,7 +325,7 @@
     if (moved || want.includes(0) || want.includes(1) || next.includes(1) || !(want.includes(2) || next.includes(0))) return '';
     return /유지|동일|변화\s*(가|는)?\s*없/.test(`${v[K.keyOf(SP, /기타 및 종합의견/)] || ''} ${v[`${K.keyOf(SP, /^향후계획$/)}:0`] || ''} ${r.text || ''}`) ? 'ok' : 'no';
   }
-  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

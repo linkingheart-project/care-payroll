@@ -70,7 +70,7 @@
   function readChange(rows0) {
     const T = rows0.map((r) => (r || []).map(txt)), of = (re) => { for (const r of T) { const j = r.findIndex((c) => re.test(flat(c))); if (j >= 0) return r.slice(j + 1).find(Boolean) || ''; } return ''; };
     const name = of(/^수급자(명)?$/), when = of(/^상담일시$/), date = dayOf(when), who = of(/^상담대상자명/), K = LTC.formKit, SP = K && K.SPECS.consult, form = {}; if (!name || !date) return null;
-    const rel = (/\(([^)]*)\)/.exec(who) || ['', ''])[1], time = timeOf(when), from = of(/^변경전직원/), next = of(/^변경후직원/), day = of(/^변경일/);
+    const rel = LTC.notes.nameRel(who)[1], time = timeOf(when), from = of(/^변경전직원/), next = of(/^변경후직원/), day = of(/^변경일/);
     if (SP) { if (rel) form[K.keyOf(SP, /^관계$/)] = rel; if (time) form[K.keyOf(SP, /^상담시간$/)] = time; }
     const text = [[of(/^상담종류$/) && `상담종류: ${of(/^상담종류$/)}`, time].filter(Boolean).join(' · '), [from && `바뀌기 전 직원: ${from}`, next && `바뀐 직원: ${next}`, day && `바뀐 날: ${day}`].filter(Boolean).join(' · '), of(/^상담내용$/)].filter(Boolean).join('\n');
     return { kind: 'consult', name, no: (/L\d{10}/.exec(T.slice(0, 8).map((r) => r.join(' ')).join(' ')) || [''])[0], writer: of(/^상담직원/), rec: Object.assign({ type: 'consult', date, kind: '직원변경 상담', method: /전화/.test(of(/^상담방법$/)) ? '전화' : '방문', to: who, text, action: of(/^조치내용$/) }, Object.keys(form).length ? { form } : {}) };

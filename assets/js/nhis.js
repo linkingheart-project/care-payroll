@@ -20,6 +20,7 @@
     rfid: { label: 'RFID 전송내용', who: 'visits', need: ['인정번호', '급여제공년월', '시작일시', '전송구분'] },
     fixed: { label: '청구확정내역', who: 'visits', need: ['청구년월', '수급자인정번호', '수급자부담금'] },
     sent: { label: '서비스관리자 전송내역', who: 'visits', need: ['서비스관리자명', '수급자명', '인정번호', '서비스제공', '사용여부'] },
+    ratio: { label: '방문비율관리(제출)', who: 'visits', need: ['수급자', '생년월일', '방문자', '방문시작시간', '비율포함'] },
     sched: { label: '일정계획', who: 'visits', need: ['일자', '시작시간', '수급자인정번호', '요양보호사명', '수가코드'] },
   });
   // 이 화면에서 읽지 않는 공단 파일: 어디에 쓰는지 알려 준다
@@ -73,7 +74,7 @@
     // 제목이 두 줄이면 아랫줄 이름도 쓴다
     const at = (name) => { const i = head.indexOf(name); return i >= 0 ? i : sub.indexOf(name); };
     const col = {}, get = (r, name) => { if (!(name in col)) col[name] = at(name); return col[name] < 0 ? '' : text(r[col[name]]); };
-    const nameCol = ['수급자명', '수급자성명', '성명'].find((n) => at(n) >= 0);
+    const nameCol = ['수급자명', '수급자성명', '성명', '수급자'].find((n) => at(n) >= 0);
     const body = rows.slice(header + 1).filter((r) => r && (get(r, nameCol) || (kind === 'fixed' && get(r, '청구년월'))) && flat(get(r, nameCol)) !== nameCol);
     const by = new Map(), push = (key, rec) => { const old = by.get(key); by.set(key, old ? rec.merge(old, rec) : rec); };
     const noOf = LTC.clientImport.noOf;
@@ -85,6 +86,9 @@
       const blank = (v) => (v === '-' ? '' : v);
       const list = body.map((r) => {
         const client = get(r, nameCol).split(/\n/)[0].trim();
+        if (kind === 'ratio') { // 쪽마다 칸 자리가 한 칸씩 달라 날짜 칸을 찾아 그 뒤의 시각 두 개를 읽는다. 방문하지 않은 분은 날짜가 없다
+          const c = Array.from(r).map(text), i = c.findIndex((v, j) => j > 4 && !!day(v)), t = i < 0 ? [] : c.slice(i + 1).filter((v) => /^\d{1,2}:\d{2}/.test(v)).map(hm); return { date: i < 0 ? '' : day(c[i]), time: t[0] || '', end: t[1] && t[1] > t[0] ? t[1] : '', mins: t[1] ? minsOf(t[0], t[1]) : t[0] ? 20 : 0, no: '', client, cbirth: day(get(r, '생년월일')), staff: get(r, '방문자'), social: true, service: svcOf(get(r, '급여유형')), used: true };
+        }
         if (kind === 'sent') { const at = head.indexOf('서비스제공'), a = text(r[at]), b = text(r[at + 1]); return { date: day(a), time: hm(a), end: day(b) === day(a) ? hm(b) : '', mins: minsOf(a, b) || (hm(a) ? 20 : 0), no: noOf(get(r, '인정번호')), client, staff: get(r, '서비스관리자명'), social: true, service: svcOf(get(r, '급여종류')), used: get(r, '사용여부') === '사용' }; }
         if (kind === 'sched') return { date: day(get(r, '일자')), time: hm(get(r, '시작시간')), mins: minsOf(get(r, '시작시간'), get(r, '종료시간')), no: noOf(get(r, '수급자인정번호')), client, staff: get(r, '요양보호사명'), birth: day(get(r, '생년월일')), social: /사회복지사|시설장/.test(get(r, '종사자구분')), service: /^Y/i.test(get(r, '가족여부')) && svcOf(get(r, '서비스구분')) === 'care' ? 'family' : svcOf(get(r, '서비스구분')), cog: /인지/.test(get(r, '수가명')), kin: get(r, '가족관계'), won: num(get(r, '수가')), kc: get(r, '수가코드'), bath: /아니/.test(get(r, '수가명')) ? 'none' : /가정/.test(get(r, '수가명')) ? 'home' : 'in' };
         if (kind === 'fixed') { const ym = get(r, '청구년월'); return { ym: /^\d{6}$/.test(ym) ? `${ym.slice(0, 4)}-${ym.slice(4)}` : '', no: noOf(get(r, '수급자인정번호')), client, service: /^방문/.test(get(r, '서비스구분')) ? svcOf(get(r, '서비스구분')) : '', kind: get(r, '서비스구분'), total: num(get(r, '총액')), self: num(get(r, '수급자부담금')), add: num(get(r, '가산금')), state: get(r, '처리상태') }; }
@@ -291,7 +295,7 @@
   }
 
   /* ---------- 방문(일정계획, RFID 전송내용)과 청구확정내역 ---------- */
-  const clientOf = (data, x) => (x.no && data.clients.find((c) => c.no === x.no)) || (() => { const l = data.clients.filter((c) => same(c.name, x.client) && !(c.no && x.no)); return l.length === 1 ? l[0] : null; })();
+  const clientOf = (data, x) => (x.no && data.clients.find((c) => c.no === x.no)) || (() => { let l = data.clients.filter((c) => same(c.name, x.client) && !(c.no && x.no)); if (l.length > 1 && x.cbirth) { const b = l.filter((c) => String(c.birth || '').slice(0, 10) === x.cbirth); if (b.length) l = b; } return l.length === 1 ? l[0] : null; })();
   function staffOf(data, x) {
     let l = data.staff.filter((s) => same(s.name, x.staff));
     if (l.length > 1 && x.birth) { const b = l.filter((s) => s.birth && x.birth.startsWith(s.birth)); if (b.length) l = b; }
@@ -316,7 +320,7 @@
     const after = (time, n) => { const v = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + n) % 1440; return `${pad(Math.floor(v / 60))}:${pad(v % 60)}`; };
     // 같은 방문(목욕은 두 사람)을 한 건으로 묶는다
     const group = (list) => { const by = new Map(); list.forEach((x) => { const k = `${x.date}|${x.service === 'bath' ? '' : x.time}|${x.cid}|${kindOfSvc(x.service)}`; const g = by.get(k); if (g) { if (x.sid && !g.sids.includes(x.sid)) g.sids.push(x.sid); if (x.time < g.time) g.time = x.time; } else by.set(k, Object.assign({}, x, { key: k, sids: x.sid ? [x.sid] : [] })); }); return [...by.values()]; };
-    const cs = new Map(), ss = new Map(), cOf = (x) => { const k = `${x.no}|${x.client}`; if (!cs.has(k)) cs.set(k, clientOf(data, x)); return cs.get(k); }, sOf = (x) => { const k = `${x.staff}|${x.birth || ''}`; if (!ss.has(k)) ss.set(k, staffOf(data, x)); return ss.get(k); };
+    const cs = new Map(), ss = new Map(), cOf = (x) => { const k = `${x.no}|${x.client}|${x.cbirth || ''}`; if (!cs.has(k)) cs.set(k, clientOf(data, x)); return cs.get(k); }, sOf = (x) => { const k = `${x.staff}|${x.birth || ''}`; if (!ss.has(k)) ss.set(k, staffOf(data, x)); return ss.get(k); };
     const resolve = (f) => f.list.map((x) => {
       const c = cOf(x); if (!c) { out.noClient.add(x.client); return null; }
       const s = x.staff ? sOf(x) : null; if (x.staff && !s) out.noStaff.add(x.staff);
@@ -359,7 +363,7 @@
       });
     });
     // 서비스관리자 전송내역: 실제로 다녀온 방문이므로 방문 기록으로 남기고, 출장 일정에는 확정으로 넣는다(trip.js confirmReal)
-    files.filter((f) => f.kind === 'sent').forEach((f) => { const on = f.list.filter((x) => x.used && x.time); out.sentOff += f.list.length - on.length;
+    files.filter((f) => f.kind === 'sent' || f.kind === 'ratio').forEach((f) => { const on = f.list.filter((x) => x.used && x.time); out.sentOff += f.list.length - on.length;
       on.forEach((x) => { const c = cOf(x); if (!c) { out.noClient.add(x.client); return; } const s = sOf(x); if (!s) { out.sentWho[x.staff || '이름 없음'] = (out.sentWho[x.staff || '이름 없음'] || 0) + 1; return; } out.visits.push({ cid: c.id, date: x.date }); social(Object.assign({}, x, { cid: c.id, sid: s.id }), true); out.sent.push({ cid: c.id, sid: s.id, date: x.date, start: x.time, end: x.end }); }); });
     files.filter((f) => f.kind === 'fixed').forEach((f) => f.list.forEach((x) => {
       if (!x.service) { const o = out.other[x.ym] = out.other[x.ym] || {}, k = (x.kind || '기타'); o[k] = (o[k] || 0) + x.total; return; }   // 장기근속 장려금, 보수교육 급여비용
