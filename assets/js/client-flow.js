@@ -238,6 +238,11 @@
   const startsAfter = (c, ym) => { const s = beginOf(c); return s && s > `${ym}-31` ? s : ''; };
   /* 그달에 일한 직원인가 */
   const workedIn = (s, ym) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym);
-  LTC.clientFlow = { HOLD_WHY, holdsOf, holdOn, holdAll, holdPart, resume, holdBad, usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, telMove, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  /* 퇴사일 뒤의 달에도 방문한 실적이 있으면 그 마지막 달. 퇴사일이 잘못 들어간 것을 찾는 데 쓴다 */
+  function workAfter(data, s, leave) {
+    const end = String(leave || (s || {}).leave || '').slice(0, 7); if (!end || !s) return ''; const M = (data || {}).months || {};
+    return Object.keys(M).filter((ym) => ym > end && ((M[ym] || {}).visits || []).some((v) => (v.staffId === s.id || v.staffId2 === s.id) && Number(v.count) > 0)).sort().pop() || '';
+  }
+  LTC.clientFlow = { workAfter, HOLD_WHY, holdsOf, holdOn, holdAll, holdPart, resume, holdBad, usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, telMove, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

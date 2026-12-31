@@ -171,3 +171,14 @@ test('공단 자료: 시작·끝 시각이 든 RFID 전송내역과 계약자 �
   assert.deepEqual([d.kind, d.label, d.list.length, d.list[0].flow.end.date, d.list[0].deals[0].svc], ['deal', '계약자 명부', 1, '2024-12-01', 'care']);
   assert.match(N.kindOf([['수급자', '등급', '본인 부담율', '월한도액', '금월', '금월 본인 부담금']]).other, /납부표/);
 });
+test('공단에 같은 입사일로 근무 중과 퇴사가 함께 있으면 퇴사일을 넣지 않고, 퇴사일 뒤에 방문이 있으면 알린다', () => {
+  require(path.join(__dirname, '../assets/js/client-flow.js'));
+  const W = ['성명', '생년월일', '보유자격증', '근무기간'], r = (t) => ['윤새봄', '1970-05-10', '요양보호사 1급', t], f = (name, ...t) => Object.assign(N.read([W, ...t.map(r)], TODAY), { name });
+  const mk = (visits) => ({ clients: [], staff: [{ id: 's1', name: '윤새봄', birth: '1970-05', join: '2025-01-06', leave: '' }], months: { '2026-11': { visits } } }), V = [{ staffId: 's1', clientId: 'c', service: 'family', code: '60', count: 20 }];
+  const look = (d, files) => N.preview(files, d, false).staff[0], open = '2025-01-06 ~ 9999-12-31', shut = '2025-01-06 ~ 2025-12-01';
+  [[open, shut], [shut, open]].forEach((p) => { const x = look(mk([]), [f('요양보호사정보_202512.xlsx', ...p)]); assert.ok(!x.keys.includes('leave')); assert.ok(x.notes.some((t) => t.includes('함께'))); });
+  const one = look(mk([]), [f('a.xlsx', shut)]); assert.equal(one.want.leave, '2025-12-01'); assert.ok(one.keys.includes('leave'));   // 퇴사만 있고 방문이 없으면 그대로 넣는다
+  const w = look(mk(V), [f('a.xlsx', shut)]); assert.ok(!w.keys.includes('leave')); assert.ok(w.notes.some((t) => t.includes('2026-11')));
+  const j = N.join([f('요양보호사정보_202512.xlsx', open, shut), f('요양보호사정보_202611.xlsx', open)]); assert.deepEqual(j[0].list[0].terms, [{ join: '2025-01-06', leave: '' }]);
+  const F = globalThis.LTC.clientFlow, d = mk(V); assert.equal(F.workAfter(d, d.staff[0], '2025-12-01'), '2026-11'); assert.equal(F.workAfter(d, d.staff[0], '2026-11-03'), ''); assert.equal(F.workAfter(d, d.staff[0]), '');
+});

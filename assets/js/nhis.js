@@ -148,6 +148,11 @@
 
   /* 달마다 나눠 받은 같은 종류 파일을 하나로 잇는다. files [{name, kind, …read 결과}] → 종류마다 한 건(names: 파일 이름들).
      같은 사람은 뒤 달 파일의 값이 이긴다. 청구확정내역은 같은 달 파일이 둘이면 뒤의 것만 쓴다(더하지 않는다) */
+  /* 한 파일에 같은 입사일이 '근무 중'과 '퇴사'로 함께 있으면(공단에 같은 사람이 두 번 신고된 때) 한 줄로 모으고 open을 남긴다 */
+  function oneTerm(terms) {
+    const out = []; (terms || []).forEach((t) => { const h = out.find((o) => o.join === t.join); if (!h) { out.push(Object.assign({}, t)); return; } if (!h.leave !== !t.leave || h.open || t.open) h.open = 1; h.leave = [h.leave, t.leave].filter(Boolean).sort().pop() || ''; });
+    return out;
+  }
   function join(files) {
     const when = (f) => (/(20\d{2})[-_.]?(0[1-9]|1[0-2])/.exec(f.name || '') || []).slice(1).join(''), sorted = files.map((f, i) => [f, i]).sort((a, b) => when(a[0]).localeCompare(when(b[0])) || a[1] - b[1]).map((x) => x[0]), out = [];
     sorted.forEach((f) => { const g = out.find((x) => x.kind === f.kind); if (g) g.all.push(f); else out.push({ kind: f.kind, all: [f] }); });
@@ -158,7 +163,7 @@
       else if (KINDS[kind].who === 'visits') list = all.flatMap((f) => f.list);
       else {
         const by = new Map(), key = (x) => (x.no !== undefined && kind !== 'deal' ? x.no || x.name : `${x.name}|${x.birth || (x.set || {}).birth || ''}`);
-        all.forEach((f) => f.list.forEach((x) => { const k = key(x), old = by.get(k); by.set(k, old ? x.merge(old, x) : x); }));
+        all.forEach((f) => f.list.forEach((x0) => { const x = x0.terms ? Object.assign({}, x0, { terms: oneTerm(x0.terms) }) : x0, k = key(x), old = by.get(k); by.set(k, old ? x.merge(old, x) : x); }));
         list = [...by.values()].map((x) => {
           const y = Object.assign({}, x);
           if (y.log) y.log = [...new Map(y.log.map((l) => [`${l.field}|${l.at}|${l.to}`, l])).values()];
@@ -196,8 +201,8 @@
     }));
     // 가장 늦게 시작한 근무가 지금 근무, 그 앞의 끝난 근무는 이전 근무
     out.forEach((x) => {
-      const terms = x.terms.filter((t, i, all) => all.findIndex((o) => o.join === t.join) === i).sort((a, b) => (a.join < b.join ? -1 : 1)), last = terms[terms.length - 1] || { join: '', leave: '' };
-      Object.assign(x, { join: last.join, leave: last.leave, past: terms.slice(0, -1).filter((t) => t.leave && t.leave < last.join) });
+      const terms = oneTerm(x.terms).sort((a, b) => (a.join < b.join ? -1 : 1)), last = terms[terms.length - 1] || { join: '', leave: '' };
+      Object.assign(x, { join: last.join, leave: last.leave, open: last.open ? 1 : 0, past: terms.slice(0, -1).filter((t) => t.leave && t.leave < last.join) });
     });
     return out;
   }
@@ -252,6 +257,8 @@
     });
     const staff = gatherStaff(files).map((rec) => {
       const f = findStaff(data.staff, rec), old = f.old, notes = [];
+      // 퇴사일 뒤에도 다녀온 실적이 있으면 그 퇴사일은 쓰지 않는다. 공단에 두 줄로 남아 있으면 알려 준다
+      if (rec.leave) { const w = old && LTC.clientFlow && LTC.clientFlow.workAfter ? LTC.clientFlow.workAfter(data, old, rec.leave) : '', was = rec.leave; if (w) { rec = Object.assign({}, rec, { leave: '' }); notes.push(`공단에는 ${was} 퇴사로 있지만 ${w}까지 방문이 있어 퇴사일을 넣지 않습니다`); } else if (rec.open) { rec = Object.assign({}, rec, { leave: '' }); notes.push(`공단에 근무 중과 ${was} 퇴사가 함께 있어 퇴사일을 넣지 않습니다. 확인해 주세요`); } }
       const want = { birth: rec.birth ? rec.birth.slice(0, 7) : '', join: rec.join, leave: rec.leave, slipPhone: rec.phone };
       const keys = old ? Object.keys(want).filter((k) => want[k] && (over ? old[k] !== want[k] : !old[k])) : [];
       if (old) ['sex', 'lic'].forEach((k) => { want[k] = rec[k] || ''; if (rec[k] && !old[k]) keys.push(k); });
