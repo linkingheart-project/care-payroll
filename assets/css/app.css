@@ -2724,3 +2724,6 @@ table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; 
 
 /* 모자라거나 더 받은 사유, 비급여 이용 */
 .gap-why { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: 5px; } .gap-why input[type=text] { flex: 0 1 230px; width: 230px !important; min-width: 140px !important; max-width: 100%; height: 34px; min-height: 34px; padding: 4px 10px; font-size: 15px; } .gap-why input.blank { background: #fbeeec; border-color: #d3a199; } .gap-why label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; } .pf-diff td.blank { background: #fbeeec; color: #a2352b; }
+
+/* 도움말은 한 문장에 한 줄, 앞에 ㆍ */
+.ln { display: block; position: relative; padding-left: 15px; } .ln::before { content: 'ㆍ'; position: absolute; left: 0; font-weight: 700; } .bd-legend:has(> .ln) { margin-top: 8px; } .ln + .ln { margin-top: 1px; } .lns { display: block; min-width: 0; } label.f .hint .ln, label.k .hint .ln { white-space: normal; }
