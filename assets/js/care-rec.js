@@ -7,8 +7,8 @@
   const BATH = { place: ['차량내 목욕', '가정내 목욕', '가정내(이동식)욕조', '장기요양기관', '대중목욕탕'], way: ['전신 입욕', '침상', '목욕의자'], pre: ['배뇨·배변', '욕창', '얼굴색·피부색'], post: ['얼굴색·피부색', '몸단장', '주변정리'] };
   const blank = () => ({ did: {}, state: {}, wet: 0, soil: 0, memo: '', it: [], place: '', way: [], pre: [], post: [], sg: {}, by: '' });
   const clean = (d) => (/^[ML\d ]{4,9000}$/.test(d || '') ? d : '');   // 서명 획: 숫자와 M·L만
-  function of(p) { const v = LTC.gather.visitOf((p || {}).note), r = (p || {}).rec || {}; return Object.assign(blank(), v, r, { sg: Object.fromEntries(Object.entries(r.sg || {}).filter(([, d]) => clean(d))) }); }
-  const has = (p) => { if (!p) return false; if (p.rec) return true; const v = of(p); return !!(Object.keys(v.did).length || Object.keys(v.state).length || v.memo); };
+  function of(p) { const v = LTC.gather.visitOf((p || {}).note), r = (p || {}).rec || {}; const own = /특이사항:\s*([\s\S]*)$/.exec((p || {}).note || ''); return Object.assign(blank(), v, own ? { memo: own[1].trim() } : {}, r, { sg: Object.fromEntries(Object.entries(r.sg || {}).filter(([, d]) => clean(d))) }); }
+  const has = (p) => { if (!p) return false; if (p.rec) return true; const v = LTC.gather.visitOf(p.note); return !!(Object.keys(v.did).length || Object.keys(v.state).length || v.memo); };
   /* 태그 자료와 같은 모양의 한 줄 */
   function noteOf(v, bath) {
     const did = bath ? [v.place, ...(v.way || [])].filter(Boolean) : DID.filter((k) => Number(v.did[k])).map((k) => `${k} ${Number(v.did[k])}분`), st = bath ? [] : STATE.filter((k) => v.state[k]).map((k) => `${k} ${v.state[k]}`).concat(Number(v.soil) ? `대변 실수 ${Number(v.soil)}회` : [], Number(v.wet) ? `소변 실수 ${Number(v.wet)}회` : []);

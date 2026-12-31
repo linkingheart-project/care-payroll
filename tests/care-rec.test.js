@@ -26,3 +26,7 @@ test('제공기록지 인쇄: 시간·상태·횟수·한 일·사유가 칸에 
   const b = L.papers.bathSheets(c, '2026-10', D([v({ service: 'bath', code: 'none', staffId2: 't', note: '특이사항: 물 온도 조절', rec: { place: '대중목욕탕', way: ['침상'], pre: [], post: ['몸단장'] } })])).join(''); assert.equal((b.match(/✓/g) || []).length, 3); assert.ok(b.includes('물 온도 조절'));
 });
 test('서명 획에는 숫자와 M·L만 남긴다', () => { assert.equal(R.clean('M1 1L2 2'), 'M1 1L2 2'); assert.equal(R.clean('M1 1"/><script>'), ''); });
+test("특이사항에 '이상 없음'이라고만 적어도 기록지에 그대로 남는다", () => {
+  const p = { service: 'bath', done: true, note: '가정내 목욕 / 특이사항: 이상 없음', rec: { place: '가정내 목욕' } };
+  assert.equal(R.of(p).memo, '이상 없음'); assert.match(R.noteOf(R.of(p), true), /특이사항: 이상 없음/); assert.equal(L.gather.visitOf(p.note).memo, '');
+});
