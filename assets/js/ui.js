@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.29.3'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.30.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -258,7 +258,7 @@
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
-    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['access', 'trial-log', 'sign-try', 'index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
+    const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['access', 'trial-log', 'sign-try', 'family-try', 'index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
     const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
