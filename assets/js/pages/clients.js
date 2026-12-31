@@ -237,7 +237,7 @@
       : tab === 'case' ? LTC.notesUI.card(c, 'client', ['consult']) + meetCard(c)
       : tab === 'pay' ? payCard(c, m) + LTC.notesUI.card(c, 'client', ['notice']) + LTC.notesUI.card(c, 'client', ['due'])
       : tab === 'end' ? endCard(c) : baseCards(c, m, st);
-    return `<section class="pv-id" aria-label="${esc(c.name || '')} 기본정보"><div class="pv-who st">${LTC.signsUI ? LTC.signsUI.clientTop(c) : ''}<h2>${esc(c.name || '이름 없는 수급자')}</h2><p>${esc(c.grade ? labelOf(gradeList, c.grade) : '') || '등급 없음'}</p><p>${COPAY[c.copay] ? `본인부담 ${COPAY[c.copay].home}%` : '본인부담률 없음'}</p>${LTC.signsUI ? LTC.signsUI.clientEnd(c) : ''}</div>
+    return `<section class="pv-id" aria-label="${esc(c.name || '')} 기본정보"><div class="pv-who st">${LTC.signsUI ? LTC.signsUI.clientTop(c) : ''}<div class="nm"><h2>${esc(c.name || '이름 없는 수급자')}</h2><p>${esc(c.grade ? labelOf(gradeList, c.grade) : '') || '등급 없음'} ${COPAY[c.copay] ? `<span title="본인부담률">${COPAY[c.copay].home}%</span>` : '부담률 없음'}</p></div><dl class="dt"><div><dt>입소일</dt><dd>${esc((flow.service || {}).date || (flow.contract || {}).date || '-')}</dd></div><div><dt>퇴소일</dt><dd>${esc((flow.end || {}).date || '-')}</dd></div></dl>${LTC.signsUI ? LTC.signsUI.clientEnd(c) : ''}</div>
         <header class="pv-bar">
         <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '종결' && w.stage === '종결 중' ? w.stage : x)).map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}

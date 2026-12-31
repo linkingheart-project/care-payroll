@@ -13,11 +13,13 @@
     grade: { label: '수급자 인정등급이력', who: 'clients', need: ['수급자성명', '인정관리번호', '인정등급', '인정유효기간'] },
     plan: { label: '급여제공계획서 내역', who: 'clients', need: ['장기요양인정번호', '성명', '작성일', '적용기간'] },
     deal: { label: '급여계약통보서 전체목록', who: 'clients', need: ['성명', '등급', '생년월일', '계약시작일', '년월', '횟수'] },
+    roster: { label: '계약자 명부', who: 'clients', need: ['성명', '등급', '생년월일', '급여종류', '계약일자', '계약시작일', '계약종료일'] },
     workers: { label: '요양보호사정보', who: 'staff', need: ['성명', '생년월일', '보유자격증', '근무기간'] },
     devices: { label: '요양요원 재가 단말기 목록', who: 'staff', need: ['성명', '생년월일', '직종', '근무시작일자'] },
   };
   Object.assign(KINDS, {
     rfid: { label: 'RFID 전송내용', who: 'visits', need: ['인정번호', '급여제공년월', '시작일시', '전송구분'] },
+    tags: { label: 'RFID 전송내역', who: 'visits', need: ['수급자성명', '인정관리번호', '요양요원', '급여종류', '서비스제공', '사용여부'] },
     fixed: { label: '청구확정내역', who: 'visits', need: ['청구년월', '수급자인정번호', '수급자부담금'] },
     sent: { label: '서비스관리자 전송내역', who: 'visits', need: ['서비스관리자명', '수급자명', '인정번호', '서비스제공', '사용여부'] },
     ratio: { label: '방문비율관리(제출)', who: 'visits', need: ['수급자', '생년월일', '방문자', '방문시작시간', '비율포함'] },
@@ -26,6 +28,7 @@
   // 이 화면에서 읽지 않는 공단 파일: 어디에 쓰는지 알려 준다
   const OTHERS = [
     [['일자', '수급자인정번호', '근무시작시간'], '청구내역은 읽지 않습니다. 금액까지 든 청구내역상세를 청구내역 올리기에 올리세요'],
+    [['수급자', '등급', '월한도액', '금월본인부담금'], '급여사용액과 본인부담금 납부표는 넣지 않습니다. 본인부담금은 청구내역상세와 입금내역을 올리면 채워집니다'],
   ];
   const CARE = [30, 60, 90, 120, 150, 180, 210, 240];
   const careCode = (mins) => String(CARE.filter((m) => m <= mins).pop() || 30);
@@ -70,7 +73,7 @@
   function read(rows, today) {
     const found = kindOf(rows);
     if (!found || !found.kind) return found;
-    const { kind, header } = found, head = (rows[header] || []).map(flat), sub = (rows[header + 1] || []).map(flat);
+    const kind = found.kind === 'roster' ? 'deal' : found.kind, { header } = found, label = KINDS[found.kind].label, head = (rows[header] || []).map(flat), sub = (rows[header + 1] || []).map(flat);
     // 제목이 두 줄이면 아랫줄 이름도 쓴다
     const at = (name) => { const i = head.indexOf(name); return i >= 0 ? i : sub.indexOf(name); };
     const col = {}, get = (r, name) => { if (!(name in col)) col[name] = at(name); return col[name] < 0 ? '' : text(r[col[name]]); };
@@ -90,6 +93,9 @@
           const c = Array.from(r).map(text), i = c.findIndex((v, j) => j > 4 && !!day(v)), t = i < 0 ? [] : c.slice(i + 1).filter((v) => /^\d{1,2}:\d{2}/.test(v)).map(hm); return { date: i < 0 ? '' : day(c[i]), time: t[0] || '', end: t[1] && t[1] > t[0] ? t[1] : '', mins: t[1] ? minsOf(t[0], t[1]) : t[0] ? 20 : 0, no: '', client, cbirth: day(get(r, '생년월일')), staff: get(r, '방문자'), social: true, service: svcOf(get(r, '급여유형')), used: true };
         }
         if (kind === 'sent') { const at = head.indexOf('서비스제공'), a = text(r[at]), b = text(r[at + 1]); return { date: day(a), time: hm(a), end: day(b) === day(a) ? hm(b) : '', mins: minsOf(a, b) || (hm(a) ? 20 : 0), no: noOf(get(r, '인정번호')), client, staff: get(r, '서비스관리자명'), social: true, service: svcOf(get(r, '급여종류')), used: get(r, '사용여부') === '사용' }; }
+        if (kind === 'tags') { // 줄마다 시작과 끝 시각이 다 있다. 이름 뒤 (Y)는 서명 여부
+          const i = head.indexOf('서비스제공'), a = text(r[i]), b = text(r[i + 1]), bare = (v) => v.replace(/\s*\([YN]\)\s*$/i, ''), how = get(r, '구분'); return { date: day(a), time: hm(a), mins: hm(b) ? minsOf(a, b) : 0, no: noOf(get(r, '인정관리번호')), client: bare(client), staff: bare(get(r, '요양요원')), social: false, hand: /직접/.test(how), half: /시작전송|종료미전송/.test(how) || !hm(b), service: svcOf(get(r, '급여종류')), used: !/미사용|^N/i.test(get(r, '사용여부')), worse: false, note: '' };
+        }
         if (kind === 'sched') return { date: day(get(r, '일자')), time: hm(get(r, '시작시간')), mins: minsOf(get(r, '시작시간'), get(r, '종료시간')), no: noOf(get(r, '수급자인정번호')), client, staff: get(r, '요양보호사명'), birth: day(get(r, '생년월일')), social: /사회복지사|시설장/.test(get(r, '종사자구분')), service: /^Y/i.test(get(r, '가족여부')) && svcOf(get(r, '서비스구분')) === 'care' ? 'family' : svcOf(get(r, '서비스구분')), cog: /인지/.test(get(r, '수가명')), kin: get(r, '가족관계'), won: num(get(r, '수가')), kc: get(r, '수가코드'), bath: /아니/.test(get(r, '수가명')) ? 'none' : /가정/.test(get(r, '수가명')) ? 'home' : 'in' };
         if (kind === 'fixed') { const ym = get(r, '청구년월'); return { ym: /^\d{6}$/.test(ym) ? `${ym.slice(0, 4)}-${ym.slice(4)}` : '', no: noOf(get(r, '수급자인정번호')), client, service: /^방문/.test(get(r, '서비스구분')) ? svcOf(get(r, '서비스구분')) : '', kind: get(r, '서비스구분'), total: num(get(r, '총액')), self: num(get(r, '수급자부담금')), add: num(get(r, '가산금')), state: get(r, '처리상태') }; }
         const did = DID.map((k) => [DID_LABEL[k] || k, blank(get(r, k))]).filter(([, v]) => v).map(([k, v]) => `${k} ${v.replace(/\s/g, '')}`);
@@ -98,7 +104,7 @@
         const note = [did.join(', '), state.map(([k, v]) => `${k} ${v}`).concat(toilet).join(', '), memo && `특이사항: ${memo}`].filter(Boolean).join(' / ');
         return { date: day(get(r, '시작일시')), time: hm(get(r, '시작일시')), mins: num(get(r, '총시간')), no: noOf(get(r, '인정번호')), client, staff: get(r, '요양보호사명'), social: /사회복지사|시설장/.test(get(r, '구분')), hand: /직접/.test(get(r, '전송구분')), half: /시작전송/.test(get(r, '전송구분')), service: svcOf(get(r, '급여종류')), used: !/^N/i.test(get(r, '사용여부')), worse: state.some(([, v]) => /악화/.test(v)), note };
       }).filter((x) => (kind === 'fixed' ? x.ym : x.date));
-      return { kind, label: KINDS[kind].label, who: 'visits', rows: body.length, list };
+      return { kind: kind === 'tags' ? 'rfid' : kind, label, who: 'visits', rows: body.length, list };
     }
 
     body.forEach((r) => {
@@ -121,7 +127,7 @@
         push(noOf(get(r, '장기요양인정번호')) || name, { certs, deals, nplans, name, no: noOf(get(r, '장기요양인정번호')), start: day(get(r, '계약시작일자')), end: day(get(r, '계약종료일자')), at: wrote || deal, set: { grade: gradeOf(get(r, '등급')), birth: day(get(r, '생년월일')), certFrom, certTo }, flow, docs, merge: span });
       } else if (kind === 'deal') {
         const birth = day(get(r, '생년월일')), deal = day(get(r, '계약일자')), until = day(get(r, '계약종료일'));
-        const ym = get(r, '년월'), D0 = day(get(r, '계약시작일')), deals = D0 ? [{ svc: svcOf(get(r, '급여종류')), sign: deal, from: D0, to: until, last: day(get(r, '최종급여제공일자')), m: /^\d{4}-\d{2}$/.test(ym) ? { [ym]: [num(get(r, '횟수')), num(get(r, '총금액'))] } : {} }] : [];
+        const ym = get(r, '년월'), D0 = day(get(r, '계약시작일')), deals = D0 ? [{ svc: svcOf(get(r, '급여종류')), sign: deal, from: D0, to: until, last: day(get(r, '최종급여제공일자')), m: /^\d{4}-\d{2}$/.test(ym) ? { [ym]: [num(get(r, '횟수')), num(get(r, '총금액'))] } : found.kind === 'roster' ? undefined : {} }] : [];
         push(`${name}|${birth}`, { name, no: '', deals, start: day(get(r, '계약시작일')), end: until, at: day(get(r, '계약시작일')) || deal, set: { grade: gradeOf(get(r, '등급')), birth }, flow: deal ? { contract: { date: deal, memo: NOTE } } : {}, docs: deal ? [{ name: '장기요양급여 이용계약서', kind: 'deal', date: deal, until, sign: '', memo: NOTE }] : [], merge: span });
       } else {
         const birth = day(get(r, '생년월일'));
@@ -136,7 +142,7 @@
       if (x.start) x.flow.service = { date: x.start, memo: NOTE };
       if (x.end && today && x.end < today) x.flow.end = { date: x.end, memo: NOTE };
     });
-    return { kind, label: KINDS[kind].label, who: KINDS[kind].who, rows: body.length, list };
+    return { kind, label, who: KINDS[kind].who, rows: body.length, list };
   }
   const NOTE = '공단 자료에서 옮김';
 
@@ -356,7 +362,7 @@
         if (g.hand) patch.hand = 1; if (g.half) patch.half = 1;   // 직접 넣은 기록, 끝 태그가 없는 기록
         if (g.mins) patch.to = after(g.time, g.mins);   // 정한 시각과 시간은 그대로 두고 태그 시각은 실제 시작·끝에 넣는다
         const had = list.find((p) => tagged(p, g));
-        if (had) { if (had.done && (had.note === g.note || had.rec)) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
+        if (had) { if (had.done && (!g.note || had.note === g.note || had.rec)) m.same += 1; else m.done.push({ plan: had, patch: { done: true, note: g.note } }); return; }
         const near0 = list.filter((p) => !p.rf && !taken.has(p) && near(p.time, g.time) <= 120).sort((a, b) => near(a.time, g.time) - near(b.time, g.time))[0];
         if (near0) { taken.add(near0); if (!patch.staffId) { delete patch.staffId; delete patch.staffId2; } if (near0.note) delete patch.note; if (g.service !== 'bath' && near0.staffId && patch.staffId && near0.staffId !== patch.staffId) patch.sid0 = near0.staffId; m.done.push({ plan: near0, patch }); }
         else put(ym, Object.assign(planned(ym) ? { ex: 1 } : {}, { id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));

@@ -15,14 +15,18 @@
   const some = (list, f) => list.some((s) => { try { return !!f(s.rows); } catch (e) { return false; } });
   function sheetKind(list, buf) {
     const flat = (v) => String(v == null ? '' : v).replace(/\s/g, ''), known = store.data.clients.flatMap((c) => [c.name, c.guardian]).filter(Boolean);
+    const own = [['client', '수급자명', '수급자 기록 양식'], ['staff', '직원명', '직원 기록 양식']].find(([, col]) => some(list.slice(0, 1), (r) => r.some((x) => x.some((c) => flat(c) === col) && x.some((c) => flat(c) === '종류')))); if (own) return { note: own[0], label: own[2] };   // 우리 프로그램에서 받은 기록 엑셀
+    const top = list.slice(0, 1).flatMap((s) => s.rows.slice(0, 4).map((r) => (r || []).map(flat).join(''))).join('|');
+    if (/평가사전준비자료/.test(top)) return { odd: '평가 사전 준비자료는 다른 자료로 만든 표라 넣지 않습니다. 수급자목록이나 직원목록 파일을 올리세요' };
+    if (/표준약관|신청서\||통지문|인계인수/.test(`${top}|`)) return null;   // 사람 이름 칸이 있는 서식. 명단이 아니라 서류로 읽는다
     try { if (N.bosu(list, store.data.staff, [], store.id)) return { note: 'staff', label: '보수교육 명단' }; } catch (e) { /* 다른 자료 */ }
     try { const b = N.eduBook(list, store.data.staff, [], store.id); if (b && b.books) return { note: 'staff', label: '교육일지', info: `${b.books}장 · 참석 직원 ${b.add}건` }; } catch (e) { /* 다른 자료 */ }
-    for (const [who, col, label] of [['client', '수급자명', '수급자 기록 양식'], ['staff', '직원명', '직원 기록 양식']]) if (some(list.slice(0, 1), (r) => r.some((x) => x.some((c) => flat(c) === col) && x.some((c) => flat(c) === '종류')))) return { note: who, label };
     try { const w = LTC.weekly.parseCarefor(list); if (w && w.length) return { hand: 'weekly' }; } catch (e) { /* 다른 자료 */ }
     if (some(list, LTC.careforForms.readSheet) || some(list, (r) => LTC.careforDuty.kindOf(r)) || some(list, LTC.careforMore.kindOf) || some(list, LTC.carefor.kindOf)) return { hand: 'carefor' };
     if (some(list, (r) => (LTC.nhis.kindOf(r) || {}).kind)) return { hand: 'nhis' };
     if (some(list, (r) => { const d = LTC.claims.detect(r); return d.header >= 0 && !LTC.claims.missing(d.mapping).length; })) return { hand: 'claims' };
     if (LTC.xlsRead.isXls(buf)) { try { if (LTC.statements.parse(LTC.statements.readXls(buf)).length) return { hand: 'claims' }; } catch (e) { /* 다른 자료 */ } }
+    for (const s of list) { const h = LTC.nhis.kindOf(s.rows); if (h && h.other) return { odd: h.other }; }
     if (some(list, (r) => r.slice(0, 15).some((x) => x.some((c) => /승인번호/.test(flat(c))) && x.some((c) => /수급자|성명|이름/.test(flat(c)))))) return { hand: 'cash' };
     if (some(list, (r) => (LTC.copay.parseDeposits(r, known) || []).length)) return { hand: 'bank' };
     if (some(list, (r) => LTC.weekly.parseExport(r, LTC.weekly.weekOf(today())))) return { hand: 'weekly' };
@@ -80,6 +84,7 @@
         const blob = await item.blob(), buf = await blob.arrayBuffer(); let list = null; try { list = (await LTC.sheet.readSheets(buf)).filter((s) => s.rows.length); } catch (e) { list = null; }
         const file = new File([blob], item.name), hit = list || LTC.xlsRead.isXls(buf) ? sheetKind(list || [], buf) : null;
         if (hit && hit.hand) { const g = hand.find((x) => x.id === hit.hand), h = HAND[hit.hand]; if (g) g.files.push(file); else hand.push({ id: hit.hand, page: h[0], q: h[1], sel: h[2], label: h[3], to: h[4], files: [file] }); return; }
+        if (hit && hit.odd) { odd.push(`${item.name}: ${hit.odd}.`); return; }
         if (hit) { sheets.push(Object.assign(hit, { name: item.name, file, on: true })); return; }
         if (list && list.length) add(list.map((s) => s.rows.map((r) => r.filter((v) => v !== '' && v != null).join(' ')).join('\n')).join('\n'), item, false, ''); else odd.push(`${item.name}: 읽지 못했습니다. 암호가 걸려 있으면 풀어서 올려 주세요.`);
       } catch (e) { odd.push(`${item.name}: 읽지 못했습니다.`); } finally { tick(); }

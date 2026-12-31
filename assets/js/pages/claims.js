@@ -34,6 +34,7 @@
           continue;
         }
         const sheets = await LTC.sheet.readSheets(buffer);
+        if (LTC.nhis && sheets.some((x) => (LTC.nhis.kindOf(x.rows) || {}).kind)) { lost.push(file); continue; }   // 일정계획 같은 공단 자료: 청구내역과 칸이 비슷해도 맞는 곳으로 넘긴다
         const s = sheets.map((x) => ({ rows: x.rows, found: claims.detect(x.rows) })).sort((a, b) => b.found.mapping.filter(Boolean).length - a.found.mapping.filter(Boolean).length)[0];
         if (!s) throw Object.assign(new Error('파일에 읽을 표가 없습니다.'), { friendly: true });
         if (!LTC.up.inside && !(s.found.header >= 0 && claims.missing(s.found.mapping).length < 3)) { lost.push(file); continue; } // 청구내역이 아닌 표
