@@ -1,6 +1,6 @@
 /* 읽기 화면 먼저, 메뉴를 옮겨도 왼쪽 메뉴는 그대로: 모든 화면에 두 파일이 제자리에 들어 있어야 한다 */
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && !['offline.html', 'view.html', 'sign.html', 'family.html'].includes(f)), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const ROOT = path.join(__dirname, '..'), pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && !['offline.html', 'view.html', 'sign.html', 'family.html', 'ask.html'].includes(f)), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 test('왼쪽 메뉴 바로 뒤에서 rail0.js를 부른다', () => { pages.forEach((f) => assert.match(read(f), /<aside id="rail"><\/aside>\s*<script src="assets\/js\/rail0\.js\?v=\d+"><\/script>/, f)); });
 test('창을 띄우는 화면은 읽기 화면 파일을 ui.js 뒤, 화면 파일 앞에서 부른다', () => {
   pages.forEach((f) => { const m = /data-next="([^"]*)"/.exec(read(f)); if (!m) return; const l = m[1].split(' '), i = l.indexOf('readmode'); assert.ok(i > l.indexOf('ui'), f); l.forEach((n, k) => { if (n.startsWith('pages/')) assert.ok(i < k, `${f}: ${n}`); }); });

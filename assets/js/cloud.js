@@ -463,6 +463,7 @@
     async trial(p) { const t = await bossOnly(), r = await call('/functions/v1/care-trial', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async sign(p) { const t = await bossOnly(), r = await call('/functions/v1/care-sign', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async family(p) { const t = await bossOnly(), r = await call('/functions/v1/care-family', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
+    async ask(p) { const t = await token(); if (!t) throw Error('로그인한 뒤에 할 수 있습니다.'); const r = await call('/functions/v1/care-ask', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },   // 보호자 질문지: 권한은 서버가 가린다
     async password(pw) {
       if (pw.length < 4) return '비밀번호를 4자 이상 넣어 주세요.'; if (LTC.roles) pw = LTC.roles.pwOf(s.email, pw);
       const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
