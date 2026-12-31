@@ -2737,3 +2737,16 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 
 /* 옮겨 적은 동의서의 기관 도장 */
 .ag-org > span { display: inline-block; white-space: nowrap; } .ag-org > .fm-seal { margin-right: 44px; } .ag-org .fm-seal img { width: 58px; max-width: none; } .ag-org > .fm-seal img { left: auto; right: -30px; transform: translate(0, -50%); }
+/* 점수 표: 설명을 자르지 않고 다 보이고, 둘째 줄은 글자 첫머리에 맞춘다 */
+.nt-form .fk-p > .fk-o { align-items: stretch; height: 100%; }
+@media (min-width: 721px) { .nt-form .fk-p > .fk-o { background: linear-gradient(to left, #dbe4f0 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100% repeat-x; } .nt-form.nt-form .fk-p .fk-o > .fk-pt, .nt-form .fk-ph .fk-o > b { border-right-color: transparent; background-clip: padding-box; } .nt-form .fk-row:not(.fk-p, .fk-g, .fk-T, .fk-k, .fk-q, .fk-s) { align-items: center; } }
+.nt-form.nt-form .fk-p .fk-o > .fk-pt { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 3px 7px; align-content: start; align-items: start; justify-items: start; padding: 8px 10px; word-break: keep-all; overflow-wrap: anywhere; text-align: left; }
+.nt-form.nt-form .fk-p .fk-o > .fk-pt > input { grid-column: 1; grid-row: 1; width: 17px; height: 17px; min-height: 0; margin: 1px 0 0; flex: none; }
+.nt-form.nt-form .fk-p .fk-o > .fk-pt > span { grid-column: 2; min-width: 0; }
+.nt-form.nt-form .fk-p .fk-o > .fk-pt > span:not(.hint) { font-size: 15px; line-height: 19px; }
+.nt-form.nt-form .fk-p .fk-o > .fk-pt > .hint { display: block; -webkit-line-clamp: none; overflow: visible; padding: 0; margin: 0; font-size: 13.5px; line-height: 18px; }
+@media (min-width: 761px) { dialog#dlg.big.big:has(form.nt-sore) { width: min(1400px, 96vw) !important; max-width: 1400px !important; } dialog#dlg.big.big:has(form.nt-need) { width: min(1080px, 96vw) !important; max-width: 1080px !important; } dialog#dlg.big.big:has(form.nt-fall) { width: min(1080px, 96vw) !important; max-width: 1080px !important; } }
+.nt-form .fk-s .fk-n > span { font-size: 14.5px; }
+.nt-form.nt-form .fk input.fk-in[placeholder^="기피식품"] { flex: 1 1 230px; width: 230px; }
+@media (min-width: 761px) { .nt-form.nt-need .fk-row:not(.fk-p, .fk-g, .fk-T) { grid-template-columns: 210px minmax(0, 1fr); } .nt-form .fk-s .fk-o { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; } }
+@media (max-width: 760px) { .nt-form.nt-form .fk-s { grid-template-columns: minmax(0, 1fr); gap: 2px; } .nt-form.nt-form .fk-s .fk-o { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; } }

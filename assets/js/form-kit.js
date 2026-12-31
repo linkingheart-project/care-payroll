@@ -8,7 +8,7 @@
   const LTC = root.LTC = root.LTC || {};
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const flat = (s) => String(s == null ? '' : s).replace(/[\s·.,()\/]/g, '');
-  const SCALE = ['⓪', '①', '②', '③'], TREND = ['유지', '악화', '호전'];
+  const SCALE = ['⓪', '①', '②', '③'], TREND = ['유지', '악화', '호전'], HELP = ['혼자 함', '지시·준비 도움', '직접·부축 도움', '전혀 못 함'], PH = { '식사제공 유의사항': '기피식품과 까닭 (없으면 없음)' };
   const opt = (o) => { const m = /^(=?)(.*?)(_?)(?:>\[(.*)\])?$/.exec(o); return { only: !!m[1], label: m[2], text: !!m[3], sub: m[4] ? m[4].split('|') : null }; };
   /* 서식의 모든 줄에 이름표(key)를 붙여 펼친다 → [{sec, secNo, area, sub, type, label, key, opts, cols, star}] */
   function rowsOf(spec) {
@@ -40,10 +40,10 @@
         const on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(String);
         html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${r.opts.map((o, i) => {
           const subs = o.sub ? `<span class="fk-sub">(${o.sub.map((x, j) => `<label><input type="checkbox" name="${k}>${i}" value="${j}"${[].concat(v[`${r.key}>${i}`] || []).map(String).includes(String(j)) ? ' checked' : ''}> ${esc(x)}</label>`).join('')})</span>` : '';
-          const tx = o.text || o.only ? `<input type="text" class="fk-in"${o.only ? '' : ' data-may'} name="${k}:${i}" value="${esc(v[`${r.key}:${i}`] || '')}" aria-label="${esc(r.label + ' ' + o.label)}">` : '';
+          const tx = o.text || o.only ? `<input type="text" class="fk-in"${o.only ? '' : ' data-may'} name="${k}:${i}" value="${esc(v[`${r.key}:${i}`] || '')}" aria-label="${esc(r.label + ' ' + o.label)}"${PH[o.label] ? ` placeholder="${esc(PH[o.label])}"` : ''}>` : '';
           return o.only ? `<span class="fk-ck">${esc(o.label)} ${tx}</span>` : `<span class="fk-ck"><label><input type="${r.type === 'r' ? 'radio' : 'checkbox'}" name="${k}" value="${i}"${on.includes(String(i)) ? ' checked' : ''}> ${esc(o.label)}</label>${tx}${subs}</span>`; }).join('')}</div></div>`;
       } else if (r.type === 's') {
-        html += `<div class="fk-row fk-s" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${SCALE.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}</div></div>`;
+        html += `<div class="fk-row fk-s" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${SCALE.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x} <span>${HELP[i]}</span></label>`).join('')}</div></div>`;
       } else if (r.type === 'e') {
         html += `<div class="fk-row" role="group" aria-label="${esc(r.label)}">${lab}<div class="fk-o">${TREND.map((x, i) => `<label class="fk-n"><input type="radio" name="${k}" value="${i}"${String(v[r.key]) === String(i) ? ' checked' : ''}> ${x}</label>`).join('')}<textarea class="fk-in wide" rows="1" name="${k}:why" placeholder="판단근거" aria-label="${esc(r.label)} 판단근거">${esc(v[`${r.key}:why`] || '')}</textarea></div></div>`;
       } else if (r.type === 'p') { // 점수가 붙은 보기 가운데 하나
