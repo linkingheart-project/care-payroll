@@ -182,6 +182,8 @@
     const c = { id, name: r.name || '', grade: r.grade || '', copay: '', tel: own ? r.guardianTel || '' : '', guardian: own ? '' : r.guardian || '', guardianRel: own ? '' : relOf(r.guardianRel) || r.guardianRel || '', guardianTel: own ? '' : r.guardianTel || '', flow: { consult: { date: r.date } } };
     if (by && ['social', 'director'].includes(by.job)) c.keeper = by.id; return c;
   }
-  LTC.clientFlow = { fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  /* 급여 서류를 보존해야 하는 끝 날: 급여가 끝난 날부터 5년(노인장기요양보험법 시행규칙 제27조제4항) */
+  const keepTo = (c) => { const d = (((c || {}).flow || {}).end || {}).date || ''; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(0, 4)) + 5}${d.slice(4)}` : ''; };
+  LTC.clientFlow = { keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

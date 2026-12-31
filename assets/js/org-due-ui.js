@@ -65,7 +65,7 @@
       });
       form.addEventListener('submit', async () => {
         const v = read(); if (!v) { el('date').focus(); toast(`${T.base} 칸을 넣어 주세요.`); return; } if (!O.title(v, store.data)) { const k = { harm: 'x-staff', risk: 'x-kind', board: 'rw' }[kind] || 'x-what', e = form.querySelector(`[name="${k}"]`); if (e) e.focus(); toast({ harm: '다친 직원을 골라 주세요.', risk: '종류를 골라 주세요.', board: '위원 이름을 적어 주세요.' }[kind] || '무엇에 대한 것인지 적어 주세요.'); return; }
-        if (['change', 'account', 'web', 'result', 'harm', 'leak', 'view', 'burn'].includes(kind)) { const bad = T.steps.find(([k]) => (v.x || {})[k] && v.x[k] < v.date); if (bad) { el(`x-${bad[0]}`).focus(); toast(`${T.fields.find((q) => q[0] === bad[0])[1]} 칸이 ${T.base}보다 빠릅니다.`); return; } }
+        if (['change', 'abuse', 'account', 'web', 'result', 'harm', 'leak', 'view', 'burn'].includes(kind)) { const bad = T.steps.find(([k]) => (v.x || {})[k] && v.x[k] < v.date); if (bad) { el(`x-${bad[0]}`).focus(); toast(`${T.fields.find((q) => q[0] === bad[0])[1]} 칸이 ${T.base}보다 빠릅니다.`); return; } }
         const b = form.querySelector('[type=submit]'); if (b.disabled) return; b.disabled = true; b.textContent = '저장하는 중';
         v.id = r.id || store.id(); const up = await send(v.id, el('files'), r.files, cut); v.files = up.out; O.put(store.data, v); if (store.save() === false) { b.disabled = false; b.textContent = '저장'; return; } cut.forEach((p) => FS().remove(p)); f.left = ''; if (f.type && f.type !== kind) f.type = ''; dlg.close(); render(); toast(up.bad.length ? `저장했습니다. 올리지 못한 파일: ${up.bad.join(', ')}` : '저장했습니다.');
       });

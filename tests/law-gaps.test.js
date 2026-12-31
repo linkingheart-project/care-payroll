@@ -1,0 +1,13 @@
+const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
+['tax-table', 'rates', 'engine', 'client-flow', 'staff-flow', 'schedule', 'docs', 'weekly', 'agree', 'care-notes', 'form-kit', 'form-specs', 'cog-form', 'equip', 'leave', 'org-due', 'board', 'ready'].forEach((f) => require(path.join(__dirname, '../assets/js', f + '.js')));
+const L = globalThis.LTC, N = L.notes, edu = (date, to) => ({ clientId: 's', type: 'edu', kind: '노인인권', date, to });
+test('교육 시간: 적는 방법이 달라도 분으로 읽는다', () => { [['2시간', 120], ['1시간 30분 온라인', 90], ['09:00 ~ 11:30 · 강사 가나다', 150], ['1.5시간', 90], ['온라인', 0]].forEach(([t, m]) => assert.equal(N.eduMin({ to: t }), m, t)); });
+test('노인인권교육은 해마다 4시간. 시간을 모르는 기록이 섞이면 모자란다고 하지 않는다', () => {
+  assert.deepEqual(N.rightsTime([edu('2026-03-01', '2시간'), edu('2026-09-01', '1시간'), edu('2025-09-01', '4시간')], 's', '2026'), { n: 2, min: 180, known: true, left: 60 }); assert.equal(N.rightsTime([edu('2026-03-01', '2시간'), edu('2026-09-01', '')], 's', 2026).known, false);
+  const s = { id: 's', name: '김하나', job: 'caregiver', join: '2024-01-01', birth: '1970-01-01' }, D = (l) => ({ org: {}, clients: [], staff: [s], months: {}, notes: [], snotes: l, equip: [] }), todo = (l) => L.board.staffWork(s, D(l), { today: '2026-12-10', ym: '2026-12' }).by.edu.list.map((x) => x.text).filter((t) => /더 받기/.test(t));
+  assert.deepEqual(todo([edu('2026-03-01', '2시간'), edu('2026-09-01', '1시간')]), ['노인인권교육 1시간 더 받기 (해마다 4시간)']); assert.deepEqual(todo([edu('2026-03-01', '2시간'), edu('2026-09-01', '2시간')]), []); assert.deepEqual(todo([edu('2026-03-01', '2시간')]), []);
+});
+test('폭언·성희롱·급여 외 행위 고충은 일 바꾸기와 상담이 남는다', () => { const g = (x) => N.griefLeft({ type: 'grief', x }); assert.deepEqual(g({ kind: '급여 외 행위 요구' }), ['맡은 일 바꾸기', '수급자·가족 상담']); assert.deepEqual(g({ kind: '폭언·폭행·상해', move: '2026-12-01' }), ['수급자·가족 상담']); assert.deepEqual(g({ kind: '근무·임금' }), []); assert.deepEqual(g({}), []); });
+test('급여 서류 보존은 종결한 날부터 5년', () => { assert.equal(L.clientFlow.keepTo({ flow: { end: { date: '2026-12-31' } } }), '2031-12-31'); assert.equal(L.clientFlow.keepTo({}), ''); });
+test('노인학대는 알게 된 날이 기한이고 신고하면 끝난다', () => { const s = (x) => L.orgDue.state({ type: 'abuse', date: '2026-12-30', x }, '2026-12-31').u; assert.equal(s({}), 'over'); assert.equal(s({ sent: '2026-12-30' }), 'done'); });
+test('낙상·욕창: 새 칸이 생겨도 옛 점수의 이름표는 그대로다', () => { const K = L.formKit; ['fall', 'sore'].forEach((t) => { const l = K.rowsOf(K.SPECS[t]); assert.equal(l[0].key, '0||조사사유'); assert.ok(l.filter((r) => r.type === 'p').every((r) => r.key.startsWith('1|')), t); }); });

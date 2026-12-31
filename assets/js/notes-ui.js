@@ -203,6 +203,7 @@
     // 서식 값이 없는 옛 기록은 영역별로 적어 둔 글을 그 구역의 '의견 및 판단근거'에 옮겨 보여 준다
     const form0 = r.form || (SP && ty === 'need' && r.areas ? (() => { const o = {}; K.rowsOf(SP).forEach((x) => { if ((x.type === 'T') && x.area && r.areas[x.area] && !Object.values(o).includes(r.areas[x.area])) o[x.key] = r.areas[x.area]; }); return o; })() : {});
     if (ty === 'cog' && LTC.cogForm && !old && !src) { const g = LTC.cogForm.KEY; form0[g.how] = 0; form0[g.tool] = 0; form0[g.meet] = 0; }
+    if ((ty === 'fall' || ty === 'sore') && !old && !src) form0[K.keyOf(SP, /^평가 방법$/)] = 0;
     const planText = (fm) => { const g = K.keyOf(SP, /^급여제공계획 내용$/), goals = [[K.keyOf(SP, /^목표 \(방문요양\)/), '방문요양'], [K.keyOf(SP, /^목표 \(방문목욕\)/), '방문목욕']].filter(([k]) => fm[k]).map(([k, n]) => `목표(${n}): ${fm[k]}`);
       let area = '', aim = ''; const lines = []; (fm[g] || []).forEach((row) => { if (row[1] && row[1] !== area) { area = row[1]; lines.push(`[${area}]`); } if (row[2] && row[2] !== aim) { aim = row[2]; lines.push(`· 세부목표: ${aim}`); } if (row[3] || row[4]) lines.push(`  - ${[row[3], row[4]].filter(Boolean).join(': ')}${row[5] || row[6] ? ` (${[row[5], row[6] ? row[6] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); });
       return goals.concat(lines).join('\n'); };
@@ -227,7 +228,7 @@
       ${SP && !SP.inline ? K.render(SP, form0) : ''}
       ${T.areas && !SP ? `<div class="nt-areas">${T.areas.map((a, i) => `<label class="f">${i + 1}. ${esc(a)}<textarea name="area${i}" rows="2">${esc((r.areas || {})[a] || '')}</textarea></label>`).join('')}</div>` : ''}
       ${AG && agUp ? agBox(agR) : ''}<div class="nt-texts"><label class="f"${SP && ty === 'plan' ? ' hidden' : ''}>${T.textLabel || (T.areas ? '그 밖에 적을 것' : ty === 'guide' ? '메모' : ty === 'consult' ? '상담 내용' : '특이사항')}<textarea name="text" rows="${ty === 'consult' || ty === 'talk' || ty === 'grief' ? 5 : 2}">${esc(r.text || '')}</textarea></label>
-      ${T.action ? `<label class="f">${esc(T.action)}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}</div>${T.tail ? `<section class="nt-tail ag"><h3>${T.tail}</h3><div class="grid2">${xShort.map(xBox).join('')}</div></section>` : ''}
+      ${T.action ? `<label class="f">${esc(T.action)}${T.actionHint ? ` <span class="hint">${T.actionHint}</span>` : ''}<textarea name="action" rows="2">${esc(r.action || '')}</textarea></label>` : ''}</div>${T.tail ? `<section class="nt-tail ag"><h3>${T.tail}</h3><div class="grid2">${xShort.map(xBox).join('')}</div></section>` : ''}
       ${AG && !agUp ? agBox(agR) : ''}${fileIn ? (headN % 4 ? '' : fileBox) : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}${flowBox(who, sel, ty, r.date, old && old.link)}</div>
       <div class="foot nt-side">${who === 'client' && LTC.talkUI && (ty === 'duty' || ty === 'consult') ? '<button type="button" class="btn up" id="nt-talk">상담녹음</button>' : ''}${LTC.autoUI && AUTO[ty] ? `<button type="button" class="btn up" id="nt-auto">자동작성</button>${old && old.auto ? '<button type="button" class="link" id="nt-why">자동작성 근거</button>' : ''}` : ''}${older.length || BASIC.includes(ty) ? '<div class="nt-load"><button type="button" class="btn" id="nt-load" aria-haspopup="menu" aria-expanded="false">불러오기</button><div class="nt-menu" role="menu" hidden></div></div>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old && LTC.print ? '<button type="button" class="btn" id="nt-paper">인쇄</button>' : ''}${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
@@ -257,6 +258,7 @@
       if (v.startsWith('ph-')) return N.addRound(who1, recs(), { y: rYear, h: v.slice(3), why: '정기', at: f('date').value }, store.id);
       return N.fixRounds(who1, recs(), rYear, store.id)[v] || ''; };
     if (SP && K.bind) K.bind(SP, form);
+    if (SP && old && (ty === 'fall' || ty === 'sore')) [/^평가 방법$/, /^함께 살핀 위험$/].forEach((re) => { const k = K.keyOf(SP, re), e = k && form.querySelector(`[name="${k}"]`); if (e && (r.form || {})[k] === undefined) e.closest('.fk-row').dataset.may = '1'; });   // 이 칸이 생기기 전에 쓴 기록은 빨갛게 보이지 않는다
     if (SP && SP.scored) form.addEventListener('change', (e) => { if (!e.target.hasAttribute('data-fkpt')) return; const t = K.total(SP, K.collect(SP, form)); if (t !== null && f('score')) { f('score').value = t; f('score').dispatchEvent(new Event('input', { bubbles: true })); } });
     form.addEventListener('click', (e) => { if (e.target.id !== 'nt-paper') return; if (dirty) { toast('바꾼 것을 먼저 저장해 주세요.'); return; } paper(old); });
     form.addEventListener('input', (e) => { const j = form.querySelector('#nt-judge'); if (e.target.name === 'score' && j) j.textContent = e.target.value === '' ? '점수를 넣으면 나옵니다' : T.judge(Number(e.target.value)); });

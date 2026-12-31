@@ -44,7 +44,7 @@
         <label class="f">서명${select(D.SIGNS, d.sign || '', { name: 'sign' })}</label>
         <label class="f">보관 위치<input type="text" name="where" value="${esc(d.where || '')}" maxlength="60" placeholder="예: 사무실 캐비닛 2번, 수급자 파일"></label>${type === 'client' && NUM.includes(d.name) ? `${LTC.ui.certNo(Object.assign({ no: person.no }, numOf(d.num)), { cls: 'full', fixed: true })}` : ''}</div>
       ${LTC.cloud && LTC.cloud.files && LTC.cloud.files.on ? `<label class="f">붙일 파일<span><input type="file" name="dfile" accept=".pdf,image/*" multiple>${d.file ? `<small class="hint">지금 ${1 + (d.more || []).length}개가 붙어 있습니다. 고르면 더 붙습니다.</small>` : '<small class="hint">PDF·사진, 하나에 20MB까지</small>'}</span></label>` : ''}<label class="f">메모<textarea name="memo" rows="2">${esc(d.memo || '')}</textarea></label>
-      <p class="hint">주민등록번호는 적지 마세요.</p></div>
+      <p class="hint">주민등록번호는 적지 마세요.${type === 'staff' && d.name === '범죄경력 조회 회신서' ? ' 노인학대 관련 범죄경력은 채용하기 전에 본인 동의를 받아 확인합니다. 회신 받은 날이 입사일보다 늦으면 그 까닭을 메모에 적어 두세요.' : ''}</p></div>
       <div class="foot">${doc ? '<button type="button" class="btn danger" id="d-del">이 서류 지우기</button>' : ''}<button type="button" class="btn" id="d-cancel">닫기</button><button type="submit" class="btn main">저장</button></div></form>`;
     const form = dlg.querySelector('form'), v = (k) => form.elements.namedItem(k).value;
     form.addEventListener('click', async (e) => {

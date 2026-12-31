@@ -2542,3 +2542,7 @@ body.solo #dv-dlg .dv { max-height: 100vh; height: 100vh; }
 .nt-form.nt-cog .fk input[type=date].fk-in { width: 160px; flex: 0 0 160px; }
 .cg-end { margin: 6px 0 8px; } .cg-t { width: 100%; border-collapse: collapse; } .cg-t th, .cg-t td { padding: 7px 4px; border: 1px solid #dbe4f0; text-align: center; font-size: 14.5px; font-weight: 400; } .cg-t th { background: #eef3fa; font-weight: 600; } .cg-was { margin: 8px 0 0; } .cg-lack { margin-top: 10px; padding: 9px 12px; border: 1px solid #d3a199; border-radius: 8px; background: #fbeeec; color: #5a140d; } .cg-lack.ok { border-color: #a9c9b3; background: #e4efe7; color: #1c5232; } .cg-lack ul { margin: 4px 0 0; padding-left: 18px; } .cg-lack li { margin: 2px 0; }
 @media (max-width: 760px) { .nt-form.nt-cog.nt-cog .fk-row { grid-template-columns: minmax(0, 1fr); gap: 3px; } .fk-q .fk-o { grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; } .fk-k .fk-o { flex-direction: column; align-items: stretch; } .sg-pad.fk-draw { width: min(300px, 78vw); height: min(300px, 78vw); } .cg-t th, .cg-t td { padding: 5px 2px; font-size: 12.5px; word-break: keep-all; } .cg-bar { flex-wrap: wrap; justify-content: flex-start; gap: 6px 12px; } }
+/* 동의서의 중요한 내용(개인정보 보호법 제22조제2항, 시행령 제17조제3항): 다른 글보다 20% 넘게 크게 */
+#fm-paper .fm-key { font-size: 17px; font-weight: 700; line-height: 1.4; }
+@media print { #fm-paper .fm-key { font-size: 11.5pt; } }
+@media (max-width: 760px) { dialog#dlg form.nt-form.nt-form .grid2.grid2 { grid-template-columns: minmax(0, 1fr) !important; } }

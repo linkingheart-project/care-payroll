@@ -4,12 +4,20 @@
   if (typeof module !== 'undefined' && module.exports && !LTC.agree) require('./agree.js');
   const AREAS = ['신체 상태', '질병', '인지 상태', '의사소통', '영양 상태', '가족 및 환경', '주관적 욕구', '자원 이용', '총평'];
   // every: half(반기 1회) · year(연 1회) · month(월 1회) · once(한 번)
+  /* 직원 고충: 앞의 네 가지는 일을 바꿔 주고 그 수급자나 가족과 상담해야 한다(노인장기요양보험법 제35조의4, 시행령 제14조의4) */
+  const GRIEF = ['폭언·폭행·상해', '성희롱·성폭력', '급여 외 행위 요구', '근무·임금', '동료·상사', '그 밖'], griefLaw = (r) => GRIEF.slice(0, 3).includes(((r || {}).x || {}).kind);
+  const griefLeft = (r) => { const x = (r || {}).x || {}; return griefLaw(r) ? [!x.move && !x.done && '맡은 일 바꾸기', !x.meet && '수급자·가족 상담'].filter(Boolean) : []; };
+  /* 교육 시간(분). '2시간', '1시간 30분', '09:00 ~ 11:00'처럼 적은 것을 읽는다. 모르면 0 */
+  const eduMin = (r) => { const v = String((r || {}).to || ''), a = /(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/.exec(v); if (a) return Math.max(0, (a[3] * 60 + +a[4]) - (a[1] * 60 + +a[2])); const h = /(\d+(?:\.\d+)?)\s*시간/.exec(v), m = /(\d+)\s*분/.exec(v); return Math.round((h ? h[1] * 60 : 0) + (m ? +m[1] : 0)); };
+  /* 노인인권교육은 해마다 4시간(노인장기요양보험법 시행규칙 제27조의2제2항) → { min, known: 시간이 모두 적혔는지, left } */
+  const RIGHTS_MIN = 240, rightsTime = (list, id, year) => { const l = (list || []).filter((r) => r.clientId === id && r.type === 'edu' && r.kind === '노인인권' && r.date.slice(0, 4) === String(year)), min = l.reduce((a, r) => a + eduMin(r), 0); return { n: l.length, min, known: l.length > 0 && l.every((r) => eduMin(r) > 0), left: Math.max(0, RIGHTS_MIN - min) }; };
+  const timeText = (m) => [m >= 60 ? `${Math.floor(m / 60)}시간` : '', m % 60 ? `${m % 60}분` : ''].filter(Boolean).join(' ') || '0분';
   const TYPES = {
     fall: { label: '낙상위험도', tab: 'assess', every: 'half', score: [0, 40], judge: (s) => (s >= 11 ? '고위험' : s >= 5 ? '위험' : '낮음'), hint: '11점 이상 고위험, 5~10점 위험, 4점 이하 낮음' },
-    sore: { label: '욕창위험도', tab: 'assess', every: 'half', score: [6, 23], judge: (s) => (s <= 12 ? '고위험' : s <= 18 ? '위험' : '낮음'), hint: '12점 이하 고위험, 13~18점 위험, 19점 이상 낮음' },
+    sore: { label: '욕창위험도', tab: 'assess', every: 'half', score: [6, 23], judge: (s) => (s <= 12 ? '고위험' : s <= 18 ? '위험' : '낮음'), hint: '12점 이하 고위험(9점 이하는 매우 높음), 13~18점 위험, 19점 이상 낮음' },
     cog: { label: '인지기능', tab: 'assess', every: 'half', score: [0, 30], results: ['정상', '저하의심', '치매진단'] },
     need: { label: '욕구사정', tab: 'assess', every: 'year', areas: AREAS },
-    plan: { label: '급여제공계획', tab: 'assess', every: 'year', kinds: ['방문요양', '방문목욕'], to: '적용기간', action: '종합의견', dateLabel: '작성일', textLabel: '계획 내용 (목표, 세부 제공내용)' },
+    plan: { label: '급여제공계획', tab: 'assess', every: 'year', kinds: ['방문요양', '방문목욕'], to: '적용기간', action: '종합의견', actionHint: '요양보호사와 가족이 함께 알아야 할 것. 이용계획서의 필요내용과 다르게 제공하면 그 까닭도 적습니다.', dateLabel: '작성일', textLabel: '계획 내용 (목표, 세부 제공내용)' },
     review: { label: '결과평가', tab: 'assess', every: 'half', kinds: ['방문요양', '방문목욕'], dateLabel: '작성일', textLabel: '총평 (종합소견)' },
     consult: { label: '상담일지', tab: 'consult', every: 'month', kinds: ['방문상담(요양)', '상담(목욕)', '직원변경 상담'], methods: ['방문', '전화'], to: '상담 대상', action: '조치·급여반영' },
     duty: { label: '업무수행일지', tab: 'duty', every: 'month', kinds: ['방문요양', '방문목욕'], to: '방문 시각 · 급여 제공 직원', action: '조치한 것', dateLabel: '방문한 날', textLabel: '확인한 내용 (급여 제공, 수급자 상태)' },
@@ -34,7 +42,7 @@
     edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
     health: { who: 'staff', label: '건강검진', tab: 'health', every: 'year', kinds: ['일반 건강검진', '입사 전 건강검진', '결핵 검진'], results: ['정상', '유소견', '재검'], dateLabel: '검진한 날', textLabel: '메모' },
     talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치한 내용', dateLabel: '상담한 날', textLabel: '상담 내용', tail: '조치와 기관운영 반영', fields: [['need', '조치 필요 여부', 'select', ['필요 없음', '필요함', '30일 안에 어려움']], ['done', '조치한 날', 'date'], ['apply', '기관운영에 반영한 것', 'text'], ['on', '반영한 날', 'date']] },
-    grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용', tail: '조치와 결과 알림', fields: [['how', '접수 방법', 'select', ['대면', '전화', '고충처리함', '온라인']], ['done', '조치한 날', 'date'], ['tell', '결과를 알린 날', 'date'], ['tellHow', '알린 방법', 'select', ['대면', '전화', '문서', '문자·카카오톡']]] },
+    grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용', tail: '조치와 결과 알림', fields: [['kind', '고충 종류', 'select', GRIEF], ['how', '접수 방법', 'select', ['대면', '전화', '고충처리함', '온라인']], ['move', '맡은 일을 바꾼 날 (해당 시)', 'date'], ['meet', '수급자·가족과 상담한 날 (해당 시)', 'date'], ['done', '조치한 날', 'date'], ['tell', '결과를 알린 날', 'date'], ['tellHow', '알린 방법', 'select', ['대면', '전화', '문서', '문자·카카오톡']]] },
     leave: { who: 'staff', label: '휴가', tab: 'leave', every: 'once', kinds: ['연차', '반차', '유급휴일 대체', '병가'], dateLabel: '쉬는 날', byLabel: '확인한 직원', textLabel: '사유', ahead: true, fields: [
       ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff'], ['holi', '일한 유급휴일 (유급휴일 대체만)', 'date']] },
     log: { who: 'staff', label: '근무일지', tab: 'log', every: 'once', dateLabel: '작성일', byLabel: '작성자', textLabel: '특이사항', fields: [['did', '오늘 한 일', 'area'], ['next', '내일 할 일', 'area']] },
@@ -305,7 +313,7 @@
     if (moved || want.includes(0) || want.includes(1) || next.includes(1) || !(want.includes(2) || next.includes(0))) return '';
     return /유지|동일|변화\s*(가|는)?\s*없/.test(`${v[K.keyOf(SP, /기타 및 종합의견/)] || ''} ${v[`${K.keyOf(SP, /^향후계획$/)}:0`] || ''} ${r.text || ''}`) ? 'ok' : 'no';
   }
-  LTC.notes = { calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
