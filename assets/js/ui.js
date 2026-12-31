@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.54.2'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.54.3'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -180,7 +180,10 @@
     });
     wide.addEventListener('change', () => { pop = -1; renderRail(); });
   }
+  /* 스크롤 막대 색: 설정의 '화면 모양'에서 고른 색. 서버에 저장한 값을 모든 화면에 쓴다 */
+  const BAR = '#dc8384', barColor = () => { const c = ((store.data.look || {}).bar || {}).color; return /^#[0-9a-f]{6}$/.test(c || '') ? c : BAR; };
   function renderRail() {
+    document.documentElement.style.setProperty('--sb1', barColor());
     document.body.classList.toggle('member', !!me()); // 직원과 수급자를 지우는 단추는 대표 계정에만 보인다
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
@@ -1089,6 +1092,7 @@
     me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
     sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, monthNav, monthWait, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
+    setLook, barColor, BAR,
     get ym() { return ym; },
     goMonth: changeMonth,
     month: monthNow,

@@ -2891,3 +2891,21 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
   #app table.bd.v2 > tbody > tr > * { border-right-color: #eef1f6; border-bottom-color: #e6eaf1; }
   #app table.bd.v2.lk > tbody > tr > * { border-right-color: transparent; }
 }
+@property --hv { syntax: '<number>'; inherits: false; initial-value: 0; }
+/* 스크롤 막대: 바탕은 투명, 가는 선만 연하게. 마우스를 올리면 고른 색으로 또렷해진다(설정 > 화면 모양) */
+:root { --sb1: #dc8384; } :root, .sb-demo { --sb0: color-mix(in srgb, var(--sb1) 42%, #fff); }
+@media screen and (min-width: 761px) {
+  ::-webkit-scrollbar { width: 12px; height: 12px; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; } ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-thumb { min-height: 44px; min-width: 44px; border: 4px solid transparent; border-radius: 99px; background: var(--sb0) padding-box; }
+  :not(html, body):hover { --hv: 1; } /* 이 값이 바뀌어야 크롬이 막대를 다시 칠한다 */
+  :not(html, body):hover::-webkit-scrollbar-thumb { background-color: var(--sb1); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 3px; background-color: var(--sb1); }
+  @supports selector(::-webkit-scrollbar) { html body .cv-in, html body #rail, html body .rgroup > .rbtn[aria-expanded="true"] + .tabs.fly { scrollbar-width: auto; } }
+  @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb0) transparent; } }
+}
+.sb-set { display: flex; flex-wrap: wrap; gap: 20px; margin: 12px 0 14px; } .sb-map { position: relative; width: 420px; max-width: 100%; }
+.sb-map canvas { display: block; width: 100%; height: 200px; border-radius: 8px; cursor: crosshair; touch-action: none; } .sb-map canvas:focus-visible { outline: 2px solid #1c62c4; outline-offset: 2px; } .sb-map small { display: block; margin-top: 6px; font-size: 13px; color: #445064; }
+#sb-dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #1f2937; pointer-events: none; }
+.sb-demo { display: grid; grid-template-columns: 210px 170px; gap: 16px; } .sb-list { height: 200px; overflow-y: auto; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; } .sb-list p { margin: 0; padding: 7px 14px; border-bottom: 1px solid #e9edf3; font-size: 14px; }
+.sb-demo dl { display: grid; align-content: start; gap: 14px; margin: 0; } .sb-demo dt { font-size: 14px; color: #445064; } .sb-demo dd { height: 6px; margin: 8px 0 0; border-radius: 99px; background: var(--sb1); } .sb-demo dd.s0 { background: var(--sb0); }
+.sb-ready { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; } .sb-ready .btn { display: inline-flex; align-items: center; gap: 6px; } .sb-ready i { width: 14px; height: 14px; border-radius: 50%; } .sb-ready .btn[aria-pressed="true"] { border-color: #1c62c4; background: #dce8f8; color: #154e9e; }

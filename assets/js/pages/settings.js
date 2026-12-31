@@ -97,8 +97,36 @@
       <div class="grid">${Object.keys(YEARS[year].laborRatio).map((k) => rate('laborRatio.' + k, SERVICES[k].label)).join('')}</div>`;
   }
 
+  /* 스크롤 색 고르기: 색상표 위에서 마우스를 움직이면 옆의 보기가 그 색으로 바뀌고, 누르면 정해진다. 저장을 눌러야 모든 화면에 쓴다 */
+  const CW = 420, CH = 200, GRAY = 24, READY = [['연빨강', '#dc8384'], ['살구', '#dfae7c'], ['연두', '#93bb8e'], ['민트', '#82bba9'], ['하늘', '#86b9cb'], ['파랑', '#8db0e1'], ['보라', '#a9a0d0'], ['분홍', '#d99aae'], ['회색', '#a3adbb']];
+  let barPick = '';
+  const hex = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
+  // 가로는 색깔, 세로는 진하기(위가 연함). 맨 오른쪽 띠는 회색
+  const colorAt = (x, y) => hex(Math.min(359, Math.max(0, x) / (CW - GRAY) * 360), x >= CW - GRAY ? 0 : .58, .9 - Math.min(CH, Math.max(0, y)) / CH * .5);
+  const barBox = () => `<h2>스크롤 색</h2>
+      <p class="hint">색상표 위에서 마우스를 움직이면 옆의 보기가 그 색으로 바뀝니다. 마음에 드는 곳을 누르고 저장하세요.</p>
+      <div class="sb-set"><div class="sb-map"><canvas id="sb-map" width="${CW}" height="${CH}" tabindex="0" role="img" aria-label="색상표. 화살표 키로도 옮길 수 있습니다"></canvas><i id="sb-dot" hidden></i><small><span>위로 갈수록 연하고 아래로 갈수록 진합니다</span></small></div>
+        <div class="sb-demo" id="sb-demo"><div class="sb-list" tabindex="0" aria-label="스크롤 보기">${Array.from({ length: 24 }, (_, i) => `<p>${i + 1}. 스크롤 보기</p>`).join('')}</div><dl><div><dt>평소</dt><dd class="s0"></dd></div><div><dt>마우스를 올렸을 때</dt><dd class="s1"></dd></div></dl></div></div>
+      <div class="sb-ready" role="group" aria-label="바로 고르기">${READY.map(([l, c]) => `<button type="button" class="btn small" data-bar="${c}"><i style="background:${c}"></i>${l}</button>`).join('')}</div>
+      <div class="actions"><button type="button" class="btn main" id="bar-save">저장</button><button type="button" class="btn" id="bar-back">처음 색으로</button></div>`;
+  function barShow(c) { const d = document.getElementById('sb-demo'); if (d) d.style.setProperty('--sb1', c); }
+  function barSet(c, x, y) {
+    barPick = c; barShow(c); app.querySelectorAll('[data-bar]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bar === c)));
+    const dot = document.getElementById('sb-dot'); if (dot) { dot.hidden = x === undefined; if (x !== undefined) { dot.style.left = `${x / CW * 100}%`; dot.style.top = `${y}px`; dot.dataset.x = x; dot.dataset.y = y; } }
+    const save = document.getElementById('bar-save'); if (save) save.disabled = c === LTC.ui.barColor();
+  }
+  function barDraw() {
+    const cv = document.getElementById('sb-map'); if (!cv) return; const g = cv.getContext('2d');
+    for (let x = 0; x < CW; x += 3) for (let y = 0; y < CH; y += 4) { g.fillStyle = colorAt(x, y); g.fillRect(x, y, 3, 4); }
+    const at = (e) => { const r = cv.getBoundingClientRect(); return [Math.min(CW - 1, Math.max(0, (e.clientX - r.left) / r.width * CW)), Math.min(CH, Math.max(0, (e.clientY - r.top) / r.height * CH))]; };
+    cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); const [x, y] = at(e); barSet(colorAt(x, y), x, y); };
+    cv.onpointermove = (e) => { const [x, y] = at(e); if (e.buttons) barSet(colorAt(x, y), x, y); else barShow(colorAt(x, y)); };
+    cv.onpointerleave = () => barShow(barPick);
+    cv.onkeydown = (e) => { const d = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -6], ArrowDown: [0, 6] }[e.key]; if (!d) return; e.preventDefault(); const dot = document.getElementById('sb-dot'), x = Math.min(CW - 1, Math.max(0, Number(dot.dataset.x || CW / 2) + d[0])), y = Math.min(CH, Math.max(0, Number(dot.dataset.y || CH / 2) + d[1])); barSet(colorAt(x, y), x, y); };
+    barSet(barPick || LTC.ui.barColor());
+  }
   let openPrices = false;
-  const PARTS = [['org', '기관', '이름, 지급일, 직인'], ['pay', '급여 기준', '가산, 수당'], ['rate', '연도별 기준값', '요율, 수가, 한도액'], ['filing', '4대보험 신고', '신고서에 넣을 정보'], ['login', '로그인', '서버 저장'], ['data', '백업', '백업 파일, 이력']];
+  const PARTS = [['org', '기관', '이름, 지급일, 직인'], ['pay', '급여 기준', '가산, 수당'], ['rate', '연도별 기준값', '요율, 수가, 한도액'], ['filing', '4대보험 신고', '신고서에 넣을 정보'], ['view', '화면 모양', '스크롤 색'], ['login', '로그인', '서버 저장'], ['data', '백업', '백업 파일, 이력']];
   const partOf = () => { const h = location.hash.slice(1); return h === 'cloud' ? 'login' : PARTS.some((x) => x[0] === h) ? h : ''; };
   let part = partOf() || 'org';
   window.addEventListener('hashchange', () => { const h = partOf(); if (h && h !== part) { part = h; render(); } });
@@ -169,6 +197,9 @@
       <div style="max-width:720px;margin-top:16px">${text('address', '소재지')}</div>
 
       </section>
+      <section data-part="view"${part === 'view' ? '' : ' hidden'}>
+      ${barBox()}
+      </section>
       <section data-part="login"${part === 'login' ? '' : ' hidden'}>
       <h2 class="no-print">저장 상태</h2>
       ${LTC.ui.kpis([['저장하는 곳', cloud && cloud.state.on ? '서버 저장 중' : '이 기기에만 저장', cloud && cloud.state.on && cloud.state.at ? `마지막 저장 ${esc(when(cloud.state.at))}` : '', cloud && cloud.state.on ? 'teal' : ''], ['저장된 자료', `직원 ${store.data.staff.length}명 · 수급자 ${store.data.clients.length}명`, `${Object.keys(store.data.months).length}개월`], ((n) => ['올리지 못한 변경', n ? '있음' : '없음', '', n ? 'bad' : ''])(cloud && cloud.state.on && cloud.state.dirty)])}
@@ -188,6 +219,7 @@
       <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>
       </section>
       </div></div>`;
+    barDraw();
     const d = app.querySelector('details');
     d.addEventListener('toggle', () => { openPrices = d.open; });
   });
@@ -255,6 +287,9 @@
       if (!await LTC.links.ask({ title: `${year}년 기준값을 모두 기본값으로 되돌릴까요?`, sections: LTC.links.list('이 기준으로 계산한 달', LTC.links.REDO, Object.keys(store.data.months).filter((m) => m.slice(0, 4) === String(year) && !store.data.months[m].closed).sort().reverse().map((m) => ({ d: m, t: '' }))), verb: '되돌리기' })) return;
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');
     }
+    const ready = e.target.closest('[data-bar]'); if (ready) { barSet(ready.dataset.bar); return; }
+    if (e.target.id === 'bar-back') { barSet(LTC.ui.BAR); return; }
+    if (e.target.id === 'bar-save') { LTC.ui.setLook('bar', 'color', barPick); renderRail(); barSet(barPick); toast('스크롤 색을 저장했습니다. 모든 화면에 적용됩니다.'); return; }
     if (e.target.id === 'backup') LTC.ui.backup();
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
