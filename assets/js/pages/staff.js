@@ -138,7 +138,7 @@
         <div class="cl-tools"><div class="pv-two">${select(FILT.map(([k, l]) => [k, `${l} (${n[k]})`]), filt, { name: 'sfilt', 'aria-label': '상태로 골라 보기' })}${select(SVCF, svcF, { name: 'svcf', 'aria-label': '급여로 골라 보기' })}</div>${finder('staff', '이름 찾기')}</div>
         ${LTC.ui.sortHead('pv-lh', [['name', '이름'], ['job', '직종'], ['stage', '상태'], ['todo', '할 일']], ord)}
         <ul>${list.map((s) => { const w = work[s.id]; return `<li data-name="${esc(s.name)}"${s.id === sel ? ' class="on"' : ''}><button type="button" class="cl-row pv-row" data-ssel="${s.id}"${s.id === sel ? ' aria-current="true"' : ''}><span class="nm">${esc(s.name)}</span><span class="gr">${esc(jobLabel(s.job).split(' · ')[0])}</span><span class="sg${w.stage === '근무 중' ? '' : ' hi'}">${w.stage}</span><span>${w.all.length ? `<span class="tcnt ${w.all[0].u}">${w.all.length}</span>` : ''}</span></button></li>`; }).join('')}</ul>
-        <div class="pv-foot no-print"><b>${list.length}명</b>${LTC.ui.noPay() ? '' : `<a class="btn small" href="${link('staff')}?mode=table">여러 명 고치기</a>`}<button type="button" class="btn main small" data-edit="">직원 추가</button></div></section>
+        <div class="pv-foot no-print"><b>${list.length}명</b>${LTC.ui.noPay() ? '' : `<a class="btn small" href="${link('staff')}?mode=table">여러 명 고치기</a>`}<button type="button" class="btn main small" data-edit="">직원 추가</button><span class="more">${LTC.up.btn('staff')}<button type="button" class="btn small" data-sgmany>자격증에서 사진 가져오기</button>${store.data.staff.some((s) => !s.leave && !(s.birth && s.join)) ? '<button type="button" class="btn small" id="dates3">생년월·입사일 넣기</button>' : ''}</span></div></section>
       <section class="cl-detail" aria-label="직원 상세">${cur ? staffDetail(cur, ym, at[cur.id], m, t) : empty('왼쪽 명단에서 직원을 고르세요.')}</section></div>`;
   }
 
@@ -685,6 +685,6 @@
       store.data.staff = store.data.staff.filter((s) => !ids.includes(s.id));
       LTC.ui.clearPicks('staff'); store.save(); render(); toast(`직원 ${ids.length}명을 삭제했습니다.`);
     }
-    if (e.target.id === 'dates' || e.target.id === 'dates2') openDates();
+    if (e.target.id === 'dates' || e.target.id === 'dates2' || e.target.id === 'dates3') openDates();
   });
 })();
