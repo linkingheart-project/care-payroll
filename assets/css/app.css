@@ -2698,3 +2698,6 @@ body #app table.gn-r.gn-r :is(th, td) { min-width: 0 !important; } body #app tab
 .pd-t .pd-act { padding: 3px 5px; } .pd-t .pd-b { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; } .pd-t .pd-b + .pd-b { margin-top: 3px; }
 /* 보관한 서명을 서명 칸 안에 */
 .sg-pad .sg-kept { position: absolute; inset: 4px; display: flex; align-items: center; justify-content: center; pointer-events: none; } .sg-pad .sg-kept .sgi { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; } .ag-fill { margin: 0 0 6px; } [data-fam90][hidden] { display: none !important; }
+/* 서명방법 */
+.sg-way { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 34px; } .sg-way .ck { white-space: nowrap; }
+form.rd .sg-way .rd-off { display: inline-flex !important; } .nt-cell.na { color: #5b6679; word-break: keep-all; font-size: 14px; line-height: 1.25; }

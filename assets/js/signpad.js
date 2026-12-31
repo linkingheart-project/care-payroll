@@ -9,9 +9,14 @@
       const at = (e) => { const b = el.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 300), Math.round((e.clientY - b.top) / b.height * 100)].map((v, i) => Math.max(0, Math.min(i ? 100 : 300, v))); };
       el.addEventListener('pointerdown', (e) => { if (el.classList.contains('off')) return; e.preventDefault(); on = true; try { el.setPointerCapture(e.pointerId); } catch (x) { /* 못 잡아도 그린다 */ } last = at(e); hint.hidden = true; const k = el.querySelector('.sg-kept'); if (k) k.remove(); path.setAttribute('d', `${path.getAttribute('d')}M${last.join(' ')}L${last.join(' ')}`); });
       el.addEventListener('pointermove', (e) => { if (!on) return; const p = at(e); if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 3) return; last = p; const d = path.getAttribute('d'); if (d.length < 8800) path.setAttribute('d', `${d}L${p.join(' ')}`); });
-      ['pointerup', 'pointercancel'].forEach((n) => el.addEventListener(n, () => { if (on && done) done(el.dataset.sg); on = false; }));
+      ['pointerup', 'pointercancel'].forEach((n) => el.addEventListener(n, () => { if (on) setWay(form.closest('form') || form, 'app'); if (on && done) done(el.dataset.sg); on = false; }));
     });
   }
   const signOf = (form, k) => { const el = form.querySelector(`[data-sg="${k}"] path`); return el ? clean(el.getAttribute('d')) : ''; };
-  LTC.signPad = { pad, pads, signOf, clean };
+  /* 서명방법: 앱 서명과 출력물 서명 가운데 하나. 화면에 그으면 앱 서명이 된다 */
+  const way = (x) => { const v = x.paper ? 'paper' : x.app || x.sg || x.sgC || x.sgG ? 'app' : ''; return `<div class="f"><span>서명방법</span><span class="sg-way" data-sgway role="group" aria-label="서명방법">${[['app', '앱 서명'], ['paper', '출력물 서명']].map(([k, l]) => `<label class="ck"><input type="checkbox" name="sg-way" value="${k}"${v === k ? ' checked' : ''}> ${l}</label>`).join('')}</span></div>`; };
+  const wayOf = (form) => { const e = form.querySelector('[data-sgway] input:checked'); return e ? e.value : ''; };
+  const setWay = (form, k) => { if (form) form.querySelectorAll('[data-sgway] input').forEach((e) => { e.checked = e.value === k; }); };
+  document.addEventListener('change', (e) => { if (e.target.name === 'sg-way' && e.target.checked) setWay(e.target.form, e.target.value); });
+  LTC.signPad = { pad, pads, signOf, clean, way, wayOf };
 })();

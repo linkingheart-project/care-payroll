@@ -9,7 +9,7 @@ test('비대면은 전문을 보내고 전화로 설명해야 끝난다', () => 
   const b = put({ type: 'plan', kind: '방문요양', ag: { how: '비대면', mail: '2026-12-01', call: '2026-12-02' } }); assert.deepEqual([b.told, A.next(b)], ['2026-12-02', '']); assert.match(A.bad({ how: '비대면', mail: '2026-12-05', call: '2026-12-02' }, b), /늦습니다/);
 });
 test('설명을 들었다는 체크 없이는 서명을 저장하지 않는다', () => {
-  const r = { type: 'plan' }, c = (x) => A.bad(A.clean(x, r), r); assert.match(c({ told: '2026-12-01', heard: false, signed: '2026-12-01', sg: S }), /체크한 뒤/); assert.match(c({ signed: '2026-12-01', sg: S }), /설명한 날/); assert.match(c({ told: '2026-12-01', signed: '2026-12-01' }), /종이에/); assert.match(c({ told: '2026-12-02', signed: '2026-12-01', paper: true }), /늦습니다/); assert.equal(c({ told: '2026-12-01', signed: '2026-12-01', paper: true }), '');
+  const r = { type: 'plan' }, c = (x) => A.bad(A.clean(x, r), r); assert.match(c({ told: '2026-12-01', heard: false, signed: '2026-12-01', sg: S }), /체크한 뒤/); assert.match(c({ signed: '2026-12-01', sg: S }), /설명한 날/); assert.match(c({ told: '2026-12-01', signed: '2026-12-01' }), /서명방법/); assert.match(c({ told: '2026-12-02', signed: '2026-12-01', paper: true }), /늦습니다/); assert.equal(c({ told: '2026-12-01', signed: '2026-12-01', paper: true }), '');
 });
 test('옛 기록은 두 날을 같은 날로 읽고, 고쳐 저장해도 날짜가 남는다', () => {
   const o = { type: 'plan', told: '2026-05-01' }; assert.equal(A.next(o), ''); const b = put({ type: 'plan', kind: '방문요양', ag: A.get(o) }); assert.equal(b.told, '2026-05-01'); assert.equal(put({ type: 'plan', kind: '방문요양', told: '2026-05-01' }).told, '2026-05-01');

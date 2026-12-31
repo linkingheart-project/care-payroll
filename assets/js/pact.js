@@ -15,7 +15,7 @@
     ['date', 'from', 'to', 'told', 'signed', 'copy', 'sent'].forEach((k) => { if (isDate(p[k])) out[k] = p[k]; });
     ['calcDay', 'billDay'].forEach((k) => { const n = Number(p[k]); if (n >= 1 && n <= 31) out[k] = n; });
     if (p.toldBy) out.toldBy = t(p.toldBy, 60); if (HOW.includes(p.how)) out.how = p.how; if (t(p.heardBy)) out.heardBy = t(p.heardBy, 40); if (t(p.memo)) out.memo = t(p.memo, 500); out.heard = !!(out.told && p.heard !== false);
-    const c = signOf(p.sgC), g = signOf(p.sgG); if (c) out.sgC = c; if (g) out.sgG = g; if (p.paper && out.signed) out.paper = true;
+    const c = signOf(p.sgC), g = signOf(p.sgG); if (c) out.sgC = c; if (g) out.sgG = g; if (p.paper && out.signed) out.paper = true; else if (p.app && out.signed && !out.sgC && !out.sgG) out.app = true;
     out.rt = (p.rt || []).slice(0, 6).map((r) => ({ service: t(r.service, 12), days: (r.days || []).map(Number).filter((d) => d >= 0 && d <= 6), time: t(r.time, 5), code: t(r.code, 6) }));
     return out;
   }

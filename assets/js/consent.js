@@ -11,10 +11,10 @@
   const toPick = (type, on) => ASK[type].map((_, i) => ((on || []).includes(i * 2) ? 'y' : (on || []).includes(i * 2 + 1) ? 'n' : ''));
   function clean(x) {
     const p = x || {}, out = {}; ['told', 'signed', 'copy'].forEach((k) => { if (isDate(p[k])) out[k] = p[k]; }); ['name', 'guardian', 'rel', 'heardBy', 'officer', 'toldBy'].forEach((k) => { if (t(p[k])) out[k] = t(p[k]); }); if (t(p.memo)) out.memo = t(p.memo, 500);
-    if (HOW.includes(p.how)) out.how = p.how; out.heard = !!(out.told && p.heard !== false); ['sgC', 'sgG'].forEach((k) => { if (sig(p[k])) out[k] = sig(p[k]); }); if (p.paper && out.signed) out.paper = true; return out;
+    if (HOW.includes(p.how)) out.how = p.how; out.heard = !!(out.told && p.heard !== false); ['sgC', 'sgG'].forEach((k) => { if (sig(p[k])) out[k] = sig(p[k]); }); if (p.paper && out.signed) out.paper = true; else if (p.app && out.signed && !out.sgC && !out.sgG) out.app = true; return out;
   }
   /* 저장해도 되는지. 되면 빈 글 */
-  const bad = (type, pick, a) => (pick.some((v) => !v) ? `'${ASK[type][pick.findIndex((v) => !v)][0]}'의 동의 여부를 골라 주세요.` : (a.sgC || a.sgG || a.signed) && !a.told ? '설명한 날을 넣어 주세요.' : (a.sgC || a.sgG || a.signed) && !a.heard ? "'설명을 들었습니다.'에 체크한 뒤 서명을 받아 주세요." : (a.sgC || a.sgG) && !a.signed ? '서명한 날을 넣어 주세요.' : a.signed && a.told > a.signed ? '설명한 날이 서명한 날보다 늦습니다.' : a.signed && !a.sgC && !a.sgG && !a.paper ? '화면에 서명을 받거나, 종이에 받았으면 체크해 주세요.' : '');
+  const bad = (type, pick, a) => (pick.some((v) => !v) ? `'${ASK[type][pick.findIndex((v) => !v)][0]}'의 동의 여부를 골라 주세요.` : (a.sgC || a.sgG || a.signed) && !a.told ? '설명한 날을 넣어 주세요.' : (a.sgC || a.sgG || a.signed) && !a.heard ? "'설명을 들었습니다.'에 체크한 뒤 서명을 받아 주세요." : (a.sgC || a.sgG) && !a.signed ? '서명한 날을 넣어 주세요.' : a.signed && a.told > a.signed ? '설명한 날이 서명한 날보다 늦습니다.' : a.signed && !a.sgC && !a.sgG && !a.paper && !a.app ? '화면에 서명을 받거나, 서명방법을 골라 주세요.' : '');
   LTC.consent = { NAME, ASK, FID, HOW, list, toOn, toPick, clean, bad };
   if (typeof module !== 'undefined' && module.exports) { module.exports = LTC; return; }
 
@@ -31,7 +31,7 @@
       <h3>항목마다 동의</h3><p class="cs-all"><button type="button" class="btn small" data-csall>꼭 필요한 항목 모두 동의</button> <span class="hint">나머지는 하나씩 여쭙고 고릅니다. 동의하지 않아도 서비스에 불이익이 없습니다.</span></p>
       <div class="cs-t">${ASK[type].map(([l, must], i) => `<div role="radiogroup" aria-label="${l}"><b>${l}</b><small>${must ? '꼭 필요' : '선택'}</small>${[['y', '동의'], ['n', '동의하지 않음']].map(([v, x]) => `<label class="ck"><input type="radio" name="ask${i}" value="${v}"${pick[i] === v ? ' checked' : ''}> ${x}</label>`).join('')}</div>`).join('')}</div>
       <h3>서명</h3>${box('heard', a.heard !== false || !a.told, '<b>설명을 들었습니다.</b>')}<div class="sg-row">${S().pad('c', C ? '수급자' : '직원', a.sgC)}${C ? S().pad('g', '보호자', a.sgG) : ''}</div>
-      <div class="grid">${F(C ? '수급자 이름' : '직원 이름', text('name', a.name || c.name))}${F('서명한 날', date('signed', a.signed))}${C ? F('보호자 이름', text('guardian', a.guardian)) + F('보호자 관계', text('rel', a.rel)) : ''}${F('1부 드린 날', date('copy', a.copy))}<div class="f"><span>종이에 받음</span><span>${box('inkpaper', a.paper, '종이에 서명을 받았습니다')}</span></div>${F('개인정보 보호책임자', text('officer', a.officer))}${F('비고', text('memo', a.memo))}</div></div>
+      <div class="grid">${F(C ? '수급자 이름' : '직원 이름', text('name', a.name || c.name))}${F('서명한 날', date('signed', a.signed))}${C ? F('보호자 이름', text('guardian', a.guardian)) + F('보호자 관계', text('rel', a.rel)) : ''}${F('1부 드린 날', date('copy', a.copy))}${S().way(a)}${F('개인정보 보호책임자', text('officer', a.officer))}${F('비고', text('memo', a.memo))}</div></div>
       <div class="foot">${doc ? '<button type="button" class="btn danger" id="pc-del">지우기</button>' : ''}<button type="submit" class="btn main">저장</button>${files.length ? `<button type="button" class="btn" id="pc-file">붙인 파일 ${files.length}개 보기</button>` : ''}${doc ? '<button type="button" class="btn" id="pc-print">인쇄</button><button type="button" class="btn" id="pc-new">새로 받기</button>' : ''}<button type="button" class="btn" id="pc-x">닫기</button></div></form>`;
     if (doc && LTC.steps) dlg.querySelector('form').steps = LTC.steps(all, all.indexOf(doc), (d) => dot((d.ag || {}).signed || String(d.at).slice(0, 10)), (d) => openIn(type, pid, d.id));
     const form = dlg.querySelector('form'), g = (n) => form.elements.namedItem(n), val = (n) => { const e = g(n); return e ? String(e.value || '').trim() : ''; };
@@ -48,7 +48,7 @@
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault(); if (form.classList.contains('rd') && !form.classList.contains('rd-part')) return;
-      const got = ASK[type].map((_, i) => (form.querySelector(`[name=ask${i}]:checked`) || {}).value || ''), n = clean({ told: val('told'), toldBy: val('toldBy'), how: val('how'), heardBy: val('heardBy'), heard: g('heard').checked, name: val('name'), guardian: val('guardian'), rel: val('rel'), signed: val('signed'), sgC: S().signOf(form, 'c'), sgG: C ? S().signOf(form, 'g') : '', copy: val('copy'), paper: g('inkpaper').checked, officer: val('officer'), memo: val('memo') }), no = bad(type, got, n); if (no) { toast(no); return; }
+      const got = ASK[type].map((_, i) => (form.querySelector(`[name=ask${i}]:checked`) || {}).value || ''), n = clean({ told: val('told'), toldBy: val('toldBy'), how: val('how'), heardBy: val('heardBy'), heard: g('heard').checked, name: val('name'), guardian: val('guardian'), rel: val('rel'), signed: val('signed'), sgC: S().signOf(form, 'c'), sgG: C ? S().signOf(form, 'g') : '', copy: val('copy'), paper: S().wayOf(form) === 'paper', app: S().wayOf(form) === 'app', officer: val('officer'), memo: val('memo') }), no = bad(type, got, n); if (no) { toast(no); return; }
       const l = store.data.formDocs = store.data.formDocs || [], old = doc && l.find((d) => d.id === doc.id), put = { at: stamp(), on: toOn(type, got), ag: n };
       if (old) { delete old.text; Object.assign(old, put); } else l.push(Object.assign({ id: store.id(), fid: FID[type], pid }, put));
       store.save(); dlg.close(); render(); toast(n.signed ? '동의서를 저장했습니다.' : '동의서를 저장했습니다. 서명은 아직 받지 않았습니다.');

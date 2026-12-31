@@ -5,10 +5,11 @@ const data = () => ({ org: { sgAt: Date.parse('2026-12-31') }, clients: [{ id: '
     { id: 'd', type: 'duty', clientId: 'c1', date: '2026-02-10' }, { id: 'd0', type: 'duty', clientId: 'c1', date: '2026-01-22' }] });
 test('옮겨 온 계획: 비대면·문자, 날짜는 작성일, 1부 드린 날은 다음 방문일, 들은 분은 보호자', () => {
   const d = data(); assert.strictEqual(LTC.agreeFill(d), 2); const p = d.notes[0], a = p.ag;
-  assert.deepStrictEqual([a.how, a.mailHow, a.mail, a.call, a.signed, a.callBy, a.to, a.rel, a.copy, a.home, a.paper, p.sent, p.told], ['비대면', '문자·카카오톡', '2026-01-22', '2026-01-22', '2026-01-22', 's2', '나래', '자녀', '2026-02-10', '2026-02-10', true, '2026-01-23', '2026-01-22']);
+  assert.deepStrictEqual([a.how, a.mailHow, a.mail, a.call, a.signed, a.callBy, a.to, a.rel, a.copy, a.home, a.app, p.sent, p.told], ['비대면', '문자·카카오톡', '2026-01-22', '2026-01-22', '2026-01-22', 's2', '나래', '자녀', '2026-02-10', '2026-02-10', true, '2026-01-23', '2026-01-22']);
   assert.strictEqual(LTC.agree.bad(a, p), ''); assert.strictEqual(p.form[K.keyOf(SP, /^전화번호/)], '010-0000-0000'); assert.ok(LTC.signs.old(p, d)); assert.ok(LTC.signs.mark(p, d, '동의자'));
   assert.strictEqual(d.notes[1].ag.copy, undefined, '뒤에 방문이 없으면 비운다'); assert.strictEqual(d.notes[2].ag, undefined, '새로 쓴 것은 그대로'); assert.strictEqual(LTC.agreeFill(d), 0);
   d.notes.push({ id: 'd2', type: 'duty', clientId: 'c1', date: '2026-09-05' }); assert.strictEqual(LTC.agreeFill(d), 1); assert.strictEqual(d.notes[1].ag.copy, '2026-09-05');
+  d.months = { '2026-08': { sw: [['c1', 's1', '20', '10:00', 40, 1]] } }; d.notes[0].ag.paper = true; delete d.notes[0].ag.app; assert.strictEqual(LTC.agreeFill(d), 2); assert.strictEqual(d.notes[1].ag.copy, '2026-08-20', '공단에 전송한 방문이 더 빠르면 그날'); assert.deepStrictEqual([d.notes[0].ag.paper, d.notes[0].ag.app], [undefined, true]); assert.strictEqual(LTC.agreeFill(d), 0);
 });
 test('시설장이 입사하기 전 서류는 쓴 사람이 전화한 것으로', () => { const d = data(); d.staff[1].join = '2026-05-01'; LTC.agreeFill(d); assert.deepStrictEqual([d.notes[0].ag.callBy, d.notes[1].ag.callBy], ['s1', 's2']); });
 test('사람이 적은 설명·서명은 바꾸지 않는다', () => { const d = data(); d.notes[0].ag = { how: '대면', told: '2026-01-25', heard: true }; LTC.agreeFill(d); assert.deepStrictEqual(d.notes[0].ag, { how: '대면', told: '2026-01-25', heard: true }); });
