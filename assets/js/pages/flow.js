@@ -26,7 +26,7 @@
   }
   const $ = (q) => app.querySelector(q), at = (id) => app.querySelector(`[data-n="${id}"]`);
   function wire(id) {
-    const n = NODES[id], bd = $('.fl-board'), o = bd.getBoundingClientRect(), mid = (e) => { const r = e.getBoundingClientRect(); return { x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, h: r.height / 2, w: r.width / 2 }; };
+    const n = NODES[id], bd = $('.fl-board'), o = bd.getBoundingClientRect(), z = bd.currentCSSZoom || 1, mid = (e) => { const r = e.getBoundingClientRect(); return { x: (r.left - o.left + r.width / 2) / z, y: (r.top - o.top + r.height / 2) / z, h: r.height / 2 / z, w: r.width / 2 / z }; };
     const path = (a, b, c) => { const p = mid(at(a)), q = mid(at(b)), flat = Math.abs(p.y - q.y) < 8; let d;
       if (flat) { const s = q.x > p.x ? 1 : -1, near = Math.abs(q.x - p.x) < p.w + q.w + 30; d = near ? `M${p.x + s * p.w} ${p.y}L${q.x - s * (q.w + 7)} ${q.y}` : `M${p.x} ${p.y - p.h}C${p.x} ${p.y - p.h - 24} ${q.x} ${q.y - q.h - 24} ${q.x} ${q.y - q.h - 7}`; } else { const s = q.y > p.y ? 1 : -1, y1 = p.y + s * p.h, y2 = q.y - s * (q.h + 7), k = Math.max(18, Math.abs(y2 - y1) / 2); d = `M${p.x} ${y1}C${p.x} ${y1 + s * k} ${q.x} ${y2 - s * k} ${q.x} ${y2}`; }
       return `<path class="${c}" d="${d}" marker-end="url(#fl-${c})"/>`; };

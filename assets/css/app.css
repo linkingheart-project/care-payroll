@@ -2802,5 +2802,14 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
   body:not(.embed):not(.solo) main { padding-right: 0; }
   body:not(.embed):not(.solo) .pv > .cl-detail { padding-top: 0; }
 }
-@media screen and (min-width: 1024px) and (max-width: 1700px) { body:not(.embed):not(.solo) { padding-right: 18px; } }
+@media screen and (min-width: 1024px) and (max-width: 1699px) { body:not(.embed):not(.solo) { padding-right: 18px; } }
 @media screen and (min-width: 1024px) and (max-height: 905px) { body:not(.embed):not(.solo) { --gap: 10px; } }
+/* 24인치(1920) 모니터: 메뉴와 본문을 95%로 줄이고 남는 자리를 바깥 여백으로 쓴다. 입력 창은 그대로 100%. 글자 크기를 바꾸지 않고 --zm 하나로 줄인다 */
+@media screen and (min-width: 1700px) {
+  body:not(.embed):not(.solo) { --zm: .95; --side: clamp(20px, calc((100vw - 1790px) / 2), 65px); --gap: 40px; --page: calc((100vh - var(--gap) - var(--gap)) / var(--zm)); padding: var(--gap) var(--side); column-gap: 14px; grid-template-columns: calc(222px * var(--zm)) minmax(0, 1fr); }
+  body:not(.embed):not(.solo) > #rail, body:not(.embed):not(.solo) > main { zoom: var(--zm); }
+  body:not(.embed):not(.solo) > #rail { top: calc(var(--gap) / var(--zm)); }
+  body:not(.embed):not(.solo) > main dialog, body:not(.embed):not(.solo) > main .fl-memo { zoom: calc(1 / var(--zm)); }
+}
+@media screen and (min-width: 1700px) and (max-height: 905px) { body:not(.embed):not(.solo) { --gap: 28px; } }
+@media screen and (min-width: 2010px) { body:not(.embed):not(.solo) { --zm: 1; } }

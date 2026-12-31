@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.53.8'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.53.9'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -170,9 +170,10 @@
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
   /* 낮은 화면에서 지금 보는 메뉴가 가려져 있으면 보이는 데까지 메뉴를 올린다 */
+  const zoomOf = (e) => (e && e.currentCSSZoom) || 1;   // 화면을 95%로 줄여 보일 때, 잰 길이(화면 px)를 적을 길이로 바꾸는 값
   function showHere() {
     const a = $('#rail .fly a[aria-current="page"]'); if (!a || !a.offsetParent) return;
-    for (let p = a.parentElement; p && p.id !== 'rail'; p = p.parentElement) { const over = a.getBoundingClientRect().bottom + 6 - p.getBoundingClientRect().bottom; if (p.scrollHeight > p.clientHeight + 1 && over > 0 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { p.scrollTop += over; return; } }
+    for (let p = a.parentElement; p && p.id !== 'rail'; p = p.parentElement) { const over = a.getBoundingClientRect().bottom + 6 - p.getBoundingClientRect().bottom; if (p.scrollHeight > p.clientHeight + 1 && over > 0 && /auto|scroll/.test(getComputedStyle(p).overflowY)) { p.scrollTop += over / zoomOf(p); return; } }
   }
   function railSave() {
     const el = $('#railsave'), foot = el && el.closest('.railfoot'), row = el && el.parentElement, c = LTC.cloud;
@@ -335,7 +336,7 @@
   }
   function hold(x, top, e, times) {
     const set = (v) => { if (x) x.scrollTop = v; else window.scrollTo(window.scrollX, v); }, get = () => (x ? x.scrollTop : window.scrollY); if (Math.abs(get() - top) > 1) set(top);
-    const fix = (left) => { const s = e && (!x || x.isConnected) && same(x, e); if (!s) return; const d = s.r.getBoundingClientRect().top - topOf(x) - s.off; if (Math.abs(d) > 1) set(get() + d); if (left) requestAnimationFrame(() => { if (touched === mark) fix(left - 1); }); }, mark = touched; fix(times);
+    const fix = (left) => { const s = e && (!x || x.isConnected) && same(x, e); if (!s) return; const d = (s.r.getBoundingClientRect().top - topOf(x) - s.off) / zoomOf(x); if (Math.abs(d) > 1) set(get() + d); if (left) requestAnimationFrame(() => { if (touched === mark) fix(left - 1); }); }, mark = touched; fix(times);
   }
   let touched = 0; ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((k) => document.addEventListener(k, () => { touched += 1; }, { capture: true, passive: true }));
   function spots(box) {
@@ -553,7 +554,7 @@
     const h = t.tHead.rows[0].cells[0]; if (!h || h.colSpan > 1 || /^(연번|순번|순서|번호|회차)$/.test(h.textContent.replace(/[▲▼\s]/g, ''))) return;
     let left = 0; const add = [];
     Array.from(t.tBodies).forEach((b) => { left = 0; Array.from(b.rows).forEach((r) => { if (left > 0) { left -= 1; return; } const c = r.cells[0]; if (!c) return; if (c.colSpan > 1 || r.classList.contains('bd-count')) return; left = c.rowSpan - 1; if (!c.classList.contains('n0')) add.push(c); }); });
-    if (!h.classList.contains('nh')) { if (!add.length) return; const col = t.querySelector('colgroup > col'); if (col && /px$/.test(col.style.width)) col.style.width = `${parseFloat(col.style.width) + 34}px`; else if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width; if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
+    if (!h.classList.contains('nh')) { if (!add.length) return; const col = t.querySelector('colgroup > col'); if (col && /px$/.test(col.style.width)) col.style.width = `${parseFloat(col.style.width) + 34}px`; else if (getComputedStyle(t).tableLayout === 'fixed') { const w = h.getBoundingClientRect().width / zoomOf(h); if (w) h.style.width = `${Math.round(w) + 34}px`; } t.classList.add('numd'); h.classList.add('nh'); }
     add.forEach((c) => c.classList.add('n0'));
   }
   /* 표의 칸 너비: 제목 줄의 칸 사이를 끌면 왼쪽 칸이 넓어지고 좁아진다. 두 번 누르면 원래대로 */
@@ -562,7 +563,7 @@
   const canSize = (t) => t && t.tHead && t.tHead.rows.length && !t.tHead.querySelector('[rowspan]') && t.tHead.rows[0].cells.length > 1 && !Array.from(t.tHead.rows[0].cells).some((h) => h.colSpan > 1) && !t.matches(NO_SIZE);
   function sizeTable(t, set) {
     const heads = Array.from(t.tHead.rows[0].cells), box = t.parentElement; let k = kept.get(t); if (!k && !Object.keys(set).some((i) => i < heads.length)) return;   // 이 표에 없는 열의 너비만 있으면 손대지 않는다
-    if (!k) { const w = heads.map((h) => h.getBoundingClientRect().width); if (!w.every(Boolean)) return; let g = t.querySelector('colgroup'); if (!g) { g = document.createElement('colgroup'); t.insertBefore(g, t.firstChild); } const own = g.children.length; while (g.children.length < heads.length) g.appendChild(document.createElement('col')); k = { w, g, own, css: Array.from(g.children).map((c) => c.style.width) }; kept.set(t, k); }
+    if (!k) { const w = heads.map((h) => h.getBoundingClientRect().width / zoomOf(h)); if (!w.every(Boolean)) return; let g = t.querySelector('colgroup'); if (!g) { g = document.createElement('colgroup'); t.insertBefore(g, t.firstChild); } const own = g.children.length; while (g.children.length < heads.length) g.appendChild(document.createElement('col')); k = { w, g, own, css: Array.from(g.children).map((c) => c.style.width) }; kept.set(t, k); }
     const ids = Object.keys(set).filter((i) => i < heads.length); if (!ids.length) { t.classList.remove('szd'); t.style.width = ''; Array.from(k.g.children).forEach((c, i) => { c.style.width = k.css[i]; }); if (!k.own) k.g.remove(); kept.delete(t); return; }
     const w = k.w.map((n, i) => (set[i] ? Number(set[i]) : n)), room = box.clientWidth - 2, sum = w.reduce((a, n) => a + n, 0), first = Math.min(...ids.map(Number)); let free = w.map((_, i) => i).filter((i) => !set[i] && i > first); if (!free.length) free = w.map((_, i) => i).filter((i) => !set[i]);
     if (sum < room && free.length) { const s = free.reduce((a, i) => a + w[i], 0); free.forEach((i) => { w[i] *= (s + room - sum) / s; }); }
@@ -575,10 +576,10 @@
   }
   let drag = null, skip = false;
   document.addEventListener('pointermove', (e) => {
-    if (drag) { const n = Math.max(drag.i ? 28 : 60, Math.round(drag.w + e.clientX - drag.x)); if (n !== drag.set[drag.i]) { drag.moved = true; drag.set[drag.i] = n; sizeTable(drag.t, drag.set); } e.preventDefault(); return; }
+    if (drag) { const n = Math.max(drag.i ? 28 : 60, Math.round(drag.w + (e.clientX - drag.x) / zoomOf(drag.t))); if (n !== drag.set[drag.i]) { drag.moved = true; drag.set[drag.i] = n; sizeTable(drag.t, drag.set); } e.preventDefault(); return; }
     const at = edgeOf(e), old = document.querySelector('th.szh'), th = at && at.t.tHead.rows[0].cells[at.i]; if (old && old !== th) old.classList.remove('szh'); if (th) th.classList.add('szh'); document.documentElement.classList.toggle('szc', !!th);
   });
-  document.addEventListener('pointerdown', (e) => { const at = e.button === 0 && edgeOf(e); if (!at) return; e.preventDefault(); skip = true; const key = colKey(at.t); drag = Object.assign(at, { key, x: e.clientX, w: at.t.tHead.rows[0].cells[at.i].getBoundingClientRect().width, set: Object.assign({}, look('cols')[key]) }); }, true);
+  document.addEventListener('pointerdown', (e) => { const at = e.button === 0 && edgeOf(e); if (!at) return; e.preventDefault(); skip = true; const key = colKey(at.t); drag = Object.assign(at, { key, x: e.clientX, w: at.t.tHead.rows[0].cells[at.i].getBoundingClientRect().width / zoomOf(at.t), set: Object.assign({}, look('cols')[key]) }); }, true);
   const drop = () => { if (!drag) return; const d = drag; drag = null; if (d.moved) setLook('cols', d.key, d.set); setTimeout(() => { skip = false; }, 0); };
   document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', drop);
   document.addEventListener('click', (e) => { if (skip && e.target.closest && e.target.closest('thead')) { e.preventDefault(); e.stopPropagation(); } skip = false; }, true);
