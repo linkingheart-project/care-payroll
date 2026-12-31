@@ -13,7 +13,9 @@
 
   /* ---------- 명단과 상세: 왼쪽에서 고르면 오른쪽에 전 과정과 이달 근무·급여가 나온다 ---------- */
   const SF = LTC.staffFlow, B = LTC.board;
-  const TABS = [['base', '기본정보', '', []], ['docs', '입사 서류', 'consult', ['docs']], ['edu', '교육·검진', 'assess', ['edu', 'health']], ['work', '근무 일정', 'record', ['work']], ['talk', '상담·고충', 'case', ['talk']], ['pay', '급여', 'copay', ['pay']]];
+  // 탭마다 이어진 세부 메뉴. 모두 숨긴 계정에는 그 탭도 보이지 않는다
+  const SHOW = { docs: ['board?g=s-docs', 'labor'], edu: ['board?g=s-edu', 'board?g=s-health'], work: ['attend?v=plan', 'attend', 'board?g=s-leave'], talk: ['board?g=s-talk', 'board?g=s-griev'] };
+  const TABS = [['base', '기본정보', '', []], ['docs', '입사 서류', 'consult', ['docs']], ['edu', '교육·검진', 'assess', ['edu', 'health']], ['work', '근무 일정', 'record', ['work']], ['talk', '상담·고충', 'case', ['talk']], ['pay', '급여', 'copay', ['pay']]].filter(([k]) => !SHOW[k] || SHOW[k].some((id) => LTC.ui.canOpen(id)));
   const STEPS = ['입사 준비', '근무 중', '퇴사'], OLD = { sum: 'base', info: 'base', care: 'edu', cert: 'docs', health: 'edu' }; // OLD: 전에 쓰던 탭 이름
   const tabOf = (k) => OLD[k] || (TABS.some(([x]) => x === k) ? k : 'base');
   let mode = 'list', sel = '', stab = 'base', filt = 'on', svcF = '';

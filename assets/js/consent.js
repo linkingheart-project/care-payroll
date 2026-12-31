@@ -19,7 +19,8 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = LTC; return; }
 
   const { store } = LTC, S = () => LTC.signPad, today = () => new Date().toLocaleDateString('sv'), stamp = () => new Date().toLocaleString('sv').slice(0, 16), dot = (d) => (d ? d.replace(/-/g, '.') : '');
-  LTC.consent.open = (type, pid, id, fresh) => {
+  LTC.consent.open = (type, pid, id, fresh) => LTC.ui.gate(type === 'client' ? 'board?g=c-docs' : 'board?g=s-docs', () => openIn(type, pid, id, fresh));
+  const openIn = (type, pid, id, fresh) => {
     const { esc, toast, render, select } = LTC.ui, C = type === 'client', c = store.data[C ? 'clients' : 'staff'].find((x) => x.id === pid), dlg = document.getElementById('dlg'); if (!c || !dlg) return; if (dlg.open) dlg.close(); dlg.classList.remove('big');
     const all = list(store.data, type, pid), doc = fresh ? null : all.find((d) => d.id === id) || all[0] || null, a = doc ? doc.ag || { heard: true } : { name: c.name, guardian: C ? c.guardian : '', rel: C ? c.guardianRel : '', how: '대면', heardBy: C ? c.guardian || c.name : c.name, officer: (store.data.org || {}).owner }, pick = toPick(type, doc ? doc.on : []), files = (c.docs || []).filter((d) => d.name === NAME && d.file).flatMap((d) => [d.file].concat(d.more || []));
     const by = store.data.staff.filter((s) => s.id === a.toldBy || (!s.leave && ['social', 'director'].includes(s.job))).map((s) => [s.id, s.name]);

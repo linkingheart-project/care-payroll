@@ -1,10 +1,10 @@
-/* 직원 권한: 메뉴마다 안 보임(0)·보기(1)·고치기(2). 화면과 무관한 순수 함수만 둔다.
+/* 직원 권한: 메뉴마다 숨김(0)·읽기(1)·쓰기(2). 화면과 무관한 순수 함수만 둔다.
    실제로 가리고 막는 일은 서버가 한다(care_payroll_open·care_payroll_save). 아래 RULES는 서버의 care_payroll_rules와 같아야 한다.
    see: 하나라도 보기 이상이면 보인다('*'은 누구나). edit: 하나라도 고치기면 고친다. 여기에 없는 묶음은 대표 계정에만 보인다 */
 (function (root) {
   const LTC = (root.LTC = root.LTC || {});
   const MENUS = [['client', '수급자'], ['staff', '직원'], ['plan', '일정'], ['claim', '급여청구'], ['copay', '본인부담금'], ['pay', '직원 급여'], ['office', '기관 운영'], ['eval', '평가 준비']];
-  const LEVELS = ['안 보임', '보기', '고치기'];
+  const LEVELS = ['숨김', '읽기', '쓰기'];
   const r = (see, edit) => ({ see: see.split(' ').filter(Boolean), edit: edit.split(' ').filter(Boolean) });
   const RULES = {
     keys: {
@@ -60,7 +60,26 @@
     ['시설장(센터장)', all(2)],
     ['사회복지사', { client: 2, staff: 2, plan: 2, claim: 1, copay: 1, pay: 0, office: 2, eval: 2 }],
   ];
-  const clean = (perm) => Object.fromEntries(MENUS.map(([k]) => [k, Math.min(2, Math.max(0, Math.floor(Number((perm || {})[k]) || 0)))]));
+  /* 세부 메뉴 권한(perm.sub): 큰 메뉴보다 낮출 때만 적는다. 서버가 자료를 가리는 일은 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다 */
+  const SUB = /^[a-z]{2,12}(\?[a-z]=[a-z0-9-]{1,14})?$/;
+  const DUTY = 'board?g=c-duty', CHECK = 'schedule?v=record';
+  const bigOf = (perm, k) => Math.min(2, Math.max(0, Math.floor(Number((perm || {})[k]) || 0)));
+  // 세부 메뉴가 가질 수 있는 가장 높은 권한. 업무수행일지와 급여기록은 급여청구 묶음에 있어도 수급자 기록이다
+  const most = (perm, id, k) => { const b = (x) => bigOf(perm, x); return id === DUTY ? Math.max(b('client'), b('claim')) : id === CHECK ? Math.max(b('client'), b('plan'), Math.min(1, b('claim'))) : id === 'labor' ? (b('pay') ? b(k) : 0) : id === 'budget' ? Math.min(b(k), b('pay')) : b(k); };
+  const subLevel = (perm, id, k) => { const m = most(perm, id, k), s = (perm || {}).sub || {}; return has(s, id) ? Math.min(m, bigOf(s, id)) : m; };
+  // 기록 종류가 속한 세부 메뉴와 큰 메뉴
+  const NOTE = { fall: 'board?g=c-assess', sore: 'board?g=c-assess', cog: 'board?g=c-assess', need: 'board?g=c-assess', plan: 'board?g=c-plan', review: 'board?g=c-review', consult: 'board?g=c-consult', duty: DUTY, due: 'copay?v=unpaid', guide: 'board?g=c-docs', assign: 'board?g=c-case', close: 'board?g=c-end', transfer: 'board?g=c-end', settle: 'board?g=c-end', notice: 'billing?v=notice',
+    cert: 'board?g=s-docs', edu: 'board?g=s-edu', health: 'board?g=s-health', talk: 'board?g=s-talk', grief: 'board?g=s-griev', leave: 'board?g=s-leave', log: 'attend' };
+  const clean = (perm) => { const out = Object.fromEntries(MENUS.map(([k]) => [k, bigOf(perm, k)])), s = (perm || {}).sub || {}, sub = Object.fromEntries(Object.keys(s).filter((id) => SUB.test(id) && bigOf(s, id) < 2).sort().map((id) => [id, bigOf(s, id)])); if (Object.keys(sub).length) out.sub = sub; return out; };
+  /* 세부 메뉴마다 고른 값(want)으로 저장할 권한을 만든다. groups: [[큰 메뉴, [세부 메뉴…]]…] */
+  function build(groups, want) {
+    const out = {}, own = [DUTY, CHECK, 'labor', 'budget'], top = (ids) => ids.reduce((n, id) => Math.max(n, want[id] || 0), 0), sub = {};
+    groups.forEach(([k, ids]) => { out[k] = top(ids.filter((id) => !own.includes(id))); });
+    if ((want[DUTY] || 0) > Math.max(out.client, out.claim)) out.client = want[DUTY];
+    if ((want[CHECK] || 0) > most(out, CHECK, 'claim')) out.client = want[CHECK];
+    groups.forEach(([k, ids]) => ids.forEach((id) => { const w = want[id] || 0, m = id === 'labor' || id === 'budget' ? out[k] : most(out, id, k); if (w < m) sub[id] = w; }));
+    return clean(Object.assign(out, { sub }));
+  }
   const setName = (perm) => { const p = JSON.stringify(clean(perm)); return (SETS.find(([, x]) => JSON.stringify(clean(x)) === p) || ['직접 정함'])[0]; };
   /* 직원 아이디: 영문은 소문자로 시작해 영문·숫자 4~20자, 한글은 한글로 시작해 한글·영문·숫자 3~6자.
      로그인 주소에는 영문·숫자만 쓸 수 있어, 한글 아이디는 'zq'로 시작하는 영문·숫자로 바꿔 보내고 화면에는 한글로 되돌려 보인다 */
@@ -75,6 +94,6 @@
   // 직원 비밀번호는 4자부터 된다. 로그인 서버는 짧은 것을 받지 않아 8자보다 짧으면 정해진 글자를 뒤에 붙여 보낸다. 대표 계정은 그대로 보낸다
   const PW_MIN = 4, pwOf = (mail, pw) => (String(mail || '').endsWith(HOST) && pw.length >= PW_MIN && pw.length < 8 ? `${pw}-${mail.slice(0, -HOST.length)}Mie1!` : pw);
 
-  LTC.roles = { MENUS, LEVELS, RULES, SETS, can, sees, view, clean, setName, ID_RULE, PW_MIN, tidyId, idOk, mailOf, idOf, pwOf };
+  LTC.roles = { MENUS, LEVELS, RULES, SETS, NOTE, can, sees, view, clean, most, subLevel, build, setName, ID_RULE, PW_MIN, tidyId, idOk, mailOf, idOf, pwOf };
   if (typeof module !== 'undefined') module.exports = LTC.roles;
 })(typeof window !== 'undefined' ? window : globalThis);

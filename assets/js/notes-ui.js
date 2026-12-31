@@ -17,9 +17,9 @@
     const hasIn = (t, a, z) => list.some((r) => r.type === t && r.date >= a && r.date <= z), firstDue = (H.find(([, , a, z]) => due(a, z)) || [0])[0];
     const line = ([h, , a, z], g) => {
       const of = (t) => g.recs.filter((r) => r.type === t), open = due(a, z), attrs = (t) => `data-nnew="${t}" data-nkey="${g.key}" data-ny="${y}" ${at}`;
-      const cell = (t) => { const l = of(t), year = t === 'need' || t === 'plan', must = g.no === 1 && (year ? h === firstDue && !hasIn(t, `${y}-01-01`, `${y}-12-31`) && !groups.some((x) => x.recs.some((r) => r.type === t)) : open && !hasIn(t, a, z)), by = year ? `${y}-12-31` : z;
+      const cell = (t) => { if (hid(t)) return '<td><span class="nt-cell na">숨김</span></td>'; const l = of(t), year = t === 'need' || t === 'plan', must = g.no === 1 && (year ? h === firstDue && !hasIn(t, `${y}-01-01`, `${y}-12-31`) && !groups.some((x) => x.recs.some((r) => r.type === t)) : open && !hasIn(t, a, z)), by = year ? `${y}-12-31` : z;
         return `<td>${l.length ? l.map(done).join('') : must ? `<button type="button" class="nt-cell no ${LTC.board ? LTC.board.urgent(by, now) : ''}" ${attrs(t)}>쓰기</button>` : open ? `<button type="button" class="nt-cell add" ${attrs(t)} aria-label="${esc(N.TYPES[t].label)} 쓰기" title="이 회차에 쓰기">–</button>` : '<span class="nt-cell na">–</span>'}</td>`; };
-      const sign = `<td>${of('plan').map((r) => (r.told && r.sent ? `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>서명 ${md(r.told)}</b><small>통보 ${md(r.sent)}</small></button>` : `<button type="button" class="nt-cell no" data-nedit="${r.id}" ${at}>${r.told ? '통보일 넣기' : '서명 받기'}</button>`)).join('') || '<span class="nt-cell na">–</span>'}</td>`;
+      const sign = hid('plan') ? '<td><span class="nt-cell na">숨김</span></td>' : `<td>${of('plan').map((r) => (r.told && r.sent ? `<button type="button" class="nt-cell ok" data-nedit="${r.id}" ${at}><b>서명 ${md(r.told)}</b><small>통보 ${md(r.sent)}</small></button>` : `<button type="button" class="nt-cell no" data-nedit="${r.id}" ${at}>${r.told ? '통보일 넣기' : '서명 받기'}</button>`)).join('') || '<span class="nt-cell na">–</span>'}</td>`;
       const span = g.recs.length ? (g.from === g.to ? md(g.from) : `${md(g.from)} ~ ${md(g.to)}`) : '';
       return `<th scope="row" class="nt-rn">${g.ph ? `<span class="nt-cell">1회차<small>정기</small></span>` : `<button type="button" class="nt-cell" data-nround="${g.key}" data-ny="${y}" ${at} title="회차의 반기와 이유 고치기"><b>${g.no}회차 ${esc(g.why)}</b><small>${span || '아직 쓴 것 없음'}</small></button>`}</th>${['need', 'fall', 'sore', 'cog', 'plan'].map(cell).join('')}${sign}${cell('review')}`;
     };
@@ -45,9 +45,11 @@
       store.save(); dlg.close(); render(); toast(g ? '저장했습니다.' : '새 회차를 만들었습니다. 표에서 쓸 평가를 누르세요.'); });
     dlg.showModal();
   }
+  const hid = (t) => !!LTC.roles && !!LTC.roles.NOTE[t] && !LTC.ui.lvl(LTC.roles.NOTE[t]); // 숨긴 메뉴의 기록은 다른 화면의 표에도 내지 않는다
   function card(p, who, keys, bare) {
     return keys.map((key) => {
-      const types = Object.keys(N.TYPES).filter((k) => N.whoOf(k) === who && N.TYPES[k].tab === key), label = (tabsOf(who).find(([k]) => k === key) || ['', key])[1];
+      const types = Object.keys(N.TYPES).filter((k) => N.whoOf(k) === who && N.TYPES[k].tab === key && !hid(k)), label = (tabsOf(who).find(([k]) => k === key) || ['', key])[1];
+      if (!types.length) return '';
       const list = recsOf(who).filter((r) => r.clientId === p.id && types.includes(r.type)).sort((a, b) => b.date.localeCompare(a.date));
       const yNow = String(new Date().getFullYear()), years = Array.from(new Set(list.map((r) => r.date.slice(0, 4)).concat(yNow))).sort().reverse(), yOn = years.includes(yearOn) || yearOn === 'all' ? yearOn : yNow;
       /* 케어포식 현황표: 주기마다 썼는지 한눈에. 칸을 누르면 그 기록이 열리고, 미작성 칸을 누르면 새로 쓴다 */
@@ -180,7 +182,9 @@
     d.addEventListener('dblclick', (e) => { if (e.target.closest('tbody tr')) done(); }); d.addEventListener('submit', (e) => { e.preventDefault(); done(); });
     d.addEventListener('close', () => d.remove()); document.body.appendChild(d); show(0); d.showModal(); d.querySelector('input').focus();
   }
-  function open(who, sel, type, id, preset) {
+  // 기록이 속한 메뉴의 권한을 먼저 본다
+  function open(who, sel, type, id, preset) { const r = id && recsOf(who).find((x) => x.id === id); return LTC.ui.gate(LTC.roles && LTC.roles.NOTE[r ? r.type : type], () => openIn(who, sel, type, id, preset)); }
+  function openIn(who, sel, type, id, preset) {
     const KEY = KEYS[who], recs = () => recsOf(who), pool = () => (who === 'staff' ? store.data.staff : store.data.clients);
     const old = recs().find((r) => r.id === id), T = N.TYPES[old ? old.type : type], ty = old ? old.type : type, dlg = document.getElementById('dlg');
     const older = olderOf(who, sel, ty, old && old.id), src = preset && preset.from, keep0 = (preset && preset.keep) || {}; // 불러오기: 내용만 가져오고 날짜·작성자·회차·붙인 파일은 쓰던 것을 둔다

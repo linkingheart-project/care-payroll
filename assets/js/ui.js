@@ -85,7 +85,9 @@
   const MENU = ['client', 'staff', 'plan', 'claim', 'copay', 'pay', 'office', 'eval'], OWNER = ['entry', 'carefor', 'access', 'settings']; // OWNER: 대표 계정에만 있는 화면(설정은 '내 계정'으로 따로 연다)
   const NEEDPAY = ['labor', 'budget']; // 직원마다의 급여가 들어 있어 '직원 급여'를 볼 수 있을 때만 여는 화면
   const me = () => (LTC.cloud && LTC.cloud.state.member) || null, level = (i) => { const m = me(); return m ? Number((m.perm || {})[MENU[i]] || 0) : 2; };
-  const itemsOf = (g, i) => (!me() ? g.items : !level(i) ? [] : g.items.filter((x) => !Array.isArray(x) || !(OWNER.includes(x[0]) || (NEEDPAY.includes(x[0]) && !level(5))))).filter((x, n, l) => Array.isArray(x) || Array.isArray(l[n + 1]));
+  // 세부 메뉴의 권한. 같은 메뉴에 묶인 다른 화면(also)은 그 메뉴를 따른다
+  const lvl = (id) => { const m = me(); if (!m) return 2; const i = PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))); if (i < 0) return 2; const it = PAGES[i].items.find((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id))); return OWNER.includes(it[0]) ? 0 : LTC.roles.subLevel(m.perm, it[0], MENU[i]); };
+  const itemsOf = (g) => (!me() ? g.items : g.items.filter((x) => !Array.isArray(x) || lvl(x[0]) > 0)).filter((x, n, l) => Array.isArray(x) || Array.isArray(l[n + 1]));
   // 이 화면으로 갈 수 있는지, 달 안의 이 자료가 보이는지. 안 보이는 자료로 '빠졌다'고 알리지 않게 쓴다
   const canOpen = (id) => { if (me() && !level(5) && NEEDPAY.includes(id.split('?')[0])) return false; const i = PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))); return !me() || i < 0 || itemsOf(PAGES[i], i).some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id))); };
   const mayMonth = (k) => !me() || LTC.roles.can(me().perm, LTC.roles.RULES.month[k].see, 1);
@@ -94,7 +96,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.15.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.16.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -155,11 +157,11 @@
           const n = level(i) === 1 ? 0 : ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = items.some((x) => Array.isArray(x) && isHere(x));
           // 번호는 메뉴가 가려져도 바뀌지 않게 전체 메뉴에서의 차례로 매긴다
           const nos = g.items.filter(Array.isArray);
-          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${level(i) === 1 ? '<i class="rsee">보기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
+          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${level(i) === 1 ? '<i class="rsee">읽기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
           <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${items.map((x) => {
             if (!Array.isArray(x)) return `<p>${x}</p>`;
             const [id, label, dot, also] = x, no = nos.indexOf(x) + 1;
-            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${flag(id)}${(also || []).map(flag).join('')}</a>`;
+            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${me() && level(i) > 1 && lvl(id) === 1 ? '<i class="rsee">읽기만</i>' : ''}${flag(id)}${(also || []).map(flag).join('')}</a>`;
           }).join('')}</div></div>`;
         }).join('')}
       </nav>
@@ -378,7 +380,18 @@
   document.addEventListener('click', (e) => { if (e.target.id === 'arch-again') { LTC.arch.again(); render(); } });
   const hereMenu = hereQ !== here && ['clients', 'staff'].includes(here) ? ['clients', 'staff'].indexOf(here) : PAGES.findIndex((g) => g.items.includes(hereItem));
   // 볼 수 없는 화면이면 볼 수 있는 첫 화면으로 안내한다. 자료는 서버가 이미 가려서 준다
-  const shut = () => !!me() && here !== 'settings' && (OWNER.includes(here) || (NEEDPAY.concat('pays').includes(here) && !level(5)) || (hereMenu >= 0 && (!level(hereMenu) || (hereQ === here && OWNER.includes(hereItem[0])))));
+  const hereLevel = () => (!me() || here === 'settings' || hereMenu < 0 ? 2 : hereItem && hereQ === here ? lvl(hereItem[0]) : level(hereMenu));
+  const shut = () => !!me() && here !== 'settings' && (OWNER.includes(here) || (NEEDPAY.concat('pays').includes(here) && !level(5)) || !hereLevel());
+  /* 다른 메뉴의 기록을 여는 창은 그 기록이 속한 메뉴의 권한을 따른다. 숨긴 메뉴의 것은 열리지 않는다 */
+  const topDialog = () => $$('dialog[open]').pop() || null;
+  const nowLevel = () => { const l = $$('dialog[data-menu]').map((d) => lvl(d.dataset.menu)); return l.length ? Math.min(...l) : hereLevel(); }; // 창을 닫으면서 저장하는 것까지 막으려고, 닫힘 신호가 올 때까지는 그 창의 권한을 본다
+  function gate(id, job) {
+    if (!me() || !id) return job(); if (!lvl(id)) { toast('이 계정에서는 볼 수 없는 기록입니다.'); return undefined; }
+    const out = job(), d = topDialog(); if (d) { const mark = {}; d.menuMark = mark; d.dataset.menu = id; d.addEventListener('close', () => { if (d.menuMark === mark) delete d.dataset.menu; }, { once: true }); } return out;
+  }
+  /* 읽기만 되는 화면에서 고친 것은 저장하지 않는다. 사람이 누른 것이면 알리고 화면을 처음 자료로 되돌린다 */
+  { let hand = 0; ['pointerdown', 'keydown', 'change', 'drop'].forEach((n) => document.addEventListener(n, () => { hand = Date.now(); }, true));
+    const keep = store.save; let back = false; store.save = (...a) => { if (!me() || nowLevel() > 1) return keep(...a); if (Date.now() - hand < 5000 && !back) { back = true; toast('읽기만 할 수 있는 메뉴입니다. 저장하지 않았습니다.'); setTimeout(() => location.reload(), 1600); } return false; }; }
   function shutPage() {
     const i = PAGES.findIndex((g, n) => itemsOf(g, n).length), first = i < 0 ? 'settings' : itemsOf(PAGES[i], i).find(Array.isArray)[0];
     if (here === 'index') { location.replace(link(first)); return; }
@@ -387,8 +400,8 @@
   function draw() { if (shut()) { shutPage(); return; } fillGuard(); renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
   // 보기만 할 수 있는 메뉴에서는 저장 단추를 눌러도 저장하지 않는다
   document.addEventListener('submit', (e) => {
-    if (!me() || here === 'settings' || hereMenu < 0 || level(hereMenu) !== 1 || !e.target.closest('dialog')) return;
-    e.preventDefault(); e.stopImmediatePropagation(); toast('보기만 할 수 있는 메뉴입니다. 저장하지 않았습니다.');
+    if (!me() || nowLevel() > 1 || !e.target.closest('dialog')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); toast('읽기만 할 수 있는 메뉴입니다. 저장하지 않았습니다.');
   }, true);
 
   /* 표 정렬: 머리글을 누르면 그 항목으로 줄을 세운다. 처음에는 맨 앞 항목의 오름차순.
@@ -1001,7 +1014,7 @@
 
   LTC.ui = {
     pages: PAGES,
-    me, noPay: () => !level(5), canOpen, mayMonth, level, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
+    me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
     sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },

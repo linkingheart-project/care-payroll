@@ -31,7 +31,8 @@
       <p class="hint">'작성'은 여기서 쓰고, '파일 올리기'는 받은 PDF나 사진을 붙입니다. 다른 메뉴에 이미 있는 자료는 저절로 불러와 '갖춤'으로 나오고, 이름을 누르면 내용이 보입니다. 유효기간이 ${D.SOON}일 안으로 다가오면 알려 드립니다.</p></section>`;
   }
 
-  function open(person, type, doc, name) {
+  function open(person, type, doc, name) { return LTC.ui.gate(type === 'client' ? 'board?g=c-docs' : 'board?g=s-docs', () => openIn(person, type, doc, name)); }
+  function openIn(person, type, doc, name) {
     const d = doc || { name: name || '', kind: (D.BASE[type].find(([n]) => n === name) || [])[1] || D.KINDS[type][0][0] }, dlg = document.getElementById('dlg');
     dlg.classList.remove('big');
     dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(person.name || '')} · ${doc ? '서류 고치기' : '서류 넣기'}</h2>

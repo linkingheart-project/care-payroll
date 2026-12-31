@@ -24,7 +24,7 @@
   }
   function care(D, t, ym) {
     const o = { today: t, ym, byYear: true, all: false, named: true, weekly: weekly || [], copay }, sum = (id, re) => { const b = B.build(id, D, o); return b.cols.reduce((a, c, i) => (re.test(c.label) ? [a[0] + b.count[i].done, a[1] + b.count[i].target] : a), [0, 0]); };
-    return [['욕구사정', 'c-assess', /욕구사정/], ['낙상위험도', 'c-assess', /낙상/], ['욕창위험도', 'c-assess', /욕창/], ['인지기능', 'c-assess', /인지/], ['급여제공계획', 'c-plan', /^계획서/], ['결과평가', 'c-review', /^결과평가/], ['건강검진', 's-health', new RegExp(`^${t.slice(0, 4)}년`)], ['직원상담', 's-talk', /분기/]].map(([n, id, re]) => [n, `board?g=${id}`, ...sum(id, re)]).filter((r) => r[3]);
+    return [['욕구사정', 'c-assess', /욕구사정/], ['낙상위험도', 'c-assess', /낙상/], ['욕창위험도', 'c-assess', /욕창/], ['인지기능', 'c-assess', /인지/], ['급여제공계획', 'c-plan', /^계획서/], ['결과평가', 'c-review', /^결과평가/], ['건강검진', 's-health', new RegExp(`^${t.slice(0, 4)}년`)], ['직원상담', 's-talk', /분기/]].map(([n, id, re]) => [n, `board?g=${id}`, ...sum(id, re)]).filter((r) => r[3] && LTC.ui.canOpen(r[1]));
   }
 
   function first() {
@@ -48,13 +48,13 @@
       <div class="hm-charts">${card('claims', '달마다 방문 횟수', vn, vb)}
         ${card('schedule?v=record', '이달 방문 기록', '오늘까지', gauge(pct(rec, due.length), [['기록함', `${rec}건`], ['남음', `${due.length - rec}건`, due.length - rec ? 'bad' : '']], due.length ? '' : '이달 방문 일정이 없습니다.'))}
         ${card('copay', '본인부담금 받은 비율', bill ? `${Number(pm.slice(5))}월분` : '', gauge(pct(got, want), [['받음', `${LTC.fmt(got)}원`], ['남음', `${LTC.fmt(want - got)}원`], ['미납', `${owe}명`, owe ? 'bad' : '']], bill ? '' : '청구한 본인부담금이 없습니다.'))}
-        ${card('board?g=c-assess', '서류·평가 진행', `${t.slice(0, 4)}년`, docs.length ? `<ul class="hm-prog">${docs.map(([n, page, d, a]) => `<li><a href="${link(page)}" title="${n} ${a}건 중 ${d}건"><span>${n}</span><i><b style="width:${pct(d, a)}%"></b></i><em>${d}/${a}</em></a></li>`).join('')}</ul>` : '<p class="mut">아직 쓸 서류가 없습니다.</p>')}</div>
+        ${card(['board?g=c-assess', 'board?g=c-plan', 'board?g=c-home'].find(LTC.ui.canOpen) || 'settings', '서류·평가 진행', `${t.slice(0, 4)}년`, docs.length ? `<ul class="hm-prog">${docs.map(([n, page, d, a]) => `<li><a href="${link(page)}" title="${n} ${a}건 중 ${d}건"><span>${n}</span><i><b style="width:${pct(d, a)}%"></b></i><em>${d}/${a}</em></a></li>`).join('')}</ul>` : '<p class="mut">아직 쓸 서류가 없습니다.</p>')}</div>
       <div class="hm-main"><section class="hm-jobs"><h2><a href="${link('office')}">먼저 할 일</a><small>기한이 급한 것부터${failed ? '. 서버에 닿지 않아 상태변화기록은 뺐습니다' : ''}</small></h2>
         <ul>${jobs.map((r) => `<li><a href="${link(r.page)}">${cell(r.u, SAY[r.u])}<b>${esc(r.name)}</b><span>${esc(r.names.length ? names(r.names) : r.left)}</span><em>${r.names.length ? `${r.names.length}명` : ''}</em></a></li>`).join('') || '<li class="mut">남은 할 일이 없습니다.</li>'}</ul></section>
         <div class="hm-right">${side('schedule?v=day', '오늘 방문', plans.length ? `${plans.length}건` : '', plans.slice(0, 8).map((p) => `<li><b>${esc(p.time || '시각 없음')}</b><span>${esc(cn(p.clientId))}</span><em>${esc(sn(p.staffId))}</em></li>`).concat(plans.length > 8 ? [`<li class="mut">그 밖에 ${plans.length - 8}건</li>`] : []), '오늘은 방문 일정이 없습니다.')}
           ${side('trip', '오늘 출장', nTrip ? `${nTrip}곳` : '', trips.flatMap((x) => x.l.map((v) => `<li><b>${esc(v.start || v.arrive || '시각 없음')}</b><span>${esc(cn(v.clientId))}</span><em>${esc(sn(x.p.staffId))}</em></li>`)).slice(0, 6), '오늘은 출장이 없습니다.')}
           ${side('desk', '공지·자료실', '', posts.map((p) => `<li><a href="${link(`desk?open=${encodeURIComponent(p.id)}`)}"><span>${esc(p.title)}</span><em>${esc(K.dayText(p.date))}</em></a></li>`), '올린 글이 없습니다.')}
-          ${hands.length ? side('desk?v=hand', '확인할 업무 인계', `${hands.length}건`, hands.map((r) => `<li><b>${esc(K.dayText(r.date))}</b><span>${esc(sn(r.from))} → ${esc(sn(r.to))}</span></li>`), '') : ''}</div></div>`;
+          ${hands.length && LTC.ui.canOpen('desk?v=hand') ? side('desk?v=hand', '확인할 업무 인계', `${hands.length}건`, hands.map((r) => `<li><b>${esc(K.dayText(r.date))}</b><span>${esc(sn(r.from))} → ${esc(sn(r.to))}</span></li>`), '') : ''}</div></div>`;
   }
   start(() => (store.data.staff.length || store.data.clients.length ? home() : first()));
 })();

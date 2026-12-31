@@ -1,4 +1,4 @@
-/* 직원 계정·권한: 대표 계정이 직원마다 아이디를 만들고, 메뉴마다 안 보임·보기·고치기를 정한다. 자료를 가리고 막는 일은 서버가 한다 */
+/* 직원 계정·권한: 대표 계정이 직원마다 아이디를 만들고, 메뉴마다 숨김·읽기·쓰기를 정한다. 자료를 가리고 막는 일은 서버가 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다 */
 (() => {
   const LTC = window.LTC, { store } = LTC, K = LTC.kit, R = LTC.roles;
   const { app, bar, esc, start, render, toast, select, empty } = LTC.ui, { click } = K, p2 = (n) => String(n).padStart(2, '0'), DASH = '<span class="mut">–</span>';
@@ -18,37 +18,68 @@
   function view() {
     if (!ready()) return empty(store.data.sample ? '예시 자료에서는 계정을 만들 수 없습니다. 실제 자료로 로그인한 뒤에 쓰세요.' : '대표 계정으로 로그인하면 직원 계정을 만들 수 있습니다.', '<a class="btn main" href="settings.html#cloud">로그인하러 가기</a>');
     if (!team) return error ? empty(esc(error), '<button type="button" class="btn main" id="ac-again">다시 불러오기</button>') : '<p class="hint">계정을 불러오는 중입니다.</p>';
-    const rows = team.members.filter((m) => (!f.on || (f.on === 'on') === m.active) && hit(m.name, R.idOf(m.login))), cellOf = (n) => (n === 2 ? '<b>고치기</b>' : n === 1 ? '보기' : DASH);
+    const rows = team.members.filter((m) => (!f.on || (f.on === 'on') === m.active) && hit(m.name, R.idOf(m.login))), lower = (perm, k) => GROUPS.find(([g]) => g === k)[1].filter((id) => perm.sub && id in perm.sub && R.subLevel(perm, id, k) < R.most(perm, id, k)).length, cellOf = (perm, k) => { const n = perm[k] || 0, l = lower(perm, k); return n ? `${n === 2 ? '<b>쓰기</b>' : '읽기'}${l ? `<small class="ac-low">${l}개 낮춤</small>` : ''}` : DASH; };
     return `${line(`${find('직원, 아이디')}${box('on', '상태', [['', '전체'], ['on', '쓰는 중'], ['off', '멈춤']])}`, `${rows.length}명`)}
-      ${K.table(['직원', '아이디', '권한 묶음'].concat(R.MENUS.map(([, l]) => l), ['상태', '마지막 사용']), rows.map((m) => `<tr>${click(`acc=${m.user}`, `<b>${esc(m.name)}</b>`)}<td class="nw">${esc(R.idOf(m.login))}</td><td class="nw">${R.setName(m.perm)}</td>${R.MENUS.map(([k]) => click(`acc=${m.user}`, cellOf(m.perm[k] || 0))).join('')}<td class="nw">${m.active ? (m.fresh ? '첫 로그인 전' : '쓰는 중') : '<span class="mut">멈춤</span>'}</td><td class="nw">${when(m.last) || DASH}</td></tr>`),
-      { cls: 'od ac1', none: team.members.length ? '고른 조건에 맞는 계정이 없습니다.' : '아직 만든 직원 계정이 없습니다. ‘직원 계정 만들기’를 누르세요.', hint: '칸을 누르면 권한을 바꿀 수 있습니다. ‘안 보임’으로 둔 메뉴의 자료는 그 직원의 컴퓨터로 보내지 않습니다. 직원과 수급자를 지우는 일은 대표 계정에서만 됩니다.' })}
+      ${K.table(['직원', '아이디', '권한 묶음'].concat(R.MENUS.map(([, l]) => l), ['상태', '마지막 사용']), rows.map((m) => `<tr>${click(`acc=${m.user}`, `<b>${esc(m.name)}</b>`)}<td class="nw">${esc(R.idOf(m.login))}</td><td class="nw">${R.setName(m.perm)}</td>${R.MENUS.map(([k]) => click(`acc=${m.user}`, cellOf(m.perm, k))).join('')}<td class="nw">${m.active ? (m.fresh ? '첫 로그인 전' : '쓰는 중') : '<span class="mut">멈춤</span>'}</td><td class="nw">${when(m.last) || DASH}</td></tr>`),
+      { cls: 'od ac1', none: team.members.length ? '고른 조건에 맞는 계정이 없습니다.' : '아직 만든 직원 계정이 없습니다. ‘직원 계정 만들기’를 누르세요.', hint: '칸을 누르면 권한을 바꿀 수 있습니다. 큰 메뉴를 ‘숨김’으로 두면 그 메뉴의 자료는 그 직원의 컴퓨터로 보내지 않습니다. 직원과 수급자를 지우는 일은 대표 계정에서만 됩니다.' })}
       <h2 class="ac-h">직원 계정이 자료를 보고 고친 기록</h2>
       ${K.table(['때', '직원', '한 일', '고친 것'], team.log.map((l) => `<tr><td class="nw">${when(l.at)}</td><td class="nw">${esc(l.name)}</td><td class="nw">${l.act === '열람' ? '자료 열어 봄' : '고침'}</td><td class="l">${esc(whatText(l)) || DASH}</td></tr>`), { cls: 'od ac2', none: '아직 기록이 없습니다.', hint: '가장 최근 200건을 보여 줍니다. 자료 열어 봄은 한 시간에 한 번만 적습니다.' })}`;
   }
 
-  const permRows = (perm) => `<table class="ac-p"><thead><tr><th scope="col">메뉴</th>${R.LEVELS.map((l) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${R.MENUS.map(([k, l]) => `<tr><th scope="row">${l}</th>${R.LEVELS.map((t, n) => `<td><label><input type="radio" name="p-${k}" value="${n}"${(perm[k] || 0) === n ? ' checked' : ''}><span class="sr">${l} ${t}</span></label></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  /* 세부 메뉴: 대표 계정에만 있는 화면은 뺀다. 번호는 왼쪽 메뉴와 같다 */
+  const ONLY = ['entry', 'carefor', 'access', 'settings'], INFO = {};
+  const GROUPS = R.MENUS.map(([k], i) => { let n = 0; const ids = []; LTC.ui.pages[i].items.forEach((x) => { if (!Array.isArray(x)) return; n += 1; INFO[x[0]] = { no: `${i + 1}-${n}`, name: x[1], k }; if (!ONLY.includes(x[0])) ids.push(x[0]); }); return [k, ids]; });
+  /* 메뉴 안에서 보고 쓰는 것. 앞에 =가 있으면 쓰기여도 보기만 하는 것 */
+  const IN = {
+    'board?g=c-home': '=수급자별 할 일|=진행 단계|=기본정보 표', clients: '기본정보|인정등급·본인부담률 이력|기본 일정|수급자 더하기', intake: '초기상담 기록|수급자로 바꾸기', 'board?g=c-docs': '인정서·이용계획서 넣기|이용계약서 작성·서명|개인정보 동의서 작성·서명|안내한 날', 'board?g=c-assess': '낙상위험도|욕창위험도|인지기능|욕구사정', 'board?g=c-plan': '급여제공계획서|설명·서명한 날|공단 통보한 날',
+    'board?g=c-visit': '급여제공기록지|=달마다 방문·기록 횟수|=주마다 상태변화', weekly: '상태변화 기록|최종 기록', 'board?g=c-consult': '방문상담 일지', 'board?g=c-case': '직원 배정·인계|직원변경 상담', 'board?g=c-review': '결과평가', 'board?g=c-end': '종결 신청·안내|연계기록지|정산·서류 확인', roster: '=수급자 명단|=등급별·급여별 인원',
+    'board?g=s-home': '=직원별 할 일|=진행 단계|=기본정보 표', staff: '기본정보|자격·보험|직원 더하기', 'board?g=s-docs': '입사 서류 넣기|개인정보 동의서 작성·서명', labor: '근로계약서 만들기|서명 보내기와 확인', 'board?g=s-edu': '법정 교육|평가 교육|수료증 올리기', 'board?g=s-health': '건강검진 날짜와 결과', 'board?g=s-talk': '직원상담 기록', 'board?g=s-griev': '고충 접수와 처리 결과',
+    'attend?v=plan': '한 달 근무 정하기', attend: '출근·퇴근 시각|근무일지', 'board?g=s-leave': '=발생·사용·남은 연차|연차 쓴 날', 'attend?v=holi': '휴일에 일한 시간|=휴일수당·이월', 'desk?v=gift': '선물·포상·복지 기록', 'board?g=s-out': '휴직 처리|퇴사 처리',
+    schedule: '방문 일정 짜기', 'schedule?v=day': '하루 방문 일정|급여기록', 'schedule?v=client': '수급자별 한 달 방문', 'schedule?v=staff': '요양보호사별 한 달 방문', 'trip?v=home': '=복지사가 방문한 집과 남은 집', trip: '방문 차례와 시각 짜기', 'trip?v=month': '출장 달력', 'trip?v=block': '방문을 받을 수 없는 날', 'trip?v=log': '=확정한 방문 일정표', 'trip?v=ask': '일정 수정 요청과 처리', calendar: '기관 연간 일정',
+    billing: '=수급자별 청구 진행', 'schedule?v=record': '빠진 급여기록 쓰기|=일정과 다른 기록', 'board?g=c-duty': '업무수행일지', claims: '청구자료 올리기', nhis: '공단 자료 올리기', 'billing?v=diff': '=일정·기록·청구 횟수 비교', 'billing?v=notice': '급여내역 안내 기록', services: '=직원별 방문 횟수와 매출', equip: '복지용구 확인서와 품목',
+    copay: '청구액과 입금|명세서', 'copay?v=match': '은행 입금내역 올리기|입금 맞추기', 'copay?v=unpaid': '미납 안내 기록|=미납 달과 금액', 'board?g=c-copay': '수급자별 열두 달 납부', ledger: '=청구·입금·미납 대장', 'ledger?v=tax': '=납부확인서', 'copay?v=calc': '=본인부담금 미리 계산', 'ledger?v=year': '=달마다 급여비용·본인부담금',
+    paynow: '=이달 급여 진행', contracts: '시급·월급·수당·공제', 'pays?v=rule': '수당·공제 기준', work: '근무시간|수당', payroll: '이달 급여 계산과 마감|=지난 급여대장', payslip: '임금명세서 출력·보내기', 'pays?v=report': '4대보험·국세청 신고 자료', 'pays?v=retire': '퇴직금 적립', 'pays?v=long': '=장기근속장려금', 'pays?v=edu': '보수교육 시간', 'pays?v=ratio': '=인건비 지출비율', profit: '=수급자별·직원별 수익', expenses: '기관이 쓴 돈',
+    office: '기관 할 일 확인', 'office?v=info': '기관 정보|배상책임보험', desk: '공지 쓰기|자료 올리기', forms: '공단 서식 작성·인쇄', 'desk?v=goods': '비품 수량·소비기한', 'desk?v=bath': '목욕장비 소독 기록', meetings: '사례회의·직원회의 회의록', 'desk?v=hand': '업무 인계 기록', budget: '예산서|결산서|추가경정예산', 'desk?v=sent': '=알림톡·문자 보낸 내역',
+    eval: '지표별 확인', 'office?v=client': '=수급자마다 빠진 서류', 'office?v=staff': '=직원마다 빠진 서류', 'office?v=docs': '기관 서류', 'office?v=pre': '=평가 전에 낼 명단', monitor: '달마다 하는 자가진단',
+  };
+  const NEED = (id) => (id === 'labor' || id === 'budget'), lv = (n) => `<b class="ac-l${n}">${R.LEVELS[n]}</b>`;
+  const three = (name, cur, label, off) => R.LEVELS.map((t, n) => `<td><label><input type="radio" name="${name}" value="${n}"${cur === n ? ' checked' : ''}${off ? ' disabled' : ''}><span class="sr">${label} ${t}</span></label></td>`).join('');
+  const heads = (l) => `<thead><tr><th scope="col">${l}</th>${R.LEVELS.map((t) => `<th scope="col">${t}</th>`).join('')}</tr></thead>`;
+  // 큰 메뉴 줄: 세부 메뉴가 모두 같으면 그 칸을 고르고, 섞여 있으면 비워 두고 '섞임'으로 적는다
+  const bigRows = (want, now) => `<table class="ac-p" data-nonum>${heads('큰 메뉴')}<tbody>${GROUPS.map(([k, ids], i) => { const s = new Set(ids.map((id) => want[id])), one = s.size === 1 ? want[ids[0]] : -1, l = R.MENUS[i][1]; return `<tr${k === now ? ' class="on"' : ''}><th scope="row"><button type="button" class="link" data-big="${k}" aria-pressed="${k === now}">${i + 1}. ${l}</button>${one < 0 ? '<small>섞임</small>' : ''}</th>${three(`p-${k}`, one, l)}</tr>`; }).join('')}</tbody></table>`;
+  const subRows = (want, now) => { const [, ids] = GROUPS.find(([k]) => k === now), pay = GROUPS.find(([k]) => k === 'pay')[1].some((id) => want[id]); return `<table class="ac-p ac-s" data-nonum>${heads('세부 메뉴')}<tbody>${ids.map((id) => { const f = INFO[id]; return `<tr data-in="${id}"><th scope="row"><button type="button" class="link" data-see="${id}">${f.no} ${esc(f.name)}</button></th>${NEED(id) && !pay ? '<td colspan="3" class="mut">‘직원 급여’를 열어야 보임</td>' : three(`s-${id}`, want[id], `${f.no} ${f.name}`)}</tr>`; }).join('')}</tbody></table>`; };
+  // 마우스를 올리거나 누른 세부 메뉴 안의 내용이 지금 권한에서 어떻게 되는지
+  const inside = (want, id) => { const f = INFO[id], n = want[id]; return `<h4>${f.no} ${esc(f.name)} ${lv(n)}</h4><table class="ac-i" data-nonum><tbody>${(IN[id] || `=${f.name}`).split('|').map((t) => { const see = t[0] === '='; return `<tr><th scope="row">${esc(t.replace(/^=/, ''))}</th><td>${lv(see ? Math.min(1, n) : n)}</td></tr>`; }).join('')}</tbody></table>`; };
   function open(user) {
     const old = user ? team.members.find((m) => m.user === user) : null, perm = R.clean(old ? old.perm : R.SETS[1][1]), used = new Set(team.members.filter((m) => m.user !== user).map((m) => m.staff));
+    const fill = (p) => Object.fromEntries(GROUPS.flatMap(([k, ids]) => ids.map((id) => [id, NEED(id) ? Math.min(p[k] || 0, p.sub && id in p.sub ? p.sub[id] : 2) : R.subLevel(p, id, k)])));
+    let want = fill(perm), big = 'client', see = GROUPS[0][1][0];
     const people = store.data.staff.filter((s) => (!s.leave || s.leave > K.today()) && !used.has(s.id) || (old && old.staff === s.id)).sort(K.byName);
     K.win(old ? `${old.name} 권한` : '직원 계정 만들기', `<div class="grid2">${F('직원', select([['', '고르기']].concat(people.map((s) => [s.id, s.name])), old ? old.staff : '', { name: 'staff' }), 1)}
       ${old ? F('아이디', `<input type="text" value="${esc(R.idOf(old.login))}" readonly>`) : F('아이디', '<input type="text" name="login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20">', 1)}</div>${old ? '' : `<p class="hint">${R.ID_RULE} 나중에 바꿀 수 없습니다.</p>`}
-      <h3>권한 묶음</h3><div class="ac-sets">${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span></div>
-      <h3>메뉴마다 정하기</h3>${permRows(perm)}
-      <p class="hint">계좌·급여계약·급여대장·예산·결산은 ‘직원 급여’를 볼 수 있을 때만 보입니다. ‘일정’이나 ‘급여청구’만 열어도 이름·등급처럼 꼭 필요한 것은 함께 보입니다.</p>
-      ${old ? `<h3>계정</h3><div class="ac-sets"><button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
-      if (!old) form.dataset.noread = '1'; // 새 계정은 바로 쓰는 창
-      const now = () => R.clean(Object.fromEntries(R.MENUS.map(([k]) => [k, (form.querySelector(`[name="p-${k}"]:checked`) || {}).value]))), tell = () => { form.querySelector('#ac-name').textContent = R.setName(now()); };
-      form.addEventListener('change', tell);
+      <div class="ac-sets"><b>권한 묶음</b>${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span></div>
+      <div class="ac-perm"><div id="ac-big"></div><div id="ac-sub"></div><div id="ac-in" aria-live="polite"></div></div>
+      <p class="hint">큰 메뉴를 숨기면 그 자료를 직원 컴퓨터로 보내지 않습니다. 세부 메뉴만 숨기면 화면에서 가리고 저장을 막지만, 같은 큰 메뉴의 자료는 그 컴퓨터에 함께 갑니다. 꼭 가려야 하는 자료는 큰 메뉴째 숨기세요.</p>
+      ${old ? `<div class="ac-sets"><b>계정</b><button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
+      form.classList.add('ac-win'); form.dataset.noread = '1'; // 고르는 칸이 곧 지금 권한이라 읽기 화면을 따로 두지 않는다. 저장을 눌러야 바뀐다
+      const $ = (id) => form.querySelector(id), now = () => R.build(GROUPS, want), show = () => { $('#ac-in').innerHTML = inside(want, see); form.querySelectorAll('[data-in]').forEach((r) => r.classList.toggle('on', r.dataset.in === see)); };
+      const draw = () => { const f = form.contains(document.activeElement) && document.activeElement.name, v = f && document.activeElement.value; $('#ac-big').innerHTML = bigRows(want, big); $('#ac-sub').innerHTML = subRows(want, big); $('#ac-name').textContent = R.setName(now()); show(); if (f) { const b = form.querySelector(`[name="${CSS.escape(f)}"][value="${CSS.escape(v)}"]`); if (b) b.focus(); } };
+      const pickBig = (k) => { if (big === k) return; big = k; see = GROUPS.find(([x]) => x === k)[1][0]; };
+      form.addEventListener('change', (e) => { const n = e.target.name || '', v = Number(e.target.value); if (n.startsWith('p-')) { pickBig(n.slice(2)); GROUPS.find(([k]) => k === big)[1].forEach((id) => { want[id] = v; }); draw(); } else if (n.startsWith('s-')) { see = n.slice(2); want[see] = v; draw(); } });
+      form.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-in]'); if (r && r.dataset.in !== see) { see = r.dataset.in; show(); } });
+      form.addEventListener('focusin', (e) => { const r = e.target.closest('[data-in]'); if (r && r.dataset.in !== see) { see = r.dataset.in; show(); } });
+      draw();
       const act = async (job, text) => { const b = form.querySelector('[type=submit]'); if (b.disabled) return; b.disabled = true; try { await job(); if (text) { dlg.close(); render(); toast(text); } } catch (e) { b.disabled = false; toast(e.message || '저장하지 못했습니다.'); } };
       form.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.set) { const p = R.clean(R.SETS[Number(b.dataset.set)][1]); R.MENUS.forEach(([k]) => { form.querySelector(`[name="p-${k}"][value="${p[k]}"]`).checked = true; }); tell(); }
+        if (b.dataset.big) { pickBig(b.dataset.big); draw(); } if (b.dataset.see) { see = b.dataset.see; show(); }
+        if (b.dataset.set) { want = fill(R.clean(R.SETS[Number(b.dataset.set)][1])); draw(); }
         if ('on' in b.dataset) act(async () => { team = await LTC.cloud.team({ op: 'set', user, active: !old.active }); }, old.active ? `${old.name} 계정을 멈췄습니다. 1분 안에 그 컴퓨터에서 자료가 지워집니다.` : `${old.name} 계정을 다시 쓸 수 있습니다.`);
         if ('pw' in b.dataset) act(async () => { const r = await LTC.cloud.member({ op: 'reset', user }); await after(dlg); showPw(old.name, R.idOf(old.login), r.password); });
       });
       form.addEventListener('submit', () => {
         const s = store.data.staff.find((x) => x.id === el('staff').value), p = now(); if (!s) { toast('직원을 골라 주세요.'); el('staff').focus(); return; }
-        if (!Object.values(p).some(Boolean)) { toast('메뉴를 하나 이상 열어 주세요.'); return; }
+        if (!R.MENUS.some(([k]) => p[k])) { toast('메뉴를 하나 이상 열어 주세요.'); return; }
         if (old) { act(async () => { team = await LTC.cloud.team({ op: 'set', user, name: s.name, staff: s.id, perm: p }); }, '저장했습니다. 그 직원 화면에는 1분 안에 바뀝니다.'); return; }
         const id = R.tidyId(el('login').value); if (!R.idOk(id)) { toast(R.ID_RULE); el('login').focus(); return; }
         act(async () => { const r = await LTC.cloud.member({ op: 'create', login: R.mailOf(id), name: s.name, staff: s.id, perm: p }); await after(dlg); showPw(s.name, id, r.password); });

@@ -17,7 +17,7 @@
       ${c.member.fresh ? '<p class="notice">처음 받은 비밀번호를 나만 아는 것으로 바꿔 주세요.</p>' : ''}
       <form id="cloud-pwform" class="cloudform"><p class="hint">4자 이상이면 됩니다. 영문·숫자·기호를 섞지 않아도 됩니다.</p><label class="f"><span>새 비밀번호</span><input type="password" id="cloud-new" autocomplete="new-password" required minlength="4"></label><label class="f"><span>새 비밀번호 한 번 더</span><input type="password" id="cloud-new2" autocomplete="new-password" required minlength="4"></label>
       <div class="actions"><button type="submit" class="btn main">비밀번호 바꾸기</button><button type="button" class="btn" id="cloud-out">로그아웃</button></div></form>
-      <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l]) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td></tr>`).join('')}</tbody></table>
+      <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l], i) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td><td class="l">${LTC.ui.pages[i].items.filter((x) => Array.isArray(x) && !['entry', 'carefor', 'access', 'settings'].includes(x[0]) && LTC.ui.lvl(x[0]) < (c.member.perm[k] || 0)).map((x) => `${esc(x[1])}: ${LTC.roles.LEVELS[LTC.ui.lvl(x[0])]}`).join(', ')}</td></tr>`).join('')}</tbody></table>
       <p class="hint">다른 메뉴가 필요하면 기관 대표에게 말씀해 주세요. 로그아웃하면 이 컴퓨터에 받아 둔 자료가 지워집니다.</p>`;
     }
     if (!c.on) {

@@ -46,11 +46,13 @@
   /* 업무 일곱 묶음마다 마지막에 한 날과 남은 일. 일 = {v: 칸에 쓰는 말, text, by, u, n: 기록 창 | tab: 수급자 정보의 탭} */
   const may = (k) => !LTC.ui || !LTC.ui.mayMonth || LTC.ui.mayMonth(k); // 직원 계정에 안 보이는 자료는 '남은 일'로 세지 않는다
   const WORK = [['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].map(([id, label, hue]) => ({ id, label, hue }));
+  // 숨긴 메뉴의 할 일은 그 직원 계정에 알리지 않는다
+  const hid = (m) => { const id = m && m.n && LTC.roles && LTC.ui && LTC.ui.lvl && LTC.roles.NOTE[m.n.type]; return !!id && !LTC.ui.lvl(id); };
   function workOf(c, data, opts) {
     const F = LTC.clientFlow, N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
     const stage = stageOf(c, data, today), out = {}, notes = (data.notes || []).filter((r) => r.clientId === c.id), start = at('service') || at('contract');
     WORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
-    const add = (g, v, text, by, more) => out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
+    const add = (g, v, text, by, more) => !hid(more) && out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
     const lastOf = (types, to) => notes.filter((r) => types.includes(r.type) && (!to || r.date <= to)).map((r) => r.date).sort().pop() || '';
     const has = (type, from, to) => notes.some((r) => r.type === type && r.date >= from && r.date <= to), rec = (type, kind) => ({ n: { who: 'client', pid: c.id, type, kind: kind || '', id: '' } });
     out.start.last = [at('consult'), at('contract')].sort().pop(); out.assess.last = lastOf(['fall', 'sore', 'cog', 'need', 'plan', 'review']); out.staff.last = [at('service'), lastOf(['assign'])].sort().pop(); out.record.last = lastOf(['duty']); out.case.last = lastOf(['consult']); out.end.last = at('end');
@@ -103,7 +105,7 @@
   function staffWork(s, data, opts) {
     const N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), stage = staffStage(s, today), out = {}, ready = stage === '입사 준비', notes = (data.snotes || []).filter((r) => r.clientId === s.id);
     SWORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
-    const add = (g, v, text, by, more) => out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
+    const add = (g, v, text, by, more) => !hid(more) && out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
     const got = (type, from, to, kind) => notes.some((r) => r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)), lastOf = (type) => notes.filter((r) => r.type === type).map((r) => r.date).sort().pop() || '';
     const rec = (type, kind, id) => ({ n: { who: 'staff', pid: s.id, type, kind: kind || '', id: id || '' } }), Y = [`${year}-01-01`, `${year}-12-31`];
     const sheet = D.rows(s, 'staff', today, D.link(s, 'staff', data)).list;

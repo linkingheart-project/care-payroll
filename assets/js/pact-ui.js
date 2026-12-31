@@ -5,7 +5,8 @@
   const F = (label, inner, cls) => `<label class="f${cls ? ` ${cls}` : ''}">${label}${inner}</label>`, text = (n, v, o) => `<input type="${(o || {}).type || 'text'}" name="${n}" value="${esc(v || '')}"${(o || {}).type === 'date' ? ' max="2099-12-31"' : ' maxlength="200"'}>`, date = (n, v) => text(n, v, { type: 'date' });
   const filesOf = (c) => (c.docs || []).filter((d) => d.name === P.NAME && d.file).flatMap((d) => [d.file].concat(d.more || []));
 
-  function open(cid, id, fresh) {
+  function open(cid, id, fresh) { return LTC.ui.gate('board?g=c-docs', () => openIn(cid, id, fresh)); }
+  function openIn(cid, id, fresh) {
     const c = store.data.clients.find((x) => x.id === cid), dlg = document.getElementById('dlg'); if (!c || !dlg) return; if (dlg.open) dlg.close(); dlg.classList.remove('big');
     const all = P.list(store.data, cid), doc = fresh ? null : all.find((d) => d.id === id) || P.now(store.data, cid, today()), x = doc ? doc.pact : P.draft(c, store.data, today()), org = x.org || {}, w = x.who || {}, files = filesOf(c), staff = store.data.staff.filter((s) => s.id === x.toldBy || (!s.leave && ['social', 'director'].includes(s.job))).map((s) => [s.id, s.name]);
     const from0 = !doc && !fresh ? ((c.deals || []).length ? '공단 자료의 계약 기간' : ((c.flow || {}).contract || {}).date ? '적어 둔 계약일' : '') : '';

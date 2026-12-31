@@ -2473,3 +2473,15 @@ dialog#dlg .body input[type=file] { min-width: 0; max-width: 100%; }
   @media (max-width: 760px) { .cs-t > div { grid-template-columns: auto auto 1fr; } .cs-t b { grid-column: 1 / 3; } }
 
 @media print { .fm-ink { display: inline-block; width: 26mm; height: 9mm; margin-left: 2mm; vertical-align: middle; } .fm-ink path { fill: none; stroke: #000; stroke-width: 3; } }
+
+/* 직원 권한: 큰 메뉴 | 세부 메뉴 | 그 안의 내용 */
+dialog#dlg:has(form.win.lk-win.ac-win) { width: min(1180px, 96vw) !important; max-width: 1180px !important; }
+.ac-perm { display: grid; grid-template-columns: 330px minmax(0, 1fr) 300px; gap: 12px; align-items: start; margin: 8px 0; }
+.ac-perm table.ac-p { margin: 0; } .ac-perm table.ac-p tbody th { width: auto; text-align: left; padding: 0 10px; white-space: nowrap; } .ac-perm table.ac-p th, .ac-perm table.ac-p td { height: 31px; } .ac-perm table.ac-p td label { height: 31px; }
+.ac-perm table.ac-p th[scope=col]:not(:first-child) { width: 52px; } .ac-perm th small { margin-left: 6px; color: #6b5300; font-weight: 500; } .ac-perm .link { color: inherit; text-decoration: none; font: inherit; }
+.ac-perm tr.on th { background: #dbe7f6; font-weight: 700; } .ac-s td.mut { font-size: 14px; }
+#ac-in { border: 1px solid #c9d5e6; border-radius: 8px; padding: 10px 12px; background: #f6f9fd; position: sticky; top: 0; } #ac-in h4 { margin: 0 0 8px; font-size: 16px; color: #174a8c; }
+table.ac-i { width: 100%; border-collapse: collapse; } table.ac-i th { text-align: left; font-weight: 500; padding: 5px 0; border-top: 1px solid #dbe4f0; } table.ac-i td { text-align: right; border-top: 1px solid #dbe4f0; white-space: nowrap; }
+.ac-l0, .ac-l1, .ac-l2 { display: inline-block; min-width: 44px; padding: 1px 6px; border-radius: 6px; text-align: center; font-size: 14px; font-weight: 600; } .ac-l0 { background: #eef0f3; color: #445064; } .ac-l1 { background: #fbf7e9; color: #403100; } .ac-l2 { background: #e4efe7; color: #1c5232; }
+small.ac-low { display: block; color: #445064; } table.ac-mine td.l { text-align: left; }
+@media (max-width: 1000px) { .ac-perm { grid-template-columns: minmax(0, 1fr); } #ac-in { bottom: 0; top: auto; box-shadow: 0 -2px 8px rgba(20, 40, 80, .12); } .ac-perm table.ac-p th, .ac-perm table.ac-p td, .ac-perm table.ac-p td label { height: 40px; } }
