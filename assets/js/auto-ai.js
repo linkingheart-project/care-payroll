@@ -68,9 +68,30 @@
     },
     need(S, g) { const TO = { '본 것': 'seen', 수급자: 'client', 보호자: 'keeper' }, BACK = { seen: '본 것', client: '수급자', keeper: '보호자' }; Object.keys(g).forEach((z) => { const n = z.slice(1), was = S.memo[n], m = merge(was && { by: BACK[was.by], t: was.t }, g[z]); S.memo[n] = { by: TO[m.by], t: m.t }; }); },
   };
+  /* 이름을 가리고 나면 어긋나는 조사: 수급자은 → 수급자는. 맨 앞의 '수급자는'은 글에 되풀이되어 뗀다 */
+  const fixJosa = (t) => String(t || '').replace(/(수급자|보호자|사회복지사|요양보호사)(은|이|을|과)(?=\s|$)/g, (m, w, j) => w + { 은: '는', 이: '가', 을: '를', 과: '와' }[j]);
+  const KINW = '보호자|따님|아드님|며느님|사위분|딸|아들|며느리|사위|배우자|남편|아내|자녀|가족', SAIDBY = new RegExp(`^(${KINW}|수급자|어르신|본인)(?:분|님)?(?:께서|이|가|은|는)?\\s?(?:말로는|말씀으로는|말씀에|말에|말로|에 따르면|에게 들으니)[\\s,]*`), QUOTE = /(?:다|라|자)고\s?(?:함|하심|하셨음|말함|말씀하심|했음|합니다|했습니다|하십니다|하셨습니다|하네요|하시네요|한다)$/;
+  const DID = /(?:안내|설명|전달|권유|권고|당부|연락|조치|신청|상의|협의)(?:해 ?드림|드림|함|하였음|했음|해 줌|해드렸음|합니다|했습니다|하였습니다|드렸습니다)?$|(?:권|알려 드리|일러 드리)함$|[가-힣] ?드(?:림|렸음|렸습니다|립니다)$/;
+  const NOUN = /(비슷|동일|양호|불량|원활|건강|무난|감소|증가|유지|사용|이용|복용|착용|거부|호소|악화|호전|외출|식사|안정|불편|필요)$/, noun = (s) => (/그대로$/.test(s) ? `${s}임` : NOUN.test(s) ? `${s}함` : s), ALLSAME = /(?:전반|전체|대체)적|전체로|특별한|특이\s?사항|별다른/;
+  /* 지피티를 쓰지 않을 때: 화면 안의 낱말로 나눈다. 알 수 없는 줄은 종합의견에 두고, 뜻을 알기 어려운 줄은 넣지 않는다 */
+  function local(src) {
+    const T = LTC.talkFile || {}, out = [], fog = [], item = (s) => (T.itemOf && T.itemOf(s)) || A.guess(s);
+    src.forEach((s0, i) => {
+      if (T.FOG && T.FOG.test(s0)) { fog.push(s0); return; } if (DID.test(s0) && !QUOTE.test(s0)) { out.push({ line: i + 1, item: 'told', by: '본 것', text: s0 }); return; }
+      let by = '본 것', s = s0, m; if ((m = SAIDBY.exec(s))) { by = /수급자|어르신|본인/.test(m[1]) ? '수급자' : '보호자'; s = s.slice(m[0].length); } if ((m = /\s?\((어르신|수급자|본인|보호자|따님|아드님|딸|아들|배우자|며느리)\)$/.exec(s))) { by = /수급자|어르신|본인/.test(m[1]) ? '수급자' : '보호자'; s = s.slice(0, m.index); }
+      if (QUOTE.test(s) || /달라고\s?하/.test(s)) { if (by === '본 것') { const k = new RegExp(`^(보호자|수급자|어르신|본인)(?:분|님)?(?:께서|이|가|은|는)\\s`).exec(s); if (k) { by = k[1] === '보호자' ? '보호자' : '수급자'; s = s.slice(k[0].length); } } if (by !== '본 것') s = untold(s); } if (/[가-힣]다\s(?:하심|하셨음|함|했음)$/.test(s)) s = s.replace(/다\s(하심|하셨음|함|했음)$/, by === '본 것' ? '다고 $1' : '다'); if (/[가-힣]대요$/.test(s)) s = s.replace(/대요$/, by === '본 것' ? '다고 함' : '다'); s = s.replace(/^(?:수급자|어르신)(?:분|님)?(?:께서|께서는|은|는|이|가)\s+/, '');
+      const wish = T.wishOf ? T.wishOf(s) : ''; if (wish) { out.push({ line: i + 1, item: wish === 'want' ? 'want' : by === '보호자' ? 'keeper' : 'client', by: by === '본 것' && !/(?:함|하심|하셨음)$/.test(s) ? '수급자' : by, text: s }); return; }
+      (T.parts ? T.parts(s) : [s]).forEach((p) => { const t = noun(cut(p)), id = ALLSAME.test(t) && A.trendOf(t) === 0 && !item(t.replace(/(?:전반|전체|대체)적(?:으로|인)?/, '')) ? 'etc' : item(t); if (!id && /(?:고|는데|은데|인데|면서)$/.test(t)) { fog.push(t); return; } out.push({ line: i + 1, item: id || 'etc', by, text: t, trend: id && id !== 'etc' ? A.trendOf(t, id) : undefined }); });
+    });
+    return { pieces: out, fog };
+  }
+  /* 전반적으로 그대로라는 한마디를 항목마다 유지로 퍼뜨리지 않는다 */
+  function tame(src, pieces) {
+    const T = LTC.talkFile || {}, wide = (s) => ALLSAME.test(s) && A.trendOf(s) === 0 && !(T.itemOf && T.itemOf(s)), seen = new Set(); return (pieces || []).flatMap((p) => { const s = p && src[p.line - 1]; if (!s || !wide(s)) return [p]; if (seen.has(p.line)) return []; seen.add(p.line); return [Object.assign({}, p, { item: 'etc', trend: '없음', text: s })]; });
+  }
   const hash = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i += 1) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
   const keyOf = (kind, src) => `m${VER}${hash(`${kind}\n${src.join('\n')}`)}`;
-  LTC.autoAI = { mask, lines, untold, honest, settle, merge, group, FILL, ITEMS, NAME, keyOf };
+  LTC.autoAI = { local, tame, fixJosa, mask, lines, untold, honest, settle, merge, group, FILL, ITEMS, NAME, keyOf };
   if (typeof document === 'undefined') { if (typeof module === 'object') module.exports = LTC; return; }
 
   /* ---------- 화면 ---------- */
@@ -101,9 +122,15 @@
   }
   /* 상담녹음에서 고른 말을 다시 나눈다. 말한 사람은 녹음 글에 나온 대로 둔다. rows [{by, text, item}] → 새 rows */
   async function talk(rows, client) {
-    const list = rows.filter((r) => String(r.text || '').trim()), src = list.map((r) => cut(mask(r.text, store.data, client).text).replace(/\n+/g, ' ').slice(0, 380)); if (!src.length) { toast('나눌 말이 없습니다.'); return false; } if (src.length > 60) { toast('한 번에 60줄까지 나눌 수 있습니다. 넣지 않을 사람을 먼저 골라 주세요.'); return false; } if (!await agree('talk')) return false;
-    const pieces = await fetched('duty', src, store.data.org.aiTalk.at);
-    return src.flatMap((s, i) => { const got = settle([s], pieces.filter((p) => p && p.line === i + 1).map((p) => Object.assign({}, p, { line: 1 })), ITEMS.duty).pieces, r = list[i]; return got.length ? got.map((p) => ({ item: r.item === 'told' && p.item !== 'told' ? 'told' : p.item === 'client' && r.by === '보호자' ? 'keeper' : p.item === 'keeper' && r.by === '수급자' ? 'client' : p.item, by: r.by, text: r.item === 'told' ? r.text : p.text, ask: r.ask || '' })) : [Object.assign({}, r, { item: '' })]; });
+    const list = rows.filter((r) => String(r.text || '').trim()), src = list.map((r) => cut(mask(r.text, store.data, client).text).replace(/\n+/g, ' ').slice(0, 380)); if (!src.length) { toast('나눌 말이 없습니다.'); return false; } if (!await agree('talk')) return false;
+    let pieces = []; for (let i = 0; i < src.length; i += 60) pieces.push(...(await fetched('duty', src.slice(i, i + 60), store.data.org.aiTalk.at)).filter((p) => p && p.line >= 1 && p.line <= 60).map((p) => Object.assign({}, p, { line: p.line + i }))); pieces = tame(src, pieces);
+    return src.flatMap((s, i) => { const got = settle([s], pieces.filter((p) => p && p.line === i + 1).map((p) => Object.assign({}, p, { line: 1 })), ITEMS.duty).pieces, r = list[i]; return got.length ? got.map((p) => ({ item: r.item === 'told' && p.item !== 'told' ? 'told' : p.item === 'client' && r.by === '보호자' ? 'keeper' : p.item === 'keeper' && r.by === '수급자' ? 'client' : p.item, by: r.by, text: r.item === 'told' ? r.text : p.text, ask: r.ask || '', at: r.at })) : [Object.assign({}, r, { item: '' })]; });
+  }
+  /* 업무수행일지의 메모 → {pieces, left 넣지 못한 줄, fog, how: 'ai'·'word', note}. 지피티를 쓸 수 없거나 닿지 못하면 화면 안의 낱말로 나눈다 */
+  async function sorted(text, client) {
+    const own = lines(text), word = (note) => Object.assign({ left: [], how: 'word', note: note || '' }, local(own.map((s) => fixJosa(mask(s, store.data, client).text)))); if (!own.length) return { pieces: [], left: [], fog: [], how: 'word', note: '' }; if (!ready()) return word();
+    if (!await agree()) return word('지피티에 보내지 않고 이 화면에서 낱말로 나눴습니다.'); const src = lines(mask(text, store.data, client).text).map(fixJosa), T = LTC.talkFile || {}, fog = src.filter((s) => T.FOG && T.FOG.test(s)), send = src.filter((s) => !fog.includes(s)); if (!send.length) return { pieces: [], left: [], fog, how: 'ai', note: '' };
+    try { const all = []; for (let i = 0; i < send.length; i += 60) { const part = send.slice(i, i + 60); (await fetched('duty', part, store.data.org.aiOk.at)).forEach((p) => { if (p && p.line >= 1 && p.line <= part.length) all.push(Object.assign({}, p, { line: p.line + i })); }); } const got = settle(send, tame(send, all), ITEMS.duty); return { pieces: got.pieces, left: got.left, fog, how: 'ai', note: '' }; } catch (err) { return word(`${err.message || '지피티에 닿지 못했습니다.'} 이 화면에서 낱말로 나눴으니 들어간 칸을 확인해 주세요.`); }
   }
   async function run(kind, S, client, seedNames) {
     const x = S.ai, m = mask(x.t, store.data, client), src = lines(m.text); if (!src.length) { toast('나눌 메모를 적어 주세요.'); return false; } if (src.length > 60) { toast('한 번에 60줄까지 나눌 수 있습니다.'); return false; } if (!await agree()) return false;
@@ -121,5 +148,10 @@
       if (res) { FILL[o.kind](S, res.g); S.ai.r = res.r; S.ai.t = ''; S.ai.see = false; } if (S.step === step) o.draw();
     });
   }
-  Object.assign(LTC.autoAI, { box, wire, ready, talk });
+  /* 업무수행일지의 메모 상자. '작성'을 누르면 나누기와 글 만들기를 한 번에 한다. x {t 메모, see} */
+  function memo(x) {
+    const on = ready(); return `<section class="au-i au-ai" data-ai="duty"><h3>메모 한 번에 넣기 <small>통째로 적은 메모를 ${on ? '지피티가 ' : ''}아래 항목에 나눠 넣습니다</small></h3><textarea rows="6" data-ai-t aria-label="방문 메모" placeholder="${esc(EX.duty)}">${esc(x.t)}</textarea>
+      <div class="au-aib">${on ? `<span>이름·번호·주소는 가리고 보냅니다.</span><button type="button" class="link" data-ai-see>${x.see ? '보낼 글 닫기' : '보낼 글 보기'}</button>` : '<span>적은 메모는 이 화면에서만 나누고 밖으로 보내지 않습니다.</span>'}</div><div data-ai-pre hidden></div></section>`;
+  }
+  Object.assign(LTC.autoAI, { box, wire, ready, talk, memo, sorted });
 })(typeof window === 'undefined' ? globalThis : window);
