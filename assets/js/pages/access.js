@@ -64,6 +64,6 @@
   }
   app.addEventListener('click', (e) => { const b = e.target.closest('[data-acc]'); if (b) open(b.dataset.acc); else if (e.target.id === 'ac-new') open(''); else if (e.target.id === 'ac-again') { error = ''; load(); render(); } });
   document.body.insertAdjacentHTML('beforeend', K.DIALOG); // 화면이 새로 그려져도 비밀번호 창이 닫히지 않게 화면 바깥에 둔다
-  start(() => { app.innerHTML = bar('직원 계정·권한', ready() && team ? '<button type="button" class="btn main" id="ac-new">직원 계정 만들기</button>' : '') + view(); });
+  start(() => { app.innerHTML = bar('직원 계정·권한', ready() && team ? '<a class="btn" href="trial-log.html">체험 페이지 접속 기록</a><button type="button" class="btn main" id="ac-new">직원 계정 만들기</button>' : '') + view(); });
   if (LTC.cloud) { load(); LTC.cloud.onChange(() => { if (ready() && !team && !error) load(); }); }
 })();

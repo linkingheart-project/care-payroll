@@ -459,6 +459,7 @@
     // 대표 계정: 직원 계정 보기·권한 바꾸기(team), 계정 만들기·새 비밀번호(member)
     async team(p) { const t = await bossOnly(), r = await rpc('team', { p: p || {} }, t); if (!r.ok) throw Error(message(r)); return r.body; },
     async member(p) { const t = await bossOnly(), r = await call('/functions/v1/care-payroll-member', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
+    async trial(p) { const t = await bossOnly(), r = await call('/functions/v1/care-trial', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async password(pw) {
       const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
       const r = await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw }) }, t); if (!r.ok) return /same|different/i.test((r.body && r.body.msg) || '') ? '지금 비밀번호와 다른 것으로 넣어 주세요.' : message(r);
