@@ -2366,3 +2366,44 @@ body #app > .scroll > table.bd.v2.lk.ac1 > thead th, body #app > .scroll > table
 body.member [data-pick-del="staff"], body.member [data-pick-del="clients"], body.member[data-page="staff"] #remove, body.member[data-page="clients"] [data-del], body.member #d-del { display: none !important; }
 /* 열두 달·교육 칸은 좁아서 날짜가 두 줄로 갈라지지 않게 칸 안 여백을 줄인다 */
 #app table.nt-gm td, #app table.edu-g td { padding: 4px; } #app table.nt-gm .nt-cell.ok b, #app table.edu-g .nt-cell.ok b { white-space: nowrap; } #app table.edu-g .edu-h .nt-cell { padding-left: 2px; padding-right: 2px; }
+/* 메뉴마다 두는 튜토리얼 단추 */
+#app .pagehead .btn.tut, #app .pv-bar .btn.tut { height: 32px; min-height: 32px; padding: 0 12px; font-size: 14px; font-weight: 600; } #app .pagehead .btn.tut { background: #eaf1fb; border-color: #a9c3e8; color: #174a8c; }
+/* 한 사람 한 달 기록 창 */
+.rm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; } .rm-top .month b, .vm-r .month b { min-width: 104px; text-align: center; font-size: 15px; } .rm-list { max-height: calc(94vh - 250px); overflow: auto; border: 1px solid #dfe4ec; border-radius: 8px; } .rm-list table { margin: 0; width: 100%; } .rm-list thead th { position: sticky; top: 0; z-index: 1; } .rm-none { padding: 28px 16px; text-align: center; border: 1px solid #dfe4ec; border-radius: 8px; } .vm-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .vm-r .vm-go { margin-left: auto; display: inline-flex; gap: 6px; }
+.vm-r .month, .rm-top .month { display: inline-flex; align-items: center; height: 34px; border: 1px solid #b4bfce; border-radius: 6px; background: #fff; } .vm-r .month button, .rm-top .month button { width: 34px; height: 32px; border: 0; background: none; font-size: 17px; cursor: pointer; }
+/* 읽기 화면 */
+@media screen {
+  .rd-h, form.rd .rd-save, form.rd .rd-row, form.rd .rd-off { display: none !important; } form.rd.rd-part .rd-save { display: inline-flex !important; } form.rd .req { display: none; }
+  form.rd .body :is(input:not([type=checkbox]):not([type=radio]), select, textarea):not(.rd-on):not(.rd-on *) { pointer-events: none; border-color: transparent !important; background: #f6f8fb !important; color: #1f2937 !important; opacity: 1; appearance: none; -webkit-appearance: none; resize: none; box-shadow: none; }
+  form.rd .body :is(input[type=checkbox], input[type=radio]):not(.rd-on *) { pointer-events: none; } form.rd .body label.check:not(.rd-on *) { cursor: default; } form.rd .body .sg-pad:not(.rd-on) { pointer-events: none; }
+  form.rd .body .rd-no:not(.rd-on) { background: #fbeeec !important; border: 1px solid #d3a199 !important; border-radius: 6px; cursor: pointer; } form.rd .body .rd-no.rd-g { min-height: 34px; padding: 5px 10px; } form.rd .body .rd-no.rd-g::after { content: '안 씀'; color: #a2352b; font-size: 14px; } form.rd .body .rd-no::placeholder, form.rd .body select.rd-no, form.rd .body input[type=date].rd-no, form.rd .body input[type=time].rd-no { color: #a2352b !important; opacity: 1; }
+  .rd-new { margin: 0 0 10px !important; padding: 8px 12px; border: 1px solid #d3a199; border-radius: 8px; background: #fbeeec; color: #5a140d; font-weight: 600; max-width: none !important; }
+  .rd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; } .rd-top:not(:has(.vmode)):has(.rd-lack[hidden]) { display: none; } .rd-lack { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .rd-lack[hidden] { display: none; } .rd-lack b { color: #a2352b; font-size: 14px; margin-right: 2px; } .rd-lack button { height: 30px; padding: 0 10px; border: 1px solid #d3a199; border-radius: 6px; background: #fbeeec; color: #5a140d; font: inherit; font-size: 13.5px; cursor: pointer; }
+  .rd-paper.ppw-body { flex: none; max-height: none; overflow: visible; padding: 8px; border-radius: 8px; } .rd-paper .pp { min-height: 0; margin-bottom: 8px; } .rd-paper .pp:last-child { margin-bottom: 0; } .rd-paper td.pp-no { background: #fbeeec; cursor: pointer; } form.rd-p .body > :not(h2):not(.dlg-back):not(.rd-top):not(.rd-paper):not(.rd-new) { display: none !important; } form.rd:not(.rd-p) .rd-paper { display: none; }
+  body.pg-rd #app table :is(input:not([type=checkbox]), select, textarea):not(dialog *) { border-color: transparent; background: transparent; appearance: none; -webkit-appearance: none; cursor: default; } tr.mo-un td, tr.mo-un th { background: #fbeeec !important; }
+}
+/* 메뉴를 옮길 때: 왼쪽 메뉴는 그대로 있고 오른쪽만 새 화면이 다 되었을 때 바뀐다(rail0.js) */
+@media screen {
+  @view-transition { navigation: auto; }
+  body:not(.embed):not(.solo) #rail { view-transition-name: rail; } body:not(.embed):not(.solo) main { view-transition-name: main; } #mtop { view-transition-name: mtop; } #mnav { view-transition-name: mnav; }
+  ::view-transition { pointer-events: none; } ::view-transition-group(*) { animation: none; } ::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; } ::view-transition-old(root), ::view-transition-old(rail), ::view-transition-new(main) { display: none; }
+  ::view-transition-group(main) { animation-duration: 6s; animation-timing-function: step-end; } ::view-transition-old(main) { opacity: 1; animation: vt-stay 6s; } @keyframes vt-stay { from, to { opacity: 1; } }
+}
+/* 상태변화기록: 표 안에서만 내려 보고 글은 두 줄까지 */
+@media screen and (min-width: 761px) { .wk-tab td.wk-text { max-width: none; min-width: 360px; width: 56%; } .wk-tab td, .wk-tab tbody th { padding-top: 5px; padding-bottom: 5px; } .wk-tab .wk-why { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; } .wk-tab thead th { position: sticky; top: 0; z-index: 2; } #app > .wk-how, #app > .wk-hist { margin: 8px 0 0; } #app > .wk-hist { max-height: 34vh; overflow: auto; } }
+.dcard:has(> .rt-t) { overflow-x: auto; }
+@media screen and (min-width: 1024px) { #app:has(> .wk-bar) { display: flex; flex-direction: column; box-sizing: border-box; flex: none; height: var(--page, 100vh); padding-bottom: 14px; } #app:has(> .wk-bar) > * { flex: none; } #app > .wk-bar { flex: 0 1 auto !important; min-height: 200px; display: flex; flex-direction: column; } #app > .wk-bar > .head { flex: none; } #app > .wk-bar > .wk-tab { flex: 0 1 auto; min-height: 0; overflow: auto; margin-bottom: 0; } }
+.tm-now { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #f1f4f8; } .tm-now span { color: #445064; }
+/* 누구의 화면인지: 이름 칸과 기본정보를 한 틀로 묶는다 */
+@media screen {
+  .pv-id { display: grid; grid-template-columns: 148px minmax(0, 1fr); border: 2px solid #1c62c4; border-radius: 8px; overflow: hidden; background: #fff; }
+  .pv-who { grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; background: #1c62c4; color: #fff; text-align: center; }
+  .pv-who h2 { margin: 0 0 4px; padding: 0; border: 0; font-size: 27px; line-height: 34px; font-weight: 700; color: #fff; word-break: keep-all; overflow-wrap: anywhere; } .pv-who p { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; } .pv-who p:empty { display: none; }
+  .pv-who .sv { display: flex; gap: 4px; margin-top: 2px; } .pv-who .sv i { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 5px; font-style: normal; font-size: 14px; font-weight: 700; }
+  #app .pv-id .pv-bar { min-width: 0; padding: 7px 10px; border-radius: 0; background: #eaf1fb; color: #1f2937; border-bottom: 1px solid #cdd5e2; }
+  .pv-id .pv-steps { color: #445064; } .pv-id .pv-steps li::before { background: #9db3d1; } .pv-id .pv-steps li + li::after { background: #b9c9df; } .pv-id .pv-steps li.on { color: #174a8c; } .pv-id .pv-steps li.on::before { background: #1c62c4; box-shadow: 0 0 0 3px #bcd2f0; }
+  #app .pv-id .pv-bar .actions .btn { border-color: #b9c9df; }
+  #app .pv .pv-id .pv-info { min-width: 0; margin: 0; border: 0; border-radius: 0; }
+  @media (max-width: 1600px) { .pv-id { grid-template-columns: 116px minmax(0, 1fr); } .pv-who h2 { font-size: 24px; line-height: 30px; } #app .pv .pv-id .pv-info dt { flex-basis: 92px; min-width: 92px; padding: 6px 8px; } #app .pv .pv-id .pv-info dd { padding: 6px 8px; } }
+  @media (max-width: 760px) { .pv-id { grid-template-columns: minmax(0, 1fr); } .pv-who { grid-row: auto; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 4px 12px; padding: 10px 12px; text-align: left; } .pv-who h2 { margin: 0; } .pv-who .sv { margin: 0; } }
+}

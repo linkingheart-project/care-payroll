@@ -87,6 +87,13 @@
   }
 
   /* 수당·공제 기준. 금액은 그달에 쓰는 요율에서 가져온다 */
+  const OWN = { '근속수당': 'tenure', '연장·야간·휴일수당': 'five' }, DEAL = ['기본급', '주휴수당', '연차수당', '식대·차량유지비', '고용보험료 지원', '가족요양 본인부담금'];
+  /* 센터가 정하는 기준은 표에서 바로 고친다. 마감한 달의 급여는 바뀌지 않는다 */
+  function openRule(k) {
+    const org = store.data.org, ten = k === 'tenure';
+    K.win(ten ? '근속수당 고치기' : '연장·야간·휴일수당 고치기', ten ? `<label class="f">일반요양 1시간에 주는 금액<input type="number" name="v" min="0" step="10" inputmode="numeric" value="${num(org.tenurePay === undefined ? 500 : org.tenurePay)}"></label><p class="hint">입사한 지 1년이 지난 직원에게 줍니다. 0을 넣으면 주지 않습니다. 마감한 달은 바뀌지 않습니다.</p>` : `${K.radios('v', [['1', '5인 이상 사업장 (가산해서 줌)'], ['', '5인 미만 사업장 (가산 없음)']], org.five === false ? '' : '1', '사업장 크기')}<p class="hint">상시근로자 5인 이상이면 연장·야간·휴일근로에 가산수당을 줘야 합니다. 마감한 달은 바뀌지 않습니다.</p>`, K.SAVE, (form, f) => {
+      form.addEventListener('submit', () => { if (ten) store.data.org.tenurePay = Math.max(0, Math.round(Number(f('v').value) || 0)); else store.data.org.five = f('v').value === '1'; store.save(); document.getElementById('dlg').close(); render(); toast('저장했습니다.'); }); });
+  }
   function ruleView() {
     const r = LTC.ratesFor(LTC.ui.ym, store.data.rateOverrides), org = store.data.org, pc = (n) => `${Math.round(n * 10000) / 10000}%`, ten = num(org.tenurePay === undefined ? 500 : org.tenurePay);
     const all = [
@@ -99,7 +106,7 @@
       ['공제', '소득세·지방소득세', '간이세액표, 지방소득세는 소득세의 10%', '–', '세금이 나오는 직원'], ['공제', '가족요양 본인부담금', '급여계약에서 급여공제로 정한 금액', '–', '급여공제에 동의한 가족요양 직원']];
     const rows = all.filter((x) => !f.kind || x[0] === f.kind);
     return `${line(box('kind', '구분', [['', '전체'], ['지급', '지급'], ['공제', '공제']]), `${rows.length}가지`)}
-      ${K.table(['구분', '항목', '계산하는 방법', '과세', '누구에게'], rows.map((x) => `<tr><td>${x[0]}</td><th scope="row">${x[1]}</th><td class="l">${esc(x[2])}</td><td>${x[3]}</td><td>${x[4]}</td></tr>`), { hint: `${monthLabel(LTC.ui.ym)}에 쓰는 기준입니다. 자세한 계산과 근거 법령은 <a href="${link('guide')}">계산 기준 전체</a>에서 봅니다.` })}`;
+      ${K.table(['구분', '항목', '계산하는 방법', '과세', '누구에게', '바꾸는 곳'], rows.map((x) => `<tr><td>${x[0]}</td><th scope="row">${x[1]}</th><td class="l">${esc(x[2])}</td><td>${x[3]}</td><td>${x[4]}</td>${OWN[x[1]] ? K.click(`rule=${OWN[x[1]]}`, K.cell('plain', '고치기')) : DEAL.includes(x[1]) ? `<td><a href="${link('contracts')}">급여계약</a></td>` : '<td class="mut">법령·고시</td>'}</tr>`), { hint: `${monthLabel(LTC.ui.ym)}에 쓰는 기준입니다. 자세한 계산과 근거 법령은 <a href="${link('guide')}">계산 기준 전체</a>에서 봅니다.` })}`;
   }
 
   /* 지난 급여대장: 예전 시스템에서 옮겨 온 급여대장. 달마다 또는 직원마다 본다. 여기 금액은 고치지 않고 그대로 둔다 */

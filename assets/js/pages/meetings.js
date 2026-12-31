@@ -32,6 +32,7 @@
         <label class="f" style="margin-top:10px">그 밖의 참석자 (쉼표로 나눔)<input type="text" name="others" value="${esc(m.others || '')}" placeholder="예: 보호자 대표, 지역 위원"></label></fieldset>
       ${ta('topic', isCase ? '선정 사유 (문제점)' : '안건', 2)}${ta('text', '회의 내용', 5)}${ta('plan', isCase ? '사례관리 계획' : '결정한 것', 3)}${isCase ? ta('apply', '급여제공 반영', 2) + ta('review', '회의 평가', 2) + K.flow(K.go('board?g=c-consult', '방문상담'), `${K.go('board?g=c-plan', '급여제공계획')}${K.go('board?g=c-case', '직원변경·사례관리')}`) : ''}</div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="mt-del">회의록 지우기</button><button type="button" class="btn" id="mt-print">인쇄</button>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="mt-cancel">닫기</button></div></form>`;
+    dlg.querySelector('form').paper = () => LTC.papers.meeting(m, store.data);
     const form = dlg.querySelector('form'), f2 = (n) => form.elements.namedItem(n);
     form.addEventListener('click', async (e) => {
       if (e.target.id === 'mt-cancel') dlg.close();

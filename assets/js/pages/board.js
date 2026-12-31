@@ -32,18 +32,24 @@
     if (d.note) { const [who, pid, type, id, kind] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
     if (d.act) { openGrant(d.go); return; }
     if (d.page) { LTC.ui.goTo(link(d.page)); return; }
+    if (d.mo) { LTC.careRecUI.month(d.mo, d.go); return; }
     const [page, q] = d.week !== undefined && d.week ? ['weekly', ''] : d.tab ? [gid[0] === 'c' ? 'clients' : 'staff', `tab=${d.tab}`] : FRAME[gid] || ['clients', ''];
     frame(page, `sel=${encodeURIComponent(d.go)}${q ? '&' + q : ''}`);
   }
   app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td.bd-click'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCell(td); } });
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const NOTE = { 'c-visit': '칸의 숫자는 기록한 방문 / 잡힌 일정입니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구자료를 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.', 'c-case': '직원이 바뀌면 급여를 하기 전에 인계하고, 첫 급여일부터 14일 안에 수급자와 상담합니다. 사례관리 회의는 회의록에서 씁니다.', 'c-end': '고른 해에 종결한 분입니다. 다른 기관이나 다른 서비스로 옮긴 분은 연계기록지까지 씁니다.', 's-talk': '요양보호사는 분기마다 한 번 상담합니다. 새 직원은 입사한 다음 분기부터입니다.', 's-health': '모든 직원이 해마다 받습니다. 새 직원은 근무를 시작하는 날까지 결과가 있어야 합니다.', 's-griev': '고충이 들어오면 ‘접수’를 눌러 씁니다.', 's-leave': '입사일을 기준으로 세고, 연차와 반차만 뺍니다. 출근율이 80%에 못 미치는 등 날수가 다르면 발생 칸을 눌러 고칩니다. 시급 직원의 연차수당은 근무·수당의 연차 칸에 넣은 시간으로 줍니다.' };
+  const NOTE = { 'c-visit': '칸을 누르면 그달 방문마다 기록지를 쓰고 고칩니다. 숫자는 기록한 방문 / 잡힌 일정입니다.', 'c-copay': '청구액에서 입금액을 뺀 상태입니다. 청구자료를 올린 달만 나옵니다.', 'c-docs': '서류 대장에 적어 둔 날짜입니다.', 's-docs': '서류 대장에 적어 둔 날짜입니다.', 'c-case': '직원이 바뀌면 급여를 하기 전에 인계하고, 첫 급여일부터 14일 안에 수급자와 상담합니다. 사례관리 회의는 회의록에서 씁니다.', 'c-end': '이용을 마치는 분은 위의 종결 쓰기에서 시작합니다. 표에는 고른 해에 종결한 분이 나옵니다. 다른 기관이나 다른 서비스로 옮긴 분은 연계기록지까지 씁니다.', 's-talk': '요양보호사는 분기마다 한 번 상담합니다. 새 직원은 입사한 다음 분기부터입니다.', 's-health': '모든 직원이 해마다 받습니다. 새 직원은 근무를 시작하는 날까지 결과가 있어야 합니다.', 's-griev': '고충이 들어오면 ‘접수’를 눌러 씁니다.', 's-leave': '입사일을 기준으로 세고, 연차와 반차만 뺍니다. 출근율이 80%에 못 미치는 등 날수가 다르면 발생 칸을 눌러 고칩니다. 시급 직원의 연차수당은 근무·수당의 연차 칸에 넣은 시간으로 줍니다.' };
 
   /* 연차 발생 날수를 직접 고친다. 고친 값은 그 1년에만 쓴다 */
   function openGrant(id) {
     const K = LTC.kit, s = store.data.staff.find((x) => x.id === id), L = LTC.leave.of(s, store.data, today()), p = L.period; if (!p) return;
     K.win(`${s.name} 연차 날수`, `<p class="nt-facts"><span>기간 <b>${p.from.replace(/-/g, '.')} ~ ${p.to.replace(/-/g, '.')} 전날</b></span><span>입사일로 센 날수 <b>${p.grant}일</b></span>${L.why ? `<span>${esc(L.why)}</span>` : ''}</p><label class="f">발생한 날수<input type="number" name="n" min="0" max="60" step="0.5" value="${L.own ? L.grant : ''}" placeholder="비우면 저절로 셉니다"></label>`, K.SAVE, (form, f) => {
       form.addEventListener('submit', () => { const v = f('n').value, all = store.data.leaveSet = Object.assign({}, store.data.leaveSet), mine = Object.assign({}, all[id]); if (v === '') delete mine[p.from]; else mine[p.from] = Math.max(0, Number(v) || 0); if (Object.keys(mine).length) all[id] = mine; else delete all[id]; store.save(); document.getElementById('dlg').close(); render(); toast('저장했습니다.'); }); });
+  }
+  /* 종결·퇴사: 표에 아직 없는 사람을 골라 바로 시작한다 */
+  function pickOut() {
+    const K = LTC.kit, isC = gid === 'c-end', l = isC ? store.data.clients.filter((c) => c.name && B.stageOf(c, store.data, today()) !== '종결').sort(K.byName) : store.data.staff.filter((s) => s.name && !s.leave).sort(K.byName); if (!l.length) { toast(isC ? '이용 중인 수급자가 없습니다.' : '근무 중인 직원이 없습니다.'); return; }
+    K.win(isC ? '종결 쓰기' : '휴직·퇴사 쓰기', `<label class="f">${isC ? '이용을 마치는 분' : '직원'}${select([['', '고르기']].concat(l.map((x) => [x.id, x.name])), '', { name: 'who' })}</label>${isC ? '' : K.radios('kind', [['retire', '퇴사'], ['pause', '휴직']], 'retire', '무엇을 쓸까요')}`, '<button type="submit" class="btn main">다음</button>', (form, f) => { form.addEventListener('submit', () => { const id = f('who').value; if (!id) { toast(isC ? '수급자를 골라 주세요.' : '직원을 골라 주세요.'); return; } const kind = isC ? '' : f('kind').value; document.getElementById('dlg').close(); if (isC) { const k = LTC.notes.closing(store.data.clients.find((x) => x.id === id), LTC.notesUI.recsOf('client')); LTC.notesUI.open('client', id, 'close', k.close ? k.close.id : ''); } else frame('staff', `sel=${encodeURIComponent(id)}&tab=${kind}`); }); });
   }
   function pickLeave() {
     const K = LTC.kit, l = store.data.staff.filter((s) => B.staffStage(s, today()) === '근무 중').sort(K.byName); if (!l.length) { toast('근무 중인 직원이 없습니다.'); return; }
@@ -86,7 +92,7 @@
   const short = (t) => (BYYEAR.includes(gid) && gid !== 'c-end' ? String(t).replace(new RegExp(`^${yearNow().slice(2)}\\.(\\d\\d\\.\\d\\d)$`), '$1') : t);
   const td = (c, r) => {
     const st = stateOf(c), click = c.n || c.tab || c.page || c.act || FRAME[gid], text = c.m || (st === 'over' || st === 'soon' || st === 'todo' ? SHORT[c.t] || c.t : short(c.t)), sub = c.s2 !== undefined ? c.s2 : c.s;
-    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}`}`;
+    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}${c.mo ? ` data-mo="${c.mo}"` : ''}`}`;
     return `<td class="bd-${c.k}${click ? ' bd-click' : ''}"${at}><span class="cb ${st || 'none'}"><span>${esc(text)}</span>${c.b ? `<em>${esc(c.b)}</em>` : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></td>`;
   };
   const pickBox = (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`;
@@ -98,7 +104,7 @@
     if (gid === 'c-home' && !weekly && !failed) loadWeekly(true);
     const t = view(), set = SETS.find((x) => x.includes(gid)), staffNames = isC ? Array.from(new Set(t.rows.flatMap((r) => helperOf(r.id)))).sort((a, b) => a.localeCompare(b, 'ko')) : [];
     const none = `<tr class="bd-none"><td colspan="${t.cols.length + 4}">${t.rows.length ? '고른 조건에 맞는 분이 없습니다.' : gid === 'c-end' ? '이 해에 종결한 분이 없습니다.' : isC ? '등록된 수급자가 없습니다.' : '등록된 직원이 없습니다.'}</td></tr>`;
-    app.innerHTML = `${bar('통합 현황', `${LTC.up.btn(gid)}<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn" id="bd-print">인쇄</button>${gid === 's-edu' || gid === 's-edu2' ? '<button type="button" class="btn main" id="bd-cert">수료증 올리기</button><button type="button" class="btn main" id="bd-book">일지 올리기</button><input type="file" id="bd-certfile" data-zip="own" accept=".pdf,image/*,.zip,.xlsx,.xls,.csv" multiple hidden><input type="file" id="bd-bookfile" data-zip="own" accept=".xlsx,.xls,.csv,.pdf,image/*,.zip" multiple hidden>' : gid === 's-leave' ? '<button type="button" class="btn main" id="bd-leave">휴가 넣기</button>' : !home ? '' : isC ? `<a class="btn main" href="${link('intake')}">새 초기상담</a>` : `<a class="btn main" href="${link('staff')}?add=1">직원 추가</a>`}`)}
+    app.innerHTML = `${bar('통합 현황', `${LTC.up.btn(gid)}<button type="button" class="btn" id="bd-xlsx">엑셀로 받기</button><button type="button" class="btn" id="bd-print">인쇄</button>${gid === 'c-end' || gid === 's-out' ? `<button type="button" class="btn main" id="bd-out">${gid === 'c-end' ? '종결 쓰기' : '휴직·퇴사 쓰기'}</button>` : ''}${gid === 's-edu' || gid === 's-edu2' ? '<button type="button" class="btn main" id="bd-cert">수료증 올리기</button><button type="button" class="btn main" id="bd-book">일지 올리기</button><input type="file" id="bd-certfile" data-zip="own" accept=".pdf,image/*,.zip,.xlsx,.xls,.csv" multiple hidden><input type="file" id="bd-bookfile" data-zip="own" accept=".xlsx,.xls,.csv,.pdf,image/*,.zip" multiple hidden>' : gid === 's-leave' ? '<button type="button" class="btn main" id="bd-leave">휴가 넣기</button>' : !home ? '' : isC ? `<a class="btn main" href="${link('intake')}">새 초기상담</a>` : `<a class="btn main" href="${link('staff')}?add=1">직원 추가</a>`}`)}
       ${set ? `<nav class="subtabs bd-tabs" aria-label="묶음">${set.map((x) => `<a href="${link(`board?g=${x}`)}" data-g="${x}"${x === gid ? ' aria-current="page"' : ''}>${TAB[x]}</a>`).join('')}</nav>` : ''}
       ${home ? `<div class="bd-stat" role="group" aria-label="상태">${STG.map(([s, h]) => `<button type="button" data-stage="${s}" aria-pressed="${f.stage === s}"><b>${t.stages[s] || 0}</b><span>${s}</span><i class="mdot d-${h}"></i></button>`).join('')}</div>` : ''}
       <div class="bd-bar"><input type="search" class="find" id="bd-q" data-key="bd-q" placeholder="${isC ? '수급자, 요양보호사' : '직원'}" aria-label="찾기" value="${esc(f.q)}">
@@ -140,10 +146,10 @@
   app.addEventListener('click', (e) => {
     if (e.target.id === 'bd-close') { document.getElementById('bd-frame').close(); return; }
     const c = e.target.closest('td.bd-click'); if (c) { openCell(c); return; }
-    const b = e.target.closest('[data-stage],#bd-print,#bd-xlsx,#bd-leave,#bd-cert,#bd-book');
+    const b = e.target.closest('[data-stage],#bd-print,#bd-xlsx,#bd-out,#bd-leave,#bd-cert,#bd-book');
     if (!b) return;
     if (b.dataset.stage) { f.stage = f.stage === b.dataset.stage ? '' : b.dataset.stage; render(); }
-    else if (b.id === 'bd-leave') pickLeave();
+    else if (b.id === 'bd-out') pickOut(); else if (b.id === 'bd-leave') pickLeave();
     else if (b.id === 'bd-cert' || b.id === 'bd-book') document.getElementById(`${b.id}file`).click();
     else if (b.id === 'bd-print') openPaper();
     else if (b.id === 'bd-xlsx') {

@@ -183,8 +183,9 @@
       cols = monthsOf(year).map((m) => `${Number(m.slice(5))}월`);
       cellsOf = (c) => monthsOf(year).map((m) => {
         const list = (((data.months || {})[m] || {}).plans || []).filter((p) => p.clientId === c.id), done = list.filter((p) => p.done).length, past = list.filter((p) => p.date < today).length;
-        if (!list.length) { const s0 = ((((data.arch || {}).visits || {})[m] || {}).sum || {})[c.id]; return s0 ? cell(`${s0[1]}/${s0[0]}`, s0[1] >= s0[0] ? 'ok' : 'miss', s0[1] < s0[0] ? `${s0[0] - s0[1]}건 미기록` : '') : NA(); }
-        return done >= past ? cell(`${done}/${list.length}`, 'ok', done < list.length ? '예정 남음' : '') : cell(`${done}/${list.length}`, 'miss', `${past - done}건 미기록`);
+        const mo = (x) => Object.assign(x, { mo: m });
+        if (!list.length) { const s0 = ((((data.arch || {}).visits || {})[m] || {}).sum || {})[c.id]; return mo(s0 ? cell(`${s0[1]}/${s0[0]}`, s0[1] >= s0[0] ? 'ok' : 'miss', s0[1] < s0[0] ? `${s0[0] - s0[1]}건 미기록` : '') : NA()); }
+        return mo(done >= past ? cell(`${done}/${list.length}`, 'ok', done < list.length ? '예정 남음' : '') : cell(`${done}/${list.length}`, 'miss', `${past - done}건 미기록`));
       });
     } else if (id === 'c-copay') {
       cols = monthsOf(year).map((m) => `${Number(m.slice(5))}월`);

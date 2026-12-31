@@ -75,7 +75,7 @@
       if (old && !/^rs-|note|why/.test(n)) drawRs();
     });
     form.addEventListener('click', async (e) => {
-      if (e.target.id === 'p-cancel') dlg.close(); if (e.target.id === 'p-rec') { form.dataset.next = 'rec'; form.requestSubmit(); if (dlg.open) delete form.dataset.next; return; } if (e.target.dataset.prev) { g(`rs-${e.target.dataset.prev}`).value = lastWhy(Object.assign({}, old, { clientId: g('clientId').value }), e.target.dataset.prev); }
+      if (e.target.id === 'p-cancel') dlg.close(); if (e.target.id === 'p-rec' && form.classList.contains('rd')) { dlg.close(); LTC.careRecUI.open(ym, old.id); return; } if (e.target.id === 'p-rec') { form.dataset.next = 'rec'; form.requestSubmit(); if (dlg.open) delete form.dataset.next; return; } if (e.target.dataset.prev) { g(`rs-${e.target.dataset.prev}`).value = lastWhy(Object.assign({}, old, { clientId: g('clientId').value }), e.target.dataset.prev); }
       if (e.target.id === 'p-del') { if (!(await LTC.links.ask({ title: `${(store.data.clients.find((c) => c.id === old.clientId) || {}).name || ''} ${old.date} ${old.time || ''} 일정을 지울까요?`, sections: LTC.links.plan(store.data, ym, old) }))) return; store.monthOf(ym).plans = plans.filter((y) => y.id !== id); store.save(); dlg.close(); render(); toast('일정을 지웠습니다.'); }
     });
     form.addEventListener('submit', (e) => {

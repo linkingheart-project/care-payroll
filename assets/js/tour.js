@@ -47,8 +47,8 @@
     stop(); const n = F.node(id), at = nameOf(id), d = box(), old = T && T.done;
     T = { id, n, at, d, i: 0, done: old, steps: [{ at: 'm:', say: `왼쪽 메뉴 '${at.group}'에서 ${at.no} ${at.name}을 누르면 이 화면이 나옵니다. ${n.what}`.replace(/을 누르면/, `${LTC.autoDuty ? LTC.autoDuty.josa(at.name, '을', '를').slice(at.name.length) : '을'} 누르면`) }].concat(n.steps, [{ end: true, at: '', say: '다 해 보았습니다.' }]) };
     window.LTC_PRACTICE = { mem: new Map(), ses: new Map() };
-    window.LTC_PRACTICE.mem.set(LTC.big ? LTC.big.KEY : 'ltc-pay.v2', LTC.pack.enc(JSON.stringify(LTC.practice.build(LTC.kit.today()))));
-    d.querySelector('h2').textContent = `${at.no} ${at.name} 따라 해 보기`; d.querySelector('[data-tour="real"]').href = link(id); d.querySelector('[data-tour="real"]').hidden = LOOK(); d.querySelector('header p').textContent = LOOK() ? '보기 전용입니다. 다음을 눌러 넘겨 보세요.' : '연습용 자료입니다. 실제 자료에는 저장되지 않습니다.';
+    window.LTC_PRACTICE.mem.set(LTC.big ? LTC.big.KEY : 'ltc-pay.v2', LTC.pack.enc(JSON.stringify(LTC.practice.build(new Date().toLocaleDateString('sv')))));
+    d.querySelector('h2').textContent = `${at.no} ${at.name} 따라 해 보기`; d.querySelector('[data-tour="real"]').href = link(id); d.querySelector('[data-tour="real"]').hidden = LOOK() || !document.querySelector('.fl-board'); d.querySelector('header p').textContent = LOOK() ? '보기 전용입니다. 다음을 눌러 넘겨 보세요.' : '연습용 자료입니다. 실제 자료에는 저장되지 않습니다.';
     d.querySelector('.tour-dots').innerHTML = T.steps.map(() => '<li></li>').join('');
     let f = d.querySelector('iframe'); const fresh = document.createElement('iframe'); fresh.title = '연습 화면'; fresh.dataset.practice = ''; fresh.inert = LOOK(); f.replaceWith(fresh); f = T.f = fresh;
     d.querySelector('.tour-say').innerHTML = '<p>연습 화면을 여는 중입니다…</p>'; d.querySelector('.tour-hole').hidden = true;
@@ -57,7 +57,7 @@
   }
   // 밝힌 자리를 직접 눌러도 다음 차례로 간다
   function hook(w) {
-    w.document.addEventListener('click', (e) => { if (!T || !e.isTrusted) return; const s = T.steps[T.i]; if (!s.press || !T.el || !(T.el === e.target || T.el.contains(e.target))) return; const i = T.i; setTimeout(() => { if (T && T.i === i) { T.i += 1; show(); } }, 60); }, true);
+    w.document.addEventListener('click', (e) => { if (!T || !e.isTrusted) return; const s = T.steps[T.i]; if (T.pass && T.el && (T.el === e.target || T.el.contains(e.target))) { setTimeout(() => { if (T) show(); }, 80); return; } if (!s.press || !T.el || !(T.el === e.target || T.el.contains(e.target))) return; const i = T.i; setTimeout(() => { if (T && T.i === i) { T.i += 1; show(); } }, 60); }, true);
   }
   function show() {
     const s = T.steps[T.i], me = T, i = T.i; clearTimeout(T.wait); clearTimeout(T.play); cancelAnimationFrame(T.raf); T.el = null; let k = 0;
@@ -66,6 +66,8 @@
     const look = () => {
       if (T !== me || T.i !== i) return; let doc = null; try { doc = T.f.contentWindow.document; } catch (e) { /* 다른 곳으로 나감 */ }
       let r = doc && find(doc, s.at); if (r && r.under) { shut(); r = find(doc, s.at); }
+      const ed = doc && (doc.querySelector('dialog[open] [data-rd-edit]') || (!r && doc.querySelector('[data-pg-edit].main'))); T.pass = false;   // 읽기 화면으로 열렸으면 먼저 '수정'을 누르게 한다
+      if (ed && seen(ed) && (!r || r.dlg) && !/닫기|수정/.test(s.at)) { r = { el: ed }; T.pass = true; const b = T.d.querySelector('.tour-say p'); if (b) b.textContent = "먼저 읽기 화면이 나옵니다. '수정'을 눌러야 쓰거나 고칠 수 있습니다."; }
       if (r) { T.el = r.el; T.miss = false; const q = r.el.getBoundingClientRect(), v = T.f.contentWindow; if (q.top < 60 || q.bottom > v.innerHeight - 10 || q.left < 0 || q.right > v.innerWidth) r.el.scrollIntoView({ block: q.height > v.innerHeight * .7 ? 'start' : 'center', inline: 'center' }); follow(); plan(); return; }
       if ((k += 1) < 36) T.wait = setTimeout(look, 70); else { T.miss = true; plan(); }
     }; look();
@@ -78,7 +80,7 @@
       <div class="tour-foot">${T.i ? '<button type="button" class="btn small" data-tour="prev">이전</button>' : ''}${s.end ? '<button type="button" class="btn small" data-tour="again">처음부터</button><button type="button" class="btn small main" data-tour="close">마치기</button>' : '<button type="button" class="btn small main" data-tour="next">다음</button>'}</div>`;
     const b = T.d.querySelector('.tour-say .btn.main'); if (b) b.focus({ preventScroll: true });
   }
-  function next(press) { if (!T || T.i >= T.steps.length - 1) return; const s = T.steps[T.i]; if (press && s.press && T.el && T.el.isConnected) T.el.click(); T.i += 1; show(); }
+  function next(press) { if (!T || T.i >= T.steps.length - 1) return; const s = T.steps[T.i]; if (T.pass && T.el && T.el.isConnected) { T.el.click(); show(); return; } if (press && s.press && T.el && T.el.isConnected) T.el.click(); T.i += 1; show(); }
   function prev() { if (T.i) { T.i -= 1; if (!/^w:|^b:|^\.nt-flow/.test(T.steps[T.i].at)) shut(); show(); } }
   function follow() { if (!T) return; place(); T.raf = requestAnimationFrame(follow); }
   function place() {

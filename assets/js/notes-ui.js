@@ -221,6 +221,7 @@
       ${fileIn ? (headN % 4 ? '' : fileBox) : '<p class="hint">파일을 붙이려면 설정에서 서버 저장에 로그인하세요.</p>'}${flowBox(who, sel, ty, r.date, old && old.link)}</div>
       <div class="foot nt-side">${LTC.autoUI && AUTO[ty] ? `<button type="button" class="btn up" id="nt-auto">자동작성</button>${old && old.auto ? '<button type="button" class="link" id="nt-why">자동작성 근거</button>' : ''}` : ''}${older.length || BASIC.includes(ty) ? '<div class="nt-load"><button type="button" class="btn" id="nt-load" aria-haspopup="menu" aria-expanded="false">불러오기</button><div class="nt-menu" role="menu" hidden></div></div>' : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="nt-cancel">닫기</button>${old && LTC.print ? '<button type="button" class="btn" id="nt-paper">인쇄</button>' : ''}${old ? '<button type="button" class="btn danger" id="nt-del">기록 지우기</button>' : ''}</div></form>`;
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n);
+    form.paper = () => { const P = LTC.papers, v = Object.assign({}, r, { clientId: sel, type: ty, form: r.form || form0 }); return !P ? '' : ty === 'plan' ? P.planSheet(v, store.data) : P.note(v, store.data, { sign: true }); };   // 읽기 화면에 보일 서식
     /* 구역이 많은 서식은 구역 이름 탭으로 나눠 한 화면에 한 구역씩 보여 준다 */
     { const secs = Array.from(form.querySelectorAll('.fk-sec'));
       if (secs.length > 3) { const nav = document.createElement('div'); nav.className = 'fk-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '구역');

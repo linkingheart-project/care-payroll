@@ -130,11 +130,22 @@
   }
 
   /* ---------- 왼쪽 메뉴, 위쪽 줄, 아래 요약 줄 ---------- */
+  /* 달라진 곳만 고친다. 통째로 다시 그리면 메뉴가 깜박인다 */
+  function paintRail(html) {
+    const t = document.createElement('template'); t.innerHTML = html; const keep = (n) => n.nodeType === 1 || n.textContent.trim();
+    const same = (a, b) => {
+      if (a.isEqualNode(b)) return; if (a.id === 'railsave') return;
+      const x = Array.from(a.childNodes).filter(keep), y = Array.from(b.childNodes).filter(keep); if (a.nodeName !== b.nodeName || a.nodeType === 3 || x.length !== y.length || (a.className !== undefined && a.classList && b.classList && a.classList[0] !== b.classList[0])) { if (a.nodeType === 11 || a.id === 'rail') a.replaceChildren(...Array.from(b.childNodes)); else a.replaceWith(b); return; }
+      if (a.nodeType === 1 && a.id !== 'rail') { Array.from(a.attributes).forEach((k) => { if (!b.hasAttribute(k.name)) a.removeAttribute(k.name); }); Array.from(b.attributes).forEach((k) => { if (a.getAttribute(k.name) !== k.value) a.setAttribute(k.name, k.value); }); }
+      x.forEach((n, i) => same(n, y[i]));
+    };
+    const rail = $('#rail'), x = Array.from(rail.childNodes).filter(keep), y = Array.from(t.content.childNodes).filter(keep); if (x.length !== y.length) rail.replaceChildren(t.content); else x.forEach((n, i) => same(n, y[i]));
+  }
   function renderRail() {
     document.body.classList.toggle('member', !!me()); // 직원과 수급자를 지우는 단추는 대표 계정에만 보인다
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
-    $('#rail').innerHTML = `
+    paintRail(`
       <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '장기요양기관 통합관리')}</small></span></a>
       <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
@@ -151,7 +162,7 @@
           }).join('')}</div></div>`;
         }).join('')}
       </nav>
-      <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<small id="railsave"></small></div>`;
+      <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<small id="railsave"></small></div>`);
     railSave(); showHere();
   }
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
@@ -224,6 +235,15 @@
     [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];
+  /* 메뉴마다 위에 두는 튜토리얼 단추: 업무흐름도의 따라 해 보기를 이 화면 위에 바로 연다. 필요한 파일은 처음 누를 때 받는다 */
+  const tut = () => (!hereItem || hereQ !== here || window.LTC_PRACTICE_ON || document.body.classList.contains('embed') ? '' : `<button type="button" class="btn small tut" data-tut="${hereItem[0]}" title="이 메뉴에서 하는 일을 연습용 자료로 따라 해 봅니다">튜토리얼</button>`);
+  let tutBusy = false;
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest && e.target.closest('[data-tut]'); if (!b || tutBusy) return; tutBusy = true;
+    const had = (n) => Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').startsWith(`assets/js/${n}.js`)), v = LTC.VERSION || (/\?v=(\d+)/.exec((document.querySelector('script[src*="boot.js"]') || {}).src || '') || [])[1] || '';
+    const add = (n) => (had(n) ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/js/${n}.js?v=${v}`; s.async = false; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(n)); }; document.body.appendChild(s); }));
+    try { await Promise.all(['care-notes', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'trip', 'eval', 'selfcheck', 'flowmap', 'practice-seed', 'tour'].map(add)); LTC.tour.open(b.dataset.tut, () => { const x = document.querySelector('[data-tut]'); if (x) x.focus({ preventScroll: true }); }); } catch (err) { toast('튜토리얼을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); } finally { tutBusy = false; }
+  });
   function bar(given, actions) {
     const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
@@ -242,8 +262,8 @@
     // 같은 자료의 다른 모습은 메뉴를 늘리지 않고 화면 위에서 오간다
     const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), open = twin ? twin.filter(([id]) => canOpen(id)) : [], tabs = open.length > 1 ? `<nav class="vmode twin" aria-label="함께 보는 화면">${open.map(([id, l, t]) => `<a href="${link(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
     if (LTC.up) actions = LTC.up.btn(here === 'index' ? 'home' : here) + (actions || '');
-    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
-    return `<div class="pagehead slim pay"><h1>${title}</h1>${tabs}${picker}
+    if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tut()}${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+    return `<div class="pagehead slim pay"><h1>${title}</h1>${tut()}${tabs}${picker}
       ${none || byYear ? '' : closed ? `<span class="closed-tag">${icon('lock')}급여 마감됨</span>` : '<span class="open-tag">급여 마감 전</span>'}
       <div class="actions">${actions || ''}<span class="bar-go">${/^(claims|labor|contracts|payslip|expenses|profit|services|payroll|work)$/.test(here) || !canOpen('claims') ? '' : `<a class="btn" href="${link('claims')}">청구자료 올리기</a>`}${/^(payroll|payslip|labor|contracts)$/.test(here) || !level(5) ? '' : `<a class="btn main" href="${link('payroll')}">${Number(ym.slice(5))}월 ${closed ? '급여대장' : '급여 마감'}</a>`}</span></div></div>`;
   }
@@ -979,7 +999,7 @@
   LTC.ui = {
     pages: PAGES,
     me, noPay: () => !level(5), canOpen, mayMonth, level, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
-    sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal,
+    sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,
