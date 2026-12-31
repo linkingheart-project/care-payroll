@@ -9,7 +9,7 @@
   const none = (t, n) => ({ st: 'none', t: t || '–', s: '', miss: 0, need: 0, n: n || null });
   const short = (d, year) => (d.slice(0, 4) === year ? `${Number(d.slice(5, 7))}.${d.slice(8)}` : `${d.slice(2, 4)}.${Number(d.slice(5, 7))}.${d.slice(8)}`);
   function check(recs, periods, o) {
-    const list = recs.slice().sort((a, b) => b.date.localeCompare(a.date)), lack = periods.filter((p) => !list.some((r) => r.date >= p[0] && r.date <= p[1])), n = o.n || null;
+    const list = recs.slice().sort((a, b) => b.date.localeCompare(a.date)), lack = periods.filter((p) => !list.some((r) => (r.date >= p[0] && r.date <= p[1]) || (LTC.cogForm && LTC.cogForm.covers(r, p)))), n = o.n || null;
     if (lack.length) return { st: B.urgent(lack[0][1], o.today), t: '쓰기', s: lack.length > 1 ? `${lack.length}번 빠짐` : periods.length > 1 ? lack[0][2] : '', miss: lack.length, need: periods.length, n: n && Object.assign({}, n, { id: '' }), by: lack[0][1] };
     if (!list.length) return none('', n);
     return { st: 'done', t: short(list[0].date, o.year), s: o.sub ? o.sub(list[0], list) : '', miss: 0, need: periods.length, n: n && Object.assign({}, n, { id: list[0].id || '' }) };
@@ -30,7 +30,7 @@
     return kind === 'bath' ? !!seen.bath : !!(seen.care || seen.family || seen.cognitive);
   }
   function clientDocs(c, data, o) {
-    const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), mine = (data.notes || []).filter((r) => r.clientId === c.id && r.date.slice(0, 4) === year), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
+    const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), mine = (data.notes || []).filter((r) => r.clientId === c.id && (r.date.slice(0, 4) === year || (r.type === 'cog' && LTC.cogForm && LTC.cogForm.covers(r, [`${year}-01-01`, `${year}-12-31`])))), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
     const at = (type, kind) => ({ who: 'client', pid: c.id, type, kind: kind || '' }), of = (type, kind) => mine.filter((r) => r.type === type && (!kind || r.kind === kind)), H = P(B.halves(year)), Y = P(yearOf(year));
     const one = (type, periods, kind) => check(of(type, kind), periods, { today, year, n: at(type, kind) }), x = {};
     x.rights = one('guide', Y, '직원인권 보호지침'); x.consult = one('consult', P(monthsOf(year)));

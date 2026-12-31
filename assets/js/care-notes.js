@@ -285,7 +285,7 @@
   }
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
-  const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
+  const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A.concat('result') }, need: { red: A },
     duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'x-need'] }, grief: { red: ['date', 'text', 'action'] }, log: { red: ['date', 'x-did'] },
     gear: { red: ['date', 'method', 'staffId', 'to', 'x-goods', 'x-work', 'x-clean', 'x-stay'] }, caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {

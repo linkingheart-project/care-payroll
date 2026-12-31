@@ -30,6 +30,6 @@ test('비어도 되는 칸은 확인 필요에 넣지 않는다', () => {
 });
 test('위험도 특이사항은 높은 항목을 이유로 들고, 사고나 진단으로 쓰지 않는다', () => {
   const f = N.risk('fall', P('fall', [3, 0, 3, 0, 1, 2, 4]), {}); assert.match(f.rows[0].value, /^여러 약의 복용과 보행장애가 확인되고 화장실 이용에 도움이 필요하여 이동 시 부축/); assert.ok(!/넘어졌|사고/.test(f.rows[0].value)); assert.ok(f.ask.some((t) => /낙상 사고 기록/.test(t)));
-  assert.match(N.risk('sore', P('sore', [4, 4, 4, 4, 4, 3]), {}).rows[0].value, /확인되지 않아/); const c = N.risk('cog', P('cog', [4, 1, 1, 2, 2, 1, 1, 2, 2, 3, 3, 1]), {}); assert.match(c.rows[0].value, /기억력에서 어려움/); assert.ok(!/치매/.test(c.rows[0].value)); assert.deepEqual(N.risk('fall', {}, {}).rows, []);
+  assert.match(N.risk('sore', P('sore', [4, 4, 4, 4, 4, 3]), {}).rows[0].value, /확인되지 않아/); const c = N.risk('cog', P('cog', [4, 1, 2, 1, 2, 1, 1, 2, 2, 3, 3, 1]), {}); assert.match(c.rows[0].value, /기억력에서 어려움/); assert.ok(!/치매/.test(c.rows[0].value)); assert.deepEqual(N.risk('fall', {}, {}).rows, []);
   assert.ok(N.risk('fall', P('fall', [3]), {}).ask[0].startsWith('고르지 않은 항목')); assert.equal(f.rows[0].both, true);
 });

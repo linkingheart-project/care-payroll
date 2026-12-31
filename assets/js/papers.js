@@ -40,23 +40,26 @@
   /* 기록 한 건 → 기록지. 창의 칸과 같은 순서 */
   function formRows(spec, form) {
     const K = LTC.formKit, v = form || {}, out = []; let sec = '';
+    const G = spec === K.SPECS.cog ? LTC.cogForm : null, old = G && v[G.KEY.how] === undefined;   // 인지평가는 쓴 방법의 칸만 보인다
     K.rowsOf(spec).forEach((r) => {
+      if (G && (!G.on(r, v) || (old && r.type !== 'h' && !K.say(r, v)) || (old && r.type === 'h' && r.sec !== '점수표'))) return;
       if (r.sec !== sec) { sec = r.sec; out.push(['#', sec.replace(/^[①-⑳\s]+/, '')]); }
       if (r.type === 'h') { if (r.label) out.push(['#', r.label]); return; }
       if (r.type === 'c' || r.type === 'r') { const on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(Number); out.push([r.label, { html: r.opts.map((o, i) => { const t = v[`${r.key}:${i}`], s = v[`${r.key}>${i}`] || []; return `<span class="ck">${o.only ? '' : on.includes(i) ? '☑ ' : '☐ '}${esc(o.label)}${t ? ` (${esc(t)})` : ''}${o.sub ? ` (${o.sub.map((x, j) => `${s.map(Number).includes(j) ? '☑' : '☐'} ${esc(x)}`).join(' ')})` : ''}</span>`; }).join('') }]); return; }
       if (r.type === 'e') { out.push([r.label, { html: `${['유지', '악화', '호전'].map((x, i) => `<span class="ck">${v[r.key] === i ? '☑' : '☐'} ${x}</span>`).join('')}${v[`${r.key}:why`] ? `<br>${esc(v[`${r.key}:why`])}` : ''}` }]); return; }
       if (r.type === 'g') { const l = (v[r.key] || []); out.push([r.label, { html: `<table class="in"><thead><tr>${r.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${mergedRows((l.length ? l : [[]]).map((row) => r.cols.map((c, j) => row[j] || '')), l.length > 1 ? Math.min(2, r.cols.length - 1) : 0)}</tbody></table>` }]); return; }
-      out.push([r.label, K.say(r, v), r.type === 'T']);
+      if (r.type === 'k') { if (K.say(r, v)) out.push([r.label, { html: `<span class="fk-pic">${K.sketch(v[r.key])}</span>` }]); return; }
+      if (spec === K.SPECS.cog && ['t', 'T', 'd'].includes(r.type) && !K.say(r, v)) return; out.push([r.label, K.say(r, v), r.type === 'T']);
     });
     return out;
   }
   function note(r, data, o) {
     const N = LTC.notes, T = N.TYPES[r.type], staff = T.who === 'staff', p = ((staff ? data.staff : data.clients) || []).find((x) => x.id === r.clientId) || {}, by = ((data.staff || []).find((s) => s.id === r.staffId) || {}).name || '', K = LTC.formKit, SP = K && K.SPECS[r.type], rows = [[T.dateLabel || (r.type === 'consult' ? '상담한 날' : r.type === 'guide' ? '제공한 날' : '평가한 날'), dot(r.date)]];
     if (r.kind) rows.push([T.kindLabel || '구분', r.kind]); if (r.method) rows.push(['방법', r.method]); if (by) rows.push([r.type === 'consult' || r.type === 'talk' ? '상담한 직원' : T.byLabel || '작성자', by]); if (T.to && r.to) rows.push([T.to, r.to]);
-    if (T.score && r.score !== undefined && r.score !== '' && r.score !== null) rows.push(['점수', `${r.score}점, ${r.result || (T.judge ? T.judge(Number(r.score)) : '')}`]); else if (r.result) rows.push(['결과', r.result]);
+    if (T.score && r.score !== undefined && r.score !== '' && r.score !== null) rows.push(['점수', [`${r.score}점`, r.result || (T.judge ? T.judge(Number(r.score)) : '')].filter(Boolean).join(', ')]); else if (r.result) rows.push(['결과', r.result]);
     if (r.type === 'close') return closeSheet(r, p, data);
     if (T.fields) { const L = N.fieldRows(r, data.staff); (r.type === 'transfer' ? L : L.filter((x) => x[1])).forEach(([k, v, how]) => rows.push([k, v, how === 'area'])); }
-    if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
+    if (r.type === 'cog' && LTC.cogForm) rows.push(...LTC.cogForm.lines(r)); if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
     if (r.text || !SP) rows.push([(T.textLabel || (r.type === 'consult' ? '상담 내용' : '특이사항')).replace(/ \(.*\)$/, ''), r.text || '', true]); if (T.action) rows.push([T.action, r.action || '', true]);
     const A = LTC.agree; if (A && r.ag) rows.push(...A.rows(r, (id) => nameOf(data, id)));
     const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서', notice: '급여내역 안내 확인서', gear: '복지용구 급여제공기록 (정기점검)' }[r.type] || (SP ? SP.title : T.label);

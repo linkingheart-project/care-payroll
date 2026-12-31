@@ -88,7 +88,9 @@
     out.result = /치매/.test(on) ? '치매진단' : /저하|의심/.test(on) ? '저하의심' : on ? '정상' : undefined;
     const memo = val(rows, '비고'); if (memo) out.text = [out.text, memo].filter(Boolean).join('\n');
     { const st = at(rows, '점수표'), pairs = []; if (st) for (let i = st[0] + 1; i < (sum[0] || rows.length); i += 1) { const r = (rows[i] || []).map(txt).filter((c) => c !== ''); r.forEach((c, j2) => { if (/^\d+$/.test(r[j2 + 1] || '') && !/^\d+$/.test(c)) pairs.push([c, Number(r[j2 + 1])]); }); }
-      out.form = scoreForm(['cog'], pairs, []); }
+      out.form = scoreForm(['cog'], pairs, []);
+      if (out.form) { const SP = LTC.formKit.SPECS.cog, cell = (re) => { for (const r of rows) { const l = (r || []).map(txt), j2 = l.findIndex((c) => re.test(flat(c)) && c.length < 40); if (j2 >= 0) return l.slice(j2 + 1).find(Boolean) || ''; } return ''; }, put = (re, v) => { if (v) out.form[LTC.formKit.keyOf(SP, re)] = v; }, edu = cell(/^학력/), yr = /(\d{1,2})\s*년/.exec(edu);
+        put(/^검사 장소$/, cell(/^검사장소/)); if (yr) put(/^교육받은 햇수$/, `${yr[1]}년`); const lv = /무학|문맹/.test(edu) ? (/문해|글을/.test(edu) && !/비문해|문맹/.test(edu) ? 1 : 0) : /초등|초졸|국졸|국민/.test(edu) ? 2 : /중등|중졸|중학/.test(edu) ? 3 : /고등|고졸/.test(edu) ? 4 : /대학|대졸|전문대/.test(edu) ? 5 : -1; if (lv >= 0) out.form[LTC.formKit.keyOf(SP, /^학력$/)] = lv; out.form[LTC.formKit.keyOf(SP, /^검사 도구$/)] = 0; } }
     return out;
   }
   /* 계획서 머리글: 개인별장기요양이용계획서 번호(L 뒤 13자리는 인정번호와 발행번호, 끝 세 자리는 시퀀스 번호), 인정유효기간, 등급 */

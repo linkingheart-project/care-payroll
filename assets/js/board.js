@@ -55,7 +55,7 @@
     WORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
     const add = (g, v, text, by, more) => !hid(more) && out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
     const lastOf = (types, to) => notes.filter((r) => types.includes(r.type) && (!to || r.date <= to)).map((r) => r.date).sort().pop() || '';
-    const has = (type, from, to) => notes.some((r) => r.type === type && r.date >= from && r.date <= to), rec = (type, kind) => ({ n: { who: 'client', pid: c.id, type, kind: kind || '', id: '' } });
+    const has = (type, from, to) => notes.some((r) => r.type === type && (LTC.cogForm ? LTC.cogForm.inside(r, from, to) : r.date >= from && r.date <= to)), rec = (type, kind) => ({ n: { who: 'client', pid: c.id, type, kind: kind || '', id: '' } });
     out.start.last = [at('consult'), at('contract')].sort().pop(); out.assess.last = lastOf(['fall', 'sore', 'cog', 'need', 'plan', 'review']); out.staff.last = [at('service'), lastOf(['assign'])].sort().pop(); out.record.last = lastOf(['duty']); out.case.last = lastOf(['consult']); out.end.last = at('end');
     if (stage === '종결 중') N.closing(c, notes).left.forEach((k) => add('end', '쓰기', k === 'transfer' ? '연계기록지 쓰기' : '정산·서류 확인 쓰기', '', Object.assign(rec(k), { u: 'soon' })));
     if (stage !== '종결' && stage !== '종결 중') {
@@ -207,7 +207,7 @@
       const N = LTC.notes, notes = data.notes || [], startOf = (c) => { const f = c.flow || {}; return (f.service || {}).date || (f.contract || {}).date || ''; }, endOf = (c) => ((c.flow || {}).end || {}).date || '';
       // 그 기간(from~to)에 이용 중이었고 이미 시작된 기간인가
       const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
-      const pick = (c, type, from, to, kind) => { const l = notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
+      const pick = (c, type, from, to, kind) => { const l = notes.filter((r) => r.clientId === c.id && r.type === type && (LTC.cogForm ? LTC.cogForm.inside(r, from, to) : r.date >= from && r.date <= to) && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
       const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) }));
       const show = (c, list, from, to) => tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) ? Object.assign(cell('미작성', 'miss'), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(), list);
       // 점수 서식은 점수를 크게, 쓴 사람과 날짜를 작게
