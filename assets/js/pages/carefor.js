@@ -91,7 +91,8 @@
     const guide = `<table class="bd v2 lk" data-sort-keep><thead><tr><th scope="col">파일</th><th scope="col">받는 방법</th><th scope="col">채워지는 것</th></tr></thead><tbody>${LISTS.map((x) => [x[0], '목록 화면에서 엑셀 내려받기', x[1]]).concat(PAPERS.map((x) => [x[0], '인쇄 단추에서 엑셀', x[1]])).map((x) => `<tr><th scope="row">${x[0]}</th><td>${x[1]}</td><td class="l">${x[2]}</td></tr>`).join('')}</tbody></table>`;
     const HELP = `<ul><li>케어포에서 엑셀로 받은 파일을 그대로 올립니다. 미리보기를 확인하고 ‘옮겨 오기’를 누르면 저장됩니다.</li><li>인정번호는 전체를, 직원 생년월일은 월까지만 저장하고 주민등록번호는 저장하지 않습니다.</li><li>방문 일정과 청구 실적은 케어포 파일에 없으니 <a href="${link('nhis')}">공단 자료 올리기</a>에서 넣으세요.</li><li>본인부담금 입금내역은 통장내역과 견주어 확인한 뒤에만 저장합니다.</li><li>‘덮어쓰기’를 끄면 이미 적어 둔 내용은 그대로 두고 빈 칸만 채웁니다.</li></ul>`;
     app.innerHTML = `${bar('시스템 옮겨 오기', `<a class="btn" href="${link('nhis')}">공단 자료 올리기</a>`)}
-      <div class="drop big line1"><p class="strong">예전 프로그램에서 받은 엑셀 파일을 <span class="w-pc">여기에 끌어다 놓으세요</span><span class="w-ph">골라 올리세요</span></p><p class="hint">여러 파일이나 압축파일을 한꺼번에 올려도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다.</p><button type="button" class="btn main" id="cf-pick">파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip" multiple hidden></div>
+      <div class="drop big line1"><p class="strong">예전 프로그램에서 받은 엑셀 파일을 <span class="w-pc">여기에 끌어다 놓으세요</span><span class="w-ph">골라 올리세요</span></p><p class="hint">여러 파일이나 압축파일을 한꺼번에 올려도 됩니다. 어떤 파일인지는 자동으로 알아봅니다. 파일은 이 컴퓨터에서만 읽습니다.</p><button type="button" class="btn main" id="cf-pick">파일 고르기</button><input type="file" id="cf-file" data-zip="own" accept=".xlsx,.xls,.csv,.zip,.pdf,.jpg,.jpeg,.png" multiple hidden></div>
+      <section class="dcard pk-in"><div><h3>첨부서류 한꺼번에 넣기</h3><p class="hint">인정서, 이용계획서, 급여확인서, 범죄경력, 건강검진, 근로계약서, 자격증 파일이 든 폴더나 압축파일을 고르세요. 파일 이름의 이름, 서류, 날짜를 읽어 사람마다 붙입니다.</p></div><span class="actions"><button type="button" class="btn main w-pc" id="pk-dir">폴더 고르기</button><button type="button" class="btn" id="pk-zip">압축파일 고르기</button></span><input type="file" id="pk-d" webkitdirectory multiple hidden><input type="file" id="pk-z" data-zip="own" accept=".zip,.pdf,.jpg,.jpeg,.png" multiple hidden></section>
       <div class="up-opt"><label class="check"><input type="checkbox" id="cf-over"${over ? ' checked' : ''}> 이미 등록된 사람도 이 자료로 덮어쓰기</label><label class="check"><input type="checkbox" id="cf-inactive"${inactive ? ' checked' : ''}> 이용이 끝난 수급자와 퇴사한 직원도 옮겨 오기</label>${LTC.ui.help(HELP)}</div>
       ${skipped.length ? `<ul class="cl-todo"><li class="warn">알아보지 못한 파일: ${esc(skipped.join(', '))}. 위 안내에 적힌 파일만 옮길 수 있습니다.</li></ul>` : ''}
       ${done ? `<ul class="cl-todo"><li>${esc(done)} <a href="${link('clients')}">수급자 관리</a> · <a href="${link('staff')}">직원 관리</a>에서 확인하세요.${proof ? ` <a class="btn" href="${link('copay?v=proof')}">케어포 입금 확인 ${LTC.fmt(proof)}건</a>` : ''}${wageIn ? ` <a class="btn" href="${link('pays?v=deal')}">지난 근로계약 정리</a>` : ''}</li></ul>` : ''}
@@ -101,10 +102,12 @@
 
   async function read(files) {
     if (LTC.signsUI) { const s = await LTC.signsUI.split(files); if (s.signs.length) { LTC.signsUI.open(s.signs); files = s.rest; if (!files.length) return; } }
+    { const s = await LTC.attachUI.split(files); if (s.pack.length) { LTC.attachUI.open(s.pack, s.odd, () => render()); files = s.rest; if (!files.length) return; } }   // 이름_서류_날짜로 된 첨부서류는 사람마다 나눠 넣는 창으로
     skipped = []; done = null; const lost = []; let bare = 0;   // bare: 날짜만 있는 현황·내역 목록. 읽지도 보여 주지도 않는다
     /* 압축파일은 안의 엑셀 파일을 모두 꺼내 함께 읽는다 */
     { const all = []; for (const file of files) { if (/\.zip$/i.test(file.name) && LTC.pdfText) { try { const list = (await LTC.pdfText.zipList(file)).filter((z) => /\.(xlsx?|csv)$/i.test(z.name) && !/^서명없는/.test(z.name)); for (const z of list) all.push(new File([await z.bytes()], z.name)); if (!list.length) skipped.push(file.name + ' (엑셀 파일 없음)'); } catch (err) { skipped.push(file.name + ' (압축파일을 열지 못함)'); } } else all.push(file); } files = all; }
     for (const file of files) {
+      if (!/\.(xlsx?|csv)$/i.test(file.name)) { if (LTC.up.inside) skipped.push(file.name); else lost.push(file); continue; }   // 서류 파일은 글자를 읽는 자료 올리기 창으로
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);
         const U = LTC.careforDuty, got = [], bad = sheets.filter((s) => { if (U.kindOf(s.rows) === 'list') return false; const r = F.readSheet(s.rows); if (r) got.push(r); return !r && (U.kindOf(s.rows) || F.kindOf(s.rows)); }).length;
@@ -123,6 +126,7 @@
 
   app.addEventListener('click', async (e) => {
     const t = e.target;
+    if (t.id === 'pk-dir' || t.id === 'pk-zip') { const f = document.getElementById(t.id === 'pk-dir' ? 'pk-d' : 'pk-z'); f.value = ''; f.click(); return; }
     if (t.id === 'cf-pick') { const f = document.getElementById('cf-file'); f.value = ''; f.click(); return; }
     if (t.id === 'cf-clear') { found = { clients: null, staff: null }; lists = []; more = []; forms = []; choice = {}; skipped = []; render(); return; }
     if (t.id !== 'cf-go') return;
@@ -177,6 +181,7 @@
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.name === 'cf-who') { choice[t.dataset.who] = t.value; render(); return; }
+    if ((t.id === 'pk-d' || t.id === 'pk-z') && t.files.length) { const fs = [...t.files]; toast('파일 이름을 읽는 중입니다…'); LTC.attachUI.split(fs).then((s) => { if (s.pack.length) LTC.attachUI.open(s.pack, s.odd.concat(s.rest.map((f) => f.name)), () => render()); else toast('이름_서류_날짜로 된 파일을 찾지 못했습니다. 서류를 읽어 넣으려면 자료 올리기를 쓰세요.'); }); return; }
     if (t.id === 'cf-file' && t.files.length) { read([...t.files]); return; }
     if (t.id === 'cf-over') { over = t.checked; render(); }
     if (t.id === 'cf-inactive') { inactive = t.checked; render(); }

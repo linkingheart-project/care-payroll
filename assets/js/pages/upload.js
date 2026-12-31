@@ -76,6 +76,8 @@
   async function read() {
     /* 서명 파일은 사람마다 보관하는 창으로 */
     if (LTC.signsUI && job.files.length) { const s = await LTC.signsUI.split(job.files); if (s.signs.length) { LTC.signsUI.open(s.signs, () => LTC.ui.render()); job.files = s.rest; if (!s.rest.length) { step = 'wait'; renderNow(); return; } } }
+    /* 이름_서류_날짜로 된 첨부서류가 여럿이면 글자를 읽지 않고 이름으로 나눠 넣는다 */
+    if (LTC.attachUI && job.files.length) { const s = await LTC.attachUI.split(job.files, 10); if (s.pack.length) { LTC.attachUI.open(s.pack, s.odd, () => LTC.ui.render()); job.files = s.rest; if (!s.rest.length) { step = 'wait'; renderNow(); return; } } }
     const { items, bad } = await FR.list(job.files); bad.forEach((n) => odd.push(`${n}: 읽을 수 없는 파일입니다.`)); count = [0, items.length]; renderNow();
     const tick = () => { count[0] += 1; const el = document.getElementById('up-n'); if (el) el.textContent = `${count[0]} / ${count[1]}`; };
     const one = async (item) => {

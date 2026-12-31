@@ -25,7 +25,7 @@
   function rows(person, type, today, auto) {
     const over = (auto || []).filter((a) => a.over).map((a) => a.name), docs = (Array.isArray(person.docs) ? person.docs : []).filter((d) => !over.includes(d.name)), skip = Array.isArray(person.docsSkip) ? person.docsSkip : [];
     // 대장에 적지 않았어도 프로그램의 다른 기록으로 확인되는 서류는 갖춘 것으로 본다(auto)
-    const linked = (auto || []).filter((a) => !skip.includes(a.name) && !docs.some((d) => d.name === a.name));
+    const linked = (auto || []).filter((a) => !skip.includes(a.name) && !docs.some((d) => d.name === a.name && !(a.both && a.date > (d.date || ''))));
     const have = docs.concat(linked).map((d) => ({ doc: d, name: d.name, kind: d.kind, state: statusOf(d, today) }));
     const base = BASE[type].concat((auto || {}).need || []);
     const miss = base.filter(([name]) => !skip.includes(name) && !docs.some((d) => d.name === name) && !linked.some((d) => d.name === name)).map(([name, kind]) => ({ doc: null, name, kind, state: 'miss' }));
@@ -71,7 +71,7 @@
       { const d = LTC.pact && LTC.pact.now(data, person.id, today || new Date().toLocaleDateString('sv')); if (d) add('장기요양급여 이용계약서', d.pact.date, '이용계약서', { until: d.pact.to || '', sign: d.pact.signed ? 'done' : 'wait', over: true }); }   // 계약서를 썼으면 날짜만 적어 둔 줄 대신 계약서를 보인다
     } else {
       const signed = ((data && data.org && data.org.laborSigned) || {}), ys = Object.keys(signed).filter((y) => signed[y] && signed[y][person.id]).sort(), y = ys.pop();
-      if (y) add('근로계약서', String(signed[y][person.id].at || '').slice(0, 10), `${y}년 근로계약서 (서명 완료)`, { sign: 'done' });
+      if (y) add('근로계약서', String(signed[y][person.id].at || '').slice(0, 10), `${y}년 근로계약서 (서명 완료)`, { sign: 'done', both: true });
       const mine = ((data && data.snotes) || []).filter((r) => r.clientId === person.id);
       const cert = mine.filter((r) => r.type === 'cert'); if (cert.length) add('자격증 사본', last(cert) || '', '직원 기록 (자격증)');
       const health = last(mine.filter((r) => r.type === 'health')); if (health) add('건강검진 결과서', health, '직원 기록 (건강검진)');
