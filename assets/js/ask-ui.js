@@ -61,7 +61,7 @@
   }
 
   /* ---------- 회신 확인 ---------- 보호자 답 | 서류의 칸 | 들어갈 값. 값은 여기서 고칠 수 있다 */
-  const LV = ['혼자 할 수 있음', '지시(준비) 도움', '직접(부축) 도움', '전혀 못함'], trim = (t) => String(t).replace(/^([가-힣\d]|\(\d+\))[.)]\s*/, '');
+  const LV = F.HELP.map((t, i) => `${'⓪①②③'[i]} ${t}`), trim = (t) => String(t).replace(/^([가-힣\d]|\(\d+\))[.)]\s*/, '');
   function reply(id, first) {
     const hit = all().find((x) => x.a.id === id); if (!hit || !hit.a.ans) return; const { c, a } = hit, day = today(), res = F.toForms(a.ans, { docs: a.docs, birth: c.birth, date: day }), rows = {}, vals = {}; a.docs.forEach((k) => { rows[k] = F.rowsOf(k, res, a.docs); vals[k] = res.forms[k]; });
     const S = { tab: first || a.docs.find((k) => !(a.put || {})[k]) || a.docs[0], only: false }, empty = (k, x) => !K.say(x.row, vals[k]), left = (k) => rows[k].filter((x) => empty(k, x)).length, N = LTC.notes;
