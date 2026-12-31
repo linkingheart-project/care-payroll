@@ -346,7 +346,7 @@
         try {
           const box = m.copay || {}, pays = box.pays || [], fixed = box.fixed || {};
           out = {};
-          LTC.computeMonth(data, ym).bills.forEach((b) => { const id = b.client.id, self = fixed[id] !== undefined ? fixed[id] : b.selfPay; out[id] = { due: Math.max(0, self - (b.fromPay || 0)), paid: pays.filter((p) => p.clientId === id).reduce((x, p) => x + p.amount, 0) }; });
+          LTC.computeMonth(data, ym).bills.forEach((b) => { const id = b.client.id, self = fixed[id] !== undefined ? fixed[id] : b.selfPay; out[id] = { due: Math.max(0, self - (b.fromPay || 0)), paid: pays.filter((p) => p.clientId === id).reduce((x, p) => x + p.amount, 0) - (box.backs || []).filter((p) => p.clientId === id).reduce((x, p) => x + p.amount, 0) }; });
         } catch (e) { out = null; }
       }
       return (seen[ym] = out);

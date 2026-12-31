@@ -25,6 +25,16 @@ test('급여에서 공제하기로 한 달에 통장으로 받으면 받은 만�
   assert.deepEqual(row([50]), [100, 50, 0, 100, 'paid']);
 });
 
+test('더 받은 돈: 모아 보고, 돌려주거나 다른 달로 넘기면 두 달 모두 맞고, 지우면 되돌아간다', () => {
+  const mk = () => { const d = data({ '2026-10': month({ visits: [visit({})] }), '2026-11': month({ visits: [visit({})] }) }); d.months['2026-10'].copay = { fixed: { a: 50000 }, pays: [{ id: 'p', clientId: 'a', date: '2026-11-05', amount: 70000 }] }; d.months['2026-11'].copay = { fixed: { a: 60000 }, pays: [{ id: 'q', clientId: 'a', date: '2026-12-05', amount: 40000 }] }; return d; };
+  const row = (d, ym) => { const r = B.monthRows(d, ym).find((x) => x.id === 'a'); return [r.paid, r.left, r.state]; }, box = (d) => (ym) => d.months[ym].copay, o = { id: 'z', cid: 'a', ym: '2026-10', date: '2026-12-10', amount: 20000 };
+  let d = mk(); assert.deepEqual(B.overs(d).map((x) => [x.ym, x.over, x.done]), [['2026-10', 20000, null]]);
+  B.putBack(box(d), Object.assign({ way: '계좌이체' }, o)); assert.deepEqual(row(d, '2026-10'), [50000, 0, 'paid']); assert.deepEqual(row(d, '2026-11'), [40000, 20000, 'part']); assert.deepEqual(B.overs(d).map((x) => [x.over, B.backText(x.done)]), [[20000, '돌려줌']]);
+  B.dropBack(d, 'z'); assert.deepEqual(row(d, '2026-10'), [70000, 0, 'over']); assert.equal('backs' in d.months['2026-10'].copay, false);
+  B.putBack(box(d), Object.assign({ to: '2026-11' }, o)); assert.deepEqual([row(d, '2026-10'), row(d, '2026-11')], [[50000, 0, 'paid'], [60000, 0, 'paid']]); assert.equal(B.unpaid(d, '2027-01').length, 0); assert.equal(B.overs(d).length, 1);
+  const y = B.yearRows(d, '2026')[0]; assert.equal(LTC.sum(y.pays, (p) => p.amount), LTC.sum(y.paid, (p) => p));
+  B.dropBack(d, 'z'); assert.deepEqual([row(d, '2026-10')[2], row(d, '2026-11')[2]], ['over', 'part']);
+});
 test('미납은 이달 앞의 달만, 오래된 달부터', () => {
   const d = data({ '2026-09': month({ visits: [visit({})] }), '2026-10': month({ visits: [visit({})], copay: { fixed: { a: 70000 }, pays: [{ clientId: 'a', date: '2026-11-01', amount: 10000 }] } }), '2026-12': month({ visits: [visit({})] }) });
   const [x, ...rest] = B.unpaid(d, '2026-12'), sep = LTC.computeMonth(d, '2026-09').bills[0].selfPay;

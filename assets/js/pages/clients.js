@@ -127,15 +127,15 @@
   // 이달 본인부담금: 청구·입금·미납·현금영수증
   function payCard(c, m) {
     const bill = (m.bills || []).find((b) => b.client.id === c.id), box = (store.data.months[m.ym] || {}).copay || {};
-    const pays = (box.pays || []).filter((p) => p.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), paid = pays.reduce((a, p) => a + p.amount, 0);
+    const pays = (box.pays || []).filter((p) => p.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), backs = (box.backs || []).filter((p) => p.clientId === c.id), paid = pays.reduce((a, p) => a + p.amount, 0) - backs.reduce((a, p) => a + p.amount, 0);
     const fixed = (box.fixed || {})[c.id], self = bill ? (fixed !== undefined ? fixed : bill.selfPay) : 0, cut = bill ? (paid > 0 ? Math.min(bill.fromPay || 0, Math.max(0, self - paid)) : bill.fromPay || 0) : 0;   // 통장으로 받은 돈만큼은 급여에서 공제하지 않은 것으로 본다
     const due = bill ? Math.max(0, self - cut) : 0, left = Math.max(0, due - paid), rc = ((box.receipts || {})[c.id] || {}).no || '';
     return `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 본인부담금</h3>
       ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${cut ? `<div><dt>급여에서 공제</dt><dd>${won(cut)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
         <div><dt>미납액</dt><dd${left ? ' class="neg"' : ''}>${won(left)}</dd></div><div><dt>현금영수증 승인번호</dt><dd>${esc(rc) || (paid ? '<span class="neg">없음</span>' : '–')}</dd></div></dl>` : '<p class="hint">이달에 청구할 본인부담금이 없습니다.</p>'}
       <p class="hint">입금과 승인번호는 <a href="${LTC.ui.link('copay')}">본인부담금</a>에서 넣고 고칩니다.</p></section>
-      <section class="dcard"><h3>입금 내역</h3>${pays.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
-        <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
+      <section class="dcard"><h3>입금 내역</h3>${pays.length || backs.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
+        <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).concat(backs.map((b) => `<tr><th scope="row" class="nw">${esc(b.date)}</th><td>${b.how === '환불' ? '돌려줌' : b.amount > 0 ? '다른 달로 넘김' : '다른 달에서 넘어옴'}</td><td class="r">${won(-b.amount)}</td></tr>`)).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
   }
   // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
   const noText = (c) => (c.no ? `인정번호 ${esc(c.no)}` : c.tail ? `인정번호 끝 ${esc(c.tail)}` : '');
