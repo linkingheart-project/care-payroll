@@ -38,3 +38,7 @@ test('저장하고 지워도 다른 급여유형과 신고 표시는 그대로',
   R.drop(m, 'care'); assert.equal(R.saved(d, '2026-10', 'care'), null); assert.ok(R.saved(d, '2026-10', 'bath')); R.drop(m, 'bath'); assert.deepEqual(m.filed, { 'hire:s': '2026-10-05' });
   assert.equal(R.yearOf(d, '2026', 'care', (ym) => LTC.computeMonth(d, ym)).cells[9].src, 'calc');
 });
+test('명세서를 여기서 보내지 않은 달은 파일로 올린 급여대장을 쓰고, 끝나지 않은 달은 비운다', () => {
+  assert.deepEqual([R.useFile({}, true), R.useFile({ slips: { s: {} } }, true), R.useFile({ closed: 'x' }, true), R.useFile({}, null)], [true, false, false, false]);
+  const d = data(), go = (ym) => LTC.computeMonth(d, ym), at = (t) => R.yearOf(d, '2026', 'care', go, null, null, t).cells[9].pct; assert.equal(at('2026-10'), null); assert.ok(at('2026-11') > 0);
+});

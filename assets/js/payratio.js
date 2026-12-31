@@ -52,11 +52,13 @@
   function keep(month, kind, rec, marks, at) { const f = month.filed = month.filed || {}, one = copy({ claim: rec.claim, rows: rec.rows }); one.at = at; f.laborPay = Object.assign({}, f.laborPay, { [kind]: one, grants: Object.assign({}, marks) }); return one; }
   function drop(month, kind) { const x = (month.filed || {}).laborPay; if (!x) return; const next = Object.assign({}, x); delete next[kind]; if (KINDS.some(([k]) => next[k])) month.filed.laborPay = next; else delete month.filed.laborPay; }
 
-  /* 한 해: 저장한 달은 저장한 값, 아니면 계산한 값. 급여계약이 덜 된 달은 비운다 */
-  function yearOf(data, year, kind, compute, ready, now) {
-    const cells = Array.from({ length: 12 }, (_, i) => { const ym = `${year}-${String(i + 1).padStart(2, '0')}`; if (now && now[ym]) return Object.assign({ ym, src: now.src }, calc(now[ym])); const s = saved(data, ym, kind); if (s) return Object.assign({ ym, src: 'saved' }, calc(s)); if (!(data.months || {})[ym]) return { ym, pct: null }; const m = compute(ym); if (!m.hasData || (ready && !ready(m))) return { ym, pct: null }; const c = calc(auto(m, kind)); return Object.assign({ ym, src: 'calc' }, c.base && c.labor ? c : { pct: null, labor: 0, base: 0 }); });
+  /* 그달 급여대장으로 무엇을 쓸까: 명세서를 여기서 보냈거나 마감한 달은 이 프로그램의 급여대장, 아니면 파일로 올린 급여대장이 실제로 준 급여다 */
+  const useFile = (month, has) => !!has && !(month || {}).closed && !Object.keys((month || {}).slips || {}).length;
+  /* 한 해: 저장한 달은 저장한 값, 아니면 계산한 값. 급여계약이 덜 된 달과 아직 끝나지 않은 달(today의 달부터, 공단 자료가 없으면)은 비운다 */
+  function yearOf(data, year, kind, compute, ready, now, today) {
+    const cells = Array.from({ length: 12 }, (_, i) => { const ym = `${year}-${String(i + 1).padStart(2, '0')}`; if (now && now[ym]) return Object.assign({ ym, src: now.src }, calc(now[ym])); const s = saved(data, ym, kind); if (s) return Object.assign({ ym, src: 'saved' }, calc(s)); if (!(data.months || {})[ym]) return { ym, pct: null }; const m = compute(ym); if (!m.hasData || (ready && !ready(m))) return { ym, pct: null }; const a = auto(m, kind); if (today && ym >= today && a.from !== 'claimed') return { ym, pct: null }; const c = calc(a); return Object.assign({ ym, src: 'calc' }, c.base && c.labor ? c : { pct: null, labor: 0, base: 0 }); });
     const used = cells.filter((c) => c.pct !== null), labor = sum(used, (c) => c.labor), base = sum(used, (c) => c.base); return { cells, labor, base, pct: r1(labor, base), months: used.length };
   }
-  LTC.payratio = { KINDS, ROWS, ORGS, GRANTS, blank, copy, payOf, calc, need, claimOf, shares, rowsOf, auto, allowed, saved, grants, keep, drop, yearOf };
+  LTC.payratio = { KINDS, ROWS, ORGS, GRANTS, blank, copy, payOf, calc, need, claimOf, shares, rowsOf, auto, allowed, useFile, saved, grants, keep, drop, yearOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
