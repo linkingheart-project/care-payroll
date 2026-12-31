@@ -2,7 +2,7 @@
    새 창은 같은 화면을 한 번 더 열어 똑같은 창을 띄운 것이다. 창의 글이 같으면 넘기고, 다르면 새 창에는 보기만 하는 사본을 띄우고 원래 창을 그대로 둔다. 새 창이 저절로 닫히는 일은 없다 */
 (() => {
   const LTC = window.LTC, app = document.getElementById('app'), KEY = (/[?&]solo=([\w-]+)/.exec(location.search) || [])[1], wide = () => window.innerWidth > 760;
-  const NOT = '#tour, .ask, #lk-ask, #nt-pick, #au-win, #au-done, #delivery, #up-win, #bd-frame, #dv-dlg', tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const NOT = '#tour, .ask, #lk-ask, #nt-pick, #au-win, #au-done, #delivery, #up-win, #bd-frame', tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const openOnes = () => Array.from(document.querySelectorAll('dialog[open]')), titleOf = (d) => tidy((d.querySelector('h2') || {}).textContent || d.getAttribute('aria-label'));
 
   /* ---------- 옮기기 ---------- */
@@ -60,13 +60,19 @@
   HTMLDialogElement.prototype.showModal = function () {
     const out = showModal.call(this); if (this.matches(NOT)) return out; if (KEY) { this.style.setProperty('width', '100vw', 'important'); this.style.setProperty('max-width', 'none', 'important'); }
     this.wmPath = last ? (last.s && last.from ? last.from.concat(last.s) : null) : []; this.wmPage = last ? page : mark(app, true); this.wmText = mark(this); if (last) last = { s: null, from: null };
-    if (!KEY) { button(this); if (!this.wmSeen) { this.wmSeen = true; new MutationObserver(() => { if (this.open) button(this); }).observe(this, { childList: true }); } }
+    if (!KEY) { button(this); if (!this.wmSeen) { this.wmSeen = true; new MutationObserver(() => { if (this.open) { button(this); place(this); } }).observe(this, { childList: true }); } }
     return out;
   };
   function button(d) {
     if (d.querySelector(':scope > .wm-out') || !titleOf(d) || !d.wmPath) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'wm-out'; b.textContent = '새 창'; b.title = '이 창을 따로 떼어 새 창으로 봅니다'; b.addEventListener('click', (e) => { e.stopPropagation(); take(d); }); d.append(b);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wm-out'; b.textContent = '새 창'; b.title = '이 창을 따로 떼어 새 창으로 봅니다'; b.addEventListener('click', (e) => { e.stopPropagation(); take(d); }); d.append(b); place(d); [0, 150].forEach((n) => setTimeout(() => place(d), n));   // 읽기 화면으로 바뀌며 제목이 짧아진 뒤에 한 번 더
   }
+  /* 새 창 단추는 제목 글 바로 옆에 둔다. 닫기(✕)와 떨어져 있어야 잘못 누르지 않는다 */
+  function place(d) {
+    const b = d.querySelector(':scope > .wm-out'), h = d.querySelector('h2'); if (!b || !h || !d.open || !b.offsetWidth) return; const r = document.createRange(); r.selectNodeContents(h); const l = Array.from(r.getClientRects()).filter((x) => x.width), t = l[l.length - 1]; if (!t) return;
+    const a = d.getBoundingClientRect(), left = Math.min(t.right - a.left + 12, d.clientWidth - b.offsetWidth - 72); b.style.left = `${Math.round(left)}px`; b.style.top = `${Math.max(4, Math.round((t.top + t.bottom) / 2 - a.top - b.offsetHeight / 2))}px`; b.style.right = 'auto';
+  }
+  window.addEventListener('resize', () => openOnes().forEach(place)); document.addEventListener('click', () => setTimeout(() => openOnes().forEach(place), 0)); if (document.fonts) document.fonts.ready.then(() => openOnes().forEach(place));
 
   /* ---------- 새 창으로 ---------- */
   const fields = (d) => Array.from(d.querySelectorAll('input, select, textarea')).filter((n) => !/^(button|submit|hidden)$/.test(n.type)), nameOf = (n) => `${n.tagName}|${n.type}|${n.name}|${n.id}|${/checkbox|radio/.test(n.type) ? n.getAttribute('value') : ''}`, valueOf = (n) => (/checkbox|radio/.test(n.type) ? n.checked : n.value);
@@ -79,7 +85,7 @@
     const b = d.querySelector('.wm-out'); if (b) b.disabled = true;
     const end = (say) => { if (!jobs[key]) return; delete jobs[key]; clearTimeout(late); if (b) b.disabled = false; if (say) LTC.ui.toast(say); };
     const late = setTimeout(() => { if (win.closed) end(''); else if (b) b.disabled = false; }, 20000);
-    jobs[key] = { d, page: d.wmPage, path: d.wmPath, text: d.wmText, title: titleOf(d), trail: trail.map((x) => ({ s: x.s, v: x.v })), names: fields(d).map(nameOf), values: fields(d).map(valueOf),
+    jobs[key] = { d, page: d.wmPage, path: d.wmPath, text: d.wmText, title: titleOf(d), trail: trail.map((x) => ({ s: x.s, v: x.v })), file: !!d.querySelector('[data-dv=file][aria-pressed=true]'), names: fields(d).map(nameOf), values: fields(d).map(valueOf),
       done: () => { end(''); if (d.open) d.close(); }, copied: () => end('새 창에 보기만 하는 사본을 띄웠습니다. 고치기는 이 창에서 합니다.') };
   }
   LTC.winmove = { job: (k) => jobs[k] || null, mark, busy: () => playing };
@@ -107,7 +113,7 @@
       const ok = () => { const l = fields(d); return l.length === job.names.length && l.every((n, i) => nameOf(n) === job.names[i] && (n.type === 'file' || valueOf(n) === job.values[i])); };
       for (let i = 0; i < 3 && !ok(); i += 1) { set(); await wait(80); }
       if (!ok() || broke) bad();
-      ready(send); if (home() && home().LTC.winmove.job(KEY)) job.done(); window.focus();
+      ready(send); if (job.file) { const v = d.querySelector('[data-dv=file]'); if (v) v.click(); } if (home() && home().LTC.winmove.job(KEY)) job.done(); window.focus();
     } catch (e) { copy(job); ready(null); if (job.copied) job.copied(); return; }
     let last1 = openOnes().filter((x) => !x.matches(NOT)).pop(), none = 0;   // 저장하면 화면이 다시 그려져 닫힘 신호가 오지 않을 수 있으므로, 떠 있는 창이 있는지를 직접 지켜본다
     setInterval(() => { const l = openOnes(); if (l.length) { none = 0; last1 = l.filter((x) => !x.matches(NOT)).pop() || last1; return; } none += 1; if (none >= 2 && !again(last1)) leave(); }, 250);
