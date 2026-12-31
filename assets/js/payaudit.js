@@ -39,7 +39,7 @@
     const tax = n0(ded['소득세']), ltax = n0(ded['지방소득세']), fam = Math.max(1, n0(q.family)), want = LTC.incomeTax(tax0, fam, 0, 100);
     if (tax > want + 10 && tax > LTC.incomeTax(tax0, 1, 0, 100) + 10) put('소득세', 'under', false, tax, want, `지금 간이세액표로는 ${won(want)}입니다. 연말정산에서 돌려받았으면 맞습니다.`, 'tax'); else if (!tax && want > 0) put('소득세', 'over', false, 0, want, `지금 간이세액표로는 공제대상가족 ${fam}명일 때 ${won(want)}을 뗍니다. 가족이 더 많거나 연말정산에서 냈으면 맞습니다.`, 'tax');
     if (Math.abs(ltax - Math.floor(tax / 100) * 10) > 10) { const w = Math.floor(tax / 100) * 10; put('지방소득세', ltax > w ? 'under' : 'over', true, ltax, w, `소득세 ${won(tax)}의 10%는 ${won(w)}입니다.`, 'ltax'); }
-    const cap = ym >= '2023-01' ? 200000 : 100000, meal = some(pay, /^식대.*비과세/); if (meal > cap) put('식대 비과세', 'over', true, meal, cap, `비과세 식대는 그해 월 ${won(cap)}까지입니다. 넘는 금액에는 세금과 보험료를 매깁니다.`, 'free');
+    const cap = ym >= '2023-01' ? 200000 : 100000, meal = some(pay, /^식대.*비과세/); if (meal > cap) put('식대 비과세', 'over', false, meal, cap, `비과세 식대는 그해 월 ${won(cap)}까지입니다. 넘는 금액에서 세금과 보험료를 덜 뗐는지 확인하세요.`, 'free');
     // 6) 장기근속 장려금: 가족요양을 뺀 근무시간이 월 60시간 이상(사무실 근무는 120시간)
     if (x.j && idx(ym) - idx(x.j) >= 36 && !/시설장|대표|센터장|사무/.test(x.job || '') && LTC.longevityOf && !some(pay, /장기근속/)) { const k = month ? 'facility' : 'visit', m = idx(ym) - idx(x.j), t = LTC.longevityOf(r)[k].find((l) => m >= l[0]), work = h - n0(q.kin); if (t && work >= LTC.LONGEVITY.minHours[k]) put('장기근속 장려금', 'under', false, 0, t[1], `${m}개월째 일하고 있고 ${hrs(work)} 일했습니다. 공단에서 받았으면 직원에게 모두 줍니다. 공단에 청구했는지 확인하세요.`, 'long'); }
     // 7) 합계
