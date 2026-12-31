@@ -34,3 +34,9 @@ test("특이사항에 '이상 없음'이라고만 적어도 기록지에 그대�
   const p = { service: 'bath', done: true, note: '가정내 목욕 / 특이사항: 이상 없음', rec: { place: '가정내 목욕' } };
   assert.equal(R.of(p).memo, '이상 없음'); assert.match(R.noteOf(R.of(p), true), /특이사항: 이상 없음/); assert.equal(L.gather.visitOf(p.note).memo, '');
 });
+test('수기 기록지: 직접 쓴 것, 전송내역 직접, 청구 시각으로 채운 것만 고르고 태그 전송과 빈 방문은 뺀다', () => {
+  const R = L.careRec, v = (o) => Object.assign({ id: 'a', clientId: 'c', service: 'care', date: '2026-12-01', done: true }, o);
+  assert.deepEqual([v({ rec: { it: [0] } }), v({ rf: 1, hand: 1 }), v({ rf: 1, note: '신체활동 60분' }), v({ af: { done: false }, rec: {} }), v({}), v({ done: false, rec: {} }), v({ service: 'nurse', rec: {} })].map(R.byHand), ['own', 'sent', '', 'fill', '', '', '']);
+  const data = { months: { '2026-12': { plans: [v({ id: '1', rf: 1, hand: 1 }), v({ id: '2', rf: 1, rec: {}, date: '2026-12-02' })] } } };
+  assert.deepEqual(R.toGive(data, '2026-12', '2026-12-31').map((o) => o.ids), [['1']]);
+});

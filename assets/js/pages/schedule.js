@@ -7,11 +7,11 @@
   const codeLabel = (p) => ((SERVICES[p.service] || { codes: [] }).codes.find((c) => String(c.id) === String(p.code)) || {}).label || '';
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-  const P = LTC.precheck, PU = LTC.planUI, Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record', 'miss', 'give', 'check'].includes(Q.get('v')) ? Q.get('v') : 'month';
+  const P = LTC.precheck, PU = LTC.planUI, Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record', 'miss', 'give', 'check', 'hand'].includes(Q.get('v')) ? Q.get('v') : 'month';
   const f = { q: '', svc: '', who: '', state: '', grade: '', range: Q.get('state') ? 'month' : '' };
   if (Q.get('state')) f.state = Q.get('state');
   const FROM = (store.data.clients.concat(store.data.staff).find((x) => x.id === Q.get('c')) || {}).name || ''; // 한 사람을 보다가 온 때
-  if (['check', 'record', 'miss', 'give'].includes(VIEW) || (['client', 'staff'].includes(VIEW) && LTC.ui.mode(`by${VIEW}`) === 'list')) f.q = FROM;
+  if (['check', 'record', 'miss', 'give', 'hand'].includes(VIEW) || (['client', 'staff'].includes(VIEW) && LTC.ui.mode(`by${VIEW}`) === 'list')) f.q = FROM;
   if (VIEW === 'check') f.lv = ''; if (VIEW === 'record') f.res = FROM ? '' : 'todo'; if (VIEW === 'give') f.res = '';
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '';
 
@@ -130,8 +130,28 @@
     const one = (o, id) => (!o ? '<td class="mut">–</td>' : `<td class="bd-click" tabindex="0" role="button" data-give="${id}"><span class="cb ${o.gave ? 'done' : 'soon'}"><span>${o.gave ? md(o.gave) : '드리기'}</span>${o.gave && o.given.how ? `<small>${esc(o.given.how)}${o.given.how === R.HAND[0] ? (o.given.sg ? ', 서명 받음' : ', 서명 없음') : ''}</small>` : ''}</span></td>`);
     return `<div class="bd-bar">${find('수급자')}${box('res', '할 일', [['', '전체'], ['todo', '드릴 것 있음'], ['ok', '모두 드림']])}${box('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label])))}${left ? `<span class="tagu soon">드릴 것 ${left}</span>` : ''}<b class="bd-n">${rows.length}명</b></div>
       <div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">수급자</th><th scope="col">등급</th>${weeks.map((w) => `<th scope="col">${md(w)} ~ ${md(R.plus(w, 6))}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(r.c.id)}&tab=record">${esc(r.c.name)}</a></th><td>${esc(gradeOf(r.c))}</td>${weeks.map((w) => one(by[r.c.id][w], r.c.id)).join('')}</tr>`).join('') || `<tr class="bd-none"><td colspan="${weeks.length + 2}">조건에 맞는 분이 없습니다.</td></tr>`}</tbody></table></div>
-      <p class="hint bd-legend">손으로 쓴 기록지는 한 주에 한 번 이상 수급자나 보호자에게 드립니다. 칸을 누르면 그분의 이달 기록지를 인쇄하고, 드린 날과 받은 분 서명을 남깁니다. 태그로 전송한 방문은 나오지 않습니다.</p>`;
+      <p class="hint bd-legend">손으로 쓴 기록지는 한 주에 한 번 이상 수급자나 보호자에게 드립니다. 칸을 누르면 그분의 이달 기록지를 인쇄하고, 드린 날과 받은 분 서명을 남깁니다. 태그로 전송한 방문은 나오지 않고, 전송내역에 직접으로 표시된 방문은 나옵니다.</p>`;
   }
+
+  /* 수기 기록지 인쇄: 태그 없이 쓴 기록지만 모아 수급자마다 한 줄. 처음에는 모두 골라 두고 뺄 것만 뺀다 */
+  const HANDS = [['own', '직접 쓴 것'], ['sent', '전송내역 직접'], ['fill', '청구 시각으로 채움']], outs = new Set(); let hands = [];
+  const handOff = (k) => outs.has(`${LTC.ui.ym}|${k}`);
+  function handView(ym, x) {
+    const R = LTC.careRec, all = x.all.map((p) => ({ p, k: R.byHand(p) })).filter((o) => o.k), by = {}, days = (l) => l.map((p) => `<button type="button" class="hd-d" data-vrec="${ym}|${p.id}" title="${Number(p.date.slice(5, 7))}월 ${Number(p.date.slice(8))}일 기록지 열기">${Number(p.date.slice(8))}</button>`).join('') || '<span class="mut">–</span>';
+    if (!all.length) return empty(`${LTC.ui.monthLabel(ym)}에는 수기 기록지가 없습니다. 태그 없이 쓴 기록지와 전송내역에 직접으로 표시된 방문이 여기에 모입니다. <a href="${link('board?g=c-visit')}">기록지 쓰기</a>`);
+    all.forEach(({ p, k }) => { if (f.kind && (f.kind === 'nofill' ? k === 'fill' : k !== f.kind)) return; const b = p.service === 'bath' ? 'bath' : 'care', id = `${p.clientId}|${b}`; (by[id] = by[id] || { id, c: x.cl[p.clientId] || {}, b, own: [], sent: [], fill: [], ids: [] })[k].push(p); by[id].ids.push(p.id); });
+    hands = Object.values(by).filter((r) => (!x.q || LTC.ui.has(r.c.name || '', x.q)) && (!f.svc || f.svc === r.b)).sort((a, b) => byName(a.c, b.c) || (a.b === 'care' ? -1 : 1)); hands.forEach((r) => HANDS.forEach(([k]) => r[k].sort((a, b) => (a.date + (a.from || a.time || '')).localeCompare(b.date + (b.from || b.time || ''))))); const on = hands.filter((r) => !handOff(r.id)), n = on.reduce((a, r) => a + r.ids.length, 0);
+    return `<div class="bd-bar">${find('수급자')}${box('kind', '종류', [['', '전체'], ['nofill', '청구 시각으로 채운 것 빼기'], ['own', '직접 쓴 것만'], ['sent', '전송내역 직접만'], ['fill', '청구 시각으로 채운 것만']])}${box('svc', '급여', [['', '전체'], ['care', '방문요양'], ['bath', '방문목욕']])}<label class="check"><input type="checkbox" id="hd-all"${on.length === hands.length && hands.length ? ' checked' : ''}> 모두 고르기</label><button type="button" class="btn main" id="hd-go"${on.length ? '' : ' disabled'}>고른 기록지 인쇄 <span id="hd-n">${n}</span>건</button><b class="bd-n">${hands.length}줄, 방문 ${hands.reduce((a, r) => a + r.ids.length, 0)}건</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 sc-t hd-t" data-sort-keep><thead><tr><th scope="col" class="hd-c"><span class="sr">고르기</span></th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">방문</th>${HANDS.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${hands.map((r, i) => `<tr><td class="hd-c"><input type="checkbox" data-hand="${i}" aria-label="${esc(r.c.name || '')} 고르기"${handOff(r.id) ? '' : ' checked'}></td><th scope="row" class="nw">${esc(r.c.name || '지워진 수급자')}</th><td class="nw">${r.b === 'bath' ? '방문목욕' : '방문요양'}</td><td class="nw">${r.ids.length}건</td>${HANDS.map(([k]) => `<td class="l">${days(r[k])}</td>`).join('')}</tr>`).join('') || '<tr class="bd-none"><td colspan="7">조건에 맞는 기록지가 없습니다.</td></tr>'}</tbody></table></div>
+      <p class="hint bd-legend">숫자는 다녀온 날입니다. 누르면 그날 기록지가 열립니다. 처음에는 모두 골라져 있으니 인쇄하지 않을 분만 체크를 빼세요. 태그로 전송한 방문은 나오지 않습니다.</p>`;
+  }
+  const handCount = () => { const on = hands.filter((r) => !handOff(r.id)), a = document.getElementById('hd-all'), go = document.getElementById('hd-go'); document.getElementById('hd-n').textContent = on.reduce((s, r) => s + r.ids.length, 0); go.disabled = !on.length; a.checked = on.length === hands.length && !!on.length; a.indeterminate = !!on.length && on.length < hands.length; };
+  function printHand() {
+    const P = LTC.papers, ym = LTC.ui.ym, D = store.data, l = hands.filter((r) => !handOff(r.id)).map((r) => { const s = new Set(r.ids); return { r, cut: { ...D, months: { [ym]: { ...D.months[ym], plans: D.months[ym].plans.filter((p) => s.has(p.id)) } } } }; });
+    LTC.print.open({ title: `${LTC.ui.monthLabel(ym)} 수기 기록지 인쇄`, back: () => true, jobs: (v) => l.map(({ r, cut }) => () => { const b = v.back ? P.back(r.b) : ''; return (r.b === 'bath' ? P.bathSheets : P.careSheets)(r.c, ym, cut).join(b) + b; }) });
+  }
+  app.addEventListener('change', (e) => { const t = e.target; if (t.id !== 'hd-all' && t.dataset.hand === undefined) return; const set = (r, on) => { const k = `${LTC.ui.ym}|${r.id}`; if (on) outs.delete(k); else outs.add(k); }; if (t.id === 'hd-all') { hands.forEach((r) => set(r, t.checked)); app.querySelectorAll('[data-hand]').forEach((c) => { c.checked = t.checked; }); } else set(hands[Number(t.dataset.hand)], t.checked); handCount(); });
+  app.addEventListener('click', (e) => { if (e.target.closest('#hd-go')) printHand(); });
 
   /* 청구 전 점검: 고시 규칙에 어긋나 청구가 막히거나 깎일 것, 기록지에 사유가 빠진 것을 한 분씩 모아 보인다 */
   let checks = []; const LV = { over: ['over', '고치기'], soon: ['soon', '확인하기'], todo: ['todo', '사유 적기'] };
@@ -149,8 +169,8 @@
   start(() => {
     const ym = LTC.ui.ym, t = today(); if (!day || day.slice(0, 7) !== ym) day = t.slice(0, 7) === ym ? t : `${ym}-01`;
     const x = pick(ym), ready = store.data.clients.length && store.data.staff.length;
-    app.innerHTML = `${bar('일정', VIEW === 'check' ? '' : VIEW === 'give' ? '<button type="button" class="btn" id="sc-book">제공대장 인쇄</button>' : VIEW === 'record' || VIEW === 'miss' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : VIEW === 'day' ? '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
-      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' || VIEW === 'miss' ? recordView(ym, x, VIEW === 'miss') : VIEW === 'give' ? giveView(ym, x) : VIEW === 'check' ? checkView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
+    app.innerHTML = `${bar('일정', VIEW === 'check' ? '' : VIEW === 'hand' ? '' : VIEW === 'give' ? '<button type="button" class="btn" id="sc-book">제공대장 인쇄</button>' : VIEW === 'record' || VIEW === 'miss' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : VIEW === 'day' ? '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
+      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' || VIEW === 'miss' ? recordView(ym, x, VIEW === 'miss') : VIEW === 'give' ? giveView(ym, x) : VIEW === 'hand' ? handView(ym, x) : VIEW === 'check' ? checkView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
     if (Q.get('fill') && LTC.recFillUI) { Q.delete('fill'); setTimeout(() => LTC.recFillUI.open(LTC.ui.ym, ''), 0); }   // 청구자료를 올리고 온 때
   });

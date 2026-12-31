@@ -29,12 +29,14 @@
     if (!v || typeof v === 'string') return { on: day(v) }; const o = { on: day(v.on) }, s = (x) => String(x || '').trim().slice(0, 60); if (!o.on) return o;
     if (HAND.includes(v.how)) o.how = v.how; ['by', 'to'].forEach((k) => { if (s(v[k])) o[k] = s(v[k]); }); if (clean(v.sg)) o.sg = clean(v.sg); return o;
   }
+  /* 수기 기록지인지: fill 청구 시각으로 채운 것, sent 전송내역에 '직접'으로 표시된 것, own 태그 없이 직접 쓴 것. 태그로 전송한 것과 내용이 없는 방문은 '' */
+  const byHand = (p) => (!p || !p.done || p.service === 'nurse' ? '' : p.af ? 'fill' : p.rf ? (p.hand ? 'sent' : '') : has(p) ? 'own' : '');
   function toGive(data, ym, today) {
-    const m = (data.months || {})[ym] || {}, by = {}; (m.plans || []).forEach((p) => { if (!p.done || !p.rec || p.rf) return; const w = weekOf(p.date), k = `${p.clientId}|${w}`; (by[k] = by[k] || { key: k, clientId: p.clientId, week: w, end: plus(w, 6), ids: [], dates: [] }).ids.push(p.id); if (!by[k].dates.includes(p.date)) by[k].dates.push(p.date); });
+    const m = (data.months || {})[ym] || {}, by = {}; (m.plans || []).forEach((p) => { if (!p.done || (p.rf ? !p.hand : !p.rec)) return; const w = weekOf(p.date), k = `${p.clientId}|${w}`; (by[k] = by[k] || { key: k, clientId: p.clientId, week: w, end: plus(w, 6), ids: [], dates: [] }).ids.push(p.id); if (!by[k].dates.includes(p.date)) by[k].dates.push(p.date); });
     return Object.values(by).map((x) => Object.assign(x, { dates: x.dates.sort(), gave: gaveOf((m.gave || {})[x.key]).on, given: gaveOf((m.gave || {})[x.key]) })).filter((x) => x.gave || x.end < today).sort((a, b) => a.week.localeCompare(b.week));
   }
   /* 태그를 올린 달에 태그도 기록지도 없는 방문 */
   const noSheet = (data, ym) => { const l = ((data.months || {})[ym] || {}).plans || []; return l.some((p) => p.rf) ? l.filter((p) => p.done && !p.rf && p.service !== 'nurse' && !has(p)) : []; };
-  LTC.careRec = { DID, STATE, HOW, ITEMS, BATH, HAND, gaveOf, of, has, noteOf, before, sum, clean, toGive, noSheet, weekOf, plus, blank };
+  LTC.careRec = { DID, STATE, HOW, ITEMS, BATH, HAND, gaveOf, of, has, noteOf, before, sum, clean, toGive, byHand, noSheet, weekOf, plus, blank };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

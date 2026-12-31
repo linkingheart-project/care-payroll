@@ -21,7 +21,7 @@
       '퇴사', ['board?g=s-out', '휴직·퇴사 관리', 'close']] },
     { group: '서비스', items: [['schedule?v=day', '오늘 방문', ''],
       '짜기', ['schedule', '일정 짜기', 'schedule', ['schedule?v=client', 'schedule?v=staff']],
-      '기록', ['board?g=c-visit', '급여제공기록', 'record', ['schedule?v=miss', 'schedule?v=record', 'schedule?v=check', 'schedule?v=give']], ['weekly', '상태변화기록', 'record', ['board?g=c-weekly']],
+      '기록', ['board?g=c-visit', '급여제공기록', 'record', ['schedule?v=miss', 'schedule?v=record', 'schedule?v=check', 'schedule?v=give', 'schedule?v=hand']], ['weekly', '상태변화기록', 'record', ['board?g=c-weekly']],
       '사회복지사 방문', ['trip?v=home', '가정방문 짜기', 'schedule', ['trip', 'trip?v=month', 'trip?v=log', 'trip?v=block']], ['board?g=c-duty', '업무수행일지·상담', 'case', ['board?g=c-consult']], ['trip?v=ask', '일정 수정 요청', 'schedule']] },
     { group: '급여청구', items: [['billing', '청구 전체 현황', ''],
       '청구와 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.26.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.27.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -234,7 +234,7 @@
   // 페이지마다 맨 위에 놓는 줄
   const TWINS = [
     [['schedule', '월 달력', '날마다 몇 건인지 한 달로 보고 일정을 넣음'], ['schedule?v=client', '수급자별', '한 분의 한 달 방문'], ['schedule?v=staff', '요양보호사별', '한 직원의 한 달 방문']],
-    [['board?g=c-visit', '기록지 쓰기', '수급자마다 달마다 기록한 방문과 잡힌 일정'], ['schedule?v=miss', '빠진 기록', '다녀왔는데 기록이 없는 방문'], ['schedule?v=record', '일정과 다른 기록', '방문 한 건씩 정한 시간, 기록, 청구한 시각을 견줌'], ['schedule?v=check', '청구 전 점검', '고시 규칙에 어긋난 것과 사유가 빠진 것을 한 분씩 모음'], ['schedule?v=give', '기록지 드리기', '주마다 기록지를 드린 날과 받은 분 서명']],
+    [['board?g=c-visit', '기록지 쓰기', '수급자마다 달마다 기록한 방문과 잡힌 일정'], ['schedule?v=miss', '빠진 기록', '다녀왔는데 기록이 없는 방문'], ['schedule?v=record', '일정과 다른 기록', '방문 한 건씩 정한 시간, 기록, 청구한 시각을 견줌'], ['schedule?v=check', '청구 전 점검', '고시 규칙에 어긋난 것과 사유가 빠진 것을 한 분씩 모음'], ['schedule?v=give', '기록지 드리기', '주마다 기록지를 드린 날과 받은 분 서명'], ['schedule?v=hand', '수기 기록지', '태그 없이 쓴 기록지만 모아 인쇄']],
     [['weekly', '기록 쓰기', '한 주의 상태변화를 쓰고 확인함'], ['board?g=c-weekly', '주마다 보기', '한 달 동안 빠진 주를 한눈에 봄']],
     [['trip?v=home', '이달 현황', '이달 방문한 집과 남은 집'], ['trip', '출장 짜기', '하루에 갈 집의 차례와 시각'], ['trip?v=month', '출장 달력', '출장자의 한 달 방문'], ['trip?v=log', '확정 일정표', '확정한 방문을 표로 뽑음'], ['trip?v=block', '방문 불가', '방문을 받을 수 없는 날']],
     [['board?g=c-duty', '업무수행일지', '사회복지사가 급여 중에 방문해 쓰는 일지'], ['board?g=c-consult', '방문상담', '달마다 한 상담']],
