@@ -28,6 +28,8 @@ test('다시 올려도 두 번 들어가지 않고, 옮기지 않기로 하면 �
 });
 test('한 달에 두 번 간 것과 두 분이 함께 간 것은 모두 확정하고, 시각이 겹쳐도 막지 않는다', () => {
   const r = T.confirmReal(T.blank(), [{ cid: 'c1', sid: 's1', date: '2026-11-03', start: '07:30', end: '08:00' }, { cid: 'c2', sid: 's1', date: '2026-11-03', start: '07:50', end: '08:10' }, { cid: 'c1', sid: 's1', date: '2026-11-20', start: '10:00', end: '' }, { cid: 'c1', sid: 's2', date: '2026-11-03', start: '07:30', end: '08:00' }], o());
-  assert.equal(r.by['2026-11'].add, 4); const line = T.dayLine(r.plans[0], '2026-11-03', { c1: { name: '가', addr: '가로 1' }, c2: { name: '나', addr: '나로 1' } }, T.blank());
+  assert.equal(r.by['2026-11'].add, 4); assert.deepEqual(at(r, 's1', 'c1')[1], ['2026-11-20', '10:00', '10:20', true], '끝난 시각이 없으면 20분 뒤');
+  const E = { cid: 'c9', sid: 's1', date: '2026-11-21', start: '10:00', end: '' }, bare = Object.assign(T.blank(), { plans: [Object.assign(T.newPlan('s1', '2026-11'), { visits: [{ id: 'z', day: E.date, seq: 1, clientId: 'c9', start: '10:00', end: '', src: 'nhis', confirmedAt: 'x' }] })] });
+  assert.deepEqual(at(T.confirmReal(bare, [E], o()), 's1', 'c9'), [['2026-11-21', '10:00', '10:20', true]], '전에 비워 둔 것도 채운다'); const line = T.dayLine(r.plans[0], '2026-11-03', { c1: { name: '가', addr: '가로 1' }, c2: { name: '나', addr: '나로 1' } }, T.blank());
   assert.deepEqual(line.stops.map((s) => s.state), ['ok', 'ok']);
 });

@@ -4,7 +4,7 @@
   const { app, bar, esc, won, start, render, select, toast, empty, link, monthLabel } = LTC.ui, { cell, click } = K;
   const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const Q = new URLSearchParams(location.search), VIEW = ['match', 'unpaid', 'calc', 'proof'].includes(Q.get('v')) ? Q.get('v') : 'home';
-  const f = { q: '', state: '', rate: '', who: '', todo: '', how: '', rec: '', year: '', from: '', to: '' }, F = K.filters(f), { box, find, hit, line } = F;
+  const f = { q: '', state: '', rate: '', who: '', todo: '', how: '', rec: '', year: '', dep: '', from: '', to: '' }, F = K.filters(f), { box, find, hit, line } = F;
   const boxOf = (ym) => { const m = store.monthOf(ym); if (!m.copay || typeof m.copay !== 'object') m.copay = {}; const b = m.copay; b.pays = b.pays || []; b.pending = b.pending || []; b.receipts = b.receipts || {}; return b; };
   const thisMonth = () => K.today().slice(0, 7), late = (ym) => ym < thisMonth(), mm = (ym) => `${Number(ym.slice(5))}월분`;
   const rowsOf = (ym) => L.monthRows(store.data, ym, ym === LTC.ui.ym ? LTC.ui.month() : null);
@@ -61,12 +61,12 @@
   // 고른 달에 나눈다. 두 분 몫이면 분과 달마다 남은 돈만큼
   const share = (amount, l) => { const s = l.slice().sort((a, b) => a.ym.localeCompare(b.ym)), k = C.split(amount, s.map((x, i) => ({ ym: String(i).padStart(3, '0'), left: x.left }))); return k.map((x) => ({ id: s[Number(x.ym)].id, ym: s[Number(x.ym)].ym, amount: x.amount })); };
   /* 한 줄의 미납 월: 체크한 달, 그리고 못 받은 달 가운데 입금일의 앞 달에서 가까운 것부터 */
-  function dueCell(x, B, nm) {
+  function dueCell(x, B, nm, only) {
     if (x.out) return '–'; if (!x.cid) return '<span class="mut">수급자를 먼저 고르세요</span>';
-    const ids = Array.from(new Set([x.cid].concat(x.also, x.picks.map((p) => p.id)))), on = x.picks.map((p) => Object.assign({ on: true, left: B.free(mk(p.id, p.ym)) + p.amount }, p)), at = prevYm(x), far = (m) => { const n = (Number(m.slice(0, 4)) - Number(at.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(at.slice(5)); return n > 0 ? n * 2 + 0.5 : -n; };
+    const ids = only ? [only] : Array.from(new Set([x.cid].concat(x.also, x.picks.map((p) => p.id)))), on = x.picks.filter((p) => !only || p.id === only).map((p) => Object.assign({ on: true, left: B.free(mk(p.id, p.ym)) + p.amount }, p)), at = prevYm(x), far = (m) => { const n = (Number(m.slice(0, 4)) - Number(at.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(at.slice(5)); return n > 0 ? n * 2 + 0.5 : -n; };
     const rest = x.saved && !draft.has(x.id) ? [] : ids.flatMap((id) => (B.own[id] || []).filter((ym) => B.free(mk(id, ym)) > 0 && (!B.ded.has(mk(id, ym)) || B.free(mk(id, ym)) === x.amount) && !on.some((p) => p.id === id && p.ym === ym)).map((ym) => ({ id, ym, left: B.free(mk(id, ym)) }))).sort((a, b) => far(a.ym) - far(b.ym));
     const show = on.concat(rest.slice(0, Math.max(0, 3 - on.length))).sort((a, b) => a.ym.localeCompare(b.ym) || (a.id < b.id ? -1 : 1)), more = rest.length - (show.length - on.length);
-    if (!show.length) return `<span class="mut">${(B.own[x.cid] || []).length ? B.own[x.cid].every((m) => B.ded.has(mk(x.cid, m))) ? '급여에서 공제하는 분' : '못 받은 달 없음' : '청구자료 없음'}</span>`;
+    if (!show.length) return `<span class="mut">${(B.own[only || x.cid] || []).length ? B.own[only || x.cid].every((m) => B.ded.has(mk(only || x.cid, m))) ? '급여에서 공제하는 분' : '못 받은 달 없음' : '청구자료 없음'}</span>`;
     return `<div class="cp-due">${show.map((p) => `<label class="${p.on ? 'on' : ''}"><input type="checkbox" data-due="${esc(`${x.id}|${p.id}|${p.ym}`)}"${p.on ? ' checked' : ''}> ${ids.length > 1 ? `${esc(nm[p.id] || '')} ` : ''}${nmOf(p.ym)} <b>${won(x.saved && !draft.has(x.id) ? p.amount : p.left)}</b>${B.ded.has(mk(p.id, p.ym)) ? '<small class="mut">급여 공제로 잡힌 달</small>' : ''}</label>`).join('')}${more > 0 ? `<button type="button" class="link" data-pend="${x.id}">+${more}달 더</button>` : ''}</div>`;
   }
   // 입금일 기간. 시작과 끝을 거꾸로 넣어도 되고, 한쪽만 넣어도 된다
@@ -150,11 +150,25 @@
   }
 
   /* ---- 미납 관리 ---- */
+  /* 입금 맞추기에 올려 둔 입금을 함께 불러와 여기서도 체크하고 저장한다(depBook, dueCell, saveTicks를 그대로 쓴다) */
   function unpaidView() {
-    const list = L.unpaid(store.data, thisMonth()), notes = store.data.notes || [];
-    const rows = list.map((x) => ({ x, stage: LTC.board.stageOf(store.data.clients.find((c) => c.id === x.id) || x.client, store.data), note: notes.filter((r) => r.clientId === x.id && r.type === 'due').sort((a, b) => b.date.localeCompare(a.date))[0] })).filter((r) => hit(r.x.client.name) && (!f.todo || (f.todo === 'yes') === !r.note));
-    return `${line(`${find('수급자')}${box('todo', '안내', [['', '전체'], ['yes', '안내 전'], ['no', '안내함']])}`, `${rows.length}명, ${won(LTC.sum(rows, (r) => r.x.left))}`)}
-      ${K.table(['수급자', '상태', '못 받은 달', '못 받은 금액', '마지막 안내', '입금'], rows.map(({ x, stage, note }) => `<tr><th scope="row">${K.nameLink(x.id, x.client.name, 'pay')}</th><td>${esc(stage)}</td><td>${x.months.map((m) => `${m.ym.slice(2, 4)}년 ${Number(m.ym.slice(5))}월`).join(', ')}</td><td class="r"><b>${won(x.left)}</b></td>${click(`due=${x.id}|${note ? note.id : ''}`, note ? cell('done', K.dayText(note.date), note.kind) : cell('soon', '안내 쓰기'))}${click(`pay=${x.id}|${x.months[0].ym}`, cell('over', '입금 쓰기', `${mm(x.months[0].ym)}부터`))}</tr>`), { none: '지난달까지 못 받은 본인부담금이 없습니다.', hint: '지난달 급여분까지 셉니다. 이달 급여분은 청구·입금 현황에서 봅니다.' })}`;
+    unforce(); again(); keep();
+    const list = L.unpaid(store.data, thisMonth()), notes = store.data.notes || [], B = depBook(), mine = {}, nm = {}, open = B.items.filter((x) => x.base === 'open').length;
+    store.data.clients.forEach((c) => { nm[c.id] = c.name; }); B.items.forEach((x) => { if (!x.out && !x.saved && x.cid) [x.cid].concat(x.also).forEach((id) => (mine[id] = mine[id] || []).push(x)); });
+    const all = list.map((x) => ({ x, deps: (mine[x.id] || []).slice().sort((p, q) => String(q.date).localeCompare(String(p.date))), stage: LTC.board.stageOf(store.data.clients.find((c) => c.id === x.id) || x.client, store.data), note: notes.filter((r) => r.clientId === x.id && r.type === 'due').sort((p, q) => q.date.localeCompare(p.date))[0] })), has = all.filter((r) => r.deps.length).length;
+    const rows = all.filter((r) => hit(r.x.client.name) && (!f.todo || (f.todo === 'yes') === !r.note) && (!f.dep || (f.dep === 'yes') === !!r.deps.length)).sort((p, q) => !!q.deps.length - !!p.deps.length); ready = Array.from(new Set(rows.flatMap((r) => r.deps))).filter((x) => x.dirty);
+    const day = (d) => `${String(d).slice(2, 7).replace('-', '.')}.${K.dayText(d).split('.')[1]}`, got = (r) => LTC.sum(r.deps.flatMap((x) => x.picks), (p) => (p.id === r.x.id && r.x.months.some((m) => m.ym === p.ym) ? p.amount : 0));
+    const depCell = (r) => `${r.deps.slice(0, 4).map((x) => `<div class="cp-in"><button type="button" class="link" data-pend="${esc(x.id)}">${day(x.date)} ${esc(x.name || '이름 없음')} <b>${won(x.amount)}</b></button>${x.also.length ? `<small class="mut">이름이 맞는 분 ${x.also.length + 1}명</small>` : ''}${dueCell(x, B, nm, r.x.id)}</div>`).join('')}${r.deps.length > 4 ? `<a href="${link('copay?v=match')}">입금 ${r.deps.length - 4}건 더 보기</a>` : ''}${open ? `<button type="button" class="link" data-findin="${esc(r.x.id)}">${r.deps.length ? '다른 입금 찾기' : '입금 찾기'}</button>` : r.deps.length ? '' : '–'}`;
+    return `${line(`${find('수급자')}${box('dep', '올려 둔 입금', [['', '전체'], ['yes', `맞출 입금 있음 ${has}`], ['no', `맞출 입금 없음 ${all.length - has}`]])}${box('todo', '안내', [['', '전체'], ['yes', '안내 전'], ['no', '안내함']])}`, `${rows.length}명, ${won(LTC.sum(rows, (r) => r.x.left))}`)}
+      ${K.table(['수급자', '상태', '못 받은 달', '못 받은 금액', '올려 둔 입금과 맞출 달', '마지막 안내', '입금'], rows.map((r) => { const { x, stage, note } = r, g = Math.min(got(r), x.left); return `<tr><th scope="row">${K.nameLink(x.id, x.client.name, 'pay')}</th><td>${esc(stage)}</td><td>${x.months.map((m) => `<span class="nw">${nmOf(m.ym)} ${won(m.left)}</span>`).join('<br>')}</td><td class="r nw"><b>${won(x.left)}</b>${g ? `<small>저장하면 ${won(x.left - g)}</small>` : ''}</td><td class="l">${depCell(r)}</td>${click(`due=${x.id}|${note ? note.id : ''}`, note ? cell('done', K.dayText(note.date), note.kind) : cell('soon', '안내 쓰기'))}${click(`pay=${x.id}|${x.months[0].ym}`, cell('over', '입금 쓰기', `${mm(x.months[0].ym)}부터`))}</tr>`; }), { cls: 'cp-dep cp-un', none: '지난달까지 못 받은 본인부담금이 없습니다.', hint: '지난달 급여분까지 셉니다. 입금한 분 칸에 적힌 수급자나 보호자 이름으로만 찾습니다. 체크한 달이 맞는지 보고 ‘저장’을 누르세요.' })}`;
+  }
+  /* 이름으로 찾지 못한 입금 가운데 이분의 것을 고른다. 고르면 ‘입금 맞추기’ 창이 이분으로 열린다 */
+  function openFind(cid) {
+    const c = store.data.clients.find((x) => x.id === cid), list = depBook().items.filter((x) => x.base === 'open').sort((a, b) => String(b.date).localeCompare(String(a.date))), left = ((L.unpaid(store.data, thisMonth()).find((x) => x.id === cid) || {}).months || []).map((m) => m.left); if (!c) return;
+    K.win(`${c.name} 입금 찾기`, `<p class="hint">수급자를 찾지 못한 입금 ${list.length}건입니다. 이분이 낸 입금을 누르세요.</p><label class="f"><span>입금한 분, 금액 찾기</span><input type="search" name="fq" autocomplete="off"></label><div class="scroll cp-ms"><table data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금한 분</th><th scope="col">금액</th><th scope="col">고르기</th></tr></thead><tbody>${list.map((x) => `<tr data-in="${esc(x.id)}" data-t="${esc(`${x.name || ''}${x.memo || ''}${x.amount}${won(x.amount)}`.replace(/\s/g, ''))}"><td class="nw">${esc(String(x.date).replace(/-/g, '.'))}</td><th scope="row">${esc(x.name || '–')}${x.memo && x.memo !== x.name ? `<small class="mut">${esc(x.memo)}</small>` : ''}</th><td class="r nw">${won(x.amount)}${left.includes(x.amount) ? ' <span class="cp-st eq">미납액과 같음</span>' : ''}</td><td><button type="button" class="btn small" data-in="${esc(x.id)}">고르기</button></td></tr>`).join('')}</tbody></table></div>`, '', (form, g, dlg) => {
+      form.dataset.noread = '1'; form.addEventListener('input', (e) => { if (e.target.name !== 'fq') return; const q = e.target.value.replace(/\s/g, ''); form.querySelectorAll('tr[data-in]').forEach((t) => { t.hidden = !!q && !t.dataset.t.includes(q); }); });
+      form.addEventListener('click', (e) => { const t = e.target.closest('[data-in]'); if (!t) return; dlg.close(); setTimeout(() => openPend(t.dataset.in, cid), 0); });
+    });
   }
 
   /* ---- 본인부담금 계산 ---- */
@@ -168,13 +182,13 @@
   }
 
   const FILE = '<input type="file" id="cp-file" accept=".xlsx,.csv,.txt,.xls,.htm,.html,.zip" multiple hidden>', BANK = '<button type="button" class="btn" id="cp-bank">은행 입금내역 올리기</button>';
-  const TOP = { home: ['본인부담금', `<button type="button" class="btn" id="cp-paper">인쇄</button><button type="button" class="btn" id="cp-lab">주소 라벨지</button><button type="button" class="btn" id="cp-filled">엑셀로 받기</button><button type="button" class="btn" id="cp-rc">현금영수증 번호 올리기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], match: ['입금 맞추기', `<button type="button" class="btn" id="cp-blank">빈 양식 받기</button><button type="button" class="btn" id="cp-skip">제외할 입금</button><button type="button" class="btn" id="cp-auto">저절로 맞추기</button>${BANK}<button type="button" class="btn" id="cp-new">입금 쓰기</button><button type="button" class="btn main" id="cp-save">저장</button>`], proof: ['케어포 입금 확인', `<a class="btn" href="${link('copay?v=match')}">입금 맞추기로</a><button type="button" class="btn" id="cp-pclear">남은 목록 지우기</button>${BANK}<button type="button" class="btn main" id="cp-psave">최종 확인하고 저장</button>`], unpaid: ['미납 관리', '<button type="button" class="btn" id="cp-print">인쇄</button>'], calc: ['본인부담금 계산', ''] };
+  const TOP = { home: ['본인부담금', `<button type="button" class="btn" id="cp-paper">인쇄</button><button type="button" class="btn" id="cp-lab">주소 라벨지</button><button type="button" class="btn" id="cp-filled">엑셀로 받기</button><button type="button" class="btn" id="cp-rc">현금영수증 번호 올리기</button>${BANK}<button type="button" class="btn main" id="cp-new">입금 쓰기</button>`], match: ['입금 맞추기', `<button type="button" class="btn" id="cp-blank">빈 양식 받기</button><button type="button" class="btn" id="cp-skip">제외할 입금</button><button type="button" class="btn" id="cp-auto">저절로 맞추기</button>${BANK}<button type="button" class="btn" id="cp-new">입금 쓰기</button><button type="button" class="btn main" id="cp-save">저장</button>`], proof: ['케어포 입금 확인', `<a class="btn" href="${link('copay?v=match')}">입금 맞추기로</a><button type="button" class="btn" id="cp-pclear">남은 목록 지우기</button>${BANK}<button type="button" class="btn main" id="cp-psave">최종 확인하고 저장</button>`], unpaid: ['미납 관리', `<button type="button" class="btn" id="cp-print">인쇄</button>${BANK}<button type="button" class="btn main" id="cp-save">저장</button>`], calc: ['본인부담금 계산', ''] };
   let first = Q.get('pay') || '';
   start(() => {
     const ym = LTC.ui.ym;
     app.innerHTML = `${bar(...TOP[VIEW])}${FILE}${{ home: homeView, match: () => matchView(), proof: () => '', unpaid: unpaidView, calc: calcView }[VIEW](ym)}${K.DIALOG}`;
     if (VIEW === 'proof') { const x = document.createElement('div'); x.className = 'pf'; app.insertBefore(x, app.querySelector('dialog')); x.innerHTML = proof.view(); }
-    if (VIEW === 'match') { const b = document.getElementById('cp-save'); b.disabled = !ready.length; b.textContent = ready.length ? `저장 ${ready.length}건` : '저장'; }
+    if (VIEW === 'match' || VIEW === 'unpaid') { const b = document.getElementById('cp-save'); b.disabled = !ready.length; b.textContent = ready.length ? `저장 ${ready.length}건` : '저장'; }
     if (first) { const id = first; first = ''; setTimeout(() => openPay(id), 0); }
   });
 
@@ -212,10 +226,10 @@
   }
 
   /* 입금 하나를 수급자와 급여 월에 맞춘다. 금액이 같은 분은 참고로만 보여 주고 미리 고르지 않는다 */
-  function openPend(id) {
-    const d = waiting().find((x) => x.id === id); if (!d) return;
+  function openPend(id, forId) {
+    const d = waiting().find((x) => x.id === id); if (!d) return; const who = forId || d.clientId;
     const book = L.monthsWith(store.data).map((ym) => [ym, rowsC(ym)]), rowAt = (cid, ym) => ((book.find((b) => b[0] === ym) || [])[1] || []).find((x) => x.id === cid), at = d.date.slice(0, 7), owed = book.flatMap(([ym, l]) => l.filter((r) => r.left > 0).map((r) => ({ id: r.id, name: r.client.name, ym, left: r.left }))).filter((x) => x.ym <= at || x.id === d.clientId).sort((x, y) => (y.id === d.clientId) - (x.id === d.clientId) || (y.left === d.amount) - (x.left === d.amount) || y.ym.localeCompare(x.ym) || K.byName(x, y)), eq = owed.filter((x) => x.left === d.amount), twin = waiting().filter((x) => x.id !== id && !x.clientId && x.name === d.name && x.name), months = book.map((b) => b[0]).reverse();
-    const prev = months.find((m) => m < at) || '', prevOf = (cid) => { const m = C.monthIn(d) ? C.payMonth(d) : prev; return !cid || rowAt(cid, m) ? m : ''; }, pick = d.clientId ? { id: d.clientId, ym: prevOf(d.clientId) } : null; // 그달에 청구한 것이 없으면 비워 두고 아래에서 고르게 한다
+    const prev = months.find((m) => m < at) || '', prevOf = (cid) => { const m = C.monthIn(d) ? C.payMonth(d) : prev; return !cid || rowAt(cid, m) ? m : ''; }, pick = who ? { id: who, ym: prevOf(who) } : null; // 그달에 청구한 것이 없으면 비워 두고 아래에서 고르게 한다
     K.win('입금 맞추기', `<dl class="cp-sum"><div><dt>입금일</dt><dd>${esc(d.date)}</dd></div><div><dt>입금한 분</dt><dd>${esc(d.name || '–')}</dd></div><div class="todo"><dt>금액</dt><dd>${won(d.amount)}</dd></div></dl>${d.memo ? `<p class="hint">은행에 적힌 것: ${esc(d.memo)}</p>` : ''}
       ${eq.length ? `<h3>남은 돈이 ${won(d.amount)}인 분</h3><div class="chips">${eq.slice(0, 12).map((x) => `<button type="button" class="btn" data-pick="${x.id}|${x.ym}">${esc(x.name)}, ${x.ym.slice(2, 4)}년 ${mm(x.ym)}</button>`).join('')}</div>` : ''}
       <div class="grid"><label class="f"><span>수급자 <b class="req">*</b></span>${select([['', '수급자 고르기']].concat(store.data.clients.slice().sort(K.byName).map((c) => [c.id, `${c.name}${c.guardian ? ` (보호자 ${c.guardian})` : ''}`])), pick ? pick.id : '', { name: 'cid' })}</label><label class="f"><span>급여 월</span>${select([['', '청구자료 없는 달']].concat(months.map((m) => [m, monthLabel(m)])), pick ? pick.ym : prev, { name: 'ym' })}</label></div><p class="hint" id="cp-left"></p><div id="cp-months"></div>
@@ -315,6 +329,7 @@
   const pickFile = (m) => { mode = m; const el = document.getElementById('cp-file'); el.value = ''; el.click(); };
   K.clicks({ bill: (id) => openPaper('bill', id), pay: (v) => openPay(...v.split('|')), pend: openPend, due: (v) => { const [cid, id] = v.split('|'); LTC.notesUI.open('client', cid, 'due', id); }, stat: (v) => { f.state = f.state === v ? '' : v; render(); } },
     { 'cp-lab': () => LTC.labels.open({ title: '주소 라벨지', heads: ['수급자', '받는 분', '주소', '본인부담금'], lack: '주소가 없는', none: '이달에 청구한 분이 없습니다.', items: rowsOf(LTC.ui.ym).slice().sort((a, b) => K.byName(a.client, b.client)).map((r) => ({ id: r.id, on: r.self > 0, no: !r.client.addr, cells: [r.client.name, r.client.guardian ? `${r.client.guardian}${r.client.guardianRel ? ` (${r.client.guardianRel})` : ''}` : r.client.name, r.client.addr || '주소 없음', won(r.self)], lines: LTC.labels.address(r.client) })) }), 'cp-bank': () => pickFile('bank'), 'cp-rc': () => pickFile('rc'), 'cp-blank': () => sheetOut(false), 'cp-skip': openSkip, 'cp-kill': killChecked, 'cp-save': saveTicks, 'cp-psave': proof.confirm, 'cp-pclear': proof.clear, 'cp-auto': () => { const n = runMatch(); store.save(); render(); toast(`${told(n)}.`); }, 'cp-filled': () => sheetOut(true), 'cp-new': () => openPay(''), 'cp-paper': () => openPaper('bill', ''), 'cp-print': () => LTC.print.table({ title: '미납 현황', left: `${K.today().replace(/-/g, '.')} 기준` }) });
+  app.addEventListener('click', (e) => { const b = e.target.closest('[data-findin]'); if (b) openFind(b.dataset.findin); });
   app.addEventListener('change', (e) => {
     const t = e.target; if (t.dataset.due) { tick(...t.dataset.due.split('|')); return; }
     if (t.id === 'cp-all' || t.dataset.ck) {   // 줄마다, 또는 보이는 것 모두 고르기

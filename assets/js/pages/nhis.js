@@ -35,7 +35,7 @@
       <div class="scroll cf-scroll"><table data-sort-keep><thead><tr><th scope="col">달</th><th scope="col" class="r">새로 확정</th><th scope="col" class="r">짜 둔 방문에 실제 시각</th><th scope="col" class="r">실제로 간 날로 옮김</th><th scope="col" class="r">실제로 간 직원에게 옮김</th><th scope="col" class="r">이미 확정됨</th></tr></thead>
       <tbody>${yms.map((ym) => { const x = t.by[ym]; return `<tr><th scope="row" class="nw">${LTC.ui.monthLabel(ym)}</th><td class="r">${n(x.add)}</td><td class="r">${n(x.fix)}</td><td class="r">${n(x.move)}</td><td class="r">${n(x.swap)}</td><td class="r">${n(x.same)}</td></tr>`; }).join('') || '<tr><td colspan="6">확정할 방문이 없습니다.</td></tr>'}</tbody></table></div>
       ${pv.sentOff || lost.length ? `<ul class="cl-todo">${pv.sentOff ? `<li>공단 화면에서 ‘미사용’인 전송 ${LTC.fmt(pv.sentOff)}건은 넣지 않습니다.</li>` : ''}${lost.map(([w, c]) => `<li class="warn">직원 명단에서 ‘${esc(w)}’ 한 사람을 정하지 못해 ${LTC.fmt(c)}건을 넣지 않습니다. 직원을 먼저 등록하세요.</li>`).join('')}</ul>` : ''}
-      <p class="hint"><a href="${link('trip')}">가정방문 짜기</a>와 <a href="${link('trip')}?v=log">확정 일정표</a>에 들어갑니다. 같은 파일을 다시 올려도 두 번 들어가지 않습니다.</p></section>`;
+      <p class="hint"><a href="${link('trip')}">가정방문 짜기</a>와 <a href="${link('trip')}?v=log">확정 일정표</a>에 들어갑니다. 같은 파일을 다시 올려도 두 번 들어가지 않습니다. 끝난 시각 없이 전송된 방문은 시작 시각에서 20분 뒤를 끝난 시각으로 적습니다.</p></section>`;
   }
   function visitCard(p) {
     if (!p || files.every((f) => f.who !== 'visits' || f.kind === 'sent')) return p && p.noClient.length ? `<ul class="cl-todo"><li class="warn">등록되지 않은 수급자 ${p.noClient.length}명의 방문은 넣지 않습니다 (${esc(p.noClient.slice(0, 5).join(', '))}${p.noClient.length > 5 ? ' 외' : ''}).</li></ul>` : '';
