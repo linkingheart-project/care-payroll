@@ -40,3 +40,19 @@ test('수기 기록지: 직접 쓴 것, 전송내역 직접, 청구 시각으로
   const data = { months: { '2026-12': { plans: [v({ id: '1', rf: 1, hand: 1 }), v({ id: '2', rf: 1, rec: {}, date: '2026-12-02' })] } } };
   assert.deepEqual(R.toGive(data, '2026-12', '2026-12-31').map((o) => o.ids), [['1']]);
 });
+const plan = (o, rows) => Object.assign({ id: 'p1', type: 'plan', kind: '방문요양', clientId: 'c', date: '2026-09-01', form: { '1||급여제공계획작성': [['방문요양', '', '', '2026.09.01~2026.10.10', '2026.09.01']], '2||급여제공계획내용': rows } }, o);
+const ROWS = [['방문요양', '신체활동지원', '', '양치질 도움'], ['', '', '', '이동변기 사용 도움'], ['', '', '', '이동 시 부축 도움'], ['', '', '', '정확한 복약도움(시간, 용량, 용법 등)'], ['', '일상생활지원,환경관리', '', '취사'], ['', '', '', '장보기'], ['', '인지관리지원', '', '행동변화와 관련된 영양문제 관리']];
+test('기록지 체크: 그날 유효한 급여제공계획대로', () => {
+  const d = D([]); d.notes = [plan({}, ROWS), plan({ id: 'p2', date: '2026-10-11', form: { '1||급여제공계획작성': [['방문요양', '', '', '2026.10.11~2027.10.10']], '2||급여제공계획내용': [['방문요양', '신체활동지원', '', '몸씻기 도움']] } }), plan({ id: 'b', kind: '방문목욕', form: { '1||급여제공계획작성': [['방문목욕', '', '', '2026.09.01~2027.08.31']], '2||급여제공계획내용': [['방문목욕', '전문목욕', '', '목욕 준비', '목욕 전 피부색, 욕창 등 상태 확인'], ['', '', '', '목욕 수행', '전신 목욕 수행'], ['', '', '', '목욕 후 뒷정리', '깨끗한 옷 갈아입기, 목욕 물품 정리정돈']] } })];
+  const PL = R.plansOf(d, 'c'), W = (o) => R.withPlan(v(o), PL); assert.deepEqual(W({}).it, [0, 4, 5, 6, 7]); assert.equal(W({}).plan, '2026-09-01'); assert.deepEqual(W({ date: '2026-10-11' }).it, [1]); assert.deepEqual(W({ date: '2026-08-31' }).it, []); assert.deepEqual(W({ date: '2027-10-11' }).it, []);
+  assert.deepEqual(W({ note: '신체활동 60분' }).it, [0, 4, 5], '시간이 있는 갈래만'); assert.deepEqual(W({ rec: { it: [2] } }).it, [2]); assert.deepEqual(W({ rec: { it: [], ck: 1 } }).it, []); assert.deepEqual(W({ rec: { it: [2] }, af: {} }).it, [0, 4, 5, 6, 7]);
+  const b = W({ service: 'bath' }); assert.deepEqual([b.way, b.pre, b.post, b.place], [['전신 입욕'], ['욕창', '얼굴색·피부색'], ['몸단장', '주변정리'], '']);
+  d.months['2026-10'].plans = [v({}), v({ date: '2026-10-20', done: false })]; assert.equal((L.papers.careSheets(c, '2026-10', d).join('').match(/☑/g) || []).length, 5);
+});
+test('수기 기록지는 한 달 치를 이어 적고, 7번이 넘으면 다음 장', () => {
+  const l = [1, 6, 8, 13, 15, 20, 22, 27].map((d) => v({ date: `2026-10-${String(d).padStart(2, '0')}`, rec: { it: [0] } })); assert.equal(L.papers.careSheets(c, '2026-10', D(l)).length, 5); assert.equal(L.papers.careSheets(c, '2026-10', D(l), true).length, 2);
+});
+test('가족요양 기록지는 드리지 않아도 된다. 섞인 주는 드린다', () => {
+  const d = D([v({ date: '2026-10-06', rec: {}, service: 'family', code: '60' }), v({ date: '2026-10-07', rec: {}, service: 'bath' }), v({ date: '2026-10-13', rec: {}, service: 'family', code: '60' }), v({ date: '2026-10-14', rec: {}, staffId: 't' })]);
+  assert.deepEqual(R.toGive(d, '2026-10', '2026-10-30').map((x) => x.free), [true, false]); assert.deepEqual(L.precheck.all(d, '2026-10', '2026-10-30').filter((x) => x.rule === 'give').flatMap((x) => x.dates), ['2026-10-13', '2026-10-14']);
+});

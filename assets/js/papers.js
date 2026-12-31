@@ -142,12 +142,13 @@
   /* 기록한 시각만 적는다. 기록하지 않은 방문은 날짜만 넣고 비워 둔다 */
   const timeOf = (p) => { if (!p || !p.done) return { a: '', b: '', n: '' }; const end = LTC.schedule && Number(p.code) && p.service !== 'bath' ? LTC.schedule.endText(p) : '', a = p.from || p.time || '', b = p.to || (p.from ? '' : end), x = minOf(a), y = minOf(b); return { a, b, n: x === null || y === null ? '' : (y - x + 1440) % 1440 }; };
   const idTable = (c, o) => `<table class="id"><tbody><tr><td>수급자 성명 <b>${esc(c.name || '')}</b></td><td>생년월일 <b>${dot(c.birth)}</b></td><td>장기요양등급 <b>${esc(gradeOf(c))}</b></td><td>장기요양인정번호 <b>${esc(c.no || '')}</b></td></tr><tr><td colspan="2">장기요양기관명 <b>${esc(o.name || '')}</b></td><td colspan="2">장기요양기관기호 <b>${esc(o.careNo || '')}</b></td></tr></tbody></table>`;
-  /* 장기요양급여 제공기록지(방문요양) (별지 제12호서식 <개정 2025. 12. 12.>): 한 주(월~일)에 한 장. 하루에 두 번 이상이면 칸을 더 쓰고 7칸이 넘으면 다음 장 */
-  function careSheets(c, ym, data) {
+  /* 장기요양급여 제공기록지(방문요양) (별지 제12호서식 <개정 2025. 12. 12.>): 한 주(월~일)에 한 장. 하루에 두 번 이상이면 칸을 더 쓰고 7칸이 넘으면 다음 장
+     month: 수기 기록지. 수급자 댁에 두고 태그를 못 찍은 날만 적는 종이라 주로 나누지 않고 한 달 치를 이어 적는다. 7칸이 넘으면 다음 장 */
+  function careSheets(c, ym, data, month) {
     const V = ['care', 'family', 'cognitive'], plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id && V.includes(p.service)).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))), weeks = {};
-    plans.forEach((p) => { const d = new Date(p.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const k = d.toISOString().slice(0, 10); (weeks[k] = weeks[k] || []).push(p); });
+    plans.forEach((p) => { const d = new Date(p.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const k = month ? ym : d.toISOString().slice(0, 10); (weeks[k] = weeks[k] || []).push(p); });
     const pages = []; Object.keys(weeks).sort().forEach((k) => { for (let i = 0; i < weeks[k].length; i += 7) pages.push(weeks[k].slice(i, i + 7)); });
-    return (pages.length ? pages : [[]]).map((l) => careSheet(c, ym, data, l));
+    const PL = LTC.careRec ? LTC.careRec.plansOf(data, c.id) : []; return (pages.length ? pages : [[]]).map((l) => careSheet(c, ym, data, l, PL));
   }
   const sgOf = (p, k) => { const d = LTC.careRec && p && p.rec && p.rec.sg ? LTC.careRec.clean(p.rec.sg[k]) : ''; return d ? `<svg class="sgv" viewBox="0 0 300 100"><path d="${d}"/></svg>` : ''; };
   /* 방문 기록지 서명 칸: 화면에서 받은 서명이 먼저, 옮겨 온 기록이면 보관한 서명 */
@@ -158,8 +159,8 @@
     const V = l.filter((p) => p && p.done), md = (p) => `${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))}`, twice = (p) => V.filter((x) => x.date === p.date).length > 1;
     const out = V.map((p) => [md(p), twice(p) ? timeOf(p).a : '', LTC.careRec ? [LTC.careRec.of(p).memo, p.diff && p.why, ...Object.values(p.rs || {})].filter(Boolean).join('. ') : '']); while (out.length < 2) out.push(['/', '', '']); return out;
   }
-  function careSheet(c, ym, data, l) {
-    const S = Array.from({ length: 7 }, (_, i) => l[i] || null), each = (f) => S.map((p) => `<td class="c">${f(p)}</td>`).join(''), times = S.map(timeOf), C = LTC.careRec, V = S.map((p) => (C && p && p.done ? C.of(p) : null)), ck = (i) => S.map((p, j) => `<td class="c">${V[j] && V[j].it.includes(i) ? '☑' : '□'}</td>`).join(''), mn = (k) => V.map((v) => `<td class="r">${(v && v.did[k]) || ''} 분</td>`).join(''), st = (k) => V.map((v) => `<td class="c">${['호전', '유지', '악화'].map((h, n) => `<span class="n3${v && v.state[k] === h ? ' on' : ''}">${n + 1}</span>`).join('')}</td>`).join(''), cnt = (k) => V.map((v) => `<td class="r">${(v && v[k]) || ''} 회</td>`).join(''), said = saidOf(l);
+  function careSheet(c, ym, data, l, PL) {
+    const S = Array.from({ length: 7 }, (_, i) => l[i] || null), each = (f) => S.map((p) => `<td class="c">${f(p)}</td>`).join(''), times = S.map(timeOf), C = LTC.careRec, V = S.map((p) => (C && p && p.done ? C.withPlan(p, PL) : null)), ck = (i) => S.map((p, j) => `<td class="c">${V[j] && V[j].it.includes(i) ? '☑' : '□'}</td>`).join(''), mn = (k) => V.map((v) => `<td class="r">${(v && v.did[k]) || ''} 분</td>`).join(''), st = (k) => V.map((v) => `<td class="c">${['호전', '유지', '악화'].map((h, n) => `<span class="n3${v && v.state[k] === h ? ' on' : ''}">${n + 1}</span>`).join('')}</td>`).join(''), cnt = (k) => V.map((v) => `<td class="r">${(v && v[k]) || ''} 회</td>`).join(''), said = saidOf(l);
     const row = (t, v) => `<tr>${t}${v}</tr>`, th = (t, o) => `<th${o || ''}>${t}</th>`;
     return sheet({ law: true, cls: said.length > 3 ? 'l12 many' : 'l12', body: `<p class="lw">■ 노인장기요양보험법 시행규칙 [별지 제12호서식] &lt;개정 2025. 12. 12.&gt;</p><h1>장기요양급여 제공기록지(방문요양)</h1><p class="lw-p">(앞쪽)</p>${idTable(c, data.org || {})}
       <table class="g"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:26%">${'<col>'.repeat(7)}</colgroup><tbody>
@@ -176,9 +177,9 @@
   }
   /* 장기요양급여 제공기록지(방문목욕) (별지 제13호서식 <개정 2025. 12. 12.>): 한 장에 세 번 */
   function bathSheets(c, ym, data) {
-    const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id && p.service === 'bath').sort((a, b) => a.date.localeCompare(b.date)), pages = [];
+    const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id && p.service === 'bath').sort((a, b) => a.date.localeCompare(b.date)), pages = [], PL = LTC.careRec ? LTC.careRec.plansOf(data, c.id) : [];
     for (let i = 0; i < Math.max(plans.length, 1); i += 3) pages.push([0, 1, 2].map((j) => plans[i + j] || null));
-    const part = (p) => { const t = timeOf(p), d = p ? p.date : '', C = LTC.careRec, v = C && p && p.done && p.rec ? C.of(p) : null, place = v ? v.place : '', k = (x, on) => `[ ${on ? '✓' : '&nbsp;'} ] ${x}`, h = (g, x) => k(x, v && v[g].includes(x)), pl = (x) => k(x, place === x), note = p && p.done && C ? [C.of(p).memo, p.diff && p.why, ...Object.values(p.rs || {})].filter(Boolean).join('. ') : '';
+    const part = (p) => { const t = timeOf(p), d = p ? p.date : '', C = LTC.careRec, v = C && p && p.done ? C.withPlan(p, PL) : null, place = v ? v.place : '', k = (x, on) => `[ ${on ? '✓' : '&nbsp;'} ] ${x}`, h = (g, x) => k(x, v && v[g].includes(x)), pl = (x) => k(x, place === x), note = p && p.done && C ? [C.of(p).memo, p.diff && p.why, ...Object.values(p.rs || {})].filter(Boolean).join('. ') : '';
       return `<table class="b"><colgroup><col style="width:9%"><col style="width:22%"><col style="width:23%"><col style="width:23%"><col style="width:23%"></colgroup><tbody><tr><td colspan="5" class="t"><span>( ${d ? d.slice(0, 4) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'} )년 &nbsp; ${d ? Number(d.slice(5, 7)) : '&nbsp;&nbsp;'} 월 &nbsp; ${d ? Number(d.slice(8)) : '&nbsp;&nbsp;'} 일</span><span>총시간 &nbsp; ${t.n} 분</span><span>시작시간 &nbsp; ${t.a || ':'}</span><span>종료시간 &nbsp; ${t.b || ':'}</span></td></tr>
         <tr><th rowspan="2">차 량</th><th>차량 이용<br>※ 차량번호<br>( &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; )</th><td colspan="3" class="two"><span>${pl('차량내 목욕')}</span><span>${pl('가정내 목욕')}</span></td></tr><tr><th>차량 미이용</th><td>${pl('가정내(이동식)욕조')}</td><td>${pl('장기요양기관')}</td><td>${pl('대중목욕탕')}</td></tr>
         <tr><th colspan="2">제공 방법</th><td>${h('way', '전신 입욕')}</td><td>${h('way', '침상')}</td><td>${h('way', '목욕의자')}</td></tr><tr><th rowspan="2">상 태<br>확 인</th><th>목욕 전</th><td>${h('pre', '배뇨·배변')}</td><td>${h('pre', '욕창')}</td><td>${h('pre', '얼굴색·피부색')}</td></tr><tr><th>목욕 후</th><td>${h('post', '얼굴색·피부색')}</td><td>${h('post', '몸단장')}</td><td>${h('post', '주변정리')}</td></tr>
