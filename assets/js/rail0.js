@@ -1,6 +1,7 @@
 /* 메뉴를 옮길 때 왼쪽 메뉴가 사라졌다 다시 나오지 않게 한다: 앞 화면의 메뉴를 첫 화면부터 그대로 보이고, 오른쪽은 새 화면이 다 되면 한 번에 바뀐다.
    화면을 그리기 전에 돌아야 해서 #rail 바로 뒤에 적는다. 실제 메뉴는 ui.js가 달라진 곳만 고쳐 그린다 */
 (() => {
+  try { const c = localStorage.getItem('ltc-look'); if (c && !document.getElementById('ltc-look')) { const s = document.createElement('style'); s.id = 'ltc-look'; s.textContent = c; document.head.appendChild(s); } } catch (e) { /* 저장 못 하는 브라우저 */ }   // 디자인 설정에서 고른 모양을 첫 화면부터
   if (window !== window.top || /[?&](embed|solo)=/.test(location.search)) return;
   const KEY = 'ltc-pay.rail', rail = document.getElementById('rail'), root = document.documentElement;
   try { if (localStorage.getItem('ltc-rail') === 'mini') root.classList.add('rail-mini'); } catch (e) { /* 저장 못 하는 브라우저 */ }   // 접어 둔 메뉴는 첫 화면부터 접힌 채로
