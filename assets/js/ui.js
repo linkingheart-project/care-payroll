@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.54.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.54.1'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -144,12 +144,49 @@
     };
     const rail = $('#rail'), x = Array.from(rail.childNodes).filter(keep), y = Array.from(t.content.childNodes).filter(keep); if (x.length !== y.length) rail.replaceChildren(t.content); else x.forEach((n, i) => same(n, y[i]));
   }
+  /* 접은 메뉴: 아이콘만 남기고, 아이콘에 마우스를 올리면 세부 메뉴가 옆에 뜬다. 접었는지는 이 컴퓨터에 남긴다 */
+  const wide = window.matchMedia('(min-width: 1024px)'), mini = () => wide.matches && document.documentElement.classList.contains('rail-mini');
+  const RSVG = [   // 큰 메뉴 차례대로
+    '<circle cx="9.5" cy="7" r="3"/><path d="M4.5 20v-2.5a4.5 4.5 0 0 1 9 0V20"/><path d="M19.5 11.5a2 2 0 0 0-4 0V20"/>',
+    '<circle cx="9" cy="7.5" r="3"/><path d="M3.5 20v-2a4.5 4.5 0 0 1 9 0v2"/><circle cx="16.5" cy="8.5" r="2.25"/><path d="M15 13.75a3.75 3.75 0 0 1 5.5 3.3V20"/>',
+    '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><path d="m9 15 2 2 4-4"/>',
+    '<path d="M13 20H6.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2H14l4 4v3.5"/><path d="M14 4v4h4"/><line x1="8" y1="12" x2="13.5" y2="12"/><line x1="8" y1="15.5" x2="11.5" y2="15.5"/><path d="M14.5 18.5 20 13"/><path d="M16 13h4v4"/>',
+    '<rect x="3.5" y="6.5" width="17" height="13" rx="2.5"/><path d="M16 11h4.5v4H16a2 2 0 0 1 0-4Z"/><path d="M6.5 6.5l10-2.5a1.5 1.5 0 0 1 1.8 1.5v1"/>',
+    '<ellipse cx="12" cy="7" rx="6.5" ry="2.75"/><path d="M5.5 7v4.5c0 1.52 2.91 2.75 6.5 2.75s6.5-1.23 6.5-2.75V7"/><path d="M5.5 11.5V16c0 1.52 2.91 2.75 6.5 2.75s6.5-1.23 6.5-2.75v-4.5"/>',
+    '<path d="M4.5 20.5h15"/><path d="M6 20.5V5.5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5.5v15"/><line x1="9.5" y1="8.5" x2="10.5" y2="8.5"/><line x1="13.5" y1="8.5" x2="14.5" y2="8.5"/><line x1="9.5" y1="12.5" x2="10.5" y2="12.5"/><line x1="13.5" y1="12.5" x2="14.5" y2="12.5"/><path d="M10 20.5v-4h4v4"/>',
+    '<rect x="8.5" y="3" width="7" height="3.5" rx="1"/><path d="M8.5 5H6.5a2 2 0 0 0-2 2v11.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="m8.5 11.5 1.5 1.5 3-3"/><line x1="14.5" y1="11.5" x2="16" y2="11.5"/><path d="m8.5 16 1.5 1.5 3-3"/><line x1="14.5" y1="16" x2="16" y2="16"/>',
+  ];
+  let pop = -1, popT = 0;
+  function popPlace() {
+    const b = pop >= 0 && $(`#rail .rbtn[data-rail="${pop}"]`), f = b && $('#' + b.getAttribute('aria-controls')); if (!f || f.hidden) return;
+    const z = zoomOf(b), top = b.getBoundingClientRect().top, h = f.getBoundingClientRect().height;
+    f.style.left = `${($('#rail').getBoundingClientRect().right + 6) / z}px`; f.style.top = `${Math.max(8, Math.min(top - 4, window.innerHeight - h - 8)) / z}px`;
+  }
+  function popSet(i) {
+    clearTimeout(popT); pop = i;
+    $$('#rail .rbtn').forEach((b) => { const on = Number(b.dataset.rail) === i; b.setAttribute('aria-expanded', String(on)); $('#' + b.getAttribute('aria-controls')).hidden = !on; }); popPlace();
+  }
+  function railBind() {
+    const rail = $('#rail'), later = (i, ms) => { clearTimeout(popT); popT = setTimeout(() => popSet(i), ms); };
+    rail.addEventListener('pointerover', (e) => { if (!mini() || e.pointerType === 'touch') return; const g = e.target.closest('.rgroup'), i = g ? Number(g.querySelector('.rbtn').dataset.rail) : -1; if (i === pop) { clearTimeout(popT); return; } later(i, pop >= 0 ? 140 : 80); });
+    rail.addEventListener('pointerleave', (e) => { if (mini() && e.pointerType !== 'touch') later(-1, 260); });
+    rail.addEventListener('focusout', (e) => { if (mini() && pop >= 0 && e.relatedTarget && !rail.contains(e.relatedTarget)) popSet(-1); });
+    document.addEventListener('pointerdown', (e) => { if (mini() && pop >= 0 && !rail.contains(e.target)) popSet(-1); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !mini() || pop < 0) return; const b = $(`#rail .rbtn[data-rail="${pop}"]`), back = rail.contains(document.activeElement); popSet(-1); if (back && b) b.focus(); });
+    document.addEventListener('click', (e) => {
+      if (!(e.target.closest && e.target.closest('#railmini'))) return; const on = !mini(); clearTimeout(popT); pop = -1;
+      document.documentElement.classList.toggle('rail-mini', on); try { localStorage.setItem('ltc-rail', on ? 'mini' : ''); } catch (err) { /* 저장 못 하는 브라우저 */ }
+      renderRail(); window.dispatchEvent(new Event('resize'));
+    });
+    wide.addEventListener('change', () => { pop = -1; renderRail(); });
+  }
   function renderRail() {
     document.body.classList.toggle('member', !!me()); // 직원과 수급자를 지우는 단추는 대표 계정에만 보인다
     const todo = todoByPage();
     const flag = (id) => (todo[id] ? `<span class="fix ${todo[id].error ? 'err' : 'ok'}">${todo[id].error ? '수정' : '확인'}<span class="sr"> 필요</span> ${todo[id].n}</span>` : '');
     paintRail(`
       <a class="brand" href="${link('index')}" title="홈으로"${here === 'index' ? ' aria-current="page"' : ''}><img src="assets/logo.png" alt="" width="33" height="32"><span><strong>마음이음</strong><small>${esc(store.data.org.name || '장기요양기관 통합관리')}</small></span></a>
+      <button type="button" id="railmini" aria-pressed="${mini()}" title="${mini() ? '메뉴 펼치기' : '메뉴 접기'}" aria-label="${mini() ? '메뉴 펼치기' : '메뉴 접기'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><line x1="8.5" y1="7.5" x2="8.5" y2="16.5"/></svg></button>
       <nav aria-label="주 메뉴">
         ${PAGES.map((g, i) => {
           const items = itemsOf(g, i); if (!items.length) return '';
@@ -157,8 +194,8 @@
           const see = !!me() && items.every((x) => !Array.isArray(x) || lvl(x[0]) < 2), n = see ? 0 : ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = items.some((x) => Array.isArray(x) && isHere(x));
           // 번호는 메뉴가 가려져도 바뀌지 않게 전체 메뉴에서의 차례로 매긴다
           const nos = g.items.filter(Array.isArray);
-          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${see ? '<i class="rsee">읽기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
-          <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${items.map((x) => {
+          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${mini() ? pop === i : on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><i class="ric" aria-hidden="true"><svg viewBox="0 0 24 24">${RSVG[i]}</svg></i><span><i class="rno">${i + 1}.</i>${g.group}</span>${see ? '<i class="rsee">읽기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
+          <div class="tabs fly" id="fly${i}" data-name="${i + 1}. ${g.group}"${(mini() ? pop === i : on) ? '' : ' hidden'}>${items.map((x) => {
             if (!Array.isArray(x)) return `<p>${x}</p>`;
             const [id, label, dot, also] = x, no = nos.indexOf(x) + 1;
             return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${me() && !see && lvl(id) === 1 ? '<i class="rsee">읽기만</i>' : ''}${flag(id)}${(also || []).map(flag).join('')}</a>`;
@@ -166,8 +203,9 @@
         }).join('')}
       </nav>
       <div class="railfoot">${me() ? `<a class="railme" href="settings.html"${here === 'settings' ? ' aria-current="page"' : ''}>${esc(me().name || '직원')} · 내 계정</a>` : ''}<div class="railbot"><small id="railsave"></small>${level(6) ? `<a class="railver" href="${link(`desk?open=rel:${RELEASE}`)}" title="출시노트 보기">v${RELEASE}</a>` : `<span class="railver">v${RELEASE}</span>`}</div></div>`);
-    railSave(); showHere();
+    railSave(); showHere(); if (mini()) popPlace();
   }
+  if ($('#rail')) railBind();
   // 왼쪽 메뉴 아래에 서버에 저장한 때를 적는다
   /* 낮은 화면에서 지금 보는 메뉴가 가려져 있으면 보이는 데까지 메뉴를 올린다 */
   const zoomOf = (e) => (e && e.currentCSSZoom) || 1;   // 화면을 95%로 줄여 보일 때, 잰 길이(화면 px)를 적을 길이로 바꾸는 값
@@ -178,14 +216,14 @@
   function railSave() {
     const el = $('#railsave'), foot = el && el.closest('.railfoot'), row = el && el.parentElement, c = LTC.cloud;
     if (!el) return;
-    const add = foot.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) row.insertAdjacentHTML('afterend', '<button type="button" id="railnew">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
-    const gap = foot.querySelector('#raillost'), lost = !!(LTC.big && LTC.big.lost && !(LTC.cloud && LTC.cloud.state.on)); if (lost && !gap) row.insertAdjacentHTML('afterend', `<a id="raillost" href="${link('settings')}">기록 일부를 읽지 못했습니다<span>로그인하면 서버에서 다시 받습니다</span></a>`); else if (!lost && gap) gap.remove();
+    const add = foot.querySelector('#railnew'), old = !!(LTC.NEWEST && verOf() && LTC.NEWEST !== verOf()); if (old && !add) row.insertAdjacentHTML('afterend', '<button type="button" id="railnew" title="새 화면이 나왔습니다. 눌러서 바꾸기">새 화면이 나왔습니다<span>눌러서 바꾸기</span></button>'); else if (!old && add) add.remove();
+    const gap = foot.querySelector('#raillost'), lost = !!(LTC.big && LTC.big.lost && !(LTC.cloud && LTC.cloud.state.on)); if (lost && !gap) row.insertAdjacentHTML('afterend', `<a id="raillost" title="기록 일부를 읽지 못했습니다" href="${link('settings')}">기록 일부를 읽지 못했습니다<span>로그인하면 서버에서 다시 받습니다</span></a>`); else if (!lost && gap) gap.remove();
     const s = c ? c.state : null, d = s && s.at ? new Date(s.at) : null;
     const two = (v) => String(v).padStart(2, '0');
     // 서버에 다 올라갔을 때만 '서버 저장'이라고 적는다. 못 올렸으면 빨갛게 알리고, 누르면 다시 올린다
     const bad = !s || store.data.sample || window.LTC_PRACTICE_ON ? '' : s.expired ? '서버 로그인이 끝났습니다' : !s.on ? '서버에 저장하지 않는 중' : s.pending ? '서버 자료와 다릅니다' : s.full ? '서버 저장 한도를 넘었습니다' : s.error ? '서버에 올리지 못했습니다' : '';
     foot.classList.toggle('bad', !!bad);
-    if (bad) { el.innerHTML = `<button type="button" id="railfix"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : s.full ? '이 컴퓨터에만 저장됨' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
+    if (bad) { el.innerHTML = `<button type="button" id="railfix" title="${bad}"><b>${bad}</b><span>${s.on && !s.pending ? (s.busy ? '다시 올리는 중' : s.full ? '이 컴퓨터에만 저장됨' : '눌러서 다시 올리기') : s.on ? '눌러서 고르기' : '눌러서 로그인'}</span></button>`; return; }
     el.textContent = window.LTC_PRACTICE_ON ? '연습용 자료' : store.data.sample ? '예시 자료' : s && (s.dirty || s.busy) ? '서버에 올리는 중' : !d || Number.isNaN(d.getTime()) ? '서버 저장 준비 중'
       : '서버 저장 ' + (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes());
   }
@@ -222,6 +260,7 @@
   document.addEventListener('click', (e) => {
     const btn = e.target.closest ? e.target.closest('#rail .rbtn') : null;
     if (!btn) return;
+    if (mini()) { const i = Number(btn.dataset.rail); popSet(e.pointerType !== 'mouse' && pop === i ? -1 : i); if (e.detail === 0 && pop === i) { const a = $(`#fly${i} a`); if (a) a.focus(); } return; }   // 접은 메뉴: 누르면 떠 있고, 자판으로 열면 첫 메뉴로 간다
     const was = btn.getAttribute('aria-expanded') === 'true';
     $$('#rail .rbtn').forEach((b) => { const on = b === btn && !was; b.setAttribute('aria-expanded', String(on)); $('#' + b.getAttribute('aria-controls')).hidden = !on; });
   });

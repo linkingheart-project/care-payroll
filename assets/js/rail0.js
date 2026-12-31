@@ -3,6 +3,7 @@
 (() => {
   if (window !== window.top || /[?&](embed|solo)=/.test(location.search)) return;
   const KEY = 'ltc-pay.rail', rail = document.getElementById('rail'), root = document.documentElement;
+  try { if (localStorage.getItem('ltc-rail') === 'mini') root.classList.add('rail-mini'); } catch (e) { /* 저장 못 하는 브라우저 */ }   // 접어 둔 메뉴는 첫 화면부터 접힌 채로
   const put = () => { try { const f = rail.querySelector('.fly:not([hidden])'); if (rail.querySelector('nav')) sessionStorage.setItem(KEY, JSON.stringify({ html: rail.innerHTML, top: f ? f.scrollTop : 0 })); } catch (e) { /* 저장 못 하는 브라우저 */ } };
   window.addEventListener('pagehide', put);
   // 메뉴에 마우스를 올리거나 손을 대면 그 화면을 미리 받아 둔다(화면 글만, 자료는 아님)
@@ -18,6 +19,7 @@
         all.forEach((a) => a.removeAttribute('aria-current')); to[1].setAttribute('aria-current', 'page');
         rail.querySelectorAll('.rgroup').forEach((g) => { const on = g.contains(to[1]), b = g.querySelector('.rbtn'), f = g.querySelector('.fly'); g.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); f.hidden = !on; });
       }
+      if (root.classList.contains('rail-mini') && matchMedia('(min-width: 1024px)').matches) rail.querySelectorAll('.rgroup').forEach((g) => { g.querySelector('.rbtn').setAttribute('aria-expanded', 'false'); const f = g.querySelector('.fly'); f.hidden = true; f.removeAttribute('style'); });
       const f = rail.querySelector('.fly:not([hidden])'); if (f && was.top) f.scrollTop = was.top;
     }
   } catch (e) { /* 처음 여는 화면 */ }
