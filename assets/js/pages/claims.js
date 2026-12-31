@@ -68,7 +68,7 @@
   function notesOf({ m, plan, few, other, denied }) {
     const out = [];
     const add = (bad, text) => out.push(`<span class="line${bad ? ' neg' : ' hint'}">${text}</span>`);
-    if (plan.closed) add(true, '급여를 마감한 달이라 넣을 수 없습니다. 급여대장에서 마감을 먼저 푸세요.');
+    if (plan.closed) add(false, '급여를 마감한 달이라 실적은 그대로 두고, 기록지에 쓸 방문 시각만 넣습니다. 실적도 바꾸려면 급여대장에서 마감을 먼저 푸세요.');
     if (few) add(true, `수급자가 ${m.clients.length}명으로 다른 달보다 훨씬 적습니다. 일부만 조회해서 받은 파일인지 확인하세요.`);
     if (plan.before) add(false, `전에 올린 ${fmt(plan.before)}건을 이 파일로 바꿉니다.`);
     if (m.repeated) add(false, `심사불능 뒤 다시 청구한 ${m.repeated}줄은 한 번만 셌습니다.`);
@@ -103,7 +103,7 @@
 
   function resultHtml(list) {
     const errors = files.filter((f) => f.error || f.parsed.missing.length);
-    const use = list.filter((x) => !x.plan.closed && !skip.has(x.m.ym));
+    const use = list.filter((x) => !skip.has(x.m.ym));
     const uniq = (f) => new Set(use.flatMap(f)).size;
     const manual = LTC.sum(use, (x) => x.plan.manual);
     const blocked = errors.length ? `<ul class="checks">${errors.map((f) => `<li class="error"><b>수정</b><span><strong>${esc(f.name)}</strong> ${esc(f.error || `${f.parsed.missing.join(', ')} 열을 찾지 못했습니다. 위에서 열을 맞춰 주세요.`)}</span></li>`).join('')}</ul>` : '';
@@ -113,10 +113,10 @@
       <dl class="figures"><div><dt>방문</dt><dd>${fmt(LTC.sum(use, (x) => x.m.count))}건</dd></div><div><dt>수급자</dt><dd>${uniq((x) => x.m.clients.map((c) => c.name + c.tail))}명</dd></div>
         <div><dt>직원</dt><dd>${uniq((x) => x.m.workers)}명</dd></div><div><dt>공단 수가 합계</dt><dd>${won(LTC.sum(use, (x) => x.m.total))}</dd></div></dl>
       <div class="scroll"><table><thead><tr><th scope="col" class="w0"><span class="sr">넣을지</span></th><th scope="col">달</th><th scope="col" class="r">방문</th><th scope="col" class="r">수급자</th><th scope="col" class="r">직원</th><th scope="col" class="r">수가 합계</th><th scope="col">확인할 점</th></tr></thead>
-        <tbody>${list.map((x) => `<tr class="${use.includes(x) ? '' : 'dim'}"><td><input type="checkbox" data-month-use="${x.m.ym}" data-key="use-${x.m.ym}" aria-label="${monthLabel(x.m.ym)} 넣기"${use.includes(x) ? ' checked' : ''}${x.plan.closed ? ' disabled' : ''}></td>
+        <tbody>${list.map((x) => `<tr class="${use.includes(x) ? '' : 'dim'}"><td><input type="checkbox" data-month-use="${x.m.ym}" data-key="use-${x.m.ym}" aria-label="${monthLabel(x.m.ym)} 넣기"${use.includes(x) ? ' checked' : ''}></td>
           <th scope="row" class="nw">${monthLabel(x.m.ym)}</th><td class="r">${fmt(x.m.count)}건</td><td class="r">${x.m.clients.length}명</td><td class="r">${x.m.workers.length}명</td><td class="r">${won(x.m.total)}</td><td>${notesOf(x)}</td></tr>`).join('')}</tbody></table></div>
       ${manual ? `<label class="f" style="max-width:420px;margin-top:18px">직접 넣은 방문 실적 ${manual}줄${select([['', '지우고 청구내역으로 바꾸기'], ['keep', '그대로 두고 청구내역 더하기']], keepManual ? 'keep' : '', { id: 'manual', 'data-key': 'manual' })}<span class="hint">같은 방문이 양쪽에 있으면 두 번 세게 됩니다.</span></label>` : ''}
-      <button type="button" class="btn main full" id="apply" style="margin-top:18px"${use.length ? '' : ' disabled'}>${use.length === 1 ? `${monthLabel(use[0].m.ym)} 실적에 넣기` : `${use.length}개월 실적에 넣기`}</button>`;
+      <button type="button" class="btn main full" id="apply" style="margin-top:18px"${use.length ? '' : ' disabled'}>${use.length && use.every((x) => x.plan.closed) ? '방문 시각 넣기' : use.length === 1 ? `${monthLabel(use[0].m.ym)} 실적에 넣기` : `${use.length}개월 실적에 넣기`}</button>`;
   }
 
   /* 청구명세서: 수급자별 명세서 끝의 가산금액을 모아 그달 가산금으로 넣는다 */
@@ -145,7 +145,7 @@
       <h3>청구내역에 없어서 직접 넣어야 하는 것</h3>
       <ul><li>직원 급여: <a href="${link('contracts')}">급여계약</a>에서 템플릿에 금액을 넣고 한 번에 적용하세요. 그 방문을 한 직원이 골라져 있습니다.</li>
       <li>수급자 등급과 본인부담 구분: <a href="${link('clients')}">수급자</a>의 ‘여러 명 추가’에 명단을 붙여 넣으면 한 번에 채워집니다.</li></ul>
-      <div class="actions"><a class="btn main" href="${link('contracts')}">급여계약으로 가기</a><a class="btn" href="${link('services')}">서비스 실적 보기</a></div></section>`;
+      <div class="actions"><a class="btn main" href="${link('schedule?v=record')}&fill=1">기록지 없는 방문 채우기</a><a class="btn" href="${link('contracts')}">급여계약으로 가기</a><a class="btn" href="${link('services')}">서비스 실적 보기</a></div></section>`;
   }
 
   /* 올린 자료를 한 표로: 청구내역상세, 청구명세서(가산금), 청구확정내역(본인부담금) */
@@ -221,12 +221,13 @@
       if (!await LTC.ui.ask('지금은 예시 자료입니다. 예시 자료를 모두 지우고 청구내역을 넣을까요?')) return;
       store.reset();
     }
-    const use = months().filter((x) => !x.plan.closed && !skip.has(x.m.ym));
+    const use = months().filter((x) => !skip.has(x.m.ym));
     const now = new Date();
     const at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const total = { staff: 0, clients: 0, short: 0, months: use.map((x) => x.m.ym) };
     const before = JSON.stringify(store.data);
-    use.forEach(({ m, file, denied }) => {
+    use.forEach(({ m, file, denied, plan }) => {
+      if (plan.closed) { claims.times(store.data, m); return; }
       const added = claims.apply(store.data, m, { newId: store.id, keepManual });
       total.staff += added.staff.length; total.clients += added.clients.length; total.short += added.short.length;
       store.data.claimLog = (store.data.claimLog || []).concat(Object.assign({ at, ym: m.ym, file, count: m.count, total: m.total }, denied.count ? { denied: denied.count, mode: denied.mode } : {})).slice(-60);

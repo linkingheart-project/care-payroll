@@ -224,8 +224,13 @@
       return row;
     });
     target.visits = target.visits.filter((v) => keepManual && v.src !== 'claim').concat(rows);
-    if (LTC.precheck && month.lines) target.cv = LTC.precheck.pack(month.lines.map((x) => ({ x, c: findClient(data.clients, x.client), s: x.worker ? findStaff(data.staff, x.worker) : null })).filter((o) => o.c).map(({ x, c, s }) => ({ clientId: c.id, staffId: s ? s.id : '', service: x.service, code: x.code, date: x.date, start: x.start, end: x.end, bad: x.bad })));
+    times(data, month);
     return added;
+  }
+  /* 방문마다의 시작·끝 시각만 넣는다. 급여를 마감한 달은 실적을 두고 이것만 넣는다 → 넣은 방문 수 */
+  function times(data, month) {
+    const target = data.months[month.ym]; if (!target || !LTC.precheck || !month.lines) return 0;
+    const l = month.lines.map((x) => ({ x, c: findClient(data.clients, x.client), s: x.worker ? findStaff(data.staff, x.worker) : null })).filter((o) => o.c); target.cv = LTC.precheck.pack(l.map(({ x, c, s }) => ({ clientId: c.id, staffId: s ? s.id : '', service: x.service, code: x.code, date: x.date, start: x.start, end: x.end, bad: x.bad }))); return l.length;
   }
 
   // 청구내역에서 온 줄을 손으로 고치면 공단 금액을 버리고 수가표로 다시 계산한다
@@ -234,6 +239,6 @@
     return v;
   }
 
-  LTC.claims = { FIELDS, REQUIRED, detect, missing, REJECTED_MODES, kindOf, parse, choose, plan, apply, release };
+  LTC.claims = { FIELDS, REQUIRED, detect, missing, REJECTED_MODES, kindOf, parse, choose, plan, apply, times, release };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -6,7 +6,8 @@
   const SOURCES = [
     ['2022~2025년 수가, 월 한도액, 인건비 지출비율, 장기근속 장려금', '보건복지부 고시 제2021-324호, 제2022-219호, 제2022-301호, 제2023-289호, 제2024-295호', 'https://www.law.go.kr/admRulHstListR.do?admRulSeq=2100000261096&admRulId=36934'],
     ['2026년 수가, 월 한도액, 인건비 지출비율, 장기근속 장려금', '보건복지부 고시 제2025-247호 (2026. 1. 1. 시행)', 'https://www.law.go.kr/LSW/admRulInfoP.do?admRulSeq=2100000271110'],
-    ['2027년 수가, 월 한도액, 장기요양보험료율', '보건복지부 보도자료 (2026. 10. 30. 제5차 장기요양위원회)', 'https://mohw.go.kr/board.es?act=view&bid=0027&list_no=1492396&mid=a10503010100&nPage=1'],
+    ['2027년 수가, 월 한도액, 인건비 지출비율, 가산', '보건복지부 고시 제2026-310호 (2027. 1. 1. 시행)', 'https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026&act=view&list_no=1493449'],
+    ['2027년 장기요양보험료율', '보건복지부 보도자료 (2026. 10. 30. 제5차 장기요양위원회)', 'https://mohw.go.kr/board.es?act=view&bid=0027&list_no=1492396&mid=a10503010100&nPage=1'],
     ['야간·휴일 가산, 월 한도액 제외 항목, 외박·미이용일', '국민건강보험공단 법령정보의 급여비용 고시 전문', 'https://www.nhis.or.kr/lm/lmxsrv/law/lawFullContent.do?SEQ=1637'],
     ['소득세', '소득세법 시행령 별표 2 근로소득 간이세액표 (2026. 2. 27. 개정)', 'https://www.law.go.kr/LSW/flDownload.do?flSeq=164357181&bylClsCd=110201'],
     ['국민연금 60시간·60세 기준, 자격취득일과 상실일', '국민연금공단 2026년 사업장 실무안내', 'https://m.nps.or.kr/fileDown.do?atchFileId=FL26000090&atchFileSn=1'],

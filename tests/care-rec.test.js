@@ -22,8 +22,12 @@ test('태그를 올린 달에 태그도 기록지도 없는 방문만 기록지 
 });
 test('제공기록지 인쇄: 시간·상태·횟수·한 일·사유가 칸에 들어가고 서명이 그려진다', () => {
   const d = D([v({ note: NOTE, rec: { it: [0, 6], sg: { w: 'M1 1L20 20', c: 'M2 2L30 30' }, by: '자녀' }, rs: { extra: '일요일 요청' } }), v({ date: '2026-10-07' }), v({ date: '2026-10-08', done: false, note: '특이사항: 안 간 날' })]), h = L.papers.careSheets(c, '2026-10', d).join('');
-  assert.ok(h.includes('60 분') && h.includes('30 분') && h.includes('1 회') && h.includes('식사를 남김. 일요일 요청') && h.includes('강새별(자녀)')); assert.equal((h.match(/☑/g) || []).length, 2); assert.equal((h.match(/class="sgv"/g) || []).length, 2); assert.equal((h.match(/n3 on/g) || []).length, 2); assert.ok(!h.includes('안 간 날'));
+  assert.ok(h.includes('60 분') && h.includes('30 분') && h.includes('1 회') && h.includes('식사를 남김. 일요일 요청') && h.includes('강새별(자녀)')); assert.equal((h.match(/☑/g) || []).length, 2); assert.equal((h.match(/class="sgv"/g) || []).length, 2); assert.equal((h.match(/n3 on/g) || []).length, 2); assert.ok(!h.includes('안 간 날')); assert.equal((h.match(/<tr class="sd">/g) || []).length, 2); // 다녀온 이틀이 한 줄씩
   const b = L.papers.bathSheets(c, '2026-10', D([v({ service: 'bath', code: 'none', staffId2: 't', note: '특이사항: 물 온도 조절', rec: { place: '대중목욕탕', way: ['침상'], pre: [], post: ['몸단장'] } })])).join(''); assert.equal((b.match(/✓/g) || []).length, 3); assert.ok(b.includes('물 온도 조절'));
+});
+test('제공기록지 특이사항은 내용이 같아도 날짜마다 한 줄이다', () => {
+  const l = [5, 6, 7].map((d) => v({ date: `2026-10-0${d}`, note: '특이사항: 없음.' })), h = L.papers.careSheets(c, '2026-10', D(l)).join(''); assert.deepEqual([...h.matchAll(/<tr class="sd">.*?<th>([^<]*)<\/th><td colspan="8" class="say">([^<]*)/g)].map((m) => [m[1], m[2]]), [['10/5', '없음.'], ['10/6', '없음.'], ['10/7', '없음.']]);
+  const e = L.papers.careSheets(c, '2026-10', D([])).join(''); assert.equal((e.match(/<tr class="sd">/g) || []).length, 2);
 });
 test('서명 획에는 숫자와 M·L만 남긴다', () => { assert.equal(R.clean('M1 1L2 2'), 'M1 1L2 2'); assert.equal(R.clean('M1 1"/><script>'), ''); });
 test("특이사항에 '이상 없음'이라고만 적어도 기록지에 그대로 남는다", () => {

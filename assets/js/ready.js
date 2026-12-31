@@ -24,6 +24,7 @@
   /* ---------- 수급자 서류 ---------- */
   const CDOCS = [['rights', '인권 안내', 6], ['consult', '방문상담', 11], ['need', '욕구사정', 15], ['risk', '위험도', 16], ['plan', '계획·서명', '17·18'], ['change', '직원 변경', 19], ['case', '사례관리', 23], ['review', '결과평가', 24], ['given', '기록지 제공', 24], ['weekly', '상태변화', 24]];
   function uses(c, data, year, kind) {
+    if (kind === 'equip') return (data.equip || []).some((r) => r.clientId === c.id && r.kind !== 'fix' && String(r.date).slice(0, 4) <= year && (r.kind === 'rent' ? !r.to || r.to.slice(0, 4) >= year : String(r.date).slice(0, 4) === year));
     const seen = {}; (c.routine || []).forEach((r) => { seen[r.service] = 1; });
     Object.keys(data.months || {}).forEach((m) => { if (m.slice(0, 4) === year) (data.months[m].visits || []).forEach((v) => { if (v.clientId === c.id) seen[v.service] = 1; }); });
     if (!Object.keys(seen).length) return kind === 'care';
@@ -90,6 +91,7 @@
     care: { '1:1': 'o:rule', '2:1': 's:talk', '2:2': 'x:act', '3:1': 'x:career', '4:1': 's:bosu', '5:1': 'o:guides', '5:2': 's:ruleEdu', '5:3': 's:guideEdu', '6:2': 'c:rights', '7:1': 'o:ins5', '7:3': 'x:gift', '7:5': 'o:retire', '8:1': 'o:ratio', '8:3': 'o:survey', '8:4': 's:cogEdu', '9:1': 's:health', '11:1': 'c:consult', '11:2': 'c:act', '13:1': 'o:info', '14:1': 's:human', '14:5': 'o:lock',
       '15:1': 'c:need', '16:1': 'c:fall', '16:2': 'c:sore', '16:3': 'c:cog', '17:1': 'c:make', '17:2': 'c:told', '23:1': 'x:meet', '23:2': 'c:case', '24:1': 'c:review', '24:2': 'c:again', '24:3': 'c:given', '24:4': 'c:weekly' },
     bath: { '1:1': 'o:rule', '2:1': 's:talk', '2:2': 'x:act', '3:1': 'x:career', '4:1': 's:bosu', '5:1': 'o:guides', '5:2': 's:ruleEdu', '5:3': 's:guideEdu', '6:2': 'c:rights', '7:1': 'o:ins5', '7:3': 'x:gift', '7:5': 'o:retire', '8:2': 'x:clean', '9:1': 'o:ratio', '9:3': 'o:survey', '10:1': 's:health', '12:1': 'c:consult', '12:2': 'c:given', '14:1': 'o:info', '15:1': 's:human', '15:5': 'o:lock', '16:1': 'c:need', '17:1': 'c:fall', '17:2': 'c:sore', '17:3': 'c:cog', '18:1': 'c:make', '18:2': 'c:told' },
+    equip: { '1:2': 'e:goods', '2:4': 'e:wash', '3:2': 'e:fix', '5:1': 'e:visit', '5:2': 'e:ext', '6:1': 'o:info', '7:1': 'e:set', '8:1': 'e:human' },
   };
   const LABEL = { rights: '인권 안내', consult: '방문상담', act: '상담 반영', need: '욕구사정', fall: '낙상', sore: '욕창', cog: '인지', make: '계획', told: '서명·통보', case: '반영·평가', review: '결과평가', again: '계획 다시 쓰기', given: '기록지 제공', weekly: '상태변화', talk: '상담', bosu: '보수교육', ruleEdu: '운영규정', guideEdu: '지침', cogEdu: '인지 교육', health: '검진', human: '인권교육' };
   // [평가자가 보는 것, 여는 화면]
@@ -97,16 +99,22 @@
     '직원권익향상': ['보험 완납, 분기별 복지, 고충처리', 'desk?v=gift'], '질향상 노력': ['인건비 비율, 참여한 사업', 'office?v=docs'], '건강검진': ['직원별 검진한 날', 'board?g=s-health'], '급여제공 안내': ['계획서 부본, 받은 안내', 'board?g=c-guide'], '방문상담 관리': ['매월 상담과 급여 반영', 'board?g=c-consult'], '수급자 상담관리': ['매월 상담', 'board?g=c-consult'], '시간준수': ['정한 시간과 온 시간', 'schedule?v=record'],
     '정보제공': ['홈페이지에 올린 정보', 'office?v=info'], '노인인권보호': ['반기별 교육, 8가지 지침 안내', 'board?g=s-edu'], '욕구사정': ['해마다 쓴 욕구사정', 'board?g=c-assess'], '위험도 평가': ['반기별 낙상·욕창·인지', 'board?g=c-assess'], '급여제공계획 수립 및 제공': ['계획서, 서명, 공단 통보', 'board?g=c-plan'], '급여제공 계획변경': ['바꾼 까닭과 다시 받은 서명', 'board?g=c-plan'], '직원변경': ['인계, 14일 안 상담', 'board?g=c-case'],
     '응급상황 대응': ['상황별 대처 방법', 'eval?ask=1'], '수급자 낙상예방': ['낙상 요인과 예방 방법', 'eval?ask=1'], '수급자 낙상 예방': ['낙상 요인과 예방, 2인 부축', 'eval?ask=1'], '수급자 인지돌봄': ['치매 증상 알기', 'eval?ask=1'], '사례관리': ['반기별 회의, 반영과 평가', 'meetings'], '급여제공 결과평가': ['반기별 평가, 계획 다시 쓰기', 'board?g=c-review'], '등급현황': ['등급이 유지·호전된 분', 'board?g=c-basic'], '제도안내': ['연명의료결정 제도 안내', 'office?v=docs'],
-    '목욕장비': ['용품, 욕조 소독일지', 'desk?v=bath'], '목욕 급여제공': ['욕조 청결, 위생용품', 'eval?ask=1'], '성폭력 예방': ['유형과 예방·대응 방법', 'eval?ask=1'] };
+    '목욕장비': ['용품, 욕조 소독일지', 'desk?v=bath'], '목욕 급여제공': ['욕조 청결, 위생용품', 'eval?ask=1'], '성폭력 예방': ['유형과 예방·대응 방법', 'eval?ask=1'],
+    '제품관리 및 안내': ['취급 품목 수, 제품관리대장, 전시와 안내책자', 'equip?v=book'], '소독관리': ['소독매뉴얼, 소독제, 구분 보관, 소독필증', 'equip?v=book'], '제품수리·보수관리': ['A/S 방법과 처리기한이 적힌 지침, 수리 대장', 'equip?v=fix'], '계약': ['비용·기간 설명, 사용설명서 제공', 'eval?ask=1'], '정기방문점검': ['매월 상담, 분기 방문, 연장대여 동의서', 'equip?v=check'], '설치 및 제품설명': ['설치·설명한 사람과 날, 확인한 분', 'equip?v=book'], '활용도': ['일상생활에 도움이 되는지', 'eval?ask=1'], '수급자 요구 대응': ['수리 요청에 빨리 답하는지', 'equip?v=fix'], 'equip:노인인권보호': ['해마다 한 번 노인인권교육', 'board?g=s-edu'] };
+  const ELABEL = { goods: '제품관리대장 빈칸', wash: '회수 제품 소독', fix: '수리 대장 빈칸', visit: '정기점검', ext: '연장대여 동의서', set: '설치·설명 빈칸' };
   const NHIS = ['경력직', '등급현황'];
   const people = (g, data, o) => { const ids = B.build(g, data, { today: o.today, ym: `${o.year}-12`, byYear: true, named: true }).rows.map((r) => r.id), all = g === 'c-flow' ? data.clients : data.staff; return ids.map((id) => all.find((p) => p.id === id)); };
   const clientRows = (data, o) => people('c-flow', data, o).filter((c) => !['초기상담', '시작 준비'].includes(B.stageOf(c, data))).map((c) => ({ p: c, stage: B.stageOf(c, data), docs: clientDocs(c, data, o) }));
   const staffRows = (data, o) => people('s-flow', data, o).map((s) => ({ p: s, stage: B.staffStage(s, o.today), docs: staffDocs(s, data, o) }));
   function items(kind, data, o) {
     const E = LTC.evals, C = clientRows(data, o).filter((r) => uses(r.p, data, o.year, kind)), S = staffRows(data, o), marks = data.evalCheck || {};
-    const look = (src) => { const [w, k] = src.split(':');
+    let gear = null; const look = (src) => { const [w, k] = src.split(':');
       if (w === 'c' || w === 's') { const l = (w === 'c' ? C : S).map((r) => ({ p: r.p, c: r.docs[k] })).filter((x) => x.c.need), miss = l.filter((x) => x.c.miss); return { who: w, k, label: LABEL[k], need: l.length, done: l.length - miss.length, miss: miss.map((x) => ({ id: x.p.id, name: x.p.name, n: x.c.n, st: x.c.st, s: k === 'again' && x.c.t === '확인' ? x.c.s : '' })) }; }
       if (w === 'o') { const d = ODOCS.find((x) => x.id === k), x = officeDoc(k, data, o); return { who: 'o', k, label: d.name, need: 1, done: x.miss ? 0 : 1, miss: x.miss ? [{ id: k, name: d.name }] : [] }; }
+      if (w === 'e') {
+        if (k === 'human') { const l = S.filter((r) => r.stage !== '입사 준비' && r.stage !== '퇴사' && B.rightsDue(r.p, o.year)), bad = l.filter((r) => !(data.snotes || []).some((n) => n.clientId === r.p.id && n.type === 'edu' && n.kind === '노인인권' && n.date.slice(0, 4) === o.year)); return { who: 's', k, label: '인권교육', need: l.length, done: l.length - bad.length, miss: bad.map((r) => ({ id: r.p.id, name: r.p.name })) }; }
+        gear = gear || (LTC.equipBook ? LTC.equipBook.check(data, o.year, o.today) : {}); const g = gear[k] || { need: 0, done: 0, miss: [] }; return { who: 'c', unit: k === 'visit' ? '명' : '건', k, label: ELABEL[k], need: g.need, done: g.done, miss: g.miss };
+      }
       if (k === 'act') { const any = S.some((r) => r.docs.act.has), need = S.some((r) => r.docs.talk.need); return { who: 'x', k, label: '상담 조치', need: need ? 1 : 0, done: any ? 1 : 0, miss: need && !any ? [{ name: '상담 결과를 반영한 조치 기록' }] : [] }; }
       if (k === 'clean') { const b = LTC.desk ? LTC.desk.bathYear(data, o.year, o.today) : { need: 0, done: 0, months: [] }; return { who: 'x', k, label: '소독일지', need: b.need, done: b.done, miss: b.months.map((m) => ({ name: `${Number(m.ym.slice(5))}월 ${m.left}번` })) }; }
       if (k === 'gift') { const Q = LTC.desk ? LTC.desk.giftYear(data, o.year, o.today).filter((q) => q.due) : [], bad = Q.filter((q) => !q.ok); return { who: 'x', k, label: '복지·포상', need: Q.length, done: Q.length - bad.length, miss: bad.map((q) => ({ name: q.name })) }; }
@@ -114,9 +122,9 @@
       const a = E.autoOf('care:3:1', data, o.today); return { who: 'n', k, label: a.label, need: a.total, done: a.done, miss: [], ok: a.ok }; };
     return E.ITEMS[kind].map((it) => {
       const cr = it.criteria.map((c) => { const [, no, i] = c.key.split(':'), src = MAP[kind][`${no}:${i}`], a = src ? look(src) : null, m = marks[c.key] || {}, st = m.state === 'ok' || m.state === 'no' ? m.state : a && a.who !== 'n' && a.need ? (a.miss.length ? 'no' : 'ok') : a && a.ok ? 'ok' : 'none'; return { c, a, m, st, hand: m.state === 'ok' || m.state === 'no' }; });
-      const lack = cr.filter((x) => x.st === 'no'), ok = cr.filter((x) => x.st === 'ok').length, main = cr.find((x) => x.a && x.a.who !== 'n' && x.a.need), look2 = LOOK[it.name] || ['', ''];
+      const lack = cr.filter((x) => x.st === 'no'), ok = cr.filter((x) => x.st === 'ok').length, main = cr.find((x) => x.a && x.a.who !== 'n' && x.a.need), look2 = LOOK[`${kind}:${it.name}`] || LOOK[it.name] || ['', ''];
       const state = lack.length ? 'lack' : ok === cr.length ? 'ok' : NHIS.includes(it.name) ? 'nhis' : 'see';
-      return { it, cr, state, look: look2[0], page: look2[1], done: main ? (main.a.who === 'o' ? (main.a.miss.length ? '–' : '갖춤') : main.a.k === 'meet' ? `${main.a.done}번` : main.a.k === 'gift' ? `${main.a.done}/${main.a.need}분기` : `${main.a.done}/${main.a.need}${main.a.who === 'x' ? '' : '명'}`) : ok ? `기준 ${ok}/${cr.length}` : '–', where: Array.from(new Set(cr.map((x) => x.c.who))), score: Math.round(it.pts * ok / cr.length * 100) / 100 };
+      return { it, cr, state, look: look2[0], page: look2[1], done: main ? (main.a.who === 'o' ? (main.a.miss.length ? '–' : '갖춤') : main.a.k === 'meet' ? `${main.a.done}번` : main.a.k === 'gift' ? `${main.a.done}/${main.a.need}분기` : `${main.a.done}/${main.a.need}${main.a.unit || (main.a.who === 'x' ? '' : '명')}`) : ok ? `기준 ${ok}/${cr.length}` : '–', where: Array.from(new Set(cr.map((x) => x.c.who))), score: Math.round(it.pts * ok / cr.length * 100) / 100 };
     });
   }
 
@@ -145,6 +153,8 @@
       Object.keys(T).forEach((k) => { const mine = l.filter((x) => x.r.type === k); if (mine.length) { add('필요할 때', T[k].name, `office?v=${T[k].tab}`, mine.map((x) => [O.title(x.r, data), x.s.t].filter(Boolean).join(' ')).join(', '), mine[0].s.by); out[out.length - 1].u = mine[0].s.u; } });
       if (!O.all(data).some((r) => r.type === 'risk' && r.date.slice(0, 4) === year)) add('해마다', '위험성평가', 'office?v=safe', `${year}년 평가하기`, `${year}-12-31`); }
     if (LTC.equip && LTC.equip.visits) { const l = (data.clients || []).filter((c) => LTC.equip.visits(data.equip, data.notes, c, year, today).lack); if ((data.equip || []).some((r) => r.kind === 'rent')) { add('매월', '복지용구 정기점검', 'equip?v=check', l.length ? '점검하기' : '', lastDay(ym)); out[out.length - 1].where = '수급자'; out[out.length - 1].names = l.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'ko')); } }
+    if (LTC.equipBook) { const Q = LTC.equipBook, A = data.equip || [], w = Q.washLeft(A).filter((e) => e.date <= today), x = Q.deals(A).map((r) => Q.extOf(r, today)).filter((v) => v && ['over', 'todo', 'soon'].includes(v.u)), f = Q.fixes(A).filter((r) => !r.doneAt); // 있을 때만
+      if (w.length) add('필요할 때', '회수한 복지용구 소독', 'equip?v=book', `소독 전 ${w.length}건`, w[w.length - 1].date); if (x.length) { add('필요할 때', '복지용구 연장대여 동의서', 'equip?v=ext', `${x.length}건 확인`, x.map((v) => v.end).sort()[0]); } if (f.length) add('필요할 때', '복지용구 수리 처리', 'equip?v=fix', `처리 전 ${f.length}건`, f.map((r) => r.date).sort()[0]); }
     if (LTC.budget) LTC.budget.schedule(year, data.budgetSched, today).filter((r) => r.at || r.left <= 60).forEach((r) => add('해마다', r.name, 'budget?t=sched', r.at ? '' : r.text, r.due));
     const E = ['매월', '분기', '반기', '해마다', '필요할 때']; return out.map((r, i) => [r, i]).sort((a, b) => E.indexOf(a[0].every) - E.indexOf(b[0].every) || a[1] - b[1]).map(([r]) => r);
   }
