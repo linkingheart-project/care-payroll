@@ -2750,3 +2750,5 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 .nt-form.nt-form .fk input.fk-in[placeholder^="기피식품"] { flex: 1 1 230px; width: 230px; }
 @media (min-width: 761px) { .nt-form.nt-need .fk-row:not(.fk-p, .fk-g, .fk-T) { grid-template-columns: 210px minmax(0, 1fr); } .nt-form .fk-s .fk-o { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; } }
 @media (max-width: 760px) { .nt-form.nt-form .fk-s { grid-template-columns: minmax(0, 1fr); gap: 2px; } .nt-form.nt-form .fk-s .fk-o { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; } }
+/* 이미 쓴 일지 알림 */
+.au-had { margin: 0 0 10px; padding: 10px 14px; border: 1px solid #d8c48d; border-radius: 8px; background: #fbf7e9; color: #403100; font-size: 15px; } .tk-f .au-had { margin: 10px 0 0; } .au-had b { display: block; margin: 0 0 4px; } .au-had ul { margin: 0; padding: 0; list-style: none; } .au-had li { position: relative; padding-left: 14px; line-height: 1.6; } .au-had li::before { content: 'ㆍ'; position: absolute; left: -2px; }
