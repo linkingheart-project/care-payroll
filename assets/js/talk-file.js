@@ -8,7 +8,7 @@
   const half = (ap, h) => (/오후|pm/i.test(ap || '') && h < 12 ? h + 12 : /오전|am/i.test(ap || '') && h === 12 ? 0 : h);
   /* 글에서 날짜와 시각을 찾는다 → {date, time}. 해가 없으면 오늘까지의 가장 가까운 해로 본다 */
   function whenIn(text, today) {
-    const s = String(text || ''); let date = '', time = '', rest = s, m;
+    const s = String(text || '').replace(/[([]\s*(?:transcribed|converted|exported)[^)\]]*[)\]]?/gi, ' '); let date = '', time = '', rest = s, m;   // 글로 바꾼 때는 녹음한 때가 아니다
     const D = [[/(20\d{2})\s*(?:[.\-_/]|년)\s*(\d{1,2})\s*(?:[.\-_/]|월)\s*(\d{1,2})(?!\d)\s*(?:일|\.)?/, 0], [/(?:^|\D)(20\d{2})(\d{2})(\d{2})(?=\D|\d{4}(?:\d{2})?(?:\D|$)|$)/, 0], [/(?:^|\D)(\d{2})(\d{2})(\d{2})(?=[ _\-T]+\d{4}(?:\d{2})?(?:\D|$)|\D|$)/, 2000], [/(?:^|\D)(\d{1,2})월\s*(\d{1,2})일/, -1]];
     for (const [re, add] of D) { m = re.exec(s); if (!m) continue; if (add < 0) { const y = Number(String(today).slice(0, 4)), a = okDate(y, +m[1], +m[2]); date = a && a > today ? okDate(y - 1, +m[1], +m[2]) : a; } else date = okDate(+m[1] + add, +m[2], +m[3]); if (date) { rest = s.slice(m.index + m[0].length); break; } }
     if (!date) return { date: '', time: '' };
@@ -53,10 +53,11 @@
     return out.filter((v) => byId[v.clientId]);
   }
   const callName = (t, name) => { const n = String(name || '').replace(/\s|\(.*\)/g, ''); return n.length >= 2 && (n.length > 2 ? t.replace(/\s/g, '').includes(n) : new RegExp(`${n}\\s?(?:님|씨|어르신|할머니|할아버지)`).test(t)); };
+  /* 녹음 앱에 따라 이름의 시각이 시작한 때이기도 하고 끝낸 때이기도 하다. 둘 다 견주어 가까운 쪽을 쓴다(w.min 녹음 길이) */
   /* 파일이 누구의 어느 방문인지 → {pick 하나로 정해졌으면 그 방문, list 그날의 방문(가까운 차례), why, sure} */
   function match(data, w, fileName, text) {
     const list = w.date ? visitsOn(data, w.date) : [], at = toMin(w.time), all = (data.clients || []).filter((c) => live(c, w.date || '9999')), base = String(fileName || '').replace(/\.[^.]+$/, '');
-    list.forEach((v) => { const s = toMin(v.start); v.gap = at === null || s === null ? null : Math.abs(at - s); }); list.sort((a, b) => (a.gap === null ? 9999 : a.gap) - (b.gap === null ? 9999 : b.gap));
+    list.forEach((v) => { const s = toMin(v.start); v.gap = at === null || s === null ? null : Math.min(Math.abs(at - s), w.min ? Math.abs(at - w.min - s) : 1e4); }); list.sort((a, b) => (a.gap === null ? 9999 : a.gap) - (b.gap === null ? 9999 : b.gap));
     const of = (id) => list.find((v) => v.clientId === id) || { clientId: id, staffId: '', start: '', src: '' }, inFile = all.filter((c) => callName(base, c.name)), inText = all.filter((c) => callName(String(text || '').slice(0, 1500), c.name));
     const near = list.filter((v) => v.gap !== null && v.gap <= 30), byTime = near.length && (near.length === 1 || near[1].gap - near[0].gap >= 20) ? near[0] : null;
     if (inFile.length === 1) { const c = inFile[0]; if (byTime && byTime.clientId !== c.id) return { pick: null, list, sure: false, why: '파일 이름의 수급자와 그 시각의 방문이 다릅니다' }; return { pick: of(c.id), list, sure: true, why: byTime ? '파일 이름과 방문 시각이 맞음' : '파일 이름에 적힌 수급자' }; }
