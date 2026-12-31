@@ -30,6 +30,8 @@
       const from = s.join && s.join > a ? s.join : a;
       const d = laborDoc(s, store.data.org, { signed: o.signed || from, from, to: b, workdays: o.workdays, retire: o.retire }, min, p && p.gross > 0 ? { np: took('np'), hi: took('hi') } : null);
       d.span = [from, b];
+      /* 퇴직 시 지급일 조항은 2026년 계약부터. 이미 보냈거나 서명받은 계약서는 그때 글 그대로 둔다 */
+      const sent = sentOf(o)[s.id], old = signedBook(o)[s.id]; d.quit = Number(o.year) >= 2026 && !(old && !old.doc) && !(sent && !(sent.doc || {}).quit);
       return d;
     });
   };
@@ -91,7 +93,7 @@
   };
   async function openSend(ids, again) {
     const m = LTC.ui.month(), o = opts(), log = sentOf(o), dlg = document.querySelector('#delivery');
-    const all = docs(m, o).filter((d) => ids.includes(d.id)).map((d) => ({ d, t: targetOf(d, log) }));
+    const all = docs(m, o).filter((d) => ids.includes(d.id)).map((d) => ({ d: again ? Object.assign(d, { quit: Number(o.year) >= 2026 }) : d, t: targetOf(d, log) })); // 다시 보내면 새 계약서이므로 지금 글로
     const jobs = all.filter((j) => !j.t.reason && (again ? j.t.state : !j.t.state)).map((j) => ({ id: j.d.id, name: j.d.name, ym: j.d.span[0].slice(0, 7), period: `${j.d.span[0].replaceAll('-', '.')}~${j.d.span[1].replaceAll('-', '.')}`, to: j.t.to, birth: j.t.birth, text: payloadOf(j.d), state: 'wait', note: '' }));
     if (!jobs.length) { toast(again ? '다시 보낼 직원이 없습니다.' : '보낼 수 있는 직원이 없습니다. 이미 보냈거나 빠진 정보가 있습니다.'); return; }
     const title = `${o.year}년 근로계약서 ${again ? '다시 보내기' : '알림톡 발송'}`;
@@ -202,7 +204,8 @@
         <p class="lc-note">식대가 법정 비과세 범위(20만원)를 넘으면 넘는 금액은 기타수당으로 지급한다.</p>`,
       '연장, 야간, 휴일근로를 한 경우에는 해당 시간에 대해 근로기준법 제56조에 따라 가산수당을 지급한다.',
       `임금지급일 : 급여는 매월 1일부터 말일까지 정산하여 <strong>${esc(d.payday)}</strong>에 지급한다. (휴일의 경우는 전일 또는 익일 지급)`,
-      `임금지급방법 : 계좌이체(등록된 본인의 예금계좌로 입금)로 지급한다.${kv([['은행', blank(d.bank, 6)], ['계좌번호', blank(d.account, 11)], ['예금주', esc(d.name)]])}`]))}
+      `임금지급방법 : 계좌이체(등록된 본인의 예금계좌로 입금)로 지급한다.${kv([['은행', blank(d.bank, 6)], ['계좌번호', blank(d.account, 11)], ['예금주', esc(d.name)]])}`,
+      d.quit ? `퇴직 시 지급일 : 근로자가 퇴직하면 퇴직한 달의 급여와 퇴직금(지급 대상자에 한함)은 그달 급여의 임금지급일(<strong>${esc(d.payday)}</strong>)에 지급한다. 이날이 퇴직일부터 14일을 넘으면 근로기준법 제36조 단서와 근로자퇴직급여보장법 제9조제1항 단서에 따라 지급기일을 이날까지 연장하기로 당사자가 합의한다.` : '']))}
     ${row(7, '연차유급휴가', ol([
       '1년간 80퍼센트 이상 출근한 경우 15일의 유급휴가를 부여한다. 계속하여 근로한 기간이 1년 미만인 경우 또는 1년간 80퍼센트 미만 출근한 경우에는 1개월 개근 시 1일의 유급휴가를 부여한다.',
       '사용자는 근로자가 청구한 시기에 휴가를 주어야 한다. 다만, 청구한 시기에 휴가를 주는 것이 시설 운영에 막대한 지장이 있는 경우에는 그 시기를 변경할 수 있다.',
@@ -210,7 +213,7 @@
     ${row(8, '사회보험 적용<br>및 신고', `<p>사업주는 근로자에 대하여 관계법령에 따라 사회보험을 신고한다.</p>
       <ul class="lc-ins">${[['고용보험', d.ins.ei], ['산재보험', d.ins.wc], ['국민연금', d.ins.np], ['건강보험', d.ins.hi]].map(([k, on]) => `<li${on ? ' class="on"' : ''}>${box(on)} ${k}</li>`).join('')}</ul>`)}
     ${row(9, '퇴직급여', ol([`퇴직급여제도의 종류 : <strong>${esc(d.retire)}</strong>`,
-      '사업주는 계속근로기간이 1년 이상, 1주간 평균 15시간 이상 근무한 자가 퇴직하는 경우 그 지급 사유가 발생한 날로부터 14일 이내에 퇴직급여를 지급하여야 한다.',
+      '사업주는 계속근로기간이 1년 이상, 1주간 평균 15시간 이상 근무한 자가 퇴직하는 경우 그 지급 사유가 발생한 날로부터 14일 이내에 퇴직급여를 지급하여야 한다.' + (d.quit ? ' 다만, 지급일을 제6조에서 합의한 경우에는 그에 따른다.' : ''),
       '근로자가 퇴직금을 받을 권리는 3년간 보장된다.', '퇴직금과 관련한 그 외 구체적인 사항은 근로자퇴직급여보장법이 정한 바에 따른다.']))}
     ${row(10, '근로계약 해지 및<br>해고의 제한', '<p>수급자의 사망, 시설입소 등의 사유 또는 보호자의 근무자 교체 요청 시 근로계약은 종료된 것으로 본다. 단체협약, 취업규칙, 근로기준법 등 노동관계법령에 따른다.</p>')}
     ${row(11, '근로계약서 교부', '<p>근로계약서 1부를 각각 작성하여 보관하도록 한다.</p>')}
