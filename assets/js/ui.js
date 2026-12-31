@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.54.4'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.54.5'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -183,17 +183,27 @@
   /* 스크롤 막대 색: 설정의 '화면 모양'에서 고른 색. 서버에 저장한 값을 모든 화면에 쓴다 */
   const BAR = '#dc8384', barColor = () => { const c = ((store.data.look || {}).bar || {}).color; return /^#[0-9a-f]{6}$/.test(c || '') ? c : BAR; };
   /* 디자인 설정: 대표 색·바탕·모서리·줄 높이·스크롤은 모든 화면에, 크기와 여백은 모니터마다(화면 크기별로) 서버에 저장한다.
-     색은 진하기(밝기)를 원래 색과 맞춰 바꾸므로 글자가 흐려지지 않는다. 인쇄물과 상태 색(할 것·지남·미납)은 바꾸지 않는다. 색 이름표는 tint.py가 적는다 */
-  const TINTS = '14395b 154d7f 154e9e 17304e 174a8c 174f9f 1c4f9c 1c5cba 1c62a0 1c62c4 1d4ed8 1f5480 223e76 2c72d2 3d9be0 4a8ae0 4f86d0 6f9bd8 6f9fe3 7ea7e2 8aa9e0 8bb0e6 8fa8cb 8fb2e2 8fc3ec 9dbcec 9dbdeb a9c2e6 a9c3e8 a9c5ee b9c7f0 b9cfee bcd2f0 c3d3ea c3d5ee c9d5e6 c9d6e8 c9d6ea c9dbf5 d0daea d5e2f4 d5e2f5 dbe4f0 dbe7f6 dbe7f8 dbe7f9 dbe9f6 dce5f3 dce8f8 dfe6f0 e2eefa e3e9f2 e3ebf6 e3ecf6 e3ecfb e4ebf5 e5ecf6 e6eef6 e6f0fb e7eef8 e7f0f9 e8eef7 e8eef8 e8f0fb e9eff8 e9f0f8 e9f0f9 eaf0f8 eaf1fb edf2f9 edf4fd eef2f8 eef2fd eef3fa eef4fc eff5ff f0f4fa f0f5fd f0f6fd f1f5f9 f1f5fa f1f5fb f1f6fd f2f5fa f2f6fc f2f7fd f3f7fd f4f8fd f4f8fe f5f8fd f5f8ff f7faff';
+     밝은 색을 고르면 그 위의 글자는 진한 색으로 바뀌고, 글자·선은 읽히는 진하기로 맞춘다. 인쇄물과 상태 색(할 것·지남·미납)은 바꾸지 않는다. 색 이름표는 tint.py가 적는다 */
+  const TINTS = '14395b 154d7f 154e9e 17304e 174a8c 1c4f9c 1c62a0 1c62c4 1d4ed8 1f5480 4f86d0 6f9fe3 7ea7e2 8aa9e0 8bb0e6 8fa8cb 8fb2e2 8fc3ec 9dbcec 9dbdeb a9c2e6 a9c3e8 a9c5ee b9c7f0 b9cfee bcd2f0 c3d3ea c3d5ee c9d5e6 c9d6e8 c9d6ea c9dbf5 d0daea d5e2f4 d5e2f5 dbe4f0 dbe7f6 dbe7f8 dbe7f9 dbe9f6 dce5f3 dce8f8 dfe6f0 e2eefa e3e9f2 e3ebf6 e3ecf6 e3ecfb e4ebf5 e5ecf6 e6eef6 e6f0fb e7eef8 e7f0f9 e8eef7 e8eef8 e8f0fb e9eff8 e9f0f8 e9f0f9 eaf0f8 eaf1fb edf2f9 edf4fd eef2f8 eef2fd eef3fa eef4fc eff5ff f0f4fa f0f5fd f0f6fd f1f5f9 f1f5fa f1f5fb f1f6fd f2f5fa f2f6fc f2f7fd f3f7fd f4f8fd f4f8fe f5f8fd f5f8ff f7faff';
+  const EDGES = '17304e 1c62c4 3d9be0';
+  const FILLS = '17304e 174f9f 1c5cba 1c62c4 223e76 2c72d2 4a8ae0 6f9bd8';
   const MAIN = '#1c62c4', GROUND = '#f1f4f8', isHex = (c) => /^#[0-9a-f]{6}$/.test(c || '');
   const lch = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }), l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b), x = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, y = .0259040371 * l + .7827717662 * m - .808675766 * s; return [.2104542553 * l + .793617785 * m - .0040720468 * s, Math.hypot(x, y), Math.atan2(y, x) * 180 / Math.PI]; };
   const rgbOf = (L, C, H) => { const a = C * Math.cos(H * Math.PI / 180), b = C * Math.sin(H * Math.PI / 180), l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3; return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s]; };
   const unlch = (L, C, H) => { let v = rgbOf(L, C, H); for (let i = 0; i < 40 && v.some((x) => x < -.0005 || x > 1.0005); i += 1) { C *= .94; v = rgbOf(L, C, H); } return `#${v.map((x) => { const q = Math.min(1, Math.max(0, x)); return Math.round(255 * (q <= .0031308 ? 12.92 * q : 1.055 * q ** (1 / 2.4) - .055)).toString(16).padStart(2, '0'); }).join('')}`; };
+  const contrast = (a, b) => { const l = (h) => [1, 3, 5].reduce((n, i, j) => { const x = parseInt(h.slice(i, i + 2), 16) / 255; return n + [.2126, .7152, .0722][j] * (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); }, 0), x = l(a), y = l(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const onOf = (c) => (contrast('#ffffff', c) >= 4.2 ? '#ffffff' : '#111827');   // 그 색 위에 얹을 글자색
   const screenKey = () => `${window.screen.width}x${window.screen.height}`;
   const lookNow = () => { const s = look('skin'), z = look('size')[screenKey()] || {}; return { main: isHex(s.main) ? s.main : MAIN, bg: isHex(s.bg) ? s.bg : GROUND, bar: barColor(), round: s.round || '', row: s.row || '', thick: s.thick || '', rest: s.rest || '', zoom: Number(z.zoom) || 0, edge: z.edge || '' }; };
   function lookCss(k) {
     const v = [`--sb1:${k.bar}`];
-    if (k.main !== MAIN) { const [bL, bC, bH] = lch(MAIN), [L, C, H] = lch(k.main), r = Math.min(1.1, C / bC); TINTS.split(' ').forEach((t) => { const [tL, tC, tH] = lch(`#${t}`); v.push(`--t${t}:${unlch(tL > .72 ? tL : Math.max(.2, tL + (L - bL) * (tL > .4 ? 1 : .4)), tC * r, H + (tH - bH) * .5)}`); }); }
+    if (k.main !== MAIN) {
+      const [bL, bC, bH] = lch(MAIN), [L, C, H] = lch(k.main), r = C < .025 ? C / bC : Math.min(1.15, Math.max(.7, C / bC)), hue = (tH) => H + (tH - bH) * .5, pale = C < .025 ? r : 1.5, on = onOf(k.main), deep = (n) => { let l = L; while (contrast('#ffffff', unlch(l, bC * r, H)) < n) l -= .01; return l; }, ink = deep(5.2), rim = deep(2.6);   // 글자와 선은 흰 바탕에서 읽히는 진하기까지만 밝게
+      TINTS.split(' ').forEach((t) => { const [tL, tC, tH] = lch(`#${t}`); v.push(`--t${t}:${unlch(tL > .72 ? tL : Math.max(.2, tL + (ink - bL) * (tL > .4 ? 1 : .4)), tC * (tL > .72 ? pale : r), hue(tH))}`); });
+      EDGES.split(' ').forEach((t) => { const [tL, tC, tH] = lch(`#${t}`); v.push(`--e${t}:${unlch(Math.max(.2, rim + (tL - bL) * .7), tC * r, hue(tH))}`); });
+      FILLS.split(' ').forEach((t) => { const [tL, , tH] = lch(`#${t}`); v.push(`--f${t}:${`#${t}` === MAIN ? k.main : unlch(Math.min(.95, Math.max(.2, L + (on === '#ffffff' ? tL - bL : Math.abs(tL - bL)) * .7)), C, hue(tH))}`); });
+      v.push(`--fm:${k.main}`, `--on:${on}`);
+    }
     if (k.bg !== GROUND) v.push(`--bg0:${k.bg}`);
     if (k.round) v.push(`--rf:${k.round === 'sharp' ? .3 : 1.6}`);
     if (k.thick) v.push(`--sbb:${k.thick === 'thin' ? 4.5 : 2.5}px`);
@@ -1123,7 +1133,7 @@
     me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
     sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, monthNav, monthWait, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
-    looks: { now: lookNow, put: putLook, save: saveLook, lch, unlch, MAIN, GROUND, BAR },
+    looks: { now: lookNow, put: putLook, save: saveLook, lch, unlch, onOf, contrast, MAIN, GROUND, BAR },
     get ym() { return ym; },
     goMonth: changeMonth,
     month: monthNow,

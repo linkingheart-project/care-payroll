@@ -8,7 +8,11 @@ test('바꿀 수 있는 색은 모두 이름과 원래 값을 함께 적는다',
   assert.deepEqual([...used].sort(), tints); assert.ok(tints.includes('1c62c4'));
 });
 test('인쇄 모양과 서비스 표시 색에는 고른 색이 들어가지 않는다', () => {
-  assert.ok(prints().length > 20); prints().forEach((p) => assert.doesNotMatch(p, /--t[0-9a-f]{6}|--rf|--bg0/));
+  assert.ok(prints().length > 20); prints().forEach((p) => assert.doesNotMatch(p, /--[tfe][0-9a-f]{6}|--rf|--bg0|--fm|--on\b/));
   assert.match(css, /\.sv-care \{ background: #dbe7f6; color: #174a8c; \}/); assert.match(ui, /return `@media screen\{\$\{css\}\}`/);
 });
 test('처음 모양에서는 색을 하나도 바꾸지 않는다', () => { assert.match(ui, /if \(k\.main !== MAIN\)/); assert.match(ui, /if \(k\.bg !== GROUND\)/); });
+test('진한 바탕에 흰 글자를 쓰는 곳은 글자색도 함께 바뀐다', () => {
+  for (const m of css.matchAll(/\{([^{}]*background: var\(--(?:f1c62c4|fm)\b[^{}]*)\}/g)) assert.doesNotMatch(m[1], /(?<![-\w])color: #fff\b/);
+  assert.match(ui, /const FILLS = '[^']*1c62c4[^']*'/);
+});
