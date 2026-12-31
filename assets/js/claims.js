@@ -73,7 +73,7 @@
     rows.slice(header + 1).forEach((r) => {
       const date = LTC.staffImport.parseDate(get(r, 'date'), 'day');
       const price = LTC.staffImport.parseMoney(get(r, 'price'));
-      const client = get(r, 'client');
+      const client = LTC.clientImport.bare(get(r, 'client'));
       if (!date || price === null || !client) { unread += 1; return; }
       const row = {
         status: get(r, 'status'), client, no: get(r, 'no'), date, start: get(r, 'start'), end: get(r, 'end'),
@@ -179,7 +179,7 @@
 
   const flat = (s) => String(s).replace(/\s/g, '');
   const findStaff = (staff, name) => staff.find((s) => flat(s.name) === flat(name) && !s.leave) || staff.find((s) => flat(s.name) === flat(name));
-  const findClient = (clients, c) => clients.find((x) => LTC.clientImport.sameClient(x, c));
+  const findClient = (clients, c) => LTC.clientImport.findClient(clients, c);
 
   // 이 달을 넣으면 새로 등록될 사람과 바뀔 줄
   function plan(data, month) {

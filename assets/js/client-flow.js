@@ -158,6 +158,18 @@
       if (hit) n += 1; });
     return n;
   }
+  /* 가족요양을 한 적이 있는 분: 통보한 날·확인한 날이 비어 있으면 계약일로, 90분 사유가 비어 있으면 체크해 둔다 → 바뀐 수
+     만 65세 이상 요양보호사가 배우자이면 배우자 사유, 그 밖에는 문제행동 사유(whyBy 'rule'). 배우자·관계 없음인데 생년월이 없어 가릴 수 없으면 비워 둔다 */
+  function famDays(data) {
+    const last = {}, l90 = {}, months = data.months || {}, by = {}; (data.staff || []).forEach((s) => { by[s.id] = s; }); let n = 0;
+    Object.keys(months).sort().forEach((ym) => (months[ym].visits || []).forEach((v) => { if (v.service !== 'family') return; last[v.clientId] = ym; if (String(v.code) === '90') { const x = l90[v.clientId]; if (!x || x.ym !== ym) l90[v.clientId] = { ym, ids: [v.staffId] }; else x.ids.push(v.staffId); } }));
+    const old65 = (s, ym) => { const m = /^(\d{4})-(\d{2})/.exec((s || {}).birth || ''); return m ? (Number(ym.slice(0, 4)) - m[1]) * 12 + Number(ym.slice(5, 7)) - m[2] >= 780 : null; };
+    (data.clients || []).forEach((c) => { const f = c.fam; if (!f || !(f.type || last[c.id])) return; let hit = false; const day = ((c.flow || {}).contract || {}).date || ((c.flow || {}).service || {}).date || '';
+      if (day) FAM_CHECK.forEach(([k]) => { if ((f.check || []).includes(k) && !(f.at || {})[k]) { f.at = Object.assign({}, f.at, { [k]: day }); hit = true; } });
+      const x = l90[c.id]; if (x && !(f.why || []).length) { const o = x.ids.map((id) => old65(by[id], x.ym)), mate = f.rel === '배우자', why = mate && o.includes(true) ? 'spouse65' : (!mate && f.rel) || !o.some((v) => v !== false) ? 'behavior' : ''; if (why) { f.why = [why]; f.whyBy = 'rule'; hit = true; } }
+      if (hit) n += 1; });
+    return n;
+  }
   /* 보호자 칸이 비어 있고 가족요양을 받는 분은 그 가족요양 요양보호사가 보호자다. 마지막으로 이용한 달에서 가족요양을 가장 많이 한 직원을 넣고 guardianBy에 적어 둔다.
      직접 적은 보호자는 바꾸지 않는다. 저절로 넣은 분은 담당이나 연락처가 바뀌면 따라간다 → 바뀐 수 */
   function guardFill(data) {
@@ -201,6 +213,6 @@
   const startsAfter = (c, ym) => { const s = beginOf(c); return s && s > `${ym}-31` ? s : ''; };
   /* 그달에 일한 직원인가 */
   const workedIn = (s, ym) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym);
-  LTC.clientFlow = { usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

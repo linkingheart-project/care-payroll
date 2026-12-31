@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.34.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.35.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -380,7 +380,7 @@
 
   /* 보호자 칸이 빈 가족요양 수급자는 자료가 새로 들어올 때마다 가족요양 요양보호사로 채운다 */
   let filled = null;
-  function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample || level(0) < 2) return; filled = d; try { if (F.guardFill(d)) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
+  function fillGuard() { const d = store.data, F = LTC.clientFlow; if (!F || !F.guardFill || filled === d || d.sample || level(0) < 2) return; filled = d; try { const n = F.guardFill(d) + F.famDays(d) + (LTC.agreeFill ? LTC.agreeFill(d) : 0); if (n) store.save(); } catch (err) { /* 못 채워도 화면은 연다 */ } }
   /* 따로 보관한 지난 달: 불러오는 동안은 누르지 못하게 하고, 다 오면 다시 그린다 */
   function archState() { const A = LTC.arch, page = $('#app'); if (!A) return; const st = A.need(ym); A.need(store.shiftMonth(ym, -1)); page.inert = st === 'wait';
     if (st) page.insertAdjacentHTML('afterbegin', st === 'wait' ? `<p class="notice" role="status">${monthLabel(ym)} 방문 기록을 불러오는 중입니다.</p>` : `<p class="notice error">${monthLabel(ym)} 방문 기록을 불러오지 못해 방문 일정과 기록이 비어 보입니다. 인터넷과 <a href="${link('settings')}">서버 로그인</a>을 확인한 뒤 다시 불러오세요. <button type="button" class="btn small" id="arch-again">다시 불러오기</button></p>`); }

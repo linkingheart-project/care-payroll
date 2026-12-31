@@ -17,7 +17,7 @@
 
   const bodyOf = (form) => form.querySelector('.body') || form, ctls = (form) => Array.from(bodyOf(form).querySelectorAll(CTL)).filter((x) => !x.closest('.foot, .rd-top')), pick = (x) => x.type === 'checkbox' || x.type === 'radio';
   const wrap = (l) => { let p = l[0].parentElement; while (p && !l.every((x) => p.contains(x))) p = p.parentElement; if (l.length === 1 || (p && p.tagName === 'LABEL')) p = l[0].closest('fieldset, .chips, [role=radiogroup], [role=group]') || (l[0].closest('label') || l[0]).parentElement; return p; };
-  const empty = (x) => (x.matches('.sg-pad') ? !(x.querySelector('path') || { getAttribute: () => '' }).getAttribute('d') : x.type === 'file' ? false : !String(x.value || '').trim());
+  const empty = (x) => (x.matches('.sg-pad') ? !x.querySelector('.sg-kept') && !(x.querySelector('path') || { getAttribute: () => '' }).getAttribute('d') : x.type === 'file' ? false : !String(x.value || '').trim());
   function names(el) { const own = el.closest('label'), box = el.closest('fieldset, section, .sc-rec, .rc-l, td, div'), c = own && !pick(el) ? own.cloneNode(true) : null; if (c) { c.querySelectorAll('input, select, textarea, .hint, small, .req, button, option').forEach((x) => x.remove()); const t = tidy(c.textContent).replace(/(\S)\s?(분|회|명|개|원)$/, (m, p, u) => (el.type === 'number' ? p : m)); if (t) return t; }
     const lab = el.getAttribute('aria-label') || (el.querySelector && el.querySelector('[aria-label]') || { getAttribute: () => '' }).getAttribute('aria-label'); if (lab) return tidy(lab); const h = (el.matches('fieldset') ? el : box) && (el.matches('fieldset') ? el : box).querySelector('legend, h3, b, th'); return h ? tidy(h.firstChild ? h.firstChild.textContent : h.textContent) : ''; }
 

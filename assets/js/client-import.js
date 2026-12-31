@@ -53,8 +53,14 @@
     return /일반|건강보험/.test(s) ? 'general' : null;
   }
 
+  /* 이름 뒤에 붙은 등급을 뗀다: 홍길동 (5등급) → 홍길동 */
+  const bare = (n) => String(n || '').replace(/\s*[(（]\s*(?:[1-5]\s*등급|인지[^)）]*|등급\s*외[^)）]*)\s*[)）]\s*$/, '').trim();
   const sameName = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
-  const sameClient = (a, b) => sameName(a.name, b.name) && !(a.no && b.no && a.no !== b.no) && !(a.tail && b.tail && a.tail !== b.tail);
+  // 인정번호가 같으면 이름이 조금 달라도 같은 분이다
+  const sameClient = (a, b) => (!!a.no && a.no === b.no) || sameName(bare(a.name), bare(b.name)) && !(a.no && b.no && a.no !== b.no) && !(a.tail && b.tail && a.tail !== b.tail);
+
+  /* 이미 등록된 분 찾기: 인정번호가 같은 분이 먼저, 없으면 이름으로 */
+  const findClient = (clients, c) => (c.no && clients.find((x) => x.no === c.no)) || clients.find((x) => sameClient(x, c));
 
   // 제목 줄이 없으면 값의 생김새로 맞춘다
   function mapByValue(rows) {
@@ -86,7 +92,7 @@
     rows.forEach((r, i) => {
       if (i <= header) return;
       const get = (id) => (at[id] === undefined ? '' : String(r[at[id]] || '').trim());
-      const name = get('name').replace(/\s+/g, ' ');
+      const name = bare(get('name').replace(/\s+/g, ' '));
       if (!name || TOTAL.test(name.replace(/\s/g, ''))) return;
       const problems = [], notes = [], given = new Set();
       const read = (id, label, parse) => {
@@ -112,7 +118,7 @@
       if (!client.copay && !get('copay')) notes.push('본인부담 구분이 비어 있습니다.');
       if (/종료|해지|퇴소|사망|중단|상실/.test(get('status'))) problems.push(`이용 상태가 ‘${get('status').slice(0, 10)}’입니다.`);
       const item = { line: i + 1, client, given, problems, notes, same: '' };
-      const old = existing.find((x) => sameClient(x, client));
+      const old = findClient(existing, client);
       const twin = out.find((x) => sameClient(x.client, client));
       if (old) { item.old = old.id; item.same = '이미 등록된 수급자입니다.'; } else if (twin) item.same = `이 표의 ${twin.line}번째 줄과 같은 사람으로 보입니다.`;
       item.ok = !item.same && !problems.length;
@@ -136,6 +142,6 @@
   const filled = (clients) => [TEMPLATE].concat(clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'))
     .map((c) => [c.name, c.no || '', c.grade === '6' ? '인지지원등급' : c.grade ? c.grade + '등급' : '', COPAY_TEXT[c.copay] || '']));
 
-  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, noOf, partsOf, three, sameClient };
+  LTC.clientImport = { filled, FIELDS, TEMPLATE, detect, build, create, merge, parseGrade, parseCopay, tailOf, noOf, partsOf, three, sameClient, findClient, bare };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
