@@ -124,6 +124,7 @@
     cells().forEach((el) => { el.dataset.init = el.innerText.replace(/\u00a0/g, ' '); });
     const saved = keep || (store.data.formDocs || []).find((d) => d.id === doc); keep = null;
     if (!saved || (saved.pact && !saved.on)) paper.querySelectorAll('[data-on]').forEach((t) => flip(t, true));
+    if (saved && saved.ag) LTC.formPapers.ink(paper, saved);
     if (saved) { const m = marks(), c = cells(); (saved.on || []).forEach((i) => m[i] && flip(m[i], true)); Object.keys(saved.text || {}).forEach((i) => { if (c[i]) c[i].innerText = saved.text[i]; }); return; }
     const r = fid === 'c-duty' && pid ? duties().find((x) => x.id === fromId()) : null;   // 수급자 기록의 업무수행일지를 법정 서식 칸으로 옮긴다
     if (r) { const put = (k, v) => { const el = paper.querySelector(`[data-k="${k}"]`); if (el && v) el.innerText = v; }, [y, m, d] = r.date.split('-'), by = (store.data.staff.find((s) => s.id === r.staffId) || {}).name || '';

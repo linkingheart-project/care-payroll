@@ -135,13 +135,19 @@
     { id: 'c-standard', who: 'client', title: '표준약관 (이용계약서)', std: true, html: standard, old: [] }, { id: 'c-agree', who: 'client', title: '개인정보 동의서 (수급자·보호자)', html: agreeClient, old: ['c-privacy'] }, { id: 'c-hand', who: 'client', title: '업무 인계·인수 확인서', html: handover, old: ['c-handover'] }, { id: 'c-griev', who: 'client', title: '고충상담 일지', html: grief('수급자'), old: [] },
     { id: 's-agree', who: 'staff', title: '개인정보 동의서 (직원)', html: agreeStaff, old: ['s-privacy'] }, { id: 's-locate', who: 'staff', title: '위치정보 동의서', html: locate, old: ['s-location'] }, { id: 's-cert', who: 'staff', title: '재직·경력증명서', html: cert, left: true, old: [] }, { id: 's-push', who: 'staff', title: '연차 사용 촉진 통지서', html: leavePush, old: [] }, { id: 's-griev', who: 'staff', title: '고충상담 일지', html: grief('직원'), old: ['s-harass', 's-grief'] }, { id: 's-stop', who: 'staff', title: '휴직·복직 신청서', html: pause, old: ['s-pause'] }, { id: 's-resign', who: 'staff', title: '퇴직 신청서(사직서)', html: quit, left: true, old: ['s-quit'] },
   ].map((f) => Object.assign(f, { snap: true }));
+  /* 동의서에 받은 서명과 서명한 날, 보호책임자를 종이에 얹는다 */
+  function ink(el, d) {
+    const a = d && d.ag; if (!a) return; const day = el.querySelector('.fm-day .fm-e'), top = el.querySelector('.fm-top .fm-e'), rows = el.querySelectorAll('.fm-sign p'); if (day) day.textContent = kor(a.signed) || '    년    월    일'; if (top) top.textContent = a.officer || '';
+    [a.sgC, a.sgG].forEach((s, i) => { if (rows[i] && /^[ML\d ]{4,9000}$/.test(s || '')) rows[i].insertAdjacentHTML('beforeend', `<svg class="fm-ink" viewBox="0 0 300 100"><path d="${s}"/></svg>`); });
+    if (a.paper && !a.sgC && !a.sgG && rows[0]) rows[0].insertAdjacentHTML('beforeend', ' <small>종이에 서명 받음</small>');
+  }
   /* 저장한 종이를 그대로 되살린 글. 체크와 고쳐 쓴 글까지 옮긴다. 새 양식(snap)만 */
   function saved(d, data) {
-    const f = LIST.find((x) => x.id === d.fid); if (!f || typeof document === 'undefined') return ''; const p = (f.who === 'client' ? data.clients : data.staff).find((x) => x.id === d.pid), box = document.createElement('template'); box.innerHTML = f.html(p, data.org || {}, data, d.year || yearOf(p), d.pact); const el = box.content;
+    const f = LIST.find((x) => x.id === d.fid); if (!f || typeof document === 'undefined') return ''; const p = (f.who === 'client' ? data.clients : data.staff).find((x) => x.id === d.pid), box = document.createElement('template'); box.innerHTML = f.html(d.ag && p ? Object.assign({}, p, { name: d.ag.name || p.name, guardian: d.ag.guardian || '', guardianRel: d.ag.rel || '' }) : p, data.org || {}, data, d.year || yearOf(p), d.pact); const el = box.content; ink(el, d);
     const flip = (m) => { m.classList.add('on'); const i = m.classList.contains('fm-b') ? m.querySelector('i') : m; if (i) i.textContent = i.classList.contains('ov-c') ? '✓' : '☑'; }, marks = Array.from(el.querySelectorAll('.fm-b, .fm-t, .fm-check span')), cells = Array.from(el.querySelectorAll('td:not(.fx), .fm-e')).filter((x) => !x.classList.contains('fm-t') && !x.querySelector('table, .fm-b'));
     if (d.on) d.on.forEach((i) => marks[i] && flip(marks[i])); else el.querySelectorAll('[data-on]').forEach(flip); Object.keys(d.text || {}).forEach((i) => { if (cells[i]) cells[i].textContent = d.text[i]; });
     return box.innerHTML;
   }
-  LTC.formPapers = { saved, LIST, yearsOf, yearOf, leaveBox, routineText };
+  LTC.formPapers = { saved, ink, LIST, yearsOf, yearOf, leaveBox, routineText };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

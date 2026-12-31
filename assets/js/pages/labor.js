@@ -3,7 +3,7 @@
   const LTC = window.LTC, { store } = LTC;
   const { app, bar, esc, start, render, toast, empty, notices, link } = LTC.ui;
   const { laborDoc } = LTC.labor;
-  const picked = new Set(), K = LTC.kit, f = { q: '', job: '', sign: '', lack: '' }, F = K.filters(f);
+  const picked = new Set(), K = LTC.kit, f = { q: '', job: '', sign: '', lack: '' }, F = K.filters(f), from1 = (LTC.store.data.staff || []).find((s) => s.id === new URLSearchParams(location.search).get('p')); if (from1) f.q = from1.name;   // 직원 서류 대장에서 넘어오면 그 직원만
   let openOpt = false;
   let showing = []; // 아래에 펼쳐 보이는(인쇄할) 직원 id
 

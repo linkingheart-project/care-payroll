@@ -2466,3 +2466,10 @@ dialog#dlg .body input[type=file] { min-width: 0; max-width: 100%; }
   /* 급여 종류마다 쓰는 기록: 위 단추, 종류가 하나면 표의 급여종류 칸은 보이지 않는다 */
   .pl-kinds { margin: 0 0 8px; } form.rd .body .pl-kinds button { pointer-events: auto; }
   form.pl-one table[data-fkg$="급여제공계획내용"] :is(th, td):nth-child(1), form.pl-one table[data-fkg$="급여제공계획내용"] col:nth-child(1) { display: none; }
+  /* 개인정보 동의서: 항목마다 동의 고르기 */
+  .fm-ink { display: inline-block; width: 100px; height: 34px; margin-left: 8px; vertical-align: middle; } .fm-ink path { fill: none; stroke: #111; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .cs-all { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+  .cs-t { border: 1px solid #c9d5e6; border-radius: 8px; overflow: hidden; margin-bottom: 10px; } .cs-t > div { display: grid; grid-template-columns: minmax(150px, 1fr) 70px auto auto; align-items: center; gap: 4px 14px; padding: 6px 10px; } .cs-t > div + div { border-top: 1px solid #dbe4f0; } .cs-t b { font-weight: 600; } .cs-t small { color: #445064; } .cs-t .ck { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  @media (max-width: 760px) { .cs-t > div { grid-template-columns: auto auto 1fr; } .cs-t b { grid-column: 1 / 3; } }
+
+@media print { .fm-ink { display: inline-block; width: 26mm; height: 9mm; margin-left: 2mm; vertical-align: middle; } .fm-ink path { fill: none; stroke: #000; stroke-width: 3; } }
