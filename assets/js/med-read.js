@@ -33,7 +33,7 @@
   /* 서류 한 장의 글 → { med 투약 서류인가, use [쓰임], drugs [{name, use}], hosp, days } */
   function parse(text) {
     const s = flat(text), use = []; if (!isMed(text)) return { med: false, use, drugs: [], hosp: '', days: 0 };
-    SAYS.forEach(([n, re]) => { if (re.test(s)) use.push(n); }); const drugs = DRUG.filter(([d]) => s.includes(d)).map(([name, u]) => ({ name: name.replace(/정$/, ''), use: u })); drugs.forEach((d) => use.push(d.use));
+    SAYS.forEach(([n, re]) => { if (re.test(s)) use.push(n); }); const drugs = DRUG.filter(([d]) => s.includes(d)).map(([name, u]) => { const mg = /^[가-힣]{0,8}?(\d{1,4}(?:[./]\d{1,4})*)(?:mg|㎎|밀리그[램람])/i.exec(s.slice(s.indexOf(name) + name.length)); return Object.assign({ name: name.replace(/정$/, ''), use: u }, mg ? { mg: mg[1] } : {}); }); drugs.forEach((d) => use.push(d.use));
     if (/처방전|분류기호|상병/.test(s)) { const re = /(?<![A-Za-z0-9])([A-Z]\d{2})\.?\d{0,2}(?![0-9A-Za-z])/g; let m; while ((m = re.exec(String(text)))) { const h = CODE.find(([, c]) => c.test(m[1])); if (h) use.push(h[0]); } }
     return { med: true, use: uniq(use), drugs, hosp: hospital(text), days: daysOf(text) };
   }

@@ -8,3 +8,5 @@ test('투약 서류가 아니면 쓰지 않고, 못 읽은 것은 비워 알린�
   const f = M.fill([one('처방전 조제 약국 투약 30일분', '2026-11-03')]); assert.deepEqual(f.on, [1]); assert.ok(f.lack.includes('사유') && f.lack.includes('병원명'));
 });
 test('수면제만 있으면 수면장애로 인한 약 복용', () => { const f = M.fill([one('처방전 조제 약국\n졸피뎀정 7일분', '2026-11-03')]); assert.ok(f.on.includes(3)); });
+
+test('약 이름 뒤의 용량을 함께 읽는다', () => { const p = M.parse('조제 약국 1일1회 30일분 복약안내\n노바스크정 5mg\n아리셉트정10밀리그램'); assert.deepEqual(p.drugs.map((d) => [d.name, d.mg]).sort(), [['노바스크', '5'], ['아리셉트', '10']]); });

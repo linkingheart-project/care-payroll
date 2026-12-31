@@ -22,10 +22,15 @@
   const ILL = [[/치매/, '치매가 있어 기억력과 행동의 변화를 함께 살피고 익숙한 방법으로 안내할 필요가 있음'], [/파킨슨/, '파킨슨병으로 몸이 굳거나 움직임이 느려질 수 있어 시간을 여유 있게 두고 도울 필요가 있음'], [/뇌졸중/, '뇌졸중 병력이 있어 한쪽 힘이 빠지거나 말이 어눌해지는 변화가 있으면 바로 의료기관에 알려야 함'], [/고혈압/, '고혈압이 있어 혈압의 변화와 두통, 어지럼이 있는지 확인할 필요가 있음'], [/당뇨/, '당뇨가 있어 식사 시간을 규칙적으로 지키고 식은땀이나 기운 없음이 있는지 살필 필요가 있음'], [/협심증|심근경색/, '심장질환이 있어 가슴 통증과 숨찬 증상이 나타나는지 살펴야 함'], [/폐쇄성|천식/, '호흡기질환이 있어 기침과 숨찬 증상을 살피고 실내 공기를 깨끗하게 유지할 필요가 있음'], [/신부전/, '신장질환이 있어 의료진이 정한 식이와 수분 섭취 지침을 지키도록 도울 필요가 있음'], [/골절/, '골절 후유증이 있어 다친 부위에 무리가 가지 않도록 움직임을 도울 필요가 있음'], [/골다공/, '골다공증이 있어 가벼운 충격에도 뼈를 다칠 수 있으므로 부딪히거나 넘어지지 않도록 살펴야 함'], [/관절염/, '관절염이 있어 통증이 심한 날은 활동량을 줄이고 관절에 무리가 가지 않도록 도울 필요가 있음'], [/우울/, '우울증이 있어 기분과 식욕, 수면의 변화를 살피고 이야기를 들어 드릴 필요가 있음'], [/고지혈/, '고지혈증이 있어 기름진 음식을 줄이고 균형 있는 식사를 이어 갈 필요가 있음'], [/요로감염|방광염/, '비뇨기질환이 있어 수분을 충분히 드시도록 돕고 소변의 색과 통증을 확인할 필요가 있음'], [/전립선/, '전립선비대로 소변을 보는 데 시간이 걸리거나 자주 볼 수 있어 불편이 없는지 확인할 필요가 있음'], [/백내장|녹내장/, '눈 질환이 있어 다니는 길을 밝게 하고 부딪힐 물건을 치워 둘 필요가 있음'], [/^암$/, '암 병력이 있어 통증과 체중의 변화를 살피고 정기진료를 이어 가도록 도울 필요가 있음'], [/알레르기/, '알레르기가 있어 해당하는 음식이나 약을 미리 확인할 필요가 있음']];
   const illOf = (v) => rows().filter((r) => r.secNo === 1 && (r.sub || '').includes('보유질환') && r.label !== '보유질환').flatMap((r) => arr(v, r).map((i) => r.opts[i].label.replace(/\(.*\)$/, '')));
 
+  /* 약의 쓰임마다 [하는 일, 흔히 살피는 부작용]. 낱낱의 약이 아니라 같은 쓰임의 약에서 흔한 것만 적는다 */
+  const DRUGS = { 고혈압: ['혈압을 낮춤', '어지러움, 두통, 부종'], 당뇨: ['혈당을 조절함', '저혈당, 소화불량, 설사'], 고지혈증: ['콜레스테롤을 낮춤', '근육통, 소화불량'], 치매: ['치매 증상을 완화함', '오심, 설사, 어지러움, 불면'], 파킨슨병: ['떨림과 몸이 굳는 증상을 완화함', '오심, 어지러움, 졸림'], '혈전 예방': ['피가 굳는 것을 막음', '멍, 출혈, 위장장애'], 전립선비대: ['소변 보기 불편한 증상을 완화함', '일어설 때 어지러움'], '과민성 방광': ['소변이 잦고 급한 증상을 완화함', '입마름, 변비'], 골다공증: ['뼈가 약해지는 것을 늦춤', '위장장애, 근육통'], 우울증: ['우울한 기분을 완화함', '오심, 졸림, 어지러움'], 불안: ['불안과 긴장을 완화함', '졸림, 어지러움'], 수면장애: ['잠드는 것을 도움', '졸림, 어지러움'], 갑상선질환: ['갑상선호르몬을 보충함', '두근거림, 손떨림, 불면'], 관절염: ['관절 통증과 염증을 완화함', '위장장애, 부종'], 통증: ['통증을 완화함', '오심, 졸림, 위장장애'], 천식: ['기도의 염증을 완화함', '두통, 복통'], 변비: ['배변을 도움', '복부팽만, 설사'] };
+  /* 투약중인 약품: 이름 / 효능 / 주의할 부작용 */
+  const drugList = (m) => (m && m.drugs && m.drugs.length ? ['투약중인 약품'].concat(m.drugs.slice(0, 15).map((d) => `${d.name}${d.mg ? ` ${d.mg}mg` : ''} / ${DRUGS[d.use] ? `${DRUGS[d.use][0]} / ${DRUGS[d.use][1]} 가능함` : `${d.use} / 부작용은 약봉투의 안내를 확인해야 함`}`)) : []);
+
   /* 구역마다 더할 줄. 앞에 있을수록 먼저 남긴다 */
   const MORE = {
     1: (v, x) => { const out = [], ill = illOf(v), mi = arr(v, find(1, /^복약/)), m = x.med, body = find(1, /키\/체중/), kg = body && String(v[`${body.key}:1`] || '').trim();
-      if (m && m.drugs && m.drugs.length) out.push(`투약 서류(${m.from.map(dot).join(', ')})에서 ${m.drugs.slice(0, 6).map((d) => `${d.name}(${d.use})`).join(', ')}${m.drugs.length > 6 ? ` 등 ${m.drugs.length}가지` : ''} 복용을 확인함`); else if ((mi.includes(1) || mi.includes(2)) && m === false) out.push('투약 서류가 첨부되지 않아 약 이름과 효능, 부작용은 확인하지 못함');
+      if (m && m.drugs && m.drugs.length) { const same = ill.filter((n) => (m.use || []).includes(n)); if (same.length) out.push(`투약 서류를 통해 ${josa(two(same), '으로/로')} 약을 복용하는 것이 확인됨`); out.push(`투약 서류(${m.from.map(dot).join(', ')})에서 약 ${m.drugs.length}가지의 이름과 효능을 확인함`); } else if ((mi.includes(1) || mi.includes(2)) && m === false) out.push('투약 서류가 첨부되지 않아 약 이름과 효능, 부작용은 확인하지 못함');
       const d = pt(x.fall, 'fall', /약복용/); if (d === 4) out.push('세 가지 이상의 약을 드시고 있어 어지럼이나 졸림이 나타나는지 살필 필요가 있음');
       ILL.filter(([re]) => ill.some((n) => re.test(n))).slice(0, 4).forEach(([, t]) => out.push(t)); if (kg) out.push(`현재 체중은 ${kg.replace(/kg$/i, '')}kg으로 확인되어 체중의 변화를 정기적으로 확인할 필요가 있음`);
       if (on(v, 1, /구강상태/, 1)) out.push('틀니는 식사 뒤에 빼서 씻고 잇몸이 헐지 않았는지 살필 필요가 있음'); if (on(v, 1, /구강건강/, 2)) out.push('잇몸 불편이 이어지면 치과 진료를 받도록 안내할 필요가 있음'); if (on(v, 1, /구강건강/, 1)) out.push('식사 뒤 양치를 도와 입안을 깨끗하게 유지할 필요가 있음'); if (on(v, 1, /구강건강/, 3)) out.push('입안이 마르지 않도록 물을 자주 조금씩 드시게 할 필요가 있음');
@@ -87,6 +92,6 @@
     return out.map((q) => ({ key: q.key, value: q.value, more: q.more, name: q.name, sec: q.r.secNo, src: q.src, say: K.say(q.r, Object.assign({ [q.key]: q.value }, q.more)) }));
   }
   const valuesOf = (list) => Object.assign({}, ...list.map((q) => Object.assign({ [q.key]: q.value }, q.more)));
-  LTC.needLines = { lines, seen, evidence, valuesOf, areas, total, fallSay, soreSay, fallLine, soreLine, cogLine, cogWay, pt, illOf };
+  LTC.needLines = { drugList, lines, seen, evidence, valuesOf, areas, total, fallSay, soreSay, fallLine, soreLine, cogLine, cogWay, pt, illOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -114,13 +114,15 @@
     const pain = arr(v, find(4, /통증간호/)).some((i) => i > 0), aid = [1, 3].includes(arr(v, find(3, /^보행상태$/))[0]), main = find(6, /^2\) 주 수발자$/), who = has(v, find(6, /주 수발자의 관계/));
     return picks(n).filter((r) => !K.say(r, v)).filter((r) => { const l = r.label; if (/^안경$|^보청기$|키\/체중/.test(l)) return false; if (/통증빈도|통증관리/.test(l)) return pain; if (/보장구 종류/.test(l)) return aid; if (n === 1 && ILL.some((re) => re.test(l))) return false; if (n === 1 && l === '보유질환') return !ills(v).length; if (r === main || l === main.label) return !who; if (n === 6 && /관계|부담/.test(l)) return !arr(v, main).includes(0); return true; }).map((r) => r.key);
   }
+  /* 체크한 값 → 판단근거 → 투약중인 약품 차례. 평가지에 적던 모양 그대로 */
+  const shape = (head, text, drugs) => [head.join('\n'), text.length ? `${head.length ? '판단근거: ' : ''}${text.join('\n')}` : ''].filter(Boolean).concat(drugs.length ? ['', drugs.join('\n')] : []).join('\n');
   /* 글은 한 줄에 한 문장씩(need-lines.js). docs {fall, sore, cog, med} 함께 볼 평가지와 투약 서류
      o {memo {구역: {seen 본 것, client 수급자 말, keeper 보호자 말}}, grade 등급 글, last 지난 욕구사정 값, fall 낙상위험도 값} → {rows, ask} */
   function write(form, o) {
     const v = form || {}, x = o || {}, rows = [], ask = [], none = []; [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((n) => {
-      const m = (x.memo || {})[n] || {}, s = n === 9 ? overall(v, x) : SAY[n](v), said = [m.client ? A.heard('수급자', m.client) : '', m.keeper ? A.heard('보호자', m.keeper) : '', m.seen ? A.seen(m.seen) : ''].filter(Boolean), body = s.body.filter(Boolean), L = LTC.needLines, D = x.docs || {}; if (!body.length && !said.length) { none.push(NAME[n]); return; }
+      const m = (x.memo || {})[n] || {}, s = n === 9 ? overall(v, x) : SAY[n](v), said = [m.client ? A.heard('수급자', m.client).replace('수급자에 따르면 ', '면담 중 수급자가 ').replace(/고 함\./g, '고 진술함.') : '', m.keeper ? A.heard('보호자', m.keeper).replace('보호자에 따르면 ', '보호자 상담 결과 ') : '', m.seen ? `관찰 결과 ${A.seen(m.seen)}` : ''].filter(Boolean), body = s.body.filter(Boolean), L = LTC.needLines, D = x.docs || {}; if (!body.length && !said.length) { none.push(NAME[n]); return; }
       const why = n === 9 ? [`위 구역에 체크한 것과 ${x.grade ? `인정등급(${x.grade})` : '적은 것'}`].concat(moved(v, x.last).up.length || moved(v, x.last).down.length ? ['지난 욕구사정과 견준 도움 수준'] : []) : done(v, n).map((r) => `${bare(r)}: ${K.say(r, v)}`); if (m.client) why.push(`면담 중 수급자가 한 말: ${m.client}`); if (m.keeper) why.push(`면담 중 보호자가 한 말: ${m.keeper}`); if (m.seen) why.push(`방문해서 본 것: ${m.seen}`);
-      rows.push({ id: `s${n}`, key: opinion(n).key, kind: 'T', name: `${n + 1}. ${NAME[n]}`, value: L ? L.lines(n, v, D, body, said, s.end).join('\n') : body.map(dot).concat(said, dot(s.end)).filter(Boolean).join(' '), why: why.concat(L ? L.seen(n, D) : []), more: {}, trend: null });
+      rows.push({ id: `s${n}`, key: opinion(n).key, kind: 'T', name: `${n + 1}. ${NAME[n]}`, value: L ? shape(n === 9 ? [] : done(v, n).map((r) => `${bare(r)}: ${K.say(r, v)}`), L.lines(n, v, D, body, said, s.end), n === 1 ? L.drugList(D.med) : []) : body.map(dot).concat(said, dot(s.end)).filter(Boolean).join(' '), why: why.concat(L ? L.seen(n, D) : []), more: {}, trend: null });
       if (n < 8) { const gone = blank(v, n), left = picks(n).filter((r) => gone.includes(r.key)).map(bare); if (left.length) ask.push(`${NAME[n]}에서 고르지 않은 칸: ${left.slice(0, 5).join(', ')}${left.length > 5 ? ` 외 ${left.length - 5}` : ''}`); }
     });
     if (none.length) ask.unshift(`체크한 것이 없어 만들지 않은 글: ${none.join(', ')}`); if (!x.grade) ask.push('인정등급이 없어 종합의견에 넣지 못했습니다');
