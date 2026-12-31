@@ -2,7 +2,9 @@
    근거: 2027 방문요양 평가매뉴얼 16번(대면, 해당급여직원 또는 외부 전문기관, 반기 1회, 신규는 급여 시작일까지), 평가 QnA Q54~57(그림 등 도구의 모든 기록, 치매진단 자료의 유효기간) */
 (function (root) {
   const LTC = root.LTC = root.LTC || {}, K = LTC.formKit, SP = K.SPECS.cog, R = K.rowsOf(SP), k = (re) => (R.find((r) => r.type !== 'h' && re.test(r.label)) || {}).key;
-  const KEY = { how: k(/^평가 방법$/), tool: k(/^검사 도구$/), meet: k(/^만나서 검사$/), pic: k(/^도형모사 그림$/), ext: k(/^검사한 기관$/), extDay: k(/^검사한 날$/), paper: k(/^자료 종류$/), from: k(/^유효기간 시작$/), to: k(/^유효기간 끝$/), given: k(/^발급일$/), why: k(/^검사하기 어려운 까닭$/), look: k(/^대신 확인한 자료$/), use: k(/^계획에 반영할 것$/) };
+  const KEY = { how: k(/^평가 방법$/), tool: k(/^검사 도구$/), meet: k(/^만나서 검사$/), pic: k(/^도형모사 그림$/), ext: k(/^검사한 기관$/), extDay: k(/^검사한 날$/), paper: k(/^자료 종류$/), from: k(/^유효기간 시작$/), to: k(/^유효기간 끝$/), given: k(/^발급일$/), why: k(/^검사하기 어려운 까닭$/), look: k(/^대신 확인한 자료$/), use: k(/^계획에 반영할 것$/), real: k(/^실제 생년월일/) };
+  /* 만 나이. 실제 생년월일이 주민등록과 다르면 실제 것으로 센다 */
+  const ageOf = (rec, c) => { const own = ((rec || {}).form || {})[KEY.real], b = own || (c || {}).birth || '', d = (rec || {}).date || ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(b) || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d < b) return ''; return `${Number(d.slice(0, 4)) - Number(b.slice(0, 4)) - (d.slice(5) < b.slice(5) ? 1 : 0)}세${own ? ' (실제 생년월일)' : ''}`; };
   const HOW = { staff: 0, out: 1, sick: 2, cannot: 3 }, how = (f) => (f && f[KEY.how] !== undefined ? Number(f[KEY.how]) : 0), cist = (f) => !(f && Number(f[KEY.tool]) > 0), PATH = /^[ML\d ]{4,20000}$/, pathOf = (d) => (PATH.test(d || '') ? d : '');
   const START = /^\d{4}-\d{2}-\d{2}$/;
   /* 이 줄을 지금 쓰는가: 평가 방법과 도구에 따라 */
@@ -40,8 +42,8 @@
   /* 기록이 그 기간의 것인가: 쓴 날이 들었거나, 치매진단 자료의 유효기간이 걸쳤거나 */
   const inside = (rec, from, to) => (rec.date >= from && rec.date <= to) || covers(rec, [from, to]);
   /* 인쇄할 때 점수 아래에 붙는 영역별 요약 */
-  const lines = (rec) => { const l = how(rec.form) <= 1 && cist(rec.form) ? domains(rec.form) : []; return l.length ? [['영역별 점수', l.map((d) => `${d.name} ${d.got}/${d.max}`).join(', ')]] : []; };
-  LTC.cogForm = { KEY, HOW, how, on, tidy, domains, empty, over, lack, covers, inside, lines, pathOf };
+  const lines = (rec, c) => { const age = how(rec.form) <= 1 ? ageOf(rec, c) : '', l = how(rec.form) <= 1 && cist(rec.form) ? domains(rec.form) : []; return (age ? [['검사한 날 만 나이', age]] : []).concat(l.length ? [['영역별 점수', l.map((d) => `${d.name} ${d.got}/${d.max}`).join(', ')]] : []); };
+  LTC.cogForm = { KEY, HOW, how, on, tidy, domains, empty, over, lack, covers, inside, lines, ageOf, pathOf };
   if (typeof document === 'undefined') return;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

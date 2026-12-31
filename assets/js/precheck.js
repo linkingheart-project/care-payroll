@@ -11,7 +11,7 @@
   };
   const RULES = {
     grade: ['등급에 없는 급여', 'over', '제2조 제3항'], g5: ['5등급 방문요양', 'over', '제17조 제7항'], term: ['인정 유효기간 밖', 'over', '법 제19조'], gone: ['이용이 끝난 뒤 방문', 'over', ''], many: ['하루 3회 넘음', 'over', '제19조 제1항'], gap: ['방문 간격 2시간 미만', 'soon', '제19조 제1항'],
-    longday: ['긴 방문과 같은 날 다른 방문', 'over', '제19조 제2항·제5항'], longn: ['긴 방문 날 수 넘음', 'over', '제19조 제4항'], both: ['같은 시간 두 급여', 'over', '제14조'], cog1: ['인지활동형 하루 1회 넘음', 'over', '제17조 제5항'], cogt: ['인지활동형 시간', 'soon', '제17조 제5항·제19조 제13항'],
+    longday: ['긴 방문과 같은 날 다른 방문', 'over', '제19조 제2항·제5항'], longn: ['긴 방문 날 수 넘음', 'over', '제19조 제4항'], both: ['같은 시간 두 급여', 'over', '제14조'], cog1: ['인지활동형 하루 1회 넘음', 'over', '제17조 제5항'], cogm: ['인지활동형 특이사항 없음', 'todo', ''], cogt: ['인지활동형 시간', 'soon', '제17조 제5항·제19조 제13항'],
     fam1: ['가족요양 하루 1회 넘음', 'over', '제23조 제5항'], fam20: ['가족요양 월 20일 넘음', 'over', '제23조 제5항'], famother: ['가족요양과 같은 날 방문요양', 'over', '제23조 제5항'], fam160: ['가족요양보호사 다른 근무 160시간', 'over', '제23조 제3항'], famt: ['가족요양 시간 모자람', 'soon', '제23조 제4항'],
     solo: ['목욕 한 명', 'over', '제26조 제2항'], batht: ['목욕 시간 모자람', 'soon', '제26조 제1항'], staff: ['요양보호사 시간 겹침', 'over', '제15조 제2항'], stafft: ['근무하지 않는 직원', 'over', ''], limit: ['월 한도액 넘음', 'soon', '제13조 제6항'], why: ['기록지에 사유 없음', 'todo', ''],
     famless: ['가족요양 모자란 날', 'soon', '제23조'], conly: ['기록 없이 청구한 방문', 'over', ''], norec: ['제공기록지 없음', 'todo', '제7조 제1항'], give: ['기록지 전달 전', 'soon', '제7조 제2항'], cnone: ['청구하지 않은 방문', 'soon', ''], ctime: ['청구 시각이 기록과 다름', 'soon', ''],
@@ -93,6 +93,7 @@
       add('both', id, pick((d) => by[d].filter((p) => p.service === 'bath' && by[d].some((x) => { const a = span(p), b = span(x); return CARE.includes(x.service) && a && b && a.a < b.b && b.a < a.b; }))), '방문요양과 방문목욕은 같은 시간에 함께 할 수 없습니다.');
       const cog = l.filter((p) => p.service !== 'bath' && (p.cog || p.service === 'cognitive')); add('cog1', id, cog.filter((p, i) => cog.findIndex((x) => x.date === p.date) !== i), '인지활동형 방문요양은 하루 1회입니다.');
       add('cogt', id, cog.filter((p) => p.service !== 'family' && (L(p) < 120 || L(p) > 180)), '인지활동형은 120분 이상 180분 이하입니다. 모자라거나 넘으면 사유를 기록지에 적습니다.');
+      add('cogm', id, cog.filter((p) => p.done && !/특이사항:\s*\S/.test(p.note || '')), '인지활동형은 한 프로그램 내용을 특이사항에 자세히 적습니다.');
       const f90 = l.filter((p) => p.service === 'family'), f60 = f90.filter((p) => String(p.code) !== '90'), f60d = [...new Set(f60.map((p) => p.date))];
       add('fam1', id, pick((d) => fam(d).slice(1)), '가족요양은 하루 1회만 청구합니다.'); add('fam20', id, f60.filter((p) => f60d.indexOf(p.date) >= 20), `60분 가족요양은 한 달 20일까지입니다. 이달 ${f60d.length}일입니다.`);
       add('famother', id, pick((d) => (fam(d).length ? care(d) : [])), '가족요양을 한 날에는 다른 방문요양을 청구할 수 없습니다.');

@@ -36,7 +36,7 @@ test('밤·일요일·공휴일 방문은 사유를 본다. 앞날 일정에는 
   assert.deepEqual(P.run(data([v({ date: '2026-10-04', done: false })]), '2026-10', '2026-10-01').length, 0);
 });
 test('5등급은 인지활동형만, 인지지원등급은 방문요양 안 됨, 인정 만료·이용 종결·퇴사', () => {
-  assert.deepEqual(rules([v()], { grade: '5' }), ['g5']); assert.deepEqual(rules([v({ cog: 1 })], { grade: '5' }), []); assert.deepEqual(rules([v({ note: '인지자극활동 60분' })], { grade: '5' }), []); assert.deepEqual(rules([v()], { grade: '6' }).slice(0, 1), ['grade']);
+  assert.deepEqual(rules([v()], { grade: '5' }), ['g5']); assert.deepEqual(rules([v({ cog: 1 })], { grade: '5' }), ['cogm']); assert.deepEqual(rules([v({ cog: 1, note: '특이사항: 그림 맞추기를 끝까지 함' })], { grade: '5' }), []); assert.deepEqual(rules([v({ note: '인지자극활동 60분' })], { grade: '5' }), []); assert.deepEqual(rules([v()], { grade: '6' }).slice(0, 1), ['grade']);
   assert.deepEqual(rules([v()], { certTo: '2026-10-05' }), ['term']); assert.deepEqual(rules([v()], { flow: { end: { date: '2026-10-05' } } }), ['gone']);
   const D = data([v()]); D.staff[0].leave = '2026-10-01'; assert.deepEqual(P.run(D, '2026-10', T).map((x) => x.rule), ['stafft']);
 });

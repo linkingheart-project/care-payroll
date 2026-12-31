@@ -39,7 +39,7 @@
       ['goods', '점검한 제품', 'text'], ['work', '기능·안전', 'select', ['이상 없음', '손볼 것 있음']], ['clean', '위생 상태', 'select', ['깨끗함', '닦거나 바꿔야 함']], ['stay', '수급자가 계신 곳', 'select', ['댁', '병원 입원', '시설 입소']], ['done', '조치한 날 (해당 시)', 'date'], ['noGo', '방문하지 못한 까닭 (해당 시)', 'select', ['입원', '섬·벽지', '천재지변', '그 밖']]] },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
-    edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
+    edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '산업안전보건(채용 시)', '산업안전보건(정기)', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
     health: { who: 'staff', label: '건강검진', tab: 'health', every: 'year', kinds: ['일반 건강검진', '입사 전 건강검진', '결핵 검진'], results: ['정상', '유소견', '재검'], dateLabel: '검진한 날', textLabel: '메모' },
     talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치한 내용', dateLabel: '상담한 날', textLabel: '상담 내용', tail: '조치와 기관운영 반영', fields: [['need', '조치 필요 여부', 'select', ['필요 없음', '필요함', '30일 안에 어려움']], ['done', '조치한 날', 'date'], ['apply', '기관운영에 반영한 것', 'text'], ['on', '반영한 날', 'date']] },
     grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용', tail: '조치와 결과 알림', fields: [['kind', '고충 종류', 'select', GRIEF], ['how', '접수 방법', 'select', ['대면', '전화', '고충처리함', '온라인']], ['move', '맡은 일을 바꾼 날 (해당 시)', 'date'], ['meet', '수급자·가족과 상담한 날 (해당 시)', 'date'], ['done', '조치한 날', 'date'], ['tell', '결과를 알린 날', 'date'], ['tellHow', '알린 방법', 'select', ['대면', '전화', '문서', '문자·카카오톡']]] },
@@ -134,6 +134,18 @@
     const got = put(all, Object.assign({ method: '방문', to: '수급자(보호자)' }, old, { clientId: duty.clientId, type: 'consult', date: duty.date, staffId: duty.staffId || (old || {}).staffId || '', kind, text: keep('text'), action: keep('action'), link: duty.id }), newId);
     const two = put(got.list, Object.assign({}, duty, { link: got.rec.id }), newId);
     return { list: two.list, duty: two.rec, consult: got.rec, act: !old ? 'new' : mine ? 'sync' : 'join' };
+  }
+  /* 평가에서 위험이 나왔는데 급여제공계획에 한마디도 없는 것 → [{type, level, date, id}] */
+  function planGaps(notes, plan) {
+    const from = `${Number(String(plan.date || '').slice(0, 4)) - 1}${String(plan.date || '').slice(4)}`, said = JSON.stringify([plan.form || {}, plan.text || '', plan.action || '', plan.areas || {}]);
+    return [['fall', /낙상|넘어|미끄/, (l) => l === '위험' || l === '고위험'], ['sore', /욕창|피부|체위|자세/, (l) => l === '위험' || l === '고위험'], ['cog', /인지|치매|기억|회상/, (l) => /저하|치매/.test(l)]].map(([type, word, bad]) => {
+      const r = (notes || []).filter((x) => x.clientId === plan.clientId && x.type === type && x.date <= plan.date && x.date >= from).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!r) return null;
+      const T = TYPES[type], level = r.result || (T.judge && r.score !== undefined && r.score !== '' ? T.judge(Number(r.score)) : ''); return bad(level) && !word.test(said) ? { type, level, date: r.date, id: r.id } : null; }).filter(Boolean);
+  }
+  /* 산업안전보건교육: 채용할 때 받은 시간과 반기마다 받은 시간(분) */
+  function safeEdu(list, id, year) {
+    const l = (list || []).filter((r) => r.clientId === id && r.type === 'edu'), sum = (k, a, b) => { const g = l.filter((r) => r.kind === k && r.date >= a && r.date <= b); return { n: g.length, min: g.reduce((x, r) => x + eduMin(r), 0), rec: g.sort((x, y) => y.date.localeCompare(x.date))[0] }; };
+    return { hire: sum('산업안전보건(채용 시)', '0', '9'), half: [sum('산업안전보건(정기)', `${year}-01-01`, `${year}-06-30`), sum('산업안전보건(정기)', `${year}-07-01`, `${year}-12-31`)] };
   }
   /* 상담 대상 '이름(가족(자녀))' → 이름과 관계. 마지막 닫는 괄호까지 읽는다 */
   const nameRel = (s) => { const t = String(s || '').trim(), i = t.indexOf('('), j = t.lastIndexOf(')'); return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1, j > i ? j : undefined).trim()] : [t, '']; };
@@ -325,9 +337,9 @@
     if (moved || want.includes(0) || want.includes(1) || next.includes(1) || !(want.includes(2) || next.includes(0))) return '';
     return /유지|동일|변화\s*(가|는)?\s*없/.test(`${v[K.keyOf(SP, /기타 및 종합의견/)] || ''} ${v[`${K.keyOf(SP, /^향후계획$/)}:0`] || ''} ${r.text || ''}`) ? 'ok' : 'no';
   }
-  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
-  const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15]];
+  const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15], [/안전\s*보건.*채용|채용.*안전\s*보건/, 16], [/산업\s*안전|안전\s*보건/, 17]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
   function certOf(text, fileName, staff, today) {
     const flat = (v) => String(v || '').replace(/\s/g, ''), body = flat(text), name = flat(fileName);

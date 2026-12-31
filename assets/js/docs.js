@@ -54,6 +54,8 @@
   const remove = (person, id) => { person.docs = (person.docs || []).filter((d) => d.id !== id); };
   const skip = (person, name, on) => { const s = (person.docsSkip || []).filter((x) => x !== name); person.docsSkip = on ? s.concat(name) : s; };
 
+  /* 노인학대 관련 범죄경력은 채용하기 전에 확인한다(노인복지법 제39조의17). 회신 받은 날이 비었거나 입사일보다 늦으면 알린다 */
+  const CRIME = '범죄경력 조회 회신서', lateOf = (person, d) => (!d || d.name !== CRIME || !isDate((person || {}).join) ? '' : !isDate(d.date) ? '회신 받은 날 없음' : d.date > person.join ? '입사일보다 늦음' : '');
   /* 다른 기록에서 찾은 서류: 인정서(인정 유효기간), 욕구사정 기록, 저장한 동의서 서식, 서명한 근로계약서, 자격증·건강검진 기록 */
   function link(person, type, data, today) {
     const out = [], kindOf = (name) => (BASE[type].find(([n]) => n === name) || ['', ''])[1], add = (name, date, where, more) => out.push(Object.assign({ auto: true, name, kind: kindOf(name), date: isDate(date) ? date : '', until: '', sign: '', where, memo: '' }, more));
@@ -77,6 +79,6 @@
     }
     return out;
   }
-  LTC.docs = { EQUIP, KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip, link };
+  LTC.docs = { lateOf, EQUIP, KINDS, BASE, SIGNS, SOON, statusOf, rows, summary, put, remove, skip, link };
   if (typeof module !== 'undefined' && module.exports) module.exports = LTC;
 })(typeof window !== 'undefined' ? window : globalThis);

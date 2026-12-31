@@ -173,8 +173,9 @@ test('보수교육: 홀수년에는 홀수년생, 짝수년에는 짝수년생�
 
 test('예산·결산 연간 일정', () => {
   require('../assets/js/budget.js'); const S = globalThis.LTC.budget.schedule('2027', { '2026:settle': '2027-03-10' }, '2026-12-29');
-  assert.deepEqual(S.map((r) => r.due), ['2026-12-27', '2027-01-16', '2027-03-31', '2027-03-30', '2027-12-27']);
-  assert.deepEqual(S.map((r) => r.state), ['err', 'warn', 'ok', 'gray', 'gray']);
+  assert.deepEqual(S.map((r) => r.due), ['2026-12-27', '2027-01-16', '2027-03-31', '2027-03-30', '2027-12-27', '2027-08-15']);
+  assert.deepEqual(S.map((r) => r.state), ['err', 'warn', 'ok', 'gray', 'gray', 'gray']);
+  assert.equal(globalThis.LTC.budget.schedule('2027', { '2026:settle': '2027-03-10', '2027:plan': '2026-12-20' }, '2027-04-29').length, 5); assert.match(S[5].how, /^예산서를/);
 });
 
 test('서류 대장: 다른 기록으로 확인되는 서류는 갖춘 것으로', () => {

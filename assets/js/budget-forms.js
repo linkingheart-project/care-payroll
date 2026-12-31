@@ -107,6 +107,11 @@
     const rows = (list, tag) => list.map((r) => `<tr>${r.map((c) => td(c, tag)).join('')}</tr>`).join('');
     return LTC.papers.sheet({ law: true, land: f.land, cls: `bgp${f.cls ? ` ${f.cls}` : ''}`, body: `${f.law ? `<p class="lw">${esc(f.law)}</p>` : ''}<h1>${esc(f.title)}</h1><p class="bgp-l"><span>${esc(f.left || '')}</span><span>${f.unit === '' ? '' : '(단위: 원)'}</span></p><table${f.head.length ? '' : ' data-nonum data-sort-keep'}><colgroup>${f.widths.map((v) => `<col style="width:${(v / size * 100).toFixed(2)}%">`).join('')}</colgroup>${f.head.length ? `<thead>${rows(f.head, 'th')}</thead>` : ''}${f.body.map((k) => `<tbody>${rows(k, 'td')}</tbody>`).join('')}</table>${f.note ? `<p class="pp-note">${esc(f.note)}</p>` : ''}` });
   }
-  LTC.budgetForms = { FORMS, settleForms, planForms, planBook, html };
+  /* 결산보고서에 꼭 붙이는 서류 가운데 금액이 없어 빈 채로 나올 것 */
+  function need(r) {
+    const F = FORMS[r.rule] || FORMS[1], spent = r.o.rows.filter((x) => x.done.total && !x.pay), ok = { staff: paid(r).length > 0, i: r.i.done.total > 0, o: r.o.done.total > 0, work: spent.some((x) => x.gwan === '사업비'), cost: spent.some((x) => x.gwan !== '사업비') };
+    return ['staff', 'i', 'o', 'work', 'cost'].map((k) => ({ id: k, name: F[k][1], ok: ok[k] }));
+  }
+  LTC.budgetForms = { need, FORMS, settleForms, planForms, planBook, html };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

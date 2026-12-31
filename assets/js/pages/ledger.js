@@ -21,16 +21,16 @@
   function proof(rows, y) {
     const org = store.data.org || {}, r = rows.find((x) => x.id === pick) || rows[0];
     if (!r) return empty(`${y}년에 넣은 서비스 실적이 없습니다.`);
-    const paidTo = r.paid.map((p, i) => Math.min(p, r.due[i])), s = (a) => a.reduce((x, v) => x + v, 0), t = new Date();
-    return `<section id="lg-paper"><h2 class="lg-h">장기요양급여비 납부확인서</h2>
+    const paidTo = r.paid.map((p, i) => Math.min(p, r.due[i])), s = (a) => a.reduce((x, v) => x + v, 0), t = new Date(), card = paidTo.map((v, i) => Math.min(v, r.card[i])), slip = paidTo.map((v, i) => (r.receipt[i] ? v - card[i] : 0)), cash = paidTo.map((v, i) => v - card[i] - slip[i]);
+    return `<section id="lg-paper"><p class="fm-no">발급번호: <span></span></p><h2 class="lg-h">장기요양급여비 납부확인서</h2>
       <table data-nosort><tbody><tr><th scope="row">수급자 성명</th><td>${esc(r.name)}</td><th scope="row">주민등록번호</th><td></td></tr><tr><th scope="row">장기요양기관명</th><td>${esc(org.name || '')}</td><th scope="row">고유번호 (사업자등록번호)</th><td></td></tr><tr><th scope="row">장기요양기관 주소 (전화번호)</th><td>${esc(org.address || '')}</td><th scope="row">대표자 성명</th><td>${esc(org.owner || '')}</td></tr></tbody></table>
       <p class="fm-sub">${y}년 장기요양급여비 납부내역</p>
       <table data-nosort><thead><tr><th scope="col" rowspan="2">구분</th><th scope="col" rowspan="2">① 총액 (②+③+④)</th><th scope="col" rowspan="2">② 공단 부담액</th><th scope="col" colspan="4">③ 수급자 부담액</th><th scope="col" rowspan="2">④ 비급여 수급자 부담액</th><th scope="col" rowspan="2">⑤ 수급자 부담총액 (③+④)</th><th scope="col" rowspan="2">⑥ 납부일</th></tr><tr><th scope="col">총계</th><th scope="col">카드</th><th scope="col">현금영수증</th><th scope="col">현금</th></tr></thead>
-      <tbody>${r.due.map((d, i) => `<tr><th scope="row">${i + 1}월</th><td class="r">${num(paidTo[i] ? r.nhis[i] + paidTo[i] : 0)}</td><td class="r">${num(paidTo[i] ? r.nhis[i] : 0)}</td><td class="r">${num(paidTo[i])}</td><td></td><td></td><td></td><td></td><td class="r">${num(paidTo[i])}</td><td>${esc(r.day[i].slice(5).replace('-', '. '))}</td></tr>`).join('')}
-      <tr><th scope="row">계</th><td class="r">${num(s(paidTo) + s(r.nhis.map((v, i) => (paidTo[i] ? v : 0))))}</td><td class="r">${num(s(r.nhis.map((v, i) => (paidTo[i] ? v : 0))))}</td><td class="r">${num(s(paidTo))}</td><td></td><td></td><td></td><td></td><td class="r">${num(s(paidTo))}</td><td></td></tr>
+      <tbody>${r.due.map((d, i) => `<tr><th scope="row">${i + 1}월</th><td class="r">${num(paidTo[i] ? r.nhis[i] + paidTo[i] : 0)}</td><td class="r">${num(paidTo[i] ? r.nhis[i] : 0)}</td><td class="r">${num(paidTo[i])}</td><td class="r">${num(card[i])}</td><td class="r">${num(slip[i])}</td><td class="r">${num(cash[i])}</td><td></td><td class="r">${num(paidTo[i])}</td><td>${esc(r.day[i].slice(5).replace('-', '. '))}</td></tr>`).join('')}
+      <tr><th scope="row">계</th><td class="r">${num(s(paidTo) + s(r.nhis.map((v, i) => (paidTo[i] ? v : 0))))}</td><td class="r">${num(s(r.nhis.map((v, i) => (paidTo[i] ? v : 0))))}</td><td class="r">${num(s(paidTo))}</td><td class="r">${num(s(card))}</td><td class="r">${num(s(slip))}</td><td class="r">${num(s(cash))}</td><td></td><td class="r">${num(s(paidTo))}</td><td></td></tr>
       <tr><th scope="row" colspan="3">⑦ 소득공제 대상액 총계 (=③)</th><td class="r" colspan="7">${num(s(paidTo))}</td></tr></tbody></table>
       <p class="fm-day">${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일</p><p class="fm-org">${esc(org.name || '')} 장 (인)</p>
-      <p class="fm-note">※ 이 납부확인서는 「소득세법」에 따른 의료비 공제신청에 사용할 수 있습니다. 실제로 입금된 달만 적었고, 주민등록번호와 카드·현금영수증·현금 구분은 프로그램에 없어 비워 둡니다.</p></section>`;
+      <p class="fm-note">※ 이 납부확인서는 「소득세법」에 따른 의료비 공제신청에 사용할 수 있습니다. 실제로 입금된 달만 적었습니다. 카드는 입금 방법이 ‘카드’인 것, 현금영수증은 번호를 적어 둔 달, 현금은 그 밖의 입금(계좌이체 포함)입니다. 주민등록번호와 발급번호는 인쇄해서 적으세요.</p></section>`;
   }
   /* 달을 고르지 않으면 한 해를 달마다, 고르면 그달을 한 분씩 */
   function gridView(rows, y) {

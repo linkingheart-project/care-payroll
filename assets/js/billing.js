@@ -56,9 +56,9 @@
   function yearRows(data, year) {
     const rows = {}, blank = (v) => Array(12).fill(v);
     for (let i = 0; i < 12; i++) monthRows(data, `${year}-${p2(i + 1)}`).forEach((x) => {
-      const r = rows[x.id] = rows[x.id] || { id: x.id, name: x.client.name, copay: x.client.copay, due: blank(0), paid: blank(0), left: blank(0), total: blank(0), nhis: blank(0), day: blank(''), receipt: blank(''), pays: [] };
+      const r = rows[x.id] = rows[x.id] || { id: x.id, name: x.client.name, copay: x.client.copay, due: blank(0), paid: blank(0), left: blank(0), total: blank(0), nhis: blank(0), day: blank(''), receipt: blank(''), card: blank(0), pays: [] };
       r.copay = x.client.copay; r.due[i] = x.due; r.paid[i] = x.paid; r.left[i] = blankMonth(data, x.ym) ? 0 : x.left; r.total[i] = x.total; r.nhis[i] = x.nhis; r.receipt[i] = x.receipt;
-      x.pays.forEach((p) => { r.pays.push({ date: p.date || '', amount: p.amount, month: i + 1, how: howOf(p) }); if ((p.date || '') > r.day[i]) r.day[i] = p.date || ''; }); x.backs.forEach((b) => r.pays.push({ date: b.date || '', amount: -b.amount, month: i + 1, how: backText(b), back: true }));
+      x.pays.forEach((p) => { if (howOf(p) === '카드') r.card[i] += p.amount; r.pays.push({ date: p.date || '', amount: p.amount, month: i + 1, how: howOf(p) }); if ((p.date || '') > r.day[i]) r.day[i] = p.date || ''; }); x.backs.forEach((b) => r.pays.push({ date: b.date || '', amount: -b.amount, month: i + 1, how: backText(b), back: true }));
     });
     return Object.values(rows).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }

@@ -116,6 +116,7 @@
       if (!s.birth) add('docs', '넣기', '태어난 달 넣기', '', { tab: 'info', u: 'soon' });
       sheet.filter((x) => x.state !== 'ok' && x.name !== '건강검진 결과서').forEach((x) => { const t = x.name.replace('개인정보 수집·이용 ', '개인정보 ');
         if (x.state === 'miss') add('docs', '넣기', `${t} 넣기`, ready ? s.join : '', { tab: 'docs' }); else if (x.state === 'sign') add('docs', '서명', `${t} 서명 받기`, '', { tab: 'docs', u: 'soon' }); else add('docs', '갱신', `${t} 새로 받기`, x.doc.until, { tab: 'docs' }); });
+      sheet.forEach((x) => { const l = x.doc && !x.doc.memo && s.join > dayOn(today, -365) ? D.lateOf(s, x.doc) : ''; if (l) add('docs', '확인', `범죄경력 ${l}`, '', { tab: 'docs', u: 'soon' }); });
       // 건강검진: 해마다. 새로 온 직원은 근무 시작일까지 1년 안에 받은 결과가 있어야 한다
       const fresh = s.join && s.join.slice(0, 4) === year, seen = got('health', Y[0], Y[1]) || ((ready || fresh) && got('health', dayOn(s.join, -365), s.join));
       if (!seen) add('health', '쓰기', ready ? '건강검진 결과 넣기' : `${year}년 건강검진 쓰기`, ready ? s.join : Y[1], rec('health', ready ? '입사 전 건강검진' : ''));

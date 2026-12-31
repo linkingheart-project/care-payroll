@@ -219,6 +219,7 @@
       { key: `${y - 1}:settlePost`, name: `${y - 1}년 결산 공고`, due: d[`${y - 1}:settle`] ? plus(d[`${y - 1}:settle`], 20) : `${y}-04-20`, how: '제출한 뒤 20일 안에 게시판·홈페이지에 20일 이상 공고' },
       { key: `${y + 1}:plan`, name: `${y + 1}년 예산서 제출`, due: `${y}-12-27`, how: '운영위원회 보고 뒤 관할 시·군·구에 제출 (회계연도 개시 5일 전까지)' },
     ];
+    { const late = [[`${y}:plan`, list[0].due, '예산서'], [`${y - 1}:settle`, list[2].due, '결산보고서']].filter(([k, due]) => !d[k] && today > due).map((x) => x[2]); if (late.length) list.push({ key: `${y}:book`, name: `${y}년 1~6월 장부 제출`, due: `${y}-08-15`, how: `${late.join('와 ')}를 기한 안에 내지 않은 기관만 해당합니다. 냈으면 위에 제출한 날을 적으세요` }); }
     return list.map((r) => { const at = d[r.key] || '', left = days(today, r.due); return Object.assign(r, { at, left, state: at ? 'ok' : left < 0 ? 'err' : left <= 30 ? 'warn' : 'gray', text: at ? '했음' : left < 0 ? `기한 ${-left}일 지남` : left === 0 ? '오늘까지' : `${left}일 남음` }); });
   }
   LTC.budget = { GIFT_KINDS, GIFT_WHO, GIFT_NPO, GIFT_ASK, ACCOUNTS, ALL, RULES, BIZ, KINDS, PAY, PAY_NAME, LISTS, ruleOf, allowed, accounts, accountOf, sourceOf, bizName, projectOf, total, sum, won, signed, blank, filled, slot, adopt, read, book, listOf, versions, current, staffRows, autoOf, report, review, checks, schedule };
