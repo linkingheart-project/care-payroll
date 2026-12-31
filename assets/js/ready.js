@@ -63,7 +63,7 @@
     const P = (l) => l.filter((p) => p[0] <= today && !(s.join && s.join > p[1]) && !(s.leave && s.leave < p[0])), Y = P(yearOf(year)), H = P(B.halves(year)), x = {};
     const wrap = (c) => (stage === '입사 준비' && c !== x.health ? none('입사 전') : gone && c.miss ? none('퇴사') : c), run = (recs, periods, n, sub) => wrap(check(recs, periods, { today, year, n, sub })), edu = (k) => mine.filter((r) => r.type === 'edu' && r.kind === k);
     x.talk = !isCarer(s) ? none('대상 아님') : run(mine.filter((r) => r.type === 'talk'), B.quarters(year).filter((q) => B.talkDue(s, q, today)), at('talk')); if (x.talk.st === 'none' && x.talk.t === '–') x.talk.t = '다음 분기부터';
-    x.act = { has: mine.some((r) => r.type === 'talk' && String(r.action || '').trim()) };
+    x.act = { has: mine.some((r) => r.type === 'talk' && ((r.x || {}).apply || String(r.action || '').trim())) };
     x.bosu = !isCarer(s) ? none('대상 아님') : B.bosuDue(s, year, data) || edu('보수교육').length ? run(edu('보수교육'), Y, at('edu', '보수교육')) : none(((data.bosu || {})[year] || {})[s.id] ? '면제' : /^\d{4}/.test(s.birth || '') ? '올해 대상 아님' : '생년월일 없음');
     { const by = s.join ? plus(s.join, 6) : '', recs = all.filter((r) => r.type === 'edu' && s.join && r.date >= s.join), got = recs.filter((r) => r.kind === '신규직원 교육')[0] || (recs.some((r) => r.kind === '운영규정') && recs.find((r) => r.kind === '급여제공지침')), now = s.join && s.join.slice(0, 4) === year;
       x.fresh = got ? { st: 'done', t: short(got.date, year), s: '', miss: 0, need: now ? 1 : 0, n: Object.assign(at('edu', got.kind), { id: got.id }) } : now ? wrap({ st: B.urgent(by, today), t: '쓰기', s: `${short(by, year)}까지`, miss: 1, need: 1, by, n: Object.assign(at('edu', '신규직원 교육'), { id: '' }) }) : none('–'); }

@@ -23,12 +23,18 @@
   const sum = (v) => DID.reduce((a, k) => a + (Number(v.did[k]) || 0), 0);
   const weekOf = (d) => { const t = Date.parse(`${d}T00:00:00Z`), w = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - w * DAY).toISOString().slice(0, 10); }, plus = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
   /* 손으로 쓴 기록지는 한 주(월~일)에 한 번 이상 드린다(고시 제7조제2항). 끝난 주 가운데 아직 드리지 않은 것 */
+  const HAND = ['직접 드림', '우편', '문자·카카오톡', '이메일', '팩스'], day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+  /* 드린 기록 한 줄. 옛 기록은 날짜 글 하나, 지금은 { on 드린 날, how, by 드린 직원, to 받은 분, sg 서명 } */
+  function gaveOf(v) {
+    if (!v || typeof v === 'string') return { on: day(v) }; const o = { on: day(v.on) }, s = (x) => String(x || '').trim().slice(0, 60); if (!o.on) return o;
+    if (HAND.includes(v.how)) o.how = v.how; ['by', 'to'].forEach((k) => { if (s(v[k])) o[k] = s(v[k]); }); if (clean(v.sg)) o.sg = clean(v.sg); return o;
+  }
   function toGive(data, ym, today) {
     const m = (data.months || {})[ym] || {}, by = {}; (m.plans || []).forEach((p) => { if (!p.done || !p.rec || p.rf) return; const w = weekOf(p.date), k = `${p.clientId}|${w}`; (by[k] = by[k] || { key: k, clientId: p.clientId, week: w, end: plus(w, 6), ids: [], dates: [] }).ids.push(p.id); if (!by[k].dates.includes(p.date)) by[k].dates.push(p.date); });
-    return Object.values(by).map((x) => Object.assign(x, { dates: x.dates.sort(), gave: (m.gave || {})[x.key] || '' })).filter((x) => x.gave || x.end < today).sort((a, b) => a.week.localeCompare(b.week));
+    return Object.values(by).map((x) => Object.assign(x, { dates: x.dates.sort(), gave: gaveOf((m.gave || {})[x.key]).on, given: gaveOf((m.gave || {})[x.key]) })).filter((x) => x.gave || x.end < today).sort((a, b) => a.week.localeCompare(b.week));
   }
   /* 태그를 올린 달에 태그도 기록지도 없는 방문 */
   const noSheet = (data, ym) => { const l = ((data.months || {})[ym] || {}).plans || []; return l.some((p) => p.rf) ? l.filter((p) => p.done && !p.rf && p.service !== 'nurse' && !has(p)) : []; };
-  LTC.careRec = { DID, STATE, HOW, ITEMS, BATH, of, has, noteOf, before, sum, clean, toGive, noSheet, weekOf, plus, blank };
+  LTC.careRec = { DID, STATE, HOW, ITEMS, BATH, HAND, gaveOf, of, has, noteOf, before, sum, clean, toGive, noSheet, weekOf, plus, blank };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

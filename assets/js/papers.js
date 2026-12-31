@@ -17,7 +17,7 @@
 
   /* A·D. 표: heads [글], rows [[{t, r(오른쪽), l(왼쪽), b(굵게), span}]] */
   function list(o) {
-    const td = (c, tag) => { const x = c && typeof c === 'object' ? c : { t: c }; return `<${tag || 'td'}${x.span > 1 ? ` colspan="${x.span}"` : ''}${x.r ? ' class="r"' : x.l ? ' class="l"' : ''}>${x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)}</${tag || 'td'}>`; };
+    const td = (c, tag) => { const x = c && typeof c === 'object' ? c : { t: c }; return `<${tag || 'td'}${x.span > 1 ? ` colspan="${x.span}"` : ''}${x.r ? ' class="r"' : x.l ? ' class="l"' : ''}>${x.ink ? `<svg class="sgv" viewBox="0 0 300 100"><path d="${esc(x.ink)}"/></svg>` : x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)}</${tag || 'td'}>`; };
     return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.roster ? 'pgrid ros' : o.heads.length > 25 ? `pgrid${o.lim ? ' lim' : ''}` : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
   }
   /* B. 기록지: rows [[칸 이름, 글, 높이(tall)]], 글이 {html}이면 그대로 */
@@ -33,7 +33,7 @@
   }
   /* E. 서명 목록: 좌우 2단 */
   function sign(o) {
-    const n = Math.max(o.names.length, 8), half = Math.ceil(n / 2), at = (i) => (i < n ? `<td>${i + 1}</td><td>${esc(o.names[i] || '')}</td><td></td>` : '<td></td><td></td><td></td>'), H = '<th scope="col">연번</th><th scope="col">이름</th><th scope="col">서명</th>';
+    const n = Math.max(o.names.length, 8), half = Math.ceil(n / 2), at = (i) => (i < n ? `<td>${i + 1}</td><td>${esc(o.names[i] || '')}</td><td>${(o.inks || [])[i] ? `<svg class="sgv" viewBox="0 0 300 100"><path d="${o.inks[i]}"/></svg>` : ''}</td>` : '<td></td><td></td><td></td>'), H = '<th scope="col">연번</th><th scope="col">이름</th><th scope="col">서명</th>';
     return sheet(Object.assign({}, o, { left: `${o.left}, 참석 ${o.names.length}명`, body: `<table class="pp-s"><thead><tr>${H}<th class="gap"></th>${H}</tr></thead><tbody>${Array.from({ length: half }, (_, i) => `<tr>${at(i)}<td class="gap"></td>${at(i + half)}</tr>`).join('')}</tbody></table>` }));
   }
 
@@ -90,8 +90,8 @@
     : record({ title: '교육 기록지', left: `교육일: ${dot(s.date)}`, org: (data.org || {}).name, rows: [['교육명', s.kind], ['교육한 날', dot(s.date)], ['교육 시간·기관', s.to], ['참석', `${s.names.length}명: ${s.names.join(', ')}`], ['내용', s.text, true]] }));
   function meeting(m, data, mode) {
     const M = LTC.meet, sn = (id) => ((data.staff || []).find((s) => s.id === id) || {}).name || '', people = m.staffIds.map(sn).concat(String(m.others || '').split(',').map((x) => x.trim())).filter(Boolean), isCase = m.kind === 'case', c = (data.clients || []).find((x) => x.id === m.clientId), org = (data.org || {}).name, L = M.label(m.kind);
-    if (mode === 'sign') return sign({ title: `${L} 서명 목록`, left: `날짜: ${dot(m.date)}`, org, names: people });
-    return record({ title: /회의$/.test(L) ? `${L}록` : `${L} 회의록`, left: `회의일: ${dot(m.date)}`, org, who: c ? clientLine(c) : '', rows: [['회의한 날', dot(m.date)], ['시각·장소', m.place], ['작성자', sn(m.by)], ['참석', people.join(', ')], [isCase ? '선정 사유 (문제점)' : '주제', m.topic, isCase], ['회의 내용', m.text, true], [isCase ? '사례관리 계획' : '정한 것', m.plan, true]].concat(isCase ? [['급여제공 반영', m.apply, true], ['회의 평가', m.review, true]] : []) });
+    if (mode === 'sign') return sign({ title: `${L} 서명 목록`, left: `날짜: ${dot(m.date)}`, org, names: people, inks: m.staffIds.map((id) => ((m.say || []).find((x) => x.staffId === id) || {}).sg || '') });
+    return record({ title: /회의$/.test(L) ? `${L}록` : `${L} 회의록`, left: `회의일: ${dot(m.date)}`, org, who: c ? clientLine(c) : '', rows: [['회의한 날', dot(m.date)], ['시각·장소', m.place], ['작성자', sn(m.by)], ['참석', people.join(', ')], [isCase ? '선정 사유 (문제점)' : '주제', m.topic, isCase], ['회의 내용', m.text, true], [isCase ? '사례관리 계획' : '정한 것', m.plan, true]].concat(isCase ? (m.say || []).filter((x) => x.t).map((x) => [`${sn(x.staffId)} 의견`, x.t]).concat([['급여제공 반영', [m.applyOn && dot(m.applyOn), m.apply].filter(Boolean).join('\n'), true], ['회의 평가', [[m.reviewOn && dot(m.reviewOn), sn(m.reviewBy), m.solved].filter(Boolean).join(' · '), m.review, m.more && `더 할 일: ${m.more}`].filter(Boolean).join('\n'), true]]) : []) });
   }
   const weeklySheet = (c, rows, data) => sheet({ title: '상태변화 기록지', left: '', org: (data.org || {}).name, body: `${clientLine(c)}<table class="pp-t wk"><thead><tr><th scope="col">기간</th><th scope="col">상태변화 내용</th><th scope="col">작성일</th><th scope="col">작성자</th><th scope="col">서명</th></tr></thead><tbody>${rows.map((x) => `<tr><td>${dot(x.from)}<br>~ ${dot(x.to)}</td><td class="l">${esc(x.record.text)}</td><td>${dot(x.record.written)}</td><td>${esc(((data.staff || []).find((s) => s.id === x.record.staffId) || {}).name || '')}</td><td></td></tr>`).join('')}</tbody></table><p class="pp-note">주 1회 이상 상태변화를 위주로 문제점, 사고 내용, 앞으로의 돌봄 계획을 적고 시설장에게 보고합니다.</p>` });
 
@@ -290,6 +290,7 @@
   }
 
   /* 급여내역 안내 대장: 보낸 날, 방법, 받는 분. 직접 드린 것은 서명을 받는다 */
+  const giveBook = (l, ym, data) => list({ title: '급여제공기록지 제공대장', left: `급여 월: ${ymText(ym)}`, org: org(data), heads: ['연번', '수급자', '기록지 기간', '방문한 날', '드린 날', '방법', '드린 사람', '받은 분', '서명'], rows: l.map((x, i) => { const c = (data.clients || []).find((y) => y.id === x.clientId) || {}; return [i + 1, c.name || '', `${dot(x.week)} ~ ${dot(x.end)}`, x.dates.map((d) => `${Number(d.slice(8))}일`).join(', '), dot(x.gave), x.given.how || '', nameOf(data, x.given.by), x.given.to || '', x.given.sg ? { ink: x.given.sg } : '']; }) });
   const noticeBook = (rows, ym, data) => list({ title: '급여내역 안내 대장', left: `급여 월: ${ymText(ym)}`, org: org(data), heads: ['연번', '수급자', '등급', '보낸 날', '방법', '받는 분', '보낸 내용', '보낸 직원', '확인·서명'], rows: rows.flatMap((r) => r.recs.slice().reverse().map((x) => [r.c.name, gradeOf(r.c), dot(x.date), x.kind, (x.x || {}).to || '', ((x.x || {}).what || []).join(', '), nameOf(data, x.staffId), (x.x || {}).got || ''])).map((l, i) => [i + 1].concat(l)) });
 
   /* 출퇴근 근무표: 직원 한 명의 한 달을 한 장에. 서명은 날마다 직원이 한다 */
@@ -316,6 +317,6 @@
     return sheet({ title: '근무일지', left: ymText(ym), org: org(data), cls: 'logb', body: `${staffLine(s)}<table class="pp-t"><thead><tr><th scope="col">작성일</th><th scope="col">오늘 한 일</th><th scope="col">내일 할 일</th><th scope="col">특이사항</th></tr></thead><tbody>${l.map((r) => `<tr><td>${dot(r.date.slice(5))} (${DAYS[dow(r.date)]})</td><td class="l">${br((r.x || {}).did)}</td><td class="l">${br((r.x || {}).next)}</td><td class="l">${br(r.text)}</td></tr>`).join('')}</tbody></table>` });
   }
 
-  LTC.papers = { rosterGrid, holidayBook, attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, planKinds, merged, clientLine, staffLine, dot, formRows, timeOf };
+  LTC.papers = { giveBook, rosterGrid, holidayBook, attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, planKinds, merged, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

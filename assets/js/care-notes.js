@@ -31,8 +31,8 @@
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
     edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
     health: { who: 'staff', label: '건강검진', tab: 'health', every: 'year', kinds: ['일반 건강검진', '입사 전 건강검진', '결핵 검진'], results: ['정상', '유소견', '재검'], dateLabel: '검진한 날', textLabel: '메모' },
-    talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치', dateLabel: '상담한 날', textLabel: '상담 내용' },
-    grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용' },
+    talk: { who: 'staff', label: '직원 상담', tab: 'talk', every: 'year', methods: ['대면', '전화'], action: '조치한 내용', dateLabel: '상담한 날', textLabel: '상담 내용', tail: '조치와 기관운영 반영', fields: [['need', '조치 필요 여부', 'select', ['필요 없음', '필요함', '30일 안에 어려움']], ['done', '조치한 날', 'date'], ['apply', '기관운영에 반영한 것', 'text'], ['on', '반영한 날', 'date']] },
+    grief: { who: 'staff', label: '고충처리', tab: 'talk', every: 'once', action: '처리 결과', dateLabel: '접수한 날', textLabel: '고충 내용', tail: '조치와 결과 알림', fields: [['how', '접수 방법', 'select', ['대면', '전화', '고충처리함', '온라인']], ['done', '조치한 날', 'date'], ['tell', '결과를 알린 날', 'date'], ['tellHow', '알린 방법', 'select', ['대면', '전화', '문서', '문자·카카오톡']]] },
     leave: { who: 'staff', label: '휴가', tab: 'leave', every: 'once', kinds: ['연차', '반차', '유급휴일 대체', '병가'], dateLabel: '쉬는 날', byLabel: '확인한 직원', textLabel: '사유', ahead: true, fields: [
       ['to', '마지막 날', 'date'], ['days', '쓰는 날수', 'text'], ['cover', '대신 갈 직원', 'staff'], ['holi', '일한 유급휴일 (유급휴일 대체만)', 'date']] },
     log: { who: 'staff', label: '근무일지', tab: 'log', every: 'once', dateLabel: '작성일', byLabel: '작성자', textLabel: '특이사항', fields: [['did', '오늘 한 일', 'area'], ['next', '내일 할 일', 'area']] },
@@ -283,7 +283,7 @@
   /* 필수항목 표시: 적색 = 평가 매뉴얼 필수사항, 청색 = 모니터링 점검항목(평가 매뉴얼과 겹치면 적색) */
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
-    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'action'] }, grief: { red: ['date', 'text', 'action'] }, log: { red: ['date', 'x-did'] },
+    duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'x-need'] }, grief: { red: ['date', 'text', 'action'] }, log: { red: ['date', 'x-did'] },
     caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {
     if (!form || !req) return; let any = false;
@@ -325,8 +325,11 @@
     KINDS, label: (k) => (KINDS.find(([id]) => id === k) || ['', k])[1],
     clean(m) { if (!KINDS.some(([k]) => k === m.kind) || !isDate(m.date)) return null;
       const out = { id: m.id || '', kind: m.kind, date: m.date, place: t(m.place), by: m.by || '', staffIds: Array.isArray(m.staffIds) ? m.staffIds.filter(Boolean) : [], others: t(m.others), topic: t(m.topic), text: t(m.text), plan: t(m.plan) };
-      if (m.kind === 'case') { out.clientId = m.clientId || ''; out.apply = t(m.apply); out.review = t(m.review); }
+      if (m.kind === 'case') { out.clientId = m.clientId || ''; out.apply = t(m.apply); out.review = t(m.review); ['applyOn', 'reviewOn'].forEach((k) => { if (isDate(m[k])) out[k] = m[k]; }); ['reviewBy', 'more'].forEach((k) => { if (t(m[k])) out[k] = t(m[k]); }); if (['해결됨', '해결 안 됨'].includes(m.solved)) out.solved = m.solved; // 반영한 날, 평가한 날·사람, 해결 여부, 더 할 일
+        const say = (Array.isArray(m.say) ? m.say : []).filter((x) => x && out.staffIds.includes(x.staffId)).map((x) => { const o = { staffId: x.staffId }; if (t(x.t)) o.t = t(x.t); if (/^[ML\d ]{4,9000}$/.test(x.sg || '')) o.sg = x.sg; return o; }).filter((x) => x.t || x.sg); if (say.length) out.say = say; }
       return out; },
+    /* 인정되는 회의인지(평가매뉴얼 방문요양 23번): 3명 이상, 시설장과 급여를 준 요양보호사가 함께. 되면 빈 글 */
+    short(m, staff) { const l = (m.staffIds || []).map((id) => (staff || []).find((s) => s.id === id)).filter(Boolean), n = l.length + String(m.others || '').split(',').filter((x) => x.trim()).length, has = (j) => l.some((s) => (s.job || 'caregiver') === j); return [n < 3 && `참석 ${n}명(3명 이상)`, !has('director') && '시설장', !has('caregiver') && '요양보호사'].filter(Boolean).join(', '); },
     summary(list, year) { const y = (list || []).filter((m) => m.date.slice(0, 4) === String(year)), n = (k) => y.filter((m) => m.kind === k);
       return { case: [n('case').filter((m) => m.date.slice(5, 7) <= '06').length, n('case').filter((m) => m.date.slice(5, 7) > '06').length], staff: n('staff').length, board: n('board').length }; },
     rowsOf(list, clients, staff) { const cn = (id) => (clients.find((c) => c.id === id) || {}).name || '', sn = (id) => (staff.find((s) => s.id === id) || {}).name || '';
