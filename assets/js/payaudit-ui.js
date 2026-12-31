@@ -11,7 +11,7 @@
     async function read(ym) {
       const D = store.data, AR = LTC.arch; if (!wages().includes(ym)) { if (AR.waiting('visits', ym)) await AR.get('visits', ym); got[ym] = A.month(D, ym); return; }
       const [w] = await Promise.all([AR.get('wage', ym), AR.waiting('visits', ym) ? AR.get('visits', ym) : null]); if (!w) { miss.add(ym); return; } const plans = (D.months[ym] || {}).plans;
-      const x = A.extra(plans, (d) => !!(LTC.HOLIDAYS || {})[d]), who = new Map(D.staff.map((s) => [s.id, s])); got[ym] = w.flatMap((r) => A.row(r, ym, Object.assign({ rates: D.rateOverrides, family: (who.get(r.id) || {}).family }, x[r.id])));
+      const x = A.extra(plans, (d) => !!(LTC.HOLIDAYS || {})[d], A.kinOf(D, ym)), who = new Map(D.staff.map((s) => [s.id, s])); got[ym] = w.flatMap((r) => A.row(r, ym, Object.assign({ rates: D.rateOverrides, family: (who.get(r.id) || {}).family }, x[r.id])));
     }
     async function load(l) { busy = { n: 0, all: l.length }; const q = l.slice(), work = async () => { while (q.length) { const ym = q.shift(); try { await read(ym); } catch (e) { miss.add(ym); } busy.n += 1; const p = document.getElementById('pa-n'); if (p) p.textContent = `${busy.n} / ${busy.all}개월`; } }; await Promise.all([1, 2, 3, 4].map(work)); if (LTC.arch.rest) LTC.arch.rest([LTC.ui.ym]); busy = null; render(); }
     const span = (p) => `${p.from.replace('-', '.')}${p.to === p.from ? '' : ` ~ ${p.to.replace('-', '.')}`}`, CUT = /보험|연금|소득세|주민세/;

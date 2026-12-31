@@ -14,3 +14,8 @@ test('이번 달: 날짜 없는 분은 이용 중, 상담만 한 분은 빼고, 
   assert.equal(F.startsAfter(data.clients[5], '2026-12'), '2027-01-04'); assert.equal(F.startsAfter(data.clients[4], '2026-12'), '');
 });
 test('그달에 일한 직원', () => { assert.deepEqual([{}, { join: '2023-03-02' }, { join: '2023-02-28' }, { leave: '2023-01-31' }, { leave: '2023-02-01' }].map((s) => F.workedIn(s, '2023-02')), [true, false, true, false, true]); });
+test('인정번호가 같은 빈 등록은 이용하는 분으로 세지 않는다', () => {
+  const F = globalThis.LTC.clientFlow, a = { id: 'a', name: '가람', no: 'L1', flow: { service: { date: '2025-01-01' }, end: { date: '2026-04-22' } } }, b = { id: 'b', name: '가람 (5등급)', no: 'L1' }, c = { id: 'c', name: '나래', no: 'L2' };
+  const on = F.usedIn({ clients: [a, b, c], months: {} }, '2027-01', { today: '2026-12-31', ahead: true }); assert.equal(on(b), false); assert.equal(on(a), false);
+  assert.equal(on(c), F.usedIn({ clients: [c], months: {} }, '2027-01', { today: '2026-12-31', ahead: true })(c));
+});

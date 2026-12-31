@@ -202,8 +202,10 @@
   function usedIn(data, ym, o) {
     const { today, ahead } = o || {}, months = (data || {}).months || {}, m = months[ym] || {}, seen = new Set([].concat(m.visits || [], m.plans || [], m.stays || []).map((v) => v.clientId)), a = `${ym}-01`, b = `${ym}-31`, now = !!today && ym >= today.slice(0, 7);
     let first = null; const firstOf = (id) => { if (!first) { first = {}; Object.keys(months).sort().forEach((k) => (months[k].visits || []).forEach((v) => { if (v.clientId && !first[v.clientId]) first[v.clientId] = `${k}-01`; })); } return first[id] || ''; };
+    // 인정번호가 같은 등록이 둘이면, 이용 내용이 하나도 없는 쪽은 세지 않는다
+    const real = new Set(((data || {}).clients || []).filter((x) => x.no && x.flow && Object.keys(x.flow).length).map((x) => x.no));
     return (c) => {
-      if (!c) return false; if (seen.has(c.id)) return true;
+      if (!c) return false; if (seen.has(c.id)) return true; if (c.no && !(c.flow && Object.keys(c.flow).length) && real.has(c.no)) return false;
       if ((Array.isArray(c.past) ? c.past : []).some((p) => isDate(p.from) && p.from <= b && !(isDate(p.to) && p.to < a))) return true;
       const e = doneAt(c, 'end'); if (e && e < a) return false;
       const s = beginOf(c) || firstOf(c.id); if (s) return s <= b || (now && !!ahead);

@@ -314,7 +314,7 @@
     shown.sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || gone(a) - gone(b) || ord.d * (ord.k === 'name' ? a.name.localeCompare(b.name, 'ko') : keyBy[a.id].localeCompare(keyBy[b.id], 'ko', { numeric: false })));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
     const cur = shown.find((c) => c.id === sel);
-    return `<div class="cl2 pv" data-list style="${LTC.ui.listWidth([LTC.ui.longest(shown.map((c) => c.name || '이름 없음'), 3) * 14 + 8, 46, 58, shown.reduce((a, c) => Math.max(a, kindsOf(c).length * 27 + 2), 58), shown.some((c) => work[c.id].stage.length > 4) ? 62 : shown.some((c) => work[c.id].stage.length > 3) ? 56 : 50], picking ? 28 : 0)}"><section class="cl-list${picking ? ' picking' : ''}" aria-label="수급자 명단">
+    return `<div class="cl2 pv" data-list style="${LTC.ui.listWidth([Math.min(5, LTC.ui.longest(shown.map((c) => c.name || '이름 없음'), 3)) * 14 + 8, 46, 58, shown.reduce((a, c) => Math.max(a, kindsOf(c).length * 27 + 2), 58), shown.some((c) => work[c.id].stage.length > 4) ? 62 : shown.some((c) => work[c.id].stage.length > 3) ? 56 : 50], picking ? 28 : 0)}"><section class="cl-list${picking ? ' picking' : ''}" aria-label="수급자 명단">
         <div class="cl-tools"><div class="pv-two">${select(FILT.map(([k, l]) => [k, `${l} (${n[k]})`]), filt, { name: 'cfilt', 'aria-label': '상태로 골라 보기' })}${select(SVCF, svcF, { name: 'svcf', 'aria-label': '급여로 골라 보기' })}</div>${finder('clients', '이름 찾기')}
           ${picking ? `<div class="cl-bulk"><label>${LTC.ui.pickAll('clients', shown.map((c) => c.id))} 모두</label>${LTC.ui.pickDel('clients', '명')}</div>` : ''}</div>
         ${LTC.ui.sortHead('pv-lh', [['name', '이름'], ['grade', '등급'], ['rate', '부담률'], ['svc', '서비스'], ['stage', '상태']], ord)}

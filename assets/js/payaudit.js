@@ -47,9 +47,16 @@
     return out;
   }
 
-  /* 방문 일정에서 직원마다 공휴일·밤에 일한 시간과 가족요양 시간 */
-  function extra(plans, holi) {
-    const out = {}; (plans || []).forEach((p) => { if (p.done === false) return; const m = p.service === 'bath' ? 60 : n0(p.code), at = /^(\d{1,2}):(\d{2})/.exec(p.from || p.time || ''); [p.staffId, p.staffId2].filter(Boolean).forEach((id) => { const o = out[id] = out[id] || { off: 0, night: 0, kin: 0 }; if (p.service === 'family') { o.kin += m / 60; return; } if (holi && holi(p.date)) o.off += m / 60; if (at && m) { const a = at[1] * 60 + Number(at[2]), b = a + m, lap = (s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s)); o.night += (lap(0, 360) + lap(1320, 1800)) / 60; } }); }); return out;
+  /* 가족요양 방문인가를 가리는 함수. 태그로 옮겨 온 지난 일정에는 가족요양도 '요양'으로 적혀 있어 청구내역으로 가린다
+     그달 청구에서 그 직원과 수급자가 가족요양뿐이면 가족요양. 그달 청구에 없으면 다른 달의 같은 짝을 보고, 그 직원이 그달 일반 요양을 하지 않았어도 가족요양으로 본다 */
+  function kinOf(data, ym) {
+    const read = (l, m, w) => (l || []).forEach((v) => { const k = v.service === 'family' ? 1 : v.service === 'care' ? 2 : 0; if (!k) return; const p = `${v.clientId}|${v.staffId}`; m.set(p, m.get(p) | k); if (w) w.set(v.staffId, w.get(v.staffId) | k); });
+    const now = new Map(), who = new Map(), ever = new Map(), M = data.months || {}; read((M[ym] || {}).visits, now, who); Object.keys(M).forEach((k) => read(M[k].visits, ever));
+    return (p, id) => { if (p.service === 'family') return true; if (p.service !== 'care') return false; const k = `${p.clientId}|${id}`; return now.has(k) ? now.get(k) === 1 : who.get(id) === 1 || ever.get(k) === 1; };
+  }
+  /* 방문 일정에서 직원마다 공휴일·밤에 일한 시간과 가족요양 시간. 가족요양은 휴일·야간 시간에 넣지 않는다 */
+  function extra(plans, holi, kin) {
+    const out = {}; (plans || []).forEach((p) => { if (p.done === false) return; const m = p.service === 'bath' ? 60 : n0(p.code), at = /^(\d{1,2}):(\d{2})/.exec(p.from || p.time || ''); [p.staffId, p.staffId2].filter(Boolean).forEach((id) => { const o = out[id] = out[id] || { off: 0, night: 0, kin: 0 }; if (kin ? kin(p, id) : p.service === 'family') { o.kin += m / 60; return; } if (holi && holi(p.date)) o.off += m / 60; if (at && m) { const a = at[1] * 60 + Number(at[2]), b = a + m, lap = (s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s)); o.night += (lap(0, 360) + lap(1320, 1800)) / 60; } }); }); return out;
   }
 
   /* 이 프로그램에서 계산하거나 마감한 달. 마감한 달은 지금 고시·계산 방식으로 다시 셈해 견준다 */
@@ -106,6 +113,6 @@
   /* 직원마다 묶기 → [{id, n, list, under, over, ask, from, to}] */
   function people(l) { const m = new Map(); l.forEach((x) => { const k = x.id || `${x.n}|${x.b}`; if (!m.has(k)) m.set(k, { k, id: x.id, n: x.n, list: [] }); m.get(k).list.push(x); }); return [...m.values()].map((p) => Object.assign(p, total(p.list), { from: p.list.map((x) => x.ym).sort()[0], to: p.list.map((x) => x.ym).sort().pop(), items: [...new Set(p.list.map((x) => x.item))] })); }
 
-  LTC.payaudit = { row, extra, month, people, total, LAW, settle, answer, kinds, waysOf, wayName, okKey, typeOf };
+  LTC.payaudit = { row, extra, kinOf, month, people, total, LAW, settle, answer, kinds, waysOf, wayName, okKey, typeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
