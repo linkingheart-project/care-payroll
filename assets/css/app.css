@@ -2813,3 +2813,35 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 }
 @media screen and (min-width: 1700px) and (max-height: 905px) { body:not(.embed):not(.solo) { --gap: 28px; } }
 @media screen and (min-width: 2010px) { body:not(.embed):not(.solo) { --zm: 1; } }
+/* 24인치 화면: 상자와 상자 사이를 조금 더 띄운다(10~12px → 16~18px). 높이가 낮은 화면은 그대로 */
+@media screen and (min-width: 1700px) and (min-height: 906px) {
+  body:not(.embed):not(.solo) { column-gap: 20px; }
+  body:not(.embed):not(.solo) #app:not(:has(> .pv)) > .pagehead.slim { padding: 8px 0 16px; }
+  body:not(.embed):not(.solo) #app > :is(.bd-bar, .bd-stat, .kpis, .up-opt, .subtabs.bd-tabs, .of-pin, .bw-nav, .hm-top, .hm-charts, .drop.big, .lc-opts) { margin-bottom: 16px; }
+  body:not(.embed):not(.solo) #app > .bd-legend { margin-top: 12px; }
+  body:not(.embed):not(.solo) #app > :is(.two-pn, .duo, .wx-two, .cl-two, .fm-two, .st-two, .bg-two, .pcal, .tr-plan, .tr-month, .hm-main, .hm-top, .hm-charts, .bd-stat) { gap: 16px; }
+  body:not(.embed):not(.solo) #app > .hm-main > .hm-right { gap: 16px; }
+  body:not(.embed):not(.solo) #app > .bd-bar { gap: 10px; }
+  body:not(.embed):not(.solo) #app .pv > .cl-detail { padding-left: 22px; }
+  body:not(.embed):not(.solo) #app .pv .wtabs { margin-top: 18px; }
+  body:not(.embed):not(.solo) #app .pv .pv-body { padding-top: 18px; }
+  body:not(.embed):not(.solo) #app .pv .pv-todo { gap: 8px; margin-bottom: 18px; }
+  body:not(.embed):not(.solo) #app .pv .pv-body > .dcard, body:not(.embed):not(.solo) #app .pv .pv-body .dgrid > div > .dcard { margin-bottom: 18px; }
+  body:not(.embed):not(.solo) #app .pv .pv-body .dgrid { gap: 18px; }
+}
+/* 24인치 화면의 왼쪽 메뉴: 펼친 묶음의 세부 메뉴가 적을수록 넓게, 13개 이상이면 스크롤이 생기지 않게 촘촘히 둔다 */
+@media screen and (min-width: 1700px) and (min-height: 906px) {
+  #rail#rail nav { gap: 10px; padding-top: 10px; }
+  #rail#rail .rgroup > .tabs.fly a { flex-basis: 36px; height: 36px; min-height: 26px; margin: 0; }
+  #rail#rail .rgroup > .tabs.fly { padding: 5px 5px 6px; }
+  #rail#rail .rgroup > .tabs.fly p { margin-top: 5px; padding-top: 4px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(9)) { gap: 6px; padding-top: 8px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(9)) .fly p { margin-top: 2px; padding-top: 2px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) { gap: 4px; padding-top: 7px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .rgroup:not(:has(> .rbtn[aria-expanded="true"])) { min-height: 34px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .rbtn { min-height: 32px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .rbtn[aria-expanded="true"] { height: 40px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .fly { padding: 2px 5px 3px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .fly p { margin-top: 0; padding-top: 0; font-size: 13px; line-height: 15px; }
+  #rail#rail nav:has(.rbtn[aria-expanded="true"] + .fly a:nth-of-type(13)) .fly a { min-height: 21px; }
+}
