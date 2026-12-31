@@ -16,3 +16,8 @@ test('급여제공기록의 특이사항은 읽지 않는다', () => { const l =
 test('글로 바꾼 때가 아니라 녹음한 때를 읽는다', () => { const w = T.whenIn('음성 261210_143205 (transcribed on 31-Dec-2026 18-07-29).txt'); assert.equal(w.date, '2026-12-10'); assert.match(String(w.time), /14:32/); });
 test('이름의 시각이 끝낸 때여도 방문을 찾는다', () => { const d = { clients: [{ id: 'a', name: '강보리' }], staff: [], trips: { plans: [{ staffId: 's', visits: [{ clientId: 'a', day: '2026-12-10', start: '14:00' }] }] } }; const m = T.match(d, { date: '2026-12-10', time: '14:50', min: 45 }, '음성.txt', ''); assert.ok(m); });
 test('같은 끝맺음을 아홉 칸에 되풀이하지 않는다', () => { const o = write('식사는 잘 하세요? 네 밥은 잘 먹어요. 화장실은 혼자 가세요? 네 혼자 다녀요. 약은 드세요? 약은 꼬박꼬박 먹어요.'), l = o.cells.slice(0, 9).map((c) => String(c.value || '').split('. ').pop()).filter(Boolean); assert.equal(new Set(l).size, l.length); });
+test('정해 둔 문장으로 옮기지 못한 말과 사회복지사의 말은 일지에 넣지 않는다', () => {
+  const RAW = ['요즘 어떠세요? 머리 아파 선생님 얼마나 고생하셨을까 제가 어머니 손을 붙잡고 얘기를 듣고 있었거든요 주사 맞아도 감기 걸려가지고 혼났거든요 요즘은 다리에 힘이 없어요', '식사는 잘 하세요? 네 밥은 잘 먹어요. 그러다가 이제 벌떡 일어나는 거예요. 물이 새 가지고 정신이 없었거든요. 추천 좀 해 주세요. 오늘 차가 막혀가지고 늦었어요.', '참석자 1 00:01\n요즘 잠은 잘 주무세요?\n참석자 2 00:05\n잠을 잘 못 자요. 그래 가지고 제가 놀랬거든요.\n참석자 1 00:12\n아이고 얼마나 놀라셨을까'];
+  RAW.forEach((t) => { const o = write(t), all = Object.values(o.by).map((c) => (typeof c.value === 'string' ? c.value : '')).join('\n'); assert.doesNotMatch(all, /거든요|는다고 함|을까|가지고|거라고 함|라고 말함|선생님|추천|벌떡|손을 붙잡|, 손/); });
+  assert.match(write(RAW[0]).by.body.value, /머리.*통증|머리가 아프다고/); assert.doesNotMatch(write(RAW[0]).by.body.value, /힘이 어 /);
+});

@@ -73,7 +73,7 @@
     ['act', R('(?:잠[을이은도]?|밤에)~8(?:못 ?(?:자|주무|잤)|안 ?(?:와|오|자|온)|설치|설쳐|깨|깬|깨서)|(?:잘|통|푹) ?못 ?(?:자(?!르)|잤|주무)|(?:자꾸|계속|번씩?) ?깨(?:요|서|고|$)'), '잠을 잘 못 잔다', /안 ?깨/, 'sleep'], ['act', R('(?:잠[을은도]?~6)?(?:잘|푹) ?SLEEP'), '잠을 잘 잔다', /못|안 /, 'sleep'], ['act', /외롭|외로|적적|쓸쓸/, '적적해한다', /안 |않/], ['act', /우울/, '우울해하는 때가 있다', /안 |않|없/], ['act', R('(?:화를|짜증을?|짜증이) ?(?:자주 |자꾸 |잘 |많이 )?(?:내|냈|낸|나)'), '화를 내는 때가 있다', /안 |않/], ['act', /헛것|헛소리/, '헛것이 보인다고 하는 때가 있다', /안 |않|없/],
     ['home', R('혼자서? ?(?:살|사니|사는|사세|사시|산다|지내)'), '혼자 지낸다', /못|안 /], ['home', R(`${KIN}(?:이|가|은|는|도|네|네가|하고|이랑|랑)?~6(?:같이|함께|모시고) ?(?:살|사[는니시]|산다|지내|있)`), (m) => `${wa(m[1])} 함께 지낸다`, /안 |따로/, 'kin'], ['home', R(`${KIN}(?:이|가|은|는|도|네|네가)?~12(?:와요|왔|오고|온다|와서|들러|들르|다녀가|다녀갔|오지$)`), (m) => `${ga(m[1])} 찾아온다`, /전화|안 ?와|안 ?오|못 ?와|못 ?오/, 'kin'], ['home', R(`${KIN}(?:이|가|은|는|도|한테|한테서)?~8전화~4(?:와|오|해|하|왔)`), (m) => `${ga(m[1])} 전화로 안부를 묻는다`, /안 |못/], ['home', R('(?:집|방|거실)[이은도]?~5(?:추워|춥|추운|외풍)'), '집이 춥다', /안 |않/],
   ];
-  const PART = /(무릎|허리|어깨|다리|팔|손목|손가락|손|발목|발바닥|발|목|등|엉덩이|고관절|골반|가슴|머리)(?=(?:이|가|은|는|도|이랑|랑|하고)?(?:\s|[^?]{0,8}(?:아프|아파|아픈|쑤|저리|저려|저린|시리|시려|시큰|통증|결려)))/g, ACHE = /아프|아파|아픈|쑤시|쑤셔|저리|저려|저린|시리|시려|시큰|통증|결려/;
+  const PART = /(무릎|허리|어깨|다리|팔|손목|손가락|손|발목|발바닥|발|목|등|엉덩이|고관절|골반|가슴|머리)(?=[^?.]{0,14}(?:아프|아파|아픈|쑤시|쑤셔|저리|저려|저린|시리|시려|시큰|통증|결려))/g, ACHE = /아프|아파|아픈|쑤시|쑤셔|저리|저려|저린|시리|시려|시큰|통증|결려/;
   /* 담당자가 안내한 말 → 정해 둔 문장 */
   const TELL = [
     [R('(?:저작|씹)~40(?:인지|치매)'), '씹는 힘이 약해지면 인지기능이 떨어질 수 있음을 안내함'], [R('치과~14(?:가|진료|예약|보)'), '치과 진료를 권함'], [R('물[을은도]?~8(?:자주|많이|충분)~6(?:EAT|마시)'), '물을 자주 드시도록 안내함'], [R('약[은을도]?~14(?:꼭|챙겨|빠뜨리지|거르지|제때|시간|빼먹지)'), '약을 거르지 않고 드시도록 안내함'],
@@ -92,7 +92,7 @@
     '혼자 지낸다': ['혼자 생활하고 있음'], '집이 춥다': ['집 안이 추워 난방 확인이 필요함', '집 안 추위'],
   };
   /* 부위나 가족 이름이 들어가는 문장 */
-  const logOf = (t) => { if (LOG[t]) return LOG[t]; let m; if ((m = /^(.+)[이가] (아프|저리)다$/.exec(t))) return m[2] === '저리' ? [`${m[1]} 저림을 호소함`, `${m[1]} 저림`] : [`${m[1]} 통증을 호소함`, `${m[1]} 통증`]; if ((m = /^(.+)에 힘이 없다$/.exec(t))) return [`${t.slice(0, -2)}어 움직일 때 주의가 필요함`, `${m[1]} 힘 빠짐`]; if ((m = /^(.+)[이가] 붓는다$/.exec(t))) return [`${m[1]} 부기가 있음`, `${m[1]} 부기`]; if ((m = /^(.+)[이가] 찾아온다$/.exec(t))) return [`${t.slice(0, -4)}찾아와 안부를 살피고 있음`]; if (/함께 지낸다$/.test(t)) return [t.replace(/지낸다$/, '생활하고 있음')]; if (/안부를 묻는다$/.test(t)) return [t.replace(/묻는다$/, '묻고 있음')]; if (/에 다닌다$/.test(t)) return [t.replace(/다닌다$/, '다니며 지내고 있음')]; return []; };
+  const logOf = (t) => { if (LOG[t]) return LOG[t]; let m; if ((m = /^(.+)[이가] (아프|저리)다$/.exec(t))) return m[2] === '저리' ? [`${m[1]} 저림을 호소함`, `${m[1]} 저림`] : [`${m[1]} 통증을 호소함`, `${m[1]} 통증`]; if ((m = /^(.+)에 힘이 없다$/.exec(t))) return [`${t.slice(0, -1)}어 움직일 때 주의가 필요함`, `${m[1]} 힘 빠짐`]; if ((m = /^(.+)[이가] 붓는다$/.exec(t))) return [`${m[1]} 부기가 있음`, `${m[1]} 부기`]; if ((m = /^(.+)[이가] 찾아온다$/.exec(t))) return [`${t.slice(0, -4)}찾아와 안부를 살피고 있음`]; if (/함께 지낸다$/.test(t)) return [t.replace(/지낸다$/, '생활하고 있음')]; if (/안부를 묻는다$/.test(t)) return [t.replace(/묻는다$/, '묻고 있음')]; if (/에 다닌다$/.test(t)) return [t.replace(/다닌다$/, '다니며 지내고 있음')]; return []; };
   const IF = /^[^\s]{0,3}(?:면|으면|시면|면은|려면|을까|ㄹ까|ㄹ지|을지|ㄹ 텐데|야 ?(?:되|돼|하|해)|라고 하)/, BUT = /(?:셔도|으셔도|시는 게|시면) ?(?:돼|되|괜찮|좋)|야 (?:돼|되|해|한다|합니다)|텐데|을까 ?봐|까 ?봐|(?:하|되|드시|그러|이러)면은? /, ELSE = /옆집|앞집|윗집|아랫집|친구|다른 (?:어르신|집|분|댁|할머니|할아버지|수급자)|티비에서|뉴스에|옛날에|예전에|젊었을 때|남들/;
   const around = (s, a, b) => (s.length <= 70 ? s : `${a > 25 ? '…' : ''}${s.slice(Math.max(0, a - 25), b + 25).trim()}${b + 25 < s.length ? '…' : ''}`);
   const JUNK = /(?:^|\s)(?:그거|저거|이거|그걸|이걸|저걸|그게|이게|저게|거기|저기|이러면|그러면|뭐|막|거라|거라고|갖고|가지고)(?=\s|$)|야 (?:돼|되|해)|텐데|면은|(?:^|\s)(?:재찬)/;
@@ -106,6 +106,7 @@
   }
   /* 사실 문장으로 옮길 수 없어도 짧고 또렷한 말이면 그대로 쓴다 */
   function clear(s) { const n = s.replace(/\s/g, '').length; if (n < 7 || n > 32 || JUNK.test(s) || BUT.test(s) || ELSE.test(s) || T.FOG.test(s)) return false; if ((s.match(/(?:고|는데|은데|니까|면서|지만|다가|서)\s/g) || []).length > 1) return false; const p = LTC.autoDuty && LTC.autoDuty.plain; return !p || !!p(T.plainEnd(s, '')); }
+  const KEEPS = false;
   /* 대화 → {pieces, left, list, roles, cast}. pieces [{item, by, text, raw 들은 그대로, at}] */
   function read(list0, data) {
     const who = people(list0, data || {}), pieces = [], left = [], fresh = []; let asked = null;
@@ -126,7 +127,8 @@
       if (clear(body)) fresh.push({ s: body, at, who: role, wish, un: t.un, ask: asked && asked.n <= 2 ? asked.s : '' }); else if (body.replace(/\s/g, '').length > 6) left.push({ by: b, text: body, at });
     }));
     /* 남은 또렷한 말은 낱말로 항목을 찾는다. 물은 말에 이어진 것은 항목을 짐작하지 않는다 */
-    fresh.forEach((x) => { if (x.un && !x.wish) { left.push({ by: x.who, text: x.s, at: x.at }); return; } const r = T.sort([{ who: x.who, text: x.s, at: x.at }], { [x.who]: x.who }); r.pieces.forEach((p) => { if (pieces.some((q) => q.item === p.item && q.by === p.by && q.at === p.at && q.raw === x.s)) return; put({ item: p.item, by: p.by, text: p.text, raw: x.s, at: p.at }); }); r.left.forEach((p) => left.push({ by: p.by, text: p.text, at: p.at })); });
+    /* 정해 둔 문장으로 옮기지 못한 말은 일지에 넣지 않고 녹음 글에만 남긴다 */
+    fresh.forEach((x) => { if (!KEEPS) { left.push({ by: x.who, text: x.s, at: x.at }); return; } const r = T.sort([{ who: x.who, text: x.s, at: x.at }], { [x.who]: x.who }); r.pieces.forEach((p) => { if (pieces.some((q) => q.item === p.item && q.by === p.by && q.at === p.at && q.raw === x.s)) return; put({ item: p.item, by: p.by, text: p.text, raw: x.s, at: p.at }); }); r.left.forEach((p) => left.push({ by: p.by, text: p.text, at: p.at })); });
     const n = {}, keep = []; pieces.sort((a, b) => (a.set ? 0 : 1) - (b.set ? 0 : 1)).forEach((p) => { const k = `${p.item}|${p.by}`; n[k] = (n[k] || 0) + 1; const { k: _, set, ...x } = p, [log, bad] = set ? logOf(x.text) : []; if (log) x.log = log; if (bad) x.bad = bad; if (n[k] <= (p.item === 'told' ? 5 : 4)) keep.push(x); else left.push({ by: x.by, text: x.raw, at: x.at }); });
     return { pieces: keep, left, list: who.list, roles: who.roles, cast: who.cast };
   }
