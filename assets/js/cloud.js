@@ -361,7 +361,7 @@
   }
   // 화면을 열 때: 다른 기기에서 저장한 것이 있으면 불러오고, 올리지 못한 것이 있으면 올린다
   async function check() {
-    if (!s.access) return;
+    if (!s.access) return; if (LTC.winmove && LTC.winmove.busy()) { later = true; return; } // 새 창으로 옮기는 동안은 자료를 바꾸지 않고, 끝난 뒤에 맞춘다
     if (store.lost) { await regain(); return; }
     if (s.stale && !s.dirty) { if (editing()) { later = true; return; } await pull(true); return; } // 받지 않은 것이 있으면 서버의 값으로 되돌린다
     if (s.pending) { await settle(); return; } // 예전에 고르기를 기다리던 상태도 알아서 맞춘다

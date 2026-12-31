@@ -1,5 +1,5 @@
 /* 떠 있는 창: 제목 줄을 끌어 옮기고, ‘새 창’을 누르면 따로 떼어 낸다.
-   새 창은 같은 화면을 한 번 더 열어 똑같은 창을 띄운 것이다. 화면과 창의 글이 모두 같을 때만 넘기고, 다르면 원래 창을 그대로 둔다 */
+   새 창은 같은 화면을 한 번 더 열어 똑같은 창을 띄운 것이다. 창의 글이 같으면 넘기고, 다르면 새 창에는 보기만 하는 사본을 띄우고 원래 창을 그대로 둔다. 새 창이 저절로 닫히는 일은 없다 */
 (() => {
   const LTC = window.LTC, app = document.getElementById('app'), KEY = (/[?&]solo=([\w-]+)/.exec(location.search) || [])[1], wide = () => window.innerWidth > 760;
   const NOT = '#tour, .ask, #lk-ask, #nt-pick, #au-win, #au-done, #delivery, #up-win, #bd-frame, #dv-dlg', tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +31,7 @@
 
   /* ---------- 지금 화면과 창을 알아보는 표시 ---------- */
   function mark(root, skip) {   // 보이는 글과 고른 값. 차례는 따지지 않는다
-    const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: (n) => (n.nodeType === 1 && ((skip && n.tagName === 'DIALOG') || n.matches('.wm-out, .dlg-err, option, script')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: (n) => (n.nodeType === 1 && ((skip && n.tagName === 'DIALOG') || n.matches('.wm-out, .dlg-err, option, script, #tr-bar, .tr-time, #tr-time')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     while (w.nextNode()) { const n = w.currentNode; if (n.nodeType === 3) { const t = tidy(n.nodeValue); if (t && !/^[▲▼]$/.test(t)) out.push(t); } else if (n.tagName === 'SELECT') out.push(`${n.name}=${n.value}`); else if (n.type === 'checkbox' || n.type === 'radio') { if (n.checked) out.push(`${n.name}:${n.value}`); } }
     return out.sort().join('\n');
   }
@@ -53,8 +53,8 @@
   }
   document.addEventListener('click', noteClick, true);
   document.addEventListener('change', (e) => { const n = e.target; if (n.closest && !n.closest('dialog, #rail') && /^(SELECT|INPUT)$/.test(n.tagName) && !/checkbox|radio|file/.test(n.type)) trail.push({ s: sign(n), v: n.value, t: Date.now() }); }, true);
-  ['save', 'closeMonth', 'reopenMonth', 'replaceAll'].forEach((k) => { const was = LTC.store[k]; LTC.store[k] = function () { if (playing) { broke = true; return false; } trail = trail.filter((x) => Date.now() - x.t > 5000); return was.apply(this, arguments); }; });   // 자료를 바꾼 누름은 되풀이하지 않는다
-  let playing = !!KEY, broke = false;
+  ['save', 'closeMonth', 'reopenMonth', 'replaceAll'].forEach((k) => { const was = LTC.store[k]; LTC.store[k] = function () { if (playing) { if (replay) broke = true; return false; } trail = trail.filter((x) => Date.now() - x.t > 5000); return was.apply(this, arguments); }; });   // 자료를 바꾼 누름은 되풀이하지 않는다
+  let playing = !!KEY, replay = false, broke = false;
 
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
@@ -77,12 +77,12 @@
     const w = Math.round(Math.max(800, r.width)), h = Math.round(Math.min(screen.availHeight - 90, Math.max(480, r.height + 10))), win = window.open(u.href, key, `popup,width=${w},height=${h},left=${Math.round(window.screenX + Math.max(0, r.left))},top=${Math.round(window.screenY + 60)}`);
     if (!win) { LTC.ui.toast('브라우저가 새 창을 막았습니다. 주소 줄 오른쪽의 알림을 눌러 이 사이트의 팝업을 허용해 주세요.'); return; }
     const b = d.querySelector('.wm-out'); if (b) b.disabled = true;
-    const end = (say) => { if (!jobs[key]) return; delete jobs[key]; clearTimeout(late); if (b) b.disabled = false; if (say) { try { win.close(); } catch (e) { /* 이미 닫힘 */ } LTC.ui.toast(say); } };
-    const late = setTimeout(() => end('새 창을 여는 데 오래 걸려 그만두었습니다. 이 창에서 계속 쓰시면 됩니다.'), 20000);
-    jobs[key] = { page: d.wmPage, path: d.wmPath, text: d.wmText, title: titleOf(d), trail: trail.map((x) => ({ s: x.s, v: x.v })), names: fields(d).map(nameOf), values: fields(d).map(valueOf),
-      done: () => { end(''); if (d.open) d.close(); }, fail: (why) => end(why) };
+    const end = (say) => { if (!jobs[key]) return; delete jobs[key]; clearTimeout(late); if (b) b.disabled = false; if (say) LTC.ui.toast(say); };
+    const late = setTimeout(() => { if (win.closed) end(''); else if (b) b.disabled = false; }, 20000);
+    jobs[key] = { d, page: d.wmPage, path: d.wmPath, text: d.wmText, title: titleOf(d), trail: trail.map((x) => ({ s: x.s, v: x.v })), names: fields(d).map(nameOf), values: fields(d).map(valueOf),
+      done: () => { end(''); if (d.open) d.close(); }, copied: () => end('새 창에 보기만 하는 사본을 띄웠습니다. 고치기는 이 창에서 합니다.') };
   }
-  LTC.winmove = { job: (k) => jobs[k] || null, mark };
+  LTC.winmove = { job: (k) => jobs[k] || null, mark, busy: () => playing };
 
   if (!KEY) return;
   /* ---------- 새 창 쪽 ---------- */
@@ -90,26 +90,36 @@
   const home = () => { try { return window.opener && !window.opener.closed && window.opener.LTC ? window.opener : null; } catch (e) { return null; } };
   const till = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end;) { if (ok()) return true; await wait(60); } return ok(); };
   async function play() {
-    const h = home(), job = h && h.LTC.winmove && h.LTC.winmove.job(KEY); if (!job) { window.close(); location.replace(location.pathname); return; }
+    const h = home(), job = h && h.LTC.winmove && h.LTC.winmove.job(KEY); if (!job) { playing = false; const u = new URL(location.href); u.searchParams.delete('solo'); location.replace(u.href); return; }   // 새로고침했거나 원래 창이 닫혔으면 그 화면을 그대로 연다
     const send = LTC.cloud && LTC.cloud.delivery; if (send) LTC.cloud.delivery = (b) => (playing && b.action !== 'status' ? Promise.reject(Error('')) : send(b));
-    const no = 'WHY', bad = (t) => { const e = Error(t); e.no = no; throw e; }, right = () => mark(app, true) === job.page;
+    const bad = () => { throw Error('다름'); }, right = () => mark(app, true) === job.page;
     try {
       if (!(await till(right, job.trail.length ? 700 : 4000))) {
-        for (const x of job.trail) { const n = locate(x.s) || (x.v !== undefined && x.s.attrs.some(([k]) => k === 'name') ? app.querySelector(`[name="${CSS.escape(x.s.attrs.find(([k]) => k === 'name')[1])}"]`) : null); if (!n) continue; if (x.v !== undefined) { n.value = x.v; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); } else n.click(); if (await till(right, 250)) break; }
-        if (!(await till(right, 3000))) bad('이 화면은 새 창에서 똑같이 열리지 않아 그대로 두었습니다. 여기에서 계속 쓰시면 됩니다.');
+        replay = true; for (const x of job.trail) { const n = locate(x.s) || (x.v !== undefined && x.s.attrs.some(([k]) => k === 'name') ? app.querySelector(`[name="${CSS.escape(x.s.attrs.find(([k]) => k === 'name')[1])}"]`) : null); if (!n) continue; if (x.v !== undefined) { n.value = x.v; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); } else n.click(); if (await till(right, 250)) break; }
+        await till(right, 600);   // 화면의 다른 자리가 조금 달라도, 띄운 창의 글이 같으면 넘긴다
       }
-      for (const s of job.path) { const was = openOnes().pop(), n = locate(s); if (!n) bad('새 창에서 같은 자리를 찾지 못해 그대로 두었습니다.'); if (was) was.wmText = ''; n.click(); await till(() => { const d = openOnes().pop(); return d && d.wmText; }, 5000); }
+      replay = true; for (const s of job.path) { const was = openOnes().pop(), n = locate(s); if (!n) bad(); if (was) was.wmText = ''; n.click(); await till(() => { const d = openOnes().pop(); return d && d.wmText; }, 5000); }
       const top = () => openOnes().filter((d) => !d.matches(NOT)).pop(); await till(() => top() && top().wmText === job.text, 4000); const d = top();
-      if (!d || d.wmText !== job.text || titleOf(d) !== job.title && !fields(d).length) bad('새 창에 같은 내용이 뜨지 않아 그대로 두었습니다. 여기에서 계속 쓰시면 됩니다.');
-      if (broke) bad('새 창으로 옮길 수 없는 창입니다. 여기에서 계속 쓰시면 됩니다.');
+      if (!d || d.wmText !== job.text || titleOf(d) !== job.title) bad();
+      if (broke) bad();
       const set = () => fields(d).forEach((n, i) => { if (n.type === 'file' || valueOf(n) === job.values[i] || nameOf(n) !== job.names[i]) return; if (/checkbox|radio/.test(n.type)) { if (n.type === 'checkbox' || job.values[i]) n.click(); } else { n.value = job.values[i]; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); } });
       const ok = () => { const l = fields(d); return l.length === job.names.length && l.every((n, i) => nameOf(n) === job.names[i] && (n.type === 'file' || valueOf(n) === job.values[i])); };
       for (let i = 0; i < 3 && !ok(); i += 1) { set(); await wait(80); }
-      if (!ok()) bad('적던 내용을 새 창에 그대로 옮기지 못해 여기 두었습니다. 저장한 뒤 새 창을 눌러 주세요.');
-      if (!home() || !home().LTC.winmove.job(KEY)) { window.close(); return; }
-      playing = false; if (send) LTC.cloud.delivery = send; document.title = `${job.title} | 마음이음`; document.body.classList.remove('solo-wait'); say.remove(); job.done(); window.focus();
-    } catch (e) { job.fail(e.no ? e.message : '새 창으로 옮기지 못했습니다. 여기에서 계속 쓰시면 됩니다.'); window.close(); return; }
+      if (!ok() || broke) bad();
+      ready(send); if (home() && home().LTC.winmove.job(KEY)) job.done(); window.focus();
+    } catch (e) { copy(job); ready(null); job.copied(); return; }
     document.addEventListener('close', () => setTimeout(leave, 300), true);
+  }
+  const ready = (send) => { playing = replay = false; if (send) LTC.cloud.delivery = send; const t = titleOf(openOnes().pop() || document.body); document.title = `${t || '새 창'} | 마음이음`; document.body.classList.remove('solo-wait'); say.remove(); };
+  /* 똑같이 다시 띄우지 못한 창: 원래 창의 모습을 그대로 옮겨 보기만 하게 한다. 이 화면의 자료는 쓰지 않는다 */
+  function copy(job) {
+    openOnes().forEach((x) => { x.wmText = ''; x.close(); x.remove(); }); const d = document.importNode(job.d, true), was = fields(job.d), ink = Array.from(job.d.querySelectorAll('canvas'));
+    fields(d).forEach((n, i) => { if (was[i] && n.type !== 'file') { if (/checkbox|radio/.test(n.type)) n.checked = was[i].checked; else n.value = was[i].value; } n.disabled = true; });
+    d.querySelectorAll('canvas').forEach((n, i) => { try { n.getContext('2d').drawImage(ink[i], 0, 0); } catch (e) { /* 그림을 옮기지 못하면 빈 칸 */ } });
+    d.querySelectorAll('.wm-out, .foot').forEach((n) => n.remove()); d.querySelectorAll('button').forEach((n) => { n.disabled = true; }); d.removeAttribute('open'); back(d); d.classList.add('wm-copy');
+    const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = '<span class="hint">보기만 하는 창입니다. 고치기는 원래 창에서 합니다.</span><button type="button" class="btn">닫기</button>'; f.querySelector('button').addEventListener('click', () => window.close());
+    (d.querySelector('form') || d).append(f); document.body.append(d); showModal.call(d); d.style.setProperty('width', '100vw', 'important'); d.style.setProperty('max-width', 'none', 'important'); d.addEventListener('close', () => window.close());
+    d.querySelectorAll('form').forEach((x) => x.addEventListener('submit', (e) => e.preventDefault()));
   }
   let leaving = false;
   async function leave() {   // 창을 닫으면 새 창도 닫는다. 서버에 올릴 것이 남았으면 올린 뒤에
