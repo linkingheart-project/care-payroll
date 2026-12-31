@@ -54,3 +54,9 @@ test('급여 점검: 가족관계가 적힌 일정, 일반 요양과 섞인 짝,
   const d = { months: { '2025-11': { visits: [v('c4', 'd', 'family', '60'), v('c4', 'd', 'care', '180')] }, '2026-01': { visits: [v('c2', 'b', 'family', '60'), v('c2', 'b', 'care', '180')], plans: [p('c5', 'e', { kin: '자녀' })] } } }, k = A.kinOf(d, '2026-01');
   assert.ok(k(p('c1', 'a', { kin: '배우자' }), 'a')); assert.ok(k(p('c2', 'b'), 'b')); assert.ok(!k(p('c2', 'b', { code: '180' }), 'b')); assert.ok(k(p('c4', 'd'), 'd')); assert.ok(k(p('c5', 'e'), 'e')); assert.ok(!k(p('c6', 'f'), 'f'));
 });
+test('급여 점검: 가족목욕은 두 사람 모두 휴일·야간 시간에서 빠지고, 가족이 아닌 목욕은 그대로 센다', () => {
+  const v = (clientId, staffId, service) => ({ clientId, staffId, service, code: '60', count: 20 }), b = (clientId, o) => Object.assign({ clientId, staffId: 'fam', staffId2: 'mate', service: 'bath', code: 'home', date: '2026-01-01', time: '05:00' }, o);
+  const d = { months: { '2026-01': { visits: [v('c1', 'fam', 'family')] } } }, k = A.kinOf(d, '2026-01'), h = (x) => x === '2026-01-01';
+  assert.deepEqual(A.extra([b('c1'), b('c2', { kin: '자녀' })], h, k), { fam: { off: 0, night: 0, kin: 0 }, mate: { off: 0, night: 0, kin: 0 } });
+  const e = A.extra([b('c3', { staffId: 'x' })], h, k); assert.deepEqual([e.x.off, e.mate.off], [1, 1]);
+});

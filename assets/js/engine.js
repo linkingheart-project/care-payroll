@@ -531,8 +531,8 @@
           if (h) { const c = { target: v.service, code: v.service === 'bath' ? '' : v.code }; without[contractKey(c)] = c; }
         }
       }
-      // 가족요양은 휴일·야간 가산수당 대상이 아니다
-      const off = v.service === 'family' ? 0 : each;
+      // 가족요양과 가족요양을 하는 직원이 간 그 수급자의 목욕(가족목욕)은 휴일·야간 가산수당 대상이 아니다
+      const off = v.service === 'family' || (v.service === 'bath' && visits.some((x) => x.v.service === 'family' && x.v.clientId === v.clientId)) ? 0 : each;
       part.sunday += off * (org.sundayPremium !== false ? num(v.sunday) : 0);
       part.holiday += off * num(v.holiday);
       part.night += off * num(v.night);
