@@ -66,8 +66,10 @@
         const using = stage === '이용 중', H = halves(year).filter((h) => h[0] <= today && !(start && start > h[1]));
         [['fall', '낙상위험도'], ['sore', '욕창위험도'], ['cog', '인지기능']].concat(using ? [['review', '결과평가']] : []).forEach(([t, label]) => H.forEach((h) => { if (!has(t, h[0], h[1])) add('assess', '쓰기', `${h[2]} ${label} 쓰기`, using ? h[1] : '', rec(t)); }));
         if (!has('need', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '욕구사정 쓰기', using ? `${year}-12-31` : '', rec('need'));
-        if (!has('plan', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '급여제공계획 쓰기', using ? `${year}-12-31` : '', rec('plan'));
-        else { const p = notes.filter((r) => r.type === 'plan').sort((a, b) => b.date.localeCompare(a.date))[0]; if (!p.told) add('assess', '서명', '급여제공계획 설명하고 서명 받기', '', { n: Object.assign(rec('plan').n, { id: p.id }) }); else if (!p.sent) add('assess', '통보', '급여제공계획 공단에 통보하기', '', { n: Object.assign(rec('plan').n, { id: p.id }) }); }
+        // 계획은 급여 종류마다 한 장: 방문목욕은 정한 요일이 있거나 전에 계획을 쓴 분만
+        const plans = notes.filter((r) => r.type === 'plan').sort((a, b) => b.date.localeCompare(a.date)), RT = c.routine || [], bathOnly = RT.length > 0 && RT.every((r) => r.service === 'bath'), needs = [['방문요양', !bathOnly], ['방문목욕', RT.some((r) => r.service === 'bath') || plans.some((r) => r.kind === '방문목욕')]].filter(([, on]) => on).map(([k]) => k);
+        needs.forEach((k) => { const of = plans.filter((r) => (r.kind || '방문요양') === k), nm = needs.length > 1 ? `급여제공계획(${k})` : '급여제공계획', p = of[0];
+          if (!of.some((r) => r.date >= `${year}-01-01` && r.date <= `${year}-12-31`)) { add('assess', '쓰기', `${nm} 쓰기`, using ? `${year}-12-31` : '', rec('plan', k)); return; } if (!p.told) add('assess', '서명', `${nm} 설명하고 서명 받기`, '', { n: Object.assign(rec('plan').n, { id: p.id }) }); else if (!p.sent) add('assess', '통보', `${nm} 공단에 통보하기`, '', { n: Object.assign(rec('plan').n, { id: p.id }) }); });
       }
       if (stage === '시작 준비') { if (!notes.some((r) => r.type === 'assign' && r.date >= at('contract'))) add('staff', '정하기', '담당 요양보호사 배정하고 인계하기', '', rec('assign', '처음 배정')); else if (!at('service')) add('staff', '정하기', '첫 방문일 정하기', '', { tab: 'staff', stage: 'service' }); }
       if (stage === '이용 중') {
@@ -235,9 +237,9 @@
       if (id === 'c-plan') {
         const kinds = LTC.notes.TYPES.plan.kinds, uses = (c, k) => k !== '방문목욕' || pick(c, 'plan', '0000', '9999', k).length || (c.routine || []).some((r) => r.service === 'bath') || Object.values(data.months || {}).some((m) => (m.visits || []).some((v) => v.clientId === c.id && v.service === 'bath'));
         cols = kinds.map((k) => `계획서 (${k})`).concat('적용기간', '설명·서명', '공단 통보');
-        cellsOf = (c) => { const l = pick(c, 'plan', Y[0], Y[1]), r = l[0], on = live(c, Y[0], Y[1]);
+        cellsOf = (c) => { const l = pick(c, 'plan', Y[0], Y[1]), r = l[0], on = live(c, Y[0], Y[1]), each = kinds.map((k) => l.find((p) => p.kind === k)).filter(Boolean), ns = each.find((x) => !x.told), nt = each.find((x) => !x.sent), tag = (x) => (each.length > 1 ? ` (${x.kind.replace('방문', '')})` : '');
           return kinds.map((k) => { const x = l.find((p) => p.kind === k); return x ? to(cell(md(x.date), 'ok', staffName(x.staffId)), c, 'plan', x) : on && uses(c, k) ? to(miss('미작성', Y[1]), c, 'plan', null, k) : NA(); })
-            .concat(r && r.to ? to(cell(r.to, 'ok'), c, 'plan', r) : NA(), !r ? NA() : r.told ? to(cell(md(r.told), 'ok'), c, 'plan', r) : to(miss('서명'), c, 'plan', r), !r ? NA() : r.sent ? to(cell(md(r.sent), 'ok'), c, 'plan', r) : r.told ? to(miss('통보'), c, 'plan', r) : NA('서명 뒤')); };
+            .concat(r && r.to ? to(cell(r.to, 'ok'), c, 'plan', r) : NA(), !r ? NA() : ns ? to(miss(`서명${tag(ns)}`), c, 'plan', ns) : to(cell(md(r.told), 'ok'), c, 'plan', r), !r ? NA() : !nt ? to(cell(md(r.sent), 'ok'), c, 'plan', r) : nt.told ? to(miss(`통보${tag(nt)}`), c, 'plan', nt) : NA('서명 뒤')); };
       } else if (id === 'c-review') {
         cols = halves(year).map((h) => `결과평가 ${h[2]}`).concat('계획 다시 쓰기', '인정 유효기간');
         // 결과평가 뒤 30일 안에 계획을 다시 쓴다. 방문요양에서 변화가 없으면 총평의 판단근거를 확인하게 한다

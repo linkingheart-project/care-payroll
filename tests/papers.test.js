@@ -42,3 +42,11 @@ test('청구대장과 입금대장: 합계가 맞는다', () => {
   const l = [row(), row({ id: 'b', client: { id: 'b', name: '나들꽃', copay: 'none' }, total: 500000, self: 0, paid: 0, pays: [], fromPay: 0 })];
   assert.ok(plain(P.dueBook(l, '2026-11', base())).includes('합계 2명 1,350,000 150,000 0 1,500,000')); assert.ok(plain(P.paidBook(l, '2026-11', base())).includes('합계 1건 150,000')); assert.ok(plain(P.receipt(l[0], l[0].pays[0], base())).includes('기관 보관용'));
 });
+test('급여 제공 계획서: 급여 종류마다 한 장이고, 되풀이되는 빈 칸은 위와 합친다', () => {
+  const K = LTC.formKit, SP = K.SPECS.plan, body = K.keyOf(SP, /^급여제공계획 내용$/), made = K.keyOf(SP, /^급여제공계획 작성$/), rows = [['방문요양', '신체', '위생', '옷', '갈아입기', '일 1회', '10', '한도담'], ['', '', '', '몸 씻기', '물 뿌리기', '주 1회', '30', '한도담'], ['', '', '낙상', '이동', '부축', '일 1회', '5', '한도담'], ['', '', '', '위험', '조명', '', '', '한도담'], ['', '인지', '향상', '자극', '훈련', '필요시', '20', '한도담']];
+  const r = { type: 'plan', clientId: 'a', staffId: 't', date: '2026-11-04', kind: '방문요양', form: { [body]: rows } }, one = P.planSheet(r, base()), pages = (h) => (h.match(/급여 제공 계획서\(방문요양, 방문목욕, 방문간호\)/g) || []).length;
+  assert.equal(pages(one), 1); assert.ok(one.includes('<td rowspan="5">방문요양</td>')); assert.ok(one.includes('<td rowspan="4">신체</td>')); assert.equal((one.match(/<td rowspan="2">일 1회<\/td>/g) || []).length, 1); assert.ok(!one.includes('<td>방문간호</td>'));
+  const two = Object.assign({}, r, { form: { [body]: rows.concat([['방문목욕', '신체', '청결', '목욕', '전신 목욕', '주 1회', '60', '한도담']]), [made]: [['방문요양'], ['방문목욕']] } }); assert.deepEqual(P.planKinds(two), ['방문요양', '방문목욕']); assert.equal(pages(P.planSheet(two, base())), 2);
+  // 값이 있는 횟수·시간은 같아도 합치지 않고, 목표가 바뀌면 이어 합치지 않는다
+  assert.deepEqual(P.merged([['a', '1'], ['a', '1'], ['', '']], 1, [1]).map((l) => l.map((x) => x[2])), [[3, 1], [2], []]);
+});

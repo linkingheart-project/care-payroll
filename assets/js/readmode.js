@@ -67,6 +67,7 @@
     let html = ''; if (form.paper) { try { html = form.paper() || ''; } catch (e) { html = ''; } }
     const top = `${fresh ? '<p class="rd-new">아직 쓰지 않았습니다. 수정을 누르면 쓸 수 있습니다.</p>' : ''}<div class="rd-top">${html ? '<span class="vmode" role="group" aria-label="보는 방식"><button type="button" data-rd-view="paper" aria-pressed="true">' + (form.dataset.paperName || '서식') + '</button><button type="button" data-rd-view="form" aria-pressed="false">적은 내용</button></span>' : ''}<div class="rd-lack"></div></div>${html ? `<div class="rd-paper ppw-body" tabindex="0" role="region" aria-label="서식">${html}</div>` : ''}`;
     if (h2 && h2.parentElement === body) h2.insertAdjacentHTML('afterend', top); else body.insertAdjacentHTML('afterbegin', top);
+    const kinds = form.querySelector('.pl-kinds'), bar = form.querySelector('.rd-top'); if (kinds && bar) bar.before(kinds);   // 급여 종류 단추는 서식 위에
     if (html) { form.classList.add('rd-p'); form.querySelectorAll('.rd-paper .pp th + td').forEach((x) => { if (!tidy(x.textContent) && !x.querySelector('img, svg') && !MAYBE.test(tidy(x.previousElementSibling.textContent))) x.classList.add('pp-no'); }); }
     strip(form); if (html) fit(form); const b = form.querySelector('[data-rd-edit]'); if (b) b.focus({ preventScroll: true });
   }

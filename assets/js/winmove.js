@@ -86,6 +86,7 @@
 
   if (!KEY) return;
   /* ---------- 새 창 쪽 ---------- */
+  const bye = window.close.bind(window); window.close = () => {};   // 원래 창(이전 판일 수 있음)이 닫으라고 해도 닫지 않는다. 이 창은 여기서만 닫는다
   document.body.classList.add('solo', 'solo-wait'); const say = document.createElement('p'); say.id = 'solo-say'; say.textContent = '창을 여는 중입니다.'; document.body.append(say);
   const home = () => { try { return window.opener && !window.opener.closed && window.opener.LTC ? window.opener : null; } catch (e) { return null; } };
   const till = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end;) { if (ok()) return true; await wait(60); } return ok(); };
@@ -107,25 +108,32 @@
       for (let i = 0; i < 3 && !ok(); i += 1) { set(); await wait(80); }
       if (!ok() || broke) bad();
       ready(send); if (home() && home().LTC.winmove.job(KEY)) job.done(); window.focus();
-    } catch (e) { copy(job); ready(null); job.copied(); return; }
-    document.addEventListener('close', () => setTimeout(leave, 300), true);
+    } catch (e) { copy(job); ready(null); if (job.copied) job.copied(); return; }
+    let last1 = openOnes().filter((x) => !x.matches(NOT)).pop(), none = 0;   // 저장하면 화면이 다시 그려져 닫힘 신호가 오지 않을 수 있으므로, 떠 있는 창이 있는지를 직접 지켜본다
+    setInterval(() => { const l = openOnes(); if (l.length) { none = 0; last1 = l.filter((x) => !x.matches(NOT)).pop() || last1; return; } none += 1; if (none >= 2 && !again(last1)) leave(); }, 250);
   }
   const ready = (send) => { playing = replay = false; if (send) LTC.cloud.delivery = send; const t = titleOf(openOnes().pop() || document.body); document.title = `${t || '새 창'} | 마음이음`; document.body.classList.remove('solo-wait'); say.remove(); };
   /* 똑같이 다시 띄우지 못한 창: 원래 창의 모습을 그대로 옮겨 보기만 하게 한다. 이 화면의 자료는 쓰지 않는다 */
   function copy(job) {
-    openOnes().forEach((x) => { x.wmText = ''; x.close(); x.remove(); }); const d = document.importNode(job.d, true), was = fields(job.d), ink = Array.from(job.d.querySelectorAll('canvas'));
+    openOnes().forEach((x) => { x.wmText = ''; x.close(); x.remove(); }); const src = job.d || Array.from(home().document.querySelectorAll('dialog[open]')).filter((x) => !x.matches(NOT)).pop(), d = document.importNode(src, true), was = fields(src), ink = Array.from(src.querySelectorAll('canvas'));
     fields(d).forEach((n, i) => { if (was[i] && n.type !== 'file') { if (/checkbox|radio/.test(n.type)) n.checked = was[i].checked; else n.value = was[i].value; } n.disabled = true; });
     d.querySelectorAll('canvas').forEach((n, i) => { try { n.getContext('2d').drawImage(ink[i], 0, 0); } catch (e) { /* 그림을 옮기지 못하면 빈 칸 */ } });
     d.querySelectorAll('.wm-out, .foot').forEach((n) => n.remove()); d.querySelectorAll('button').forEach((n) => { n.disabled = true; }); d.removeAttribute('open'); back(d); d.classList.add('wm-copy');
-    const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = '<span class="hint">보기만 하는 창입니다. 고치기는 원래 창에서 합니다.</span><button type="button" class="btn">닫기</button>'; f.querySelector('button').addEventListener('click', () => window.close());
-    (d.querySelector('form') || d).append(f); document.body.append(d); showModal.call(d); d.style.setProperty('width', '100vw', 'important'); d.style.setProperty('max-width', 'none', 'important'); d.addEventListener('close', () => window.close());
+    const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = '<span class="hint">보기만 하는 창입니다. 고치기는 원래 창에서 합니다.</span><button type="button" class="btn">닫기</button>'; f.querySelector('button').addEventListener('click', bye);
+    (d.querySelector('form') || d).append(f); document.body.append(d); showModal.call(d); d.style.setProperty('width', '100vw', 'important'); d.style.setProperty('max-width', 'none', 'important'); d.addEventListener('close', () => { if (!again(d)) bye(); });
     d.querySelectorAll('form').forEach((x) => x.addEventListener('submit', (e) => e.preventDefault()));
   }
+  /* 사람이 단추나 Esc를 누르지 않았는데 안의 창이 닫혔으면(서버 자료를 새로 받아 화면이 다시 그려진 때 등) 그 창을 도로 띄운다 */
+  let asked = 0; document.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest && e.target.closest('dialog button, dialog [type=submit]')) asked = Date.now(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.isTrusted && /^(Escape|Enter)$/.test(e.key)) asked = Date.now(); }, true); document.addEventListener('cancel', () => { asked = Date.now(); }, true);
+  const again = (d) => { if (Date.now() - asked < 60000 || !d || !d.children.length) return false; if (!d.isConnected) document.body.append(d); if (!d.open) showModal.call(d); return true; };
+  /* 새 창은 띄운 창만 보인다. 서버 자료를 받은 뒤의 다시 그리기는 떠 있는 창을 지우므로, 사람이 단추를 누른 뒤가 아니면 하지 않는다 */
+  ['render', 'renderNow'].forEach((k) => { const was = LTC.ui[k]; if (was) LTC.ui[k] = (...a) => { if (!playing && openOnes().length && Date.now() - asked > 60000) return undefined; return was(...a); }; });
   let leaving = false;
   async function leave() {   // 창을 닫으면 새 창도 닫는다. 서버에 올릴 것이 남았으면 올린 뒤에
     if (leaving || openOnes().length) return; leaving = true; const C = LTC.cloud;
     if (C && C.state && C.state.on && C.state.dirty) { document.body.classList.add('solo-wait'); say.textContent = '저장한 것을 서버에 올리고 있습니다.'; document.body.append(say); await Promise.race([C.saveNow(), wait(8000)]); }
-    if (openOnes().length) { leaving = false; document.body.classList.remove('solo-wait'); say.remove(); return; } window.close();
+    if (openOnes().length) { leaving = false; document.body.classList.remove('solo-wait'); say.remove(); return; } bye();
   }
   document.addEventListener('click', (e) => {   // 다른 화면으로 가는 글자는 원래 창에서 연다
     if (playing) return; const a = e.target.closest && e.target.closest('dialog a[href]'); if (!a || a.target || a.hasAttribute('download') || /^(#|blob:|data:|mailto:|tel:|sms:)/.test(a.getAttribute('href'))) return;

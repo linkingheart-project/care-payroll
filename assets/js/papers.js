@@ -45,7 +45,7 @@
       if (r.type === 'h') { if (r.label) out.push(['#', r.label]); return; }
       if (r.type === 'c' || r.type === 'r') { const on = [].concat(v[r.key] === undefined ? [] : v[r.key]).map(Number); out.push([r.label, { html: r.opts.map((o, i) => { const t = v[`${r.key}:${i}`], s = v[`${r.key}>${i}`] || []; return `<span class="ck">${o.only ? '' : on.includes(i) ? '☑ ' : '☐ '}${esc(o.label)}${t ? ` (${esc(t)})` : ''}${o.sub ? ` (${o.sub.map((x, j) => `${s.map(Number).includes(j) ? '☑' : '☐'} ${esc(x)}`).join(' ')})` : ''}</span>`; }).join('') }]); return; }
       if (r.type === 'e') { out.push([r.label, { html: `${['유지', '악화', '호전'].map((x, i) => `<span class="ck">${v[r.key] === i ? '☑' : '☐'} ${x}</span>`).join('')}${v[`${r.key}:why`] ? `<br>${esc(v[`${r.key}:why`])}` : ''}` }]); return; }
-      if (r.type === 'g') { const l = (v[r.key] || []); out.push([r.label, { html: `<table class="in"><thead><tr>${r.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${(l.length ? l : [r.cols.map(() => '')]).map((row) => `<tr>${r.cols.map((c, j) => `<td>${esc(row[j] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>` }]); return; }
+      if (r.type === 'g') { const l = (v[r.key] || []); out.push([r.label, { html: `<table class="in"><thead><tr>${r.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${mergedRows((l.length ? l : [[]]).map((row) => r.cols.map((c, j) => row[j] || '')), l.length > 1 ? Math.min(2, r.cols.length - 1) : 0)}</tbody></table>` }]); return; }
       out.push([r.label, K.say(r, v), r.type === 'T']);
     });
     return out;
@@ -169,19 +169,35 @@
         <tr class="sp"><th>특이<br>사항</th><td colspan="4" class="say">${esc(note)}</td></tr><tr class="sg"><th>서명</th><th>장기요양요원<br>성명</th><td><p>${esc(p ? nameOf(data, p.staffId) : '')}${sgOf(p, 'w')}<i>(서명)</i></p><p>${esc(p ? nameOf(data, p.staffId2) : '')}${sgOf(p, 'w2')}<i>(서명)</i></p></td><th>수급자 또는 보호자<br>성명</th><td class="r">${byOf(p, c)}${sgOf(p, 'c')}(서명)</td></tr></tbody></table>`; };
     return pages.map((l) => sheet({ law: true, cls: 'l13', body: `<p class="lw">■ 노인장기요양보험법 시행규칙 [별지 제13호서식] &lt;개정 2025.12.12.&gt;</p><h1>장기요양급여 제공기록지(방문목욕)</h1><p class="lw-p">(앞쪽)</p>${idTable(c, data.org || {})}${l.map(part).join('')}<p class="lw-e">210mm×297mm[백상지 80g/㎡]</p>` }));
   }
-  /* 장기요양급여 제공 계획서(방문요양, 방문목욕, 방문간호) (별지 제11호의3서식 <개정 2021. 6. 30.>) */
-  function planSheet(r, data) {
-    const K = LTC.formKit, SP = K.SPECS.plan, v = r.form || {}, g = (re) => { const k = K.keyOf(SP, re); return k === undefined ? '' : v[k]; }, o = data.org || {}, c = (data.clients || []).find((x) => x.id === r.clientId) || {}, KIND = ['방문요양', '방문목욕', '방문간호'], made = Array.isArray(g(/^급여제공계획 작성$/)) ? g(/^급여제공계획 작성$/) : [], rows = Array.isArray(g(/^급여제공계획 내용$/)) ? g(/^급여제공계획 내용$/) : [];
-    const line = (k) => { const m = made.find((x) => String(x[0] || '').includes(k)) || ((r.kind || '방문요양') === k && !made.length ? [k, dot(((c.flow || {}).contract || {}).date), '', r.to || '', dot(r.date), dot(r.sent)] : []); return `<tr><td>${k}</td>${[1, 2, 3, 4, 5].map((i) => `<td class="c">${esc(m[i] || '')}</td>`).join('')}</tr>`; }, aim = (k) => { const x = g(new RegExp(`^목표 \\(${k}\\)`)); return x || ''; };
+  /* 표의 빈 칸 합치기. 앞쪽 lead칸은 비었거나 위와 같으면(그 앞 칸도 이어질 때) 위 칸에 합친다. pack의 칸은 비었을 때만, tail은 pack이 모두 합쳐질 때만 합친다 → 줄마다 [칸 번호, 글, 몇 줄] */
+  function merged(rows, lead, pack, tail) {
+    const top = [], out = rows.map(() => []), t = (r, j) => String(r[j] == null ? '' : r[j]).trim();
+    rows.forEach((r, i) => { let on = i > 0, all = true; const up = (j) => { top[j][2] += 1; }, put = (j) => { top[j] = [j, t(r, j), 1]; out[i].push(top[j]); }, n = Math.max(r.length, lead);
+      for (let j = 0; j < n; j += 1) { const same = i > 0 && top[j] && (!t(r, j) || t(r, j) === top[j][1]);
+        if (j < lead) { on = on && same; if (on) up(j); else put(j); } else if ((pack || []).includes(j)) { const go = on && i > 0 && !!top[j] && !t(r, j) && (pack || []).every((k) => !t(r, k)); if (go) up(j); else { put(j); all = false; } } else if (j === tail) { if (on && all && same) up(j); else put(j); } else put(j); } });
+    return out;
+  }
+  const mergedRows = (rows, lead, pack, tail) => merged(rows, lead, pack, tail).map((l) => `<tr>${l.map(([, v, n]) => `<td${n > 1 ? ` rowspan="${n}"` : ''}>${esc(v)}</td>`).join('')}</tr>`).join('');
+  /* 계획 기록 하나에 들어 있는 급여 종류. 계획서는 종류마다 한 장이다 */
+  const PLAN_KIND = ['방문요양', '방문목욕', '방문간호'];
+  function planKinds(r) {
+    const K = LTC.formKit, SP = K.SPECS.plan, v = r.form || {}, of = (x) => PLAN_KIND.find((k) => String(x || '').includes(k)), own = r.kind || '방문요양';
+    const has = [K.keyOf(SP, /^급여제공계획 작성$/), K.keyOf(SP, /^급여제공계획 내용$/)].flatMap((k) => (Array.isArray(v[k]) ? v[k] : []).map((x) => of(x[0]))).filter(Boolean); const l = PLAN_KIND.filter((k) => has.includes(k)); return !l.length ? [own] : l;
+  }
+  const planSheet = (r, data) => planKinds(r).map((k) => planOne(r, data, k)).join('');
+  /* 장기요양급여 제공 계획서(방문요양, 방문목욕, 방문간호) (별지 제11호의3서식 <개정 2021. 6. 30.>). 고른 급여 종류의 줄만 넣는다 */
+  function planOne(r, data, only) {
+    const K = LTC.formKit, SP = K.SPECS.plan, v = r.form || {}, g = (re) => { const k = K.keyOf(SP, re); return k === undefined ? '' : v[k]; }, o = data.org || {}, c = (data.clients || []).find((x) => x.id === r.clientId) || {}, KIND = [only], made = Array.isArray(g(/^급여제공계획 작성$/)) ? g(/^급여제공계획 작성$/) : [], all = Array.isArray(g(/^급여제공계획 내용$/)) ? g(/^급여제공계획 내용$/) : []; let kd = ''; const rows = all.filter((x) => { kd = PLAN_KIND.find((k) => String(x[0] || '').includes(k)) || (x[0] ? '' : kd); return !kd || kd === only; });
+    const line = (k) => { const own = (r.kind || '방문요양') === k ? [k, dot(((c.flow || {}).contract || {}).date), '', r.to || '', dot(r.date), dot(r.sent)] : [], got = made.find((x) => String(x[0] || '').includes(k)), m = got ? got.map((x, i) => x || own[i] || '') : own; return `<tr><td>${k}</td>${[1, 2, 3, 4, 5].map((i) => `<td class="c">${esc(m[i] || '')}</td>`).join('')}</tr>`; }, aim = (k) => { const x = g(new RegExp(`^목표 \\(${k}\\)`)); return x || ''; };
     const f = (t, val) => `<small>${t}</small><b>${esc(val || '')}</b>`, body = rows.length ? rows : [[r.kind || '', '', '', r.text || '', '', '', '', nameOf(data, r.staffId)]], pad = Math.max(0, 4 - body.length), day = r.sent || r.date;
     return sheet({ law: true, cls: 'l11', body: `<p class="lw">■ 노인장기요양보험법 시행규칙 [별지 제11호의3서식] &lt;개정 2021. 6. 30.&gt;</p><h1>장기요양급여 제공 계획서(방문요양, 방문목욕, 방문간호)</h1><p class="lw-n"><span>※ 뒤쪽의 작성방법 및 유의사항을 읽고 작성하시기 바라며, 색상이 어두운 란은 적지 않습니다.</span><span>(앞쪽)</span></p>
       <table class="gray"><tbody><tr><td>접수번호</td><td>접수일</td></tr></tbody></table>
       <table class="f"><tbody><tr><th rowspan="4">①수급자</th><td>${f('수급자 성명', c.name)}</td><td>${f('생년월일', dot(c.birth))}</td></tr><tr><td colspan="2">${f('전화번호(휴대전화번호)', c.tel)}</td></tr><tr><td>${f('장기요양등급', gradeOf(c))}</td><td>${f('장기요양인정번호', c.no)}</td></tr><tr><td>${f('장기요양 인정유효기간', [dot(c.certFrom), dot(c.certTo)].some(Boolean) ? `${dot(c.certFrom)} ~ ${dot(c.certTo)}` : '')}</td><td>${f('개인별장기요양이용계획서 번호', g(/이용계획서 번호/) || (c.no && c.issueNo && c.seqNo ? `${c.no}-${c.issueNo} (${c.seqNo})` : ''))}</td></tr></tbody></table>
       <table class="f"><tbody><tr><th rowspan="2">②동의자</th><td>${f('성명', g(/^성명$/) || c.guardian)}</td><td>${f('수급자와의 관계', g(/^수급자와의 관계/) || c.guardianRel)}</td></tr><tr><td>${f('전화번호(휴대전화번호)', g(/^전화번호/))}</td><td>${f('동의일', dot(g(/^동의일/) || r.told))}</td></tr></tbody></table>
       <table class="f"><tbody><tr><th>③장기<br>요양기관</th><td>${f('장기요양기관명', o.name)}</td><td>${f('장기요양기관기호', o.careNo)}</td></tr></tbody></table>
-      <table><colgroup><col style="width:10%"><col style="width:13%"><col style="width:13%"><col style="width:17%"><col style="width:23%"><col><col></colgroup><tbody><tr><th rowspan="4">④<br>급여제공<br>계획<br>작성</th><th>장기요양급여<br>종류</th><th>장기요양급여<br>계약일</th><th>장기요양급여<br>계약기간</th><th>장기요양급여<br>제공 계획서<br>적용기간</th><th>작성일</th><th>통보일</th></tr>${KIND.map(line).join('')}</tbody></table>
-      <table class="k"><colgroup><col style="width:10%"><col style="width:12%"><col style="width:18%"><col style="width:13%"><col style="width:21%"><col style="width:8%"><col style="width:9%"><col></colgroup><tbody><tr><th colspan="8">⑤급여제공계획 내용</th></tr>${KIND.map((k, i) => `<tr>${i ? '' : '<th rowspan="3">목표</th>'}<th>${k}</th><td colspan="6">${esc(aim(k))}</td></tr>`).join('')}
-        <tr><th>급여종류</th><th>장기요양<br>필요영역</th><th>장기요양<br>세부목표</th><th>장기요양<br>필요내용</th><th>세부 제공내용</th><th>횟수</th><th>시간</th><th>작성자</th></tr>${body.concat(Array.from({ length: pad }, () => [])).map((x) => `<tr>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<td>${esc(x[i] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <table><colgroup><col style="width:10%"><col style="width:13%"><col style="width:13%"><col style="width:17%"><col style="width:23%"><col><col></colgroup><tbody><tr><th rowspan="${KIND.length + 1}">④<br>급여제공<br>계획<br>작성</th><th>장기요양급여<br>종류</th><th>장기요양급여<br>계약일</th><th>장기요양급여<br>계약기간</th><th>장기요양급여<br>제공 계획서<br>적용기간</th><th>작성일</th><th>통보일</th></tr>${KIND.map(line).join('')}</tbody></table>
+      <table class="k"><colgroup><col style="width:10%"><col style="width:12%"><col style="width:18%"><col style="width:13%"><col style="width:21%"><col style="width:8%"><col style="width:9%"><col></colgroup><tbody><tr><th colspan="8">⑤급여제공계획 내용</th></tr>${KIND.map((k, i) => `<tr>${i ? '' : `<th rowspan="${KIND.length}">목표</th>`}<th>${k}</th><td colspan="6">${esc(aim(k))}</td></tr>`).join('')}
+        <tr><th>급여종류</th><th>장기요양<br>필요영역</th><th>장기요양<br>세부목표</th><th>장기요양<br>필요내용</th><th>세부 제공내용</th><th>횟수</th><th>시간</th><th>작성자</th></tr>${mergedRows(body.map((x) => Array.from({ length: 8 }, (_, i) => x[i] || '')), 3, [5, 6], 7)}${`<tr>${'<td></td>'.repeat(8)}</tr>`.repeat(pad)}</tbody></table>
       <table class="op"><tbody><tr><th>종합의견</th><td>${esc(r.action || '')}<p>총괄 확인자 <b>${esc(g(/^총괄 확인자/) || '')}</b></p></td></tr></tbody></table>
       <p class="say">「노인장기요양보험법」 제27조 및 같은 법 시행령 제13조, 같은 법 시행규칙 제21조의2에 따라 수급자의 장기요양급여 제공 계획서 내용을 국민건강보험공단에 통보합니다.</p><p class="day">${String(day).split('-').map(Number).map((n, i) => `${n}${['년', '월', '일'][i]}`).join(' &nbsp; ')}</p>
       <div class="sgn"><p><span>장기요양기관의 장(대표자)</span><b>${esc(o.owner || '')}</b><i>(서명 또는 인)</i></p><p><span>동의자</span><b>${esc(g(/^성명$/) || c.guardian || '')}</b><i>(서명 또는 인)</i></p></div><p class="to">국민건강보험공단 이사장 <small>귀하</small></p><p class="lw-e">210mm×297mm[백상지 80g/㎡]</p>` });
@@ -299,6 +315,6 @@
     return sheet({ title: '근무일지', left: ymText(ym), org: org(data), cls: 'logb', body: `${staffLine(s)}<table class="pp-t"><thead><tr><th scope="col">작성일</th><th scope="col">오늘 한 일</th><th scope="col">내일 할 일</th><th scope="col">특이사항</th></tr></thead><tbody>${l.map((r) => `<tr><td>${dot(r.date.slice(5))} (${DAYS[dow(r.date)]})</td><td class="l">${br((r.x || {}).did)}</td><td class="l">${br((r.x || {}).next)}</td><td class="l">${br(r.text)}</td></tr>`).join('')}</tbody></table>` });
   }
 
-  LTC.papers = { rosterGrid, holidayBook, attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, clientLine, staffLine, dot, formRows, timeOf };
+  LTC.papers = { rosterGrid, holidayBook, attendSheet, logBook, noticeBook, leaveBook, leaveUse, back, dueBook, paidBook, receipt, retireBook, monthCal, dayGrid, ymText, gradeOf, rateOf, jobOf, sheet, list, record, cal, sign, note, sessions, eduSheet, meeting, weeklySheet, bill, careSheets, bathSheets, planSheet, planKinds, merged, clientLine, staffLine, dot, formRows, timeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
