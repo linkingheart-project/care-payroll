@@ -2719,3 +2719,5 @@ table.bd.v2 thead .th-src { display: block; font-size: 13px; line-height: 17px; 
 .pf-how { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: #eaf1fb; color: #1f2937; font-size: 15px; line-height: 23px; }
 
 table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; top: 9px; right: 5px; width: auto; } table.bd.v2.cp-dep thead th .sort { white-space: nowrap; }
+
+.cp-due label .gap { display: inline-block; padding: 0 7px; border-radius: 5px; background: #f0dca9; color: #3b2800; font-size: 13px; line-height: 20px; font-weight: 600; }

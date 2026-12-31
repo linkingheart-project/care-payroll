@@ -56,7 +56,7 @@
     if (auto.length) { const at = {}; auto.forEach((x) => { at[x.id] = x; }); C.matchAll(auto.map((x) => x.d), [], bills).forEach((r) => { const x = at[r.dep.id]; x.picks = r.parts; use(x.picks, -1); }); }
     const same = (x) => x.picks.length === x.parts.length && x.picks.every((p) => x.parts.some((q) => q.ym === p.ym && q.p.clientId === p.id));
     items.forEach((x) => { x.base = x.out ? 'out' : x.saved ? 'done' : !x.cid ? 'open' : months.includes(prevYm(x)) || own[x.cid] && own[x.cid].some((m) => m <= String(x.date).slice(0, 7) && !ded.has(mk(x.cid, m)) && free(mk(x.cid, m)) > 0) || x.picks.length ? 'month' : 'old'; x.dirty = x.out ? false : x.saved ? draft.has(x.id) && !same(x) : x.picks.length > 0 || (draft.has(x.id) && !x.d.hold); });
-    return { items, months, own, free, ded };
+    return { items, months, own, free, ded, raw: (k) => left.get(k) || 0 };
   }
   // 고른 달에 나눈다. 두 분 몫이면 분과 달마다 남은 돈만큼
   const share = (amount, l) => { const s = l.slice().sort((a, b) => a.ym.localeCompare(b.ym)), k = C.split(amount, s.map((x, i) => ({ ym: String(i).padStart(3, '0'), left: x.left }))); return k.map((x) => ({ id: s[Number(x.ym)].id, ym: s[Number(x.ym)].ym, amount: x.amount })); };
@@ -64,11 +64,11 @@
   /* 한 줄의 미납 월: 체크한 달, 그리고 못 받은 달 가운데 입금일의 앞 달에서 가까운 것부터 */
   function dueCell(x, B, nm, only) {
     if (x.out) return '–'; if (!x.cid) return '<span class="mut">수급자를 먼저 고르세요</span>';
-    const ids = only ? [only] : Array.from(new Set([x.cid].concat(x.also, x.picks.map((p) => p.id)))), on = x.picks.filter((p) => !only || p.id === only).map((p) => Object.assign({ on: true, left: B.free(mk(p.id, p.ym)) + p.amount }, p)), at = prevYm(x), far = (m) => { const n = (Number(m.slice(0, 4)) - Number(at.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(at.slice(5)); return n > 0 ? n * 2 + 0.5 : -n; };
+    const ids = only ? [only] : Array.from(new Set([x.cid].concat(x.also, x.picks.map((p) => p.id)))), on = x.picks.filter((p) => !only || p.id === only).map((p) => Object.assign({ on: true, left: Math.max(0, B.raw(mk(p.id, p.ym)) + p.amount) }, p)), at = prevYm(x), far = (m) => { const n = (Number(m.slice(0, 4)) - Number(at.slice(0, 4))) * 12 + Number(m.slice(5)) - Number(at.slice(5)); return n > 0 ? n * 2 + 0.5 : -n; };
     const rest = x.saved && !draft.has(x.id) ? [] : ids.flatMap((id) => (B.own[id] || []).filter((ym) => B.free(mk(id, ym)) > 0 && (!B.ded.has(mk(id, ym)) || B.free(mk(id, ym)) === x.amount) && !on.some((p) => p.id === id && p.ym === ym)).map((ym) => ({ id, ym, left: B.free(mk(id, ym)) }))).sort((a, b) => far(a.ym) - far(b.ym));
     const show = on.concat(rest.slice(0, Math.max(0, 3 - on.length))).sort((a, b) => a.ym.localeCompare(b.ym) || (a.id < b.id ? -1 : 1)), more = rest.length - (show.length - on.length);
     if (!show.length) return `<span class="mut">${(B.own[only || x.cid] || []).length ? B.own[only || x.cid].every((m) => B.ded.has(mk(only || x.cid, m))) ? '급여에서 공제하는 분' : '못 받은 달 없음' : '청구자료 없음'}</span>`;
-    return `<div class="cp-due">${show.map((p) => `<label class="${p.on ? 'on' : ''}"><input type="checkbox" data-due="${esc(`${x.id}|${p.id}|${p.ym}`)}"${p.on ? ' checked' : ''}> ${ids.length > 1 ? `${esc(nm[p.id] || '')} ` : ''}${nmOf(p.ym)} <b>${won(x.saved && !draft.has(x.id) ? p.amount : p.left)}</b>${!x.saved && p.left === x.amount ? '<small class="eq">입금과 같음</small>' : ''}${B.ded.has(mk(p.id, p.ym)) ? '<small class="mut">급여 공제로 잡힌 달</small>' : ''}</label>`).join('')}${more > 0 ? `<button type="button" class="link" data-pend="${x.id}">+${more}달 더</button>` : ''}</div>`;
+    return `<div class="cp-due">${show.map((p) => `<label class="${p.on ? 'on' : ''}"><input type="checkbox" data-due="${esc(`${x.id}|${p.id}|${p.ym}`)}"${p.on ? ' checked' : ''}> ${ids.length > 1 ? `${esc(nm[p.id] || '')} ` : ''}${nmOf(p.ym)} <b>${won(x.saved && !draft.has(x.id) ? p.amount : p.left)}</b>${!x.saved && p.left === x.amount ? '<small class="eq">입금과 같음</small>' : ''}${p.on && (!x.saved || draft.has(x.id)) && B.raw(mk(p.id, p.ym)) ? `<small class="gap">${won(Math.abs(B.raw(mk(p.id, p.ym))))} ${B.raw(mk(p.id, p.ym)) < 0 ? '더 받음' : '모자람'}</small>` : ''}${B.ded.has(mk(p.id, p.ym)) ? '<small class="mut">급여 공제로 잡힌 달</small>' : ''}</label>`).join('')}${more > 0 ? `<button type="button" class="link" data-pend="${x.id}">+${more}달 더</button>` : ''}</div>`;
   }
   // 입금일 기간. 시작과 끝을 거꾸로 넣어도 되고, 한쪽만 넣어도 된다
   const inPer = (d) => { const [a, b] = f.from && f.to && f.from > f.to ? [f.to, f.from] : [f.from, f.to]; return (!a || String(d) >= a) && (!b || String(d) <= b); };
