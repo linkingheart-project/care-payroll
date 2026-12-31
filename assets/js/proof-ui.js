@@ -1,9 +1,9 @@
 /* 케어포 입금 확인(copay?v=proof): 케어포에서 옮긴 입금내역을 통장·급여대장과 견주어 보여 주고, 확인한 것만 입금으로 저장한다. 확인하지 않은 것은 남겨 둔다 */
 (() => {
   const LTC = window.LTC, { store } = LTC, P = LTC.payproof, L = LTC.billing, K = LTC.kit, { app, esc, won, render, select, toast, link } = LTC.ui, { cell } = K;
-  const SRC = { bank: '통장과 같음', wage: '급여에서 공제', none: '근거 없음' }, PAGE = 300;
+  const SRC = { bank: '통장과 같음', wage: '급여에서 공제', none: '근거 없음' };
   LTC.proofUI = (h) => {
-    const { f, line, find, box, hit, rowsC, paidAll, adopt, waiting, boxOf, nmOf, gapOf, gapBox, putNon, gaps, bases, baseOf, baseBox, bulkBox } = h, m = { state: '', list: null, items: [], bills: {}, own: {}, more: PAGE };
+    const { f, line, find, box, hit, rowsC, paidAll, adopt, waiting, boxOf, nmOf, gapOf, gapBox, putNon, gaps, bases, baseOf, baseBox, bulkBox, cap, softly } = h, m = { state: '', list: null, items: [], bills: {}, own: {} };
     const rows = () => (store.data.payProof || {}).rows || [], open = new Set(), mk = (id, ym) => `${id}|${ym}`;
 
     /* 급여대장과 가족요양 짝을 불러와 견준다. 지난 달 일정은 보관에서 꺼내 짝만 적고 덜어 낸다 */
@@ -61,8 +61,8 @@
         ${K.stats([['bank', n('bank'), '통장·달 모두 맞음', 'consult'], ['wage', n('wage'), '급여 공제·달 맞음', 'payroll'], ['month', n('month'), '달만 고르면 됨', 'case'], ['who', n('who'), '수급자 고르기', 'assess'], ['none', n('none'), '근거 없음', 'close']], f.state)}
         ${line(`${find('수급자, 입금한 분')}${box('todo', '저장', [['', '전체'], ['on', '저장할 것'], ['off', '남겨 둘 것'], ['why', `사유 안 쓴 것 ${LTC.fmt(m.items.filter(noBase).length)}`]])}${bulkBox(bareN)}${box('year', '입금 연도', [['', '전체']].concat(ys.map((y) => [y, y])))}${alone ? `<a class="btn" href="${link('copay?v=match')}">통장에만 있는 입금 ${LTC.fmt(alone)}건 맞추기</a>` : ''}`, `${LTC.fmt(list.length)}건, ${won(LTC.sum(list, (x) => x.r.amount))}`)}
         <p class="pf-how"><b>케어포에 적힌 입금</b>이 <b>공단 청구자료의 어느 달 본인부담금</b>인지 누른 뒤 저장하세요. 금액이 똑같은 달에는 ‘입금과 같음’이 붙습니다.</p>
-        ${K.table([`<input type="checkbox" id="pf-all" aria-label="보이는 입금 모두 고르기"${can.length && can.every((x) => x.on && x.picks.length) ? ' checked' : ''}>`, from('입금일', '케어포 기록'), from('수급자', '케어포 기록'), from('입금한 분', '케어포 기록'), from('입금한 돈', '케어포 기록'), from('같은 돈을 찾은 곳', '은행 통장, 급여대장'), from('어느 달 본인부담금인가요?', '공단 청구자료에서 아직 못 받은 달과 금액'), '상태'], list.slice(0, m.more).map((x) => `<tr><td><input type="checkbox" data-pf="${esc(x.id)}" aria-label="${esc(`${x.r.date} ${x.r.name} 저장`)}"${x.on && x.picks.length ? ' checked' : ''}></td><td class="nw">${x.r.date.replace(/-/g, '.')}</td><th scope="row">${x.cid ? K.nameLink(x.cid, x.r.name, 'pay') : esc(x.r.name)}</th><td>${esc(x.r.payer || '–')}${x.r.note || x.r.why ? `<small class="mut cp-kin">${esc([x.r.note, x.r.why].filter(Boolean).join(', '))}</small>` : ''}</td><td class="r nw">${won(x.r.amount)}</td><td>${why(x)}</td><td class="l">${months(x, u)}</td><td>${state(x)}</td></tr>`), { cls: 'cp-dep cp-pf', none: '고른 조건에 맞는 입금이 없습니다.', hint: '사람은 이름으로만 맞춥니다. 입금한 달보다 앞선 달에 똑같은 금액이 있으면 미리 체크합니다. 다른 달이면 그 달을 누르세요. 체크하지 않은 것은 이 목록에 남습니다. 저장한 뒤 더 받은 돈과 모자란 돈은 ‘미납 관리’에서 봅니다.' })}
-        ${list.length > m.more ? `<p class="pf-more"><button type="button" class="btn" id="pf-more">${LTC.fmt(list.length - m.more)}건 더 보기</button></p>` : ''}`;
+        ${K.table([`<input type="checkbox" id="pf-all" aria-label="보이는 입금 모두 고르기"${can.length && can.every((x) => x.on && x.picks.length) ? ' checked' : ''}>`, from('입금일', '케어포 기록'), from('수급자', '케어포 기록'), from('입금한 분', '케어포 기록'), from('입금한 돈', '케어포 기록'), from('같은 돈을 찾은 곳', '은행 통장, 급여대장'), from('어느 달 본인부담금인가요?', '공단 청구자료에서 아직 못 받은 달과 금액'), '상태'], cap.cut(list).map((x) => `<tr data-row="${esc(x.id)}"><td><input type="checkbox" data-pf="${esc(x.id)}" aria-label="${esc(`${x.r.date} ${x.r.name} 저장`)}"${x.on && x.picks.length ? ' checked' : ''}></td><td class="nw">${x.r.date.replace(/-/g, '.')}</td><th scope="row">${x.cid ? K.nameLink(x.cid, x.r.name, 'pay') : esc(x.r.name)}</th><td>${esc(x.r.payer || '–')}${x.r.note || x.r.why ? `<small class="mut cp-kin">${esc([x.r.note, x.r.why].filter(Boolean).join(', '))}</small>` : ''}</td><td class="r nw">${won(x.r.amount)}</td><td>${why(x)}</td><td class="l">${months(x, u)}</td><td>${state(x)}</td></tr>`), { cls: 'cp-dep cp-pf', none: '고른 조건에 맞는 입금이 없습니다.', hint: '사람은 이름으로만 맞춥니다. 입금한 달보다 앞선 달에 똑같은 금액이 있으면 미리 체크합니다. 다른 달이면 그 달을 누르세요. 체크하지 않은 것은 이 목록에 남습니다. 저장한 뒤 더 받은 돈과 모자란 돈은 ‘미납 관리’에서 봅니다.' })}
+        ${cap.more(list)}`;
     }
 
     const at = (id) => m.items.find((x) => x.id === id), touch = (x) => { x.hand = true; m.dirty = true; document.body.dataset.unsaved = '1'; };
@@ -70,16 +70,15 @@
     function put(x, yms) { x.on = false; const u = used(); x.picks = LTC.copay.split(x.r.amount, yms.map((ym) => ({ ym, left: freeOf(u, x.cid, ym) }))); x.on = x.picks.length > 0; touch(x); }
     const prev = (x) => { const u = used(), a = P.back(x.r.date.slice(0, 7), 1); return freeOf(u, x.cid, a) > 0 ? a : ''; };
     function turn(x, on) { if (!on) { x.on = false; touch(x); return true; } if (!x.cid) return false; if (x.picks.length) { x.on = true; touch(x); return true; } const p = prev(x); if (!p) return false; put(x, [p]); return true; }
-    const again = (sel) => { LTC.ui.renderNow(); const el = app.querySelector(sel); if (el) el.focus({ preventScroll: true }); };
+    const again = (id, sel) => softly(id, sel);
     app.addEventListener('change', (e) => {
       const t = e.target, d = t.dataset;
-      if (d.pf) { const x = at(d.pf), ok = turn(x, t.checked); if (!ok) toast(x.cid ? '앞 달에 받을 돈이 없습니다. 급여 월을 직접 누르세요.' : '수급자를 먼저 고르세요.'); again(`[data-pf="${CSS.escape(d.pf)}"]`); }
-      else if (d.pm) { const i = d.pm.lastIndexOf('~'), x = at(d.pm.slice(0, i)), ym = d.pm.slice(i + 1), cur = x.on ? x.picks.map((p) => p.ym) : []; if (!t.checked) { const l = cur.filter((y) => y !== ym); if (l.length) put(x, l); else { x.picks = []; x.on = false; touch(x); } } else { x.on = false; const u = used(), full = cur.length && LTC.sum(cur, (y) => freeOf(u, x.cid, y)) >= x.r.amount; put(x, full ? [ym] : cur.concat(ym)); if (full) toast(`${nmOf(cur[0])}에서 ${nmOf(ym)}로 옮겼습니다.`); } again(`[data-pm="${CSS.escape(d.pm)}"]`); }
+      if (d.pf) { const x = at(d.pf), ok = turn(x, t.checked); if (!ok) toast(x.cid ? '앞 달에 받을 돈이 없습니다. 급여 월을 직접 누르세요.' : '수급자를 먼저 고르세요.'); again(d.pf, `[data-pf="${CSS.escape(d.pf)}"]`); }
+      else if (d.pm) { const i = d.pm.lastIndexOf('~'), x = at(d.pm.slice(0, i)), ym = d.pm.slice(i + 1), cur = x.on ? x.picks.map((p) => p.ym) : []; if (!t.checked) { const l = cur.filter((y) => y !== ym); if (l.length) put(x, l); else { x.picks = []; x.on = false; touch(x); } } else { x.on = false; const u = used(), full = cur.length && LTC.sum(cur, (y) => freeOf(u, x.cid, y)) >= x.r.amount; put(x, full ? [ym] : cur.concat(ym)); if (full) toast(`${nmOf(cur[0])}에서 ${nmOf(ym)}로 옮겼습니다.`); } again(x.id, `[data-pm="${CSS.escape(d.pm)}"]`); }
       else if (d.who) { const x = at(d.who); if (!t.value) return; x.cid = t.value; x.picks = []; x.on = false; touch(x); LTC.ui.renderNow(); }
-      else if (t.id === 'pf-all') { const l = shownList(), can = f.state ? l : l.filter((x) => x.picks.length); let miss = 0; can.forEach((x) => { if (!turn(x, t.checked)) miss += 1; }); if (miss) toast(`${miss}건은 앞 달에 받을 돈이 없거나 수급자를 고르지 않아 체크하지 못했습니다.`); again('#pf-all'); }
-      else if (['f-todo', 'f-year'].includes(t.name)) m.more = PAGE;
+      else if (t.id === 'pf-all') { const l = shownList(), can = f.state ? l : l.filter((x) => x.picks.length); let miss = 0; can.forEach((x) => { if (!turn(x, t.checked)) miss += 1; }); if (miss) toast(`${miss}건은 앞 달에 받을 돈이 없거나 수급자를 고르지 않아 체크하지 못했습니다.`); again('', '#pf-all'); }
     });
-    app.addEventListener('click', (e) => { const b = e.target.closest('[data-pmore],#pf-more'); if (!b) return; if (b.id === 'pf-more') { m.more += PAGE * 2; LTC.ui.renderNow(); return; } open.add(b.dataset.pmore); LTC.ui.renderNow(); });
+    app.addEventListener('click', (e) => { const b = e.target.closest('[data-pmore]'); if (!b) return; open.add(b.dataset.pmore); softly(b.dataset.pmore, '[data-none]'); });
     window.addEventListener('beforeunload', (e) => { if (m.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
     /* 최종 확인 창: 무엇을 얼마나 저장하는지 보여 준 다음 저장한다 */
@@ -105,6 +104,6 @@
     }
     /* 남은 목록 지우기 */
     async function clear() { const l = rows(); if (!l.length) return; if (!(await LTC.links.ask({ title: `확인하지 않은 케어포 입금 ${LTC.fmt(l.length)}건을 목록에서 지울까요?`, sections: [], note: '이미 저장한 입금은 그대로 있습니다. 케어포 파일을 다시 올리면 저장하지 않은 것이 다시 나옵니다.' }))) return; store.data.payProof.rows = []; m.items = []; m.state = ''; store.save(); render(); toast('목록을 지웠습니다.'); }
-    return { view, confirm, clear, touch: () => { button(); if (whys().length) { m.dirty = true; document.body.dataset.unsaved = '1'; } }, bare: () => shownList().filter(noBase).map((x) => x.id), count: () => rows().length };
+    return { view, button, confirm, clear, touch: () => { button(); if (whys().length) { m.dirty = true; document.body.dataset.unsaved = '1'; } }, bare: () => shownList().filter(noBase).map((x) => x.id), count: () => rows().length };
   };
 })();

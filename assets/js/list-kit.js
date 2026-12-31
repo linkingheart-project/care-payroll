@@ -25,8 +25,9 @@
   function stats(list, cur) { return `<div class="bd-stat">${list.map(([k, n, l, hue]) => `<button type="button" data-stat="${k}" aria-pressed="${cur === k}"><b>${n}</b><span>${l}</span><i class="mdot d-${hue}"></i></button>`).join('')}</div>`; }
   /* 찾기와 목록상자. f의 값이 바뀌면 다시 그린다 */
   function filters(f) {
-    app.addEventListener('input', (e) => { if (e.target.id === 'lk-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
-    app.addEventListener('compositionend', (e) => { if (e.target.id === 'lk-q') { f.q = e.target.value; render(); } });
+    let soon = 0; const later = (v) => { f.q = v; clearTimeout(soon); soon = setTimeout(render, 160); };
+    app.addEventListener('input', (e) => { if (e.target.id === 'lk-q') { if (e.isComposing) { f.q = e.target.value; clearTimeout(soon); } else later(e.target.value); } });
+    app.addEventListener('compositionend', (e) => { if (e.target.id === 'lk-q') later(e.target.value); });
     app.addEventListener('change', (e) => { const n = e.target.name || ''; if (n.startsWith('f-') && !e.target.closest('dialog')) { f[n.slice(2)] = e.target.value; render(); } });
     return {
       box: (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`,

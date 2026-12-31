@@ -35,17 +35,17 @@
   // 모자라거나 더 받은 까닭으로 적어 둔 글
   const sayOf = (pays) => pays.map((p) => p.gap).filter(Boolean).join(', ');
   /* before 달보다 앞선 달에서 아직 못 받은 돈. 오래된 달부터 */
-  function unpaid(data, before) {
+  function unpaid(data, before, rows) {
     const by = {};
-    monthsWith(data).filter((ym) => ym < before && !blankMonth(data, ym)).forEach((ym) => monthRows(data, ym).filter((r) => r.left > 0).forEach((r) => {
+    monthsWith(data).filter((ym) => ym < before && !blankMonth(data, ym)).forEach((ym) => (rows ? rows(ym) : monthRows(data, ym)).filter((r) => r.left > 0).forEach((r) => {
       const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid, say: sayOf(r.pays), pay: payId(r.pays) }); x.left += r.left;
     }));
     return Object.values(by).sort((a, b) => a.months[0].ym.localeCompare(b.months[0].ym) || b.left - a.left);
   }
 
   /* 더 받은 돈: 청구한 것보다 많이 받은 달. 돌려주거나 넘긴 기록도 함께 낸다. 새 달부터 */
-  function overs(data) {
-    return monthsWith(data).flatMap((ym) => monthRows(data, ym).flatMap((r) => (r.state === 'over' ? [{ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: r.paid - r.due, pays: r.pays, done: null }] : []).concat(r.backs.filter((b) => b.amount > 0).map((b) => ({ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: b.amount, pays: r.pays, done: b }))))).sort((a, b) => !!a.done - !!b.done || b.ym.localeCompare(a.ym) || a.client.name.localeCompare(b.client.name, 'ko'));
+  function overs(data, rows) {
+    return monthsWith(data).flatMap((ym) => (rows ? rows(ym) : monthRows(data, ym)).flatMap((r) => (r.state === 'over' ? [{ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: r.paid - r.due, pays: r.pays, done: null }] : []).concat(r.backs.filter((b) => b.amount > 0).map((b) => ({ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: b.amount, pays: r.pays, done: b }))))).sort((a, b) => !!a.done - !!b.done || b.ym.localeCompare(a.ym) || a.client.name.localeCompare(b.client.name, 'ko'));
   }
   /* 더 받은 돈이 비급여 이용(non)이면 본인부담금에서 빼고 비급여로 받은 돈으로 적는다. pay: 그 입금의 번호(입금을 지우면 함께 지운다)
      돌려주거나(to 없음) 다른 달로 넘긴다(to). 받은 입금 기록은 그대로 두고 따로 적는다. 넘기면 두 달에 짝으로 적는다. box(ym)는 그달의 copay 칸 */
