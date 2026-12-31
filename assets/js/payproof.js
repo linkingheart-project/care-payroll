@@ -19,10 +19,10 @@
     }).filter((x) => x && x.amount);
   }
 
-  /* 이름으로 수급자를 찾는다. 이름이 같은 분이 여럿이면 그 무렵 청구한 분이 한 명일 때만 그분으로 본다. active(id, ym): 그달에 청구했는가 → Map(줄 → 수급자) */
+  /* 이름으로 수급자를 찾는다. 이름이 같은 분이 여럿이면 입금한 분이 보호자인 분, 다음은 그 무렵 청구한 분이 한 명일 때만 그분으로 본다. active(id, ym): 그달에 청구했는가 → Map(줄 → 수급자) */
   function people(rows, clients, active) {
     const by = new Map(), out = new Map(); (clients || []).forEach((x) => { const k = flat(x.name); if (k) by.set(k, (by.get(k) || []).concat(x)); });
-    rows.forEach((r) => { const same = by.get(flat(r.name)) || [], on = same.length > 1 ? same.filter((x) => [1, 0, 2].some((i) => active(x.id, back(r.date.slice(0, 7), i)))) : same; if (on.length === 1) out.set(r, on[0].id); }); return out;
+    rows.forEach((r) => { const same = by.get(flat(r.name)) || [], payer = flat(r.payer), kin = same.length > 1 && payer.length > 1 ? same.filter((x) => [x.guardian].concat((x.contacts || []).map((y) => y && y.name)).some((y) => flat(y) === payer)) : [], on = kin.length === 1 ? kin : same.length > 1 ? same.filter((x) => [1, 0, 2].some((i) => active(x.id, back(r.date.slice(0, 7), i)))) : same; if (on.length === 1) out.set(r, on[0].id); }); return out;
   }
   /* 이미 저장한 입금은 뺀다: 여기서 저장한 것(cf), 또는 같은 분·같은 금액·입금일이 사흘 안. pays [{clientId, date, amount, cf}] · who Map(줄 → 수급자) */
   function fresh(rows, pays, who) {

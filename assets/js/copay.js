@@ -163,9 +163,16 @@
     const out = l.map((m, i) => { const n = i === l.length - 1 ? rest : Math.min(rest, Math.max(0, m.left)); rest -= n; return { ym: m.ym, amount: n }; });
     return out.filter((x) => x.amount > 0);
   }
+  /* 이름이 같은 분을 가려 보는 이름표 '수급자-보호자'. 그래도 같으면 태어난 해나 인정번호 뒤 네 자리를 붙인다
+     → {label: 모든 분의 이름표, name: 같은 이름이 있을 때만 이름표이고 아니면 이름, same(id): 이름이 같은 분들(자기 포함), any(이름): 수급자나 보호자가 그 이름인 분들} */
+  function tags(clients) {
+    const by = {}, label = {}, name = {}, n = {}, of = {}, any = {}; (clients || []).forEach((c) => { const k = key(c.name); of[c.id] = k; (by[k] = by[k] || []).push(c); new Set([c.name, c.guardian].concat((c.contacts || []).map((x) => x && x.name)).map(key)).forEach((x) => { if (x.length > 1) (any[x] = any[x] || []).push(c.id); }); const g = c.guardian || ((c.contacts || []).find((x) => x && x.name) || {}).name || ''; label[c.id] = `${c.name}-${g || '보호자 없음'}`; n[label[c.id]] = (n[label[c.id]] || 0) + 1; });
+    (clients || []).forEach((c) => { if (n[label[c.id]] > 1) { const same = by[of[c.id]].filter((x) => x !== c), y = String(c.birth || '').slice(0, 4), t = String(c.no || '').replace(/\D/g, '').slice(0, 10).slice(-4); label[c.id] += y && !same.some((x) => String(x.birth || '').slice(0, 4) === y) ? ` (${y.slice(2)}년생)` : t ? ` (인정번호 끝 ${t})` : y ? ` (${y.slice(2)}년생)` : ''; } name[c.id] = by[of[c.id]].length > 1 ? label[c.id] : c.name; });
+    return { label, name, same: (id) => (by[of[id]] || []).map((c) => c.id), find: (t) => (by[key(t)] || []).map((c) => c.id), any: (t) => any[key(t)] || [] };
+  }
   const sameDep = (a, b) => a.date === b.date && a.amount === b.amount && String(a.name || '') === String(b.name || '');
   const receiptOk = (no) => /^\d{9}$/.test(String(no || '').trim());
 
-  LTC.copay = { split, monthIn, monthsIn, payMonth, forced, parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
+  LTC.copay = { tags, split, monthIn, monthsIn, payMonth, forced, parseDeposits, match, matchAll, skipOf, fresh, repair, SKIP, statusOf, dateOf, money, sameDep, receiptOk, flat };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

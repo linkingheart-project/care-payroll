@@ -29,3 +29,11 @@ test('비급여 이용은 더 받은 돈에서 빠지고, 입금을 지우면 �
 test('모자란 사유는 못 받은 달에 함께 나온다', () => { const d = make(false, { ym: '2026-12', pays: [paid({ amount: 100, gap: '나누어 입금' })] }); assert.equal(B.unpaid(d, '2027-01')[0].months[0].say, '나누어 입금'); });
 test('못 받은 달에는 사유를 적을 입금 번호가 함께 나온다', () => { const d = make(false, { ym: '2026-12', pays: [paid({ amount: 100, dep: 'd9' })] }); assert.equal(B.unpaid(d, '2027-01')[0].months[0].pay, 'd9'); assert.equal(B.unpaid(make(false, { ym: '2026-12' }), '2027-01')[0].months[0].pay, ''); });
 test('근거 없는 입금의 사유가 가리키는 방법은 모두 입금 방법에 있다', () => { Object.entries(B.BASIS_HOW).forEach(([k, v]) => { assert.ok(B.BASIS.includes(k)); assert.ok(B.HOWS.includes(v)); }); });
+test('이름이 같은 분은 수급자-보호자로 가려 본다', () => {
+  const T = require('../assets/js/copay.js').copay.tags([{ id: 'a', name: '가나다', guardian: '라마바' }, { id: 'b', name: '가나 다', contacts: [{ name: '사아자' }] }, { id: 'c', name: '차카타' }, { id: 'd', name: '파하가', birth: '1940-01-01' }, { id: 'e', name: '파하가', birth: '1942-01-01' }, { id: 'f', name: '나나나', birth: '1940-01-01', no: 'L0000001111-101' }, { id: 'g', name: '나나나', birth: '1940-02-01', no: 'L0000002222' }]);
+  assert.equal(T.name.a, '가나다-라마바'); assert.equal(T.name.b, '가나 다-사아자'); assert.equal(T.name.c, '차카타'); assert.equal(T.label.c, '차카타-보호자 없음'); assert.equal(T.name.d, '파하가-보호자 없음 (40년생)'); assert.equal(T.name.f, '나나나-보호자 없음 (인정번호 끝 1111)'); assert.deepEqual(T.same('a'), ['a', 'b']); assert.deepEqual(T.find('파 하가'), ['d', 'e']);
+});
+test('케어포 입금: 이름이 같으면 입금한 분이 보호자인 분으로 본다', () => {
+  const P = require('../assets/js/payproof.js').payproof, cs = [{ id: 'a', name: '가나다', guardian: '라마바' }, { id: 'b', name: '가나다', guardian: '사아자' }], rows = [{ name: '가나다', payer: '사아자', date: '2026-12-05' }, { name: '가나다', payer: '모르는이', date: '2026-12-05' }], w = P.people(rows, cs, () => true);
+  assert.equal(w.get(rows[0]), 'b'); assert.equal(w.get(rows[1]), undefined);
+});

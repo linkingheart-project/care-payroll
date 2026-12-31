@@ -2731,3 +2731,6 @@ table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; 
 /* 통장·급여대장에 없는 입금의 사유 */
 .gap-why select { width: auto !important; min-width: 170px !important; max-width: 100%; height: 34px; min-height: 34px; padding: 4px 28px 4px 10px; font-size: 15px; } .gap-why select.blank { background-color: #fbeeec; border-color: #d3a199; } .base-why { justify-content: center; } td.l .base-why { justify-content: flex-start; } .base-why input[type=text] { flex-basis: 170px; width: 170px !important; }
 .cp-un td:not(.l) > div > .gap-why { justify-content: center; margin-bottom: 5px; }
+
+/* 이름이 같은 분 고르기(수급자-보호자) */
+select.who-sel { display: block; width: auto !important; min-width: 150px !important; max-width: 220px; height: 34px; min-height: 34px; margin: 5px auto 0; padding: 4px 28px 4px 10px; font-size: 15px; font-weight: 500; } select.who-sel.blank { background-color: #fbeeec; border-color: #d3a199; }
