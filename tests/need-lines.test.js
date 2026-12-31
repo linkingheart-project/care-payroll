@@ -23,3 +23,8 @@ test('업무수행일지의 같은 칸은 그대로 옮긴다', () => {
   const D = K.rowsOf(K.SPECS.duty), d = D.find((r) => r.type === 's' && /세수/.test(r.label)), e = L.evidence({}, { duty: { date: '2026-12-10', form: { [d.key]: 1 } } }); assert.equal(e.length, 1); assert.equal(e[0].key, k(2, /세수/)); assert.equal(e[0].value, 1); assert.equal(e[0].src, '업무수행일지 2026.12.10');
 });
 test('도움 동작을 서식에서 고른 만큼만 쓰고, 거주형태만 고르면 글이 깨지지 않는다', () => { const w = N.write({ [k(6, /동거인/)]: [8], [k(6, /주거형태/)]: [4] }, {}); w.rows.forEach((r) => assert.ok(!/undefined/.test(r.value))); });
+test('체크한 것을 되풀이하지 않고 병·식사·약·생활을 이어 적으며, 질문지에서 받은 식사량도 쓴다', () => {
+  const v = { [k(1, /뇌신경/)]: [1, 3], [k(1, /내분비/)]: [0], [k(1, /순환/)]: [0], [k(1, /복약/)]: [1], [k(1, /식사형태/)]: [0], [k(1, /영양상태/)]: [1], [k(5, /인지기능/)]: [1], [k(5, /심리증상/)]: [2], [k(3, /^보행상태/)]: [2], [k(2, /약 챙겨/)]: 1, [k(6, /혼자있음/)]: 0, [k(6, /동거인/)]: [1] }, ask = { date: '2026-12-02', ans: { by: 0, amount: 2, mix: 1 } }, w = N.write(v, { docs: { ask, med: false } }), a = sec(w, 1), b = sec(N.write(v, { docs: { med: false } }), 1);
+  assert.match(a, /한 끼 식사량이 반 정도에 그치는/); assert.ok(!/반 정도/.test(b), '질문지가 없으면 식사량은 모른다'); assert.match(a, /당뇨가 있으나 식사량이 적어 약 복용 중 저혈당이 나타날 가능성이 있음/); assert.match(a, /치매로 기억력 저하가 있어 약 챙겨 먹기에/); assert.match(a, /우울증이 있고 의욕 저하가 함께 확인되어/); assert.match(sec(w, 6), /혼자 지내는 시간이 길어 낙상이나 응급상황에/);
+  assert.ok(!/저혈당/.test(sec(N.write({ [k(1, /내분비/)]: [0], [k(1, /복약/)]: [1], [k(1, /영양상태/)]: [0] }, {}), 1)), '잘 드시면 적지 않는다'); assert.ok(w.rows.find((r) => r.id === 's1').why.some((t) => /보호자 질문지 답: 2026\.12\.02/.test(t)));
+});

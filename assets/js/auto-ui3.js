@@ -8,10 +8,13 @@
   /* 체크한 것을 짧게: 도움 수준은 같은 것끼리 묶는다 */
   const LV = ['혼자 함', '지시·준비 도움', '직접 도움', '전혀 못함'], brief = (l, v) => { const s = l.filter((r) => r.type === 's'), g = [0, 1, 2, 3].map((n) => [n, s.filter((r) => Number(v[r.key]) === n)]).filter(([, q]) => q.length); return g.map(([n, q]) => `<b>${LV[n]}</b> ${q.map((r) => esc(N.bare(r).replace(/\(.*\)/, '').replace(/^누운 상태에서 |^바닥에 앉은 상태에서 /, ''))).join(', ')}`).concat(l.filter((r) => r.type !== 's').map((r) => `${esc(N.bare(r))} <b>${esc(K.say(r, v))}</b>`)).map((t) => `<li>${t}</li>`).join(''); };
   const gradeOf = (c) => (c.grade ? (LTC.GRADES.find((g) => g.id === c.grade) || {}).label || c.grade : ''), start = (o) => ({ step: 1, off: [], memo: {}, edit: {}, use: {}, trend: {} });
+  /* 그 평가 앞뒤 한 달 안에 받은 질문지 답(식사량처럼 서식에 칸이 없는 것까지 글에 쓴다) */
+  const day = (t) => { const d = new Date(t); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const askOf = (c, date) => (c.asks || []).filter((a) => a.ans && a.docs.includes('need')).map((a) => ({ date: day(a.at), ans: a.ans })).filter((a) => a.date && a.date >= LTC.gather.plus(date, -31) && a.date <= LTC.gather.plus(date, 31)).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   /* o {client, date, not, form, type} */
   function need(o, done) {
     const SP = K.SPECS.need, S = start(), had = JSON.parse(JSON.stringify(o.form || {})), g = N.gather(store.data, { clientId: o.client.id, date: o.date, not: o.not, type: 'need' }); S.cmp = !!g.last;
-    const L = LTC.needLines, X = { fall: g.fall, sore: g.sore, cog: g.cog, duty: g.duty && g.duty.date >= LTC.gather.plus(o.date, -92) ? g.duty : null, med: null }; let packs = [];   // 함께 볼 평가지와 석 달 안의 업무수행일지
+    const L = LTC.needLines, X = { fall: g.fall, sore: g.sore, cog: g.cog, duty: g.duty && g.duty.date >= LTC.gather.plus(o.date, -92) ? g.duty : null, med: null, ask: askOf(o.client, o.date) }; let packs = [];   // 함께 볼 평가지와 석 달 안의 업무수행일지
     const picked = () => packs.filter((p) => S.use[`ck:${p.key}`] !== false), now = () => Object.assign({}, had, L.valuesOf(picked()));
     return U.stage({ title: `${o.client.name} 욕구사정 판단근거 자동작성`, sub: dot(o.date), SP, S, had, done, ai: { kind: 'need', client: o.client, names: Object.fromEntries(Object.entries(N.NAME).map(([n, t]) => [`z${n}`, t])) }, steps: ['더 적을 것', '만든 글과 근거'], load: async () => { const m = LTC.medUI ? await LTC.medUI.load(o.client, o.date) : { st: 'none' }; X.med = m.st === 'ok' ? m.got : m.st === 'none' ? false : null; packs = L.evidence(had, X); if (packs.length || Object.keys(had).length) S.step = 2; },
       two: () => `<p class="au-say">체크한 것으로 글을 만듭니다. 면담에서 들은 말이나 본 것이 있으면 적어 주세요. 비워 두어도 됩니다.</p>${LTC.autoAI ? LTC.autoAI.box(S, 'need') : ''}${g.last ? `<label class="nd-c"><input type="checkbox" data-cmp${S.cmp ? ' checked' : ''}> 지난 욕구사정(${dot(g.last.date)})과 견주어 달라진 도움을 종합의견에 넣기</label>` : ''}
