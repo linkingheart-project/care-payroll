@@ -15,7 +15,7 @@ test('수급자 서류: 이용한 기간만 챙기고, 빠진 수와 급한 정�
   assert.deepEqual([x.risk.miss, x.risk.s, x.risk.n.type], [1, '인지기능', 'cog']); assert.deepEqual([x.plan.t, x.plan.miss, x.plan.n.id], ['통보', 1, 'aplan2026-11-04']);
   assert.deepEqual([x.again.miss, x.again.by, x.again.st], [1, '2026-12-31', 'soon']); assert.equal(x.act.st, 'done'); assert.equal(x.change.st, 'none');
   assert.equal(x.weekly.need, 9); assert.equal(R.clientDocs(d.clients[0], d, Object.assign({}, O, { weekly: null })).weekly.st, 'none');
-  const e = R.clientDocs(d.clients[1], d, O); assert.deepEqual([e.consult.need, e.review.need, e.review.st], [3, 1, 'over']);          // 종결한 분은 끝난 달까지
+  const e = R.clientDocs(d.clients[1], d, O); assert.deepEqual([e.consult.need, e.review.need, e.review.st], [2, 0, 'none']); assert.equal(e.review.t, '안 써도 됨');          // 종결한 분은 끝난 달 앞까지(끝난 달·반기는 확인하지 않는다)
 });
 
 test('직원 서류: 대상만 챙기고 퇴사한 뒤에는 남은 일로 세지 않는다', () => {
@@ -35,7 +35,7 @@ test('기관 서류: 그해에 확인해야 갖춘 것이고, 배상책임보험
 test('지표별 현황: 기록에서 모자란 사람을 찾고, 직접 정한 값이 먼저다', () => {
   const d = base(), of = (rows, name) => rows.find((r) => r.it.name === name); let rows = R.items('care', d, O);
   assert.equal(rows.length, 26); rows.forEach((r) => assert.ok(r.look && r.page, r.it.name)); R.items('bath', d, O).forEach((r) => assert.ok(r.look && r.page, r.it.name));
-  assert.deepEqual(of(rows, '욕구사정').cr[0].a.miss.map((x) => x.name).sort(), ['강보리', '나들꽃']); assert.equal(of(rows, '욕구사정').state, 'lack');                    // 초기상담 중인 분은 뺀다
+  assert.deepEqual(of(rows, '욕구사정').cr[0].a.miss.map((x) => x.name).sort(), ['강보리']); assert.equal(of(rows, '욕구사정').state, 'lack');                    // 초기상담 중인 분은 뺀다
   assert.equal(of(rows, '응급상황 대응').state, 'see'); assert.equal(of(rows, '사례관리').cr[0].a.miss.length, 2);
   d.evalCheck = { 'care:15:1': { state: 'ok' }, 'care:20:1': { state: 'ok' }, 'care:20:2': { state: 'no' } }; rows = R.items('care', d, O);
   assert.equal(of(rows, '욕구사정').state, 'ok'); assert.equal(of(rows, '응급상황 대응').state, 'lack');

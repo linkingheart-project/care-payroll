@@ -36,7 +36,7 @@
   }
   function openCell(td) {
     const d = td.dataset;
-    if (d.note) { const [who, pid, type, id, kind] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
+    if (d.note) { const [who, pid, type, id, kind, a, z] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, Object.assign({ kind }, a ? { date: LTC.notesUI.dayIn(pid, type, a, z) } : {})); return; }
     if (d.act) { ({ outpay: openOutPay, push: openPush }[d.act] || openGrant)(d.go); return; }
     if (d.doc) { const C = gid[0] === 'c'; LTC.docsUI.view(personOf(d.go), C ? 'client' : 'staff', d.doc, ''); return; }   // 서류 칸: 그 서류를 바로 본다
     if (d.stage && gid === 'c-flow' && openStage(d.go, d.stage)) return;
@@ -124,7 +124,7 @@
   const short = (t) => (BYYEAR.includes(gid) && gid !== 'c-end' ? String(t).replace(new RegExp(`^${yearNow().slice(2)}\\.(\\d\\d\\.\\d\\d)$`), '$1') : t);
   const td = (c, r) => {
     const st = stateOf(c), click = c.n || c.tab || c.page || c.act || FRAME[gid], text = c.m || (st === 'over' || st === 'soon' || st === 'todo' ? SHORT[c.t] || c.t : short(c.t)), sub = c.s2 !== undefined ? c.s2 : c.s;
-    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.doc ? ` data-doc="${esc(c.doc)}"` : ''}${c.stage ? ` data-stage="${c.stage}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}${c.mo ? ` data-mo="${c.mo}"` : ''}`}`;
+    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].concat(c.n.span || []).join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.doc ? ` data-doc="${esc(c.doc)}"` : ''}${c.stage ? ` data-stage="${c.stage}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}${c.mo ? ` data-mo="${c.mo}"` : ''}`}`;
     return `<td class="bd-${c.k}${click ? ' bd-click' : ''}"${at}><span class="cb ${st || 'none'}"><span>${esc(text)}</span>${c.b ? `<em>${esc(c.b)}</em>` : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></td>`;
   };
   const pickBox = (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`;

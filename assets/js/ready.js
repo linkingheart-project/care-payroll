@@ -33,11 +33,13 @@
   function clientDocs(c, data, o) {
     const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), mine = (data.notes || []).filter((r) => r.clientId === c.id && (r.date.slice(0, 4) === year || (r.type === 'cog' && LTC.cogForm && LTC.cogForm.covers(r, [`${year}-01-01`, `${year}-12-31`])))), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
     const at = (type, kind) => ({ who: 'client', pid: c.id, type, kind: kind || '' }), of = (type, kind) => mine.filter((r) => r.type === type && (!kind || r.kind === kind)), H = P(B.halves(year)), Y = P(yearOf(year));
-    const one = (type, periods, kind) => check(of(type, kind), periods, { today, year, n: at(type, kind) }), x = {};
+    // 급여개시·종료 때 안 써도 되는 기간은 뺀다
+    const keep = (type, l) => l.filter((p) => !LTC.notes.freeOf(c, type, p[0], p[1])), free = (type, l, r) => (l.length && r.st === 'none' && !keep(type, l).length ? Object.assign(r, { t: LTC.notes.SKIP }) : r);
+    const one = (type, periods, kind) => free(type, periods, check(of(type, kind), keep(type, periods), { today, year, n: at(type, kind) })), x = {};
     x.rights = one('guide', Y, '직원인권 보호지침'); x.consult = one('consult', P(monthsOf(year)));
     { const T = LTC.notice, V = T ? P(monthsOf(year)).map((p) => [p, p[0].slice(0, 7)]).filter(([p, m]) => p[1] < today).map(([p, m]) => [p, m, T.visitsOf(data, m)[c.id]]).filter((v) => v[2]).map(([p, m, v]) => [p, m, T.stateOf(data, c.id, v.svc, m, today)]).filter((v) => v[2].st !== 'skip') : [], bad = V.filter((v) => v[2].st === 'todo' || v[2].st === 'again'), last = V.length ? V[V.length - 1] : null;
       x.given = !V.length ? none() : bad.length ? { st: B.urgent(bad[0][2].by, today), t: '보내기', s: bad.length > 1 ? `${bad.length}달 빠짐` : bad[0][0][2], miss: bad.length, need: V.length, by: bad[0][2].by, n: Object.assign(at('notice'), { id: '', ym: bad[0][1] }) } : { st: 'done', t: last[2].recs[0] ? short(last[2].recs[0].date, year) : T.APP, s: '', miss: 0, need: V.length, n: at('notice') }; }
-    x.act = check(of('consult').filter((r) => String(r.action || '').trim()), Y, { today, year, n: at('consult') });
+    x.act = check(of('consult').filter((r) => String(r.action || '').trim()), keep('act', Y), { today, year, n: at('consult') });
     x.need = one('need', Y); x.fall = one('fall', H); x.sore = one('sore', H); x.cog = one('cog', H); x.fall.name = '낙상위험도'; x.sore.name = '욕창위험도'; x.cog.name = '인지기능';
     x.risk = join([x.fall, x.sore, x.cog]); x.make = one('plan', Y);
     { const open = of('plan').filter((r) => !r.told || !r.sent).sort((a, b) => a.date.localeCompare(b.date)), r = open[0], n = r ? Object.assign(at('plan'), { id: r.id }) : null, all = of('plan').length;
@@ -46,7 +48,7 @@
     x.change = one('consult', [], '직원변경 상담');
     { const l = (data.meetings || []).filter((m) => m.kind === 'case' && m.clientId === c.id && m.date.slice(0, 4) === year).sort((a, b) => b.date.localeCompare(a.date)), bad = l.filter((m) => (!m.apply || !m.review)), m = bad[0] || l[0];
       x.case = !l.length ? none('', null) : bad.length ? { st: B.urgent(plus(m.date, 30), today), t: m.apply ? '평가' : '반영', s: `회의 ${short(m.date, year)}`, miss: bad.length, need: l.length, meet: m.id } : { st: 'done', t: short(m.date, year), s: '', miss: 0, need: l.length, meet: m.id }; }
-    x.review = one('review', H.filter((h) => !(from >= h[0]))); // 급여를 시작한 반기는 빼고 다음 반기부터
+    x.review = one('review', H); // 급여를 시작한 반기는 빼고 다음 반기부터(LTC.notes.freeOf)
     { const plans = (data.notes || []).filter((r) => r.clientId === c.id && r.type === 'plan'), l = of('review'), bad = l.filter((r) => !plans.some((p) => p.date >= r.date && p.date <= plus(r.date, 30)) && !(LTC.notes.calm(r) === 'ok' && plus(r.date, 30) < today)).sort((a, b) => a.date.localeCompare(b.date)), by = bad.length ? plus(bad[0].date, 30) : '', still = bad.length ? LTC.notes.calm(bad[0]) : '';
       x.again = !l.length ? none() : still ? { st: still === 'ok' ? 'soon' : B.urgent(by, today), t: '확인', s: still === 'ok' ? '변화 없음: 다시 쓰지 않아도 인정됨, 총평의 판단근거 확인' : '변화 없음: 총평에 상태가 동일하다는 판단근거를 적으면 다시 쓰지 않아도 인정됨', miss: bad.length, need: l.length, by, n: Object.assign(at('review'), { id: bad[0].id }) } : bad.length ? { st: B.urgent(by, today), t: '쓰기', s: '', miss: bad.length, need: l.length, by, n: Object.assign(at('plan'), { id: '' }) } : { st: 'done', t: '다시 씀', s: '', miss: 0, need: l.length, n: null }; }
     if (!o.weekly || !W) x.weekly = none(); else {
@@ -61,7 +63,7 @@
   const isCarer = (s) => (s.job || 'caregiver') === 'caregiver';
   function staffDocs(s, data, o) {
     const { year, today } = o, all = (data.snotes || []).filter((r) => r.clientId === s.id), mine = all.filter((r) => r.date.slice(0, 4) === year), stage = B.staffStage(s, today), gone = stage === '퇴사', at = (type, kind) => ({ who: 'staff', pid: s.id, type, kind: kind || '' });
-    const P = (l) => l.filter((p) => p[0] <= today && !(s.join && s.join > p[1]) && !(s.leave && s.leave < p[0])), Y = P(yearOf(year)), H = P(B.halves(year)), x = {};
+    const P = (l) => l.filter((p) => p[0] <= today && !(s.join && s.join > p[1]) && !(s.leave && s.leave <= p[1])), Y = P(yearOf(year)), H = P(B.halves(year)), x = {};
     const wrap = (c) => (stage === '입사 준비' && c !== x.health ? none('입사 전') : gone && c.miss ? none('퇴사') : c), run = (recs, periods, n, sub) => wrap(check(recs, periods, { today, year, n, sub })), edu = (k) => mine.filter((r) => r.type === 'edu' && r.kind === k);
     x.talk = !isCarer(s) ? none('대상 아님') : run(mine.filter((r) => r.type === 'talk'), B.quarters(year).filter((q) => B.talkDue(s, q, today)), at('talk')); if (x.talk.st === 'none' && x.talk.t === '–') x.talk.t = '다음 분기부터';
     x.act = { has: mine.some((r) => r.type === 'talk' && ((r.x || {}).apply || String(r.action || '').trim())) };

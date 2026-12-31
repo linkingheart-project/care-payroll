@@ -337,7 +337,53 @@
     if (moved || want.includes(0) || want.includes(1) || next.includes(1) || !(want.includes(2) || next.includes(0))) return '';
     return /유지|동일|변화\s*(가|는)?\s*없/.test(`${v[K.keyOf(SP, /기타 및 종합의견/)] || ''} ${v[`${K.keyOf(SP, /^향후계획$/)}:0`] || ''} ${r.text || ''}`) ? 'ok' : 'no';
   }
-  LTC.notes = { GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  /* ---------- 급여개시·종료 때 쓰지 않아도 되는 기록 ----------
+     근거: 평가 QnA 5번(퇴소일·퇴사일이 속한 분기·반기·연의 기록은 확인하지 않는다), 방문요양 평가매뉴얼 2번(새 직원 상담은 다음 분기부터)·
+     24번(결과평가는 급여개시 반기 예외)·QnA 79번(2025년까지는 12월 개시만 예외)·38번(12월 개시는 상담 결과 반영 예외)·22번(11월 이후 입사는 보수교육 예외).
+     급여를 시작하면서 하는 욕구사정·위험도·계획은 시작한 기간 안에 끝나도 쓴 것이 있어야 하므로 빼지 않는다. */
+  const startOf = (c) => ((c.flow || {}).service || {}).date || ((c.flow || {}).contract || {}).date || '', endOf = (c) => ((c.flow || {}).end || {}).date || '', inP = (d, a, z) => !!d && d >= a && d <= z;
+  const span = (a, z) => { const n = (Number(z.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(z.slice(5, 7)) - Number(a.slice(5, 7)); return n < 1 ? '달' : n < 3 ? '분기' : n < 6 ? '반기' : '해'; };
+  const outOf = (c, a, z) => { const s = startOf(c), e = endOf(c); if ((Array.isArray(c.past) ? c.past : []).some((p) => p.from && p.from <= z && !(p.to && p.to < a))) return ''; return s && s > z ? '급여개시 전' : e && e < a ? '종결 후' : ''; };
+  const FIRST = ['need', 'fall', 'sore', 'cog', 'plan'], AFTER = ['consult', 'review', 'act', 'guide'];
+  function freeOf(c, type, a, z) {
+    const s = startOf(c), e = endOf(c), first = FIRST.includes(type);
+    if (!first && !AFTER.includes(type)) return '';
+    if (inP(e, a, z) && !(first && inP(s, a, z))) return `종료한 ${span(a, z)}`;
+    if (type === 'review' && inP(s, a, z) && (a >= '2026' || a.slice(5, 7) === '01' || s.slice(5, 7) === '12')) return '급여개시한 반기';
+    if (type === 'act' && inP(s, a, z) && s.slice(5, 7) === '12') return '12월 급여개시';
+    return '';
+  }
+  // 업무수행일지: 달 중간에 끝나 방문하지 못했으면 방문불가 사유를 적은 일지로 갈음한다(고시 제57조제3항, 별지 제24호 작성요령)
+  const lastDuty = (c, a, z) => inP(endOf(c), a, z);
+  // 급여개시한 반기나 그다음 반기에 끝난 분은 결과평가를 할 반기가 없다
+  const noReview = (c) => { const s = startOf(c), e = endOf(c), h = (d) => Number(d.slice(0, 4)) * 2 + (d.slice(5, 7) > '06' ? 1 : 0); return !!s && !!e && e >= '2026' && h(e) - h(s) <= 1; };
+  const outStaff = (s, a, z) => (s.join && s.join > z ? '입사 전' : s.leave && s.leave < a ? '퇴사 후' : '');
+  function freeStaff(s, kind, a, z) {
+    const sameYear = (s.past || []).some((p) => String(p.leave || '').slice(0, 4) === a.slice(0, 4));
+    if (inP(s.leave, a, z) && !(kind === 'health' && inP(s.join, a, z))) return `퇴사한 ${span(a, z)}`;
+    if (kind === 'talk' && inP(s.join, a, z)) return `입사한 ${span(a, z)}`;
+    if (kind === '보수교육' && s.join && s.join >= `${a.slice(0, 4)}-11-01` && inP(s.join, a, z) && !sameYear) return '11월 이후 입사';
+    return '';
+  }
+  /* 쓸 수 없는 달: 급여개시한 달의 앞, 해지한 달의 뒤. 안 써도 되는 달은 쓸 수 있다.
+     욕구사정·위험도·계획은 급여개시 전에 하는 일이라 상담하거나 계약한 달부터 쓸 수 있다. 다시 이용한 분은 지난 이용 기간도 본다 */
+  const lastOf = (ym) => `${ym}-${String(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+  function writeIn(c, type) {   // {from, to}: 이 날부터 이 날까지 쓸 수 있다('' 이면 막지 않음)
+    const first = FIRST.includes(type), f = c.flow || {}, sv = (f.service || {}).date || '', e = endOf(c);
+    if (!first && !['consult', 'duty', 'review'].includes(type)) return { from: '', to: '' };
+    const s = !sv ? '' : first ? [(f.consult || {}).date, (f.contract || {}).date, sv].filter(Boolean).sort()[0] : sv;
+    return { from: s ? `${s.slice(0, 7)}-01` : '', to: e ? lastOf(e.slice(0, 7)) : '' };
+  }
+  function blockOf(c, type, date) {
+    if (!c || !date) return '';
+    const w = writeIn(c, type), m = date.slice(0, 7), mon = (d) => `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`;
+    if ((Array.isArray(c.past) ? c.past : []).some((p) => p.from && String(p.from).slice(0, 7) <= m && (!p.to || String(p.to).slice(0, 7) >= m))) return '';
+    if (w.from && date < w.from) return `급여개시 전인 달에는 쓸 수 없습니다. ${mon(w.from)}부터 쓸 수 있습니다.`;
+    if (w.to && date > w.to) return `해지한 다음 달부터는 쓸 수 없습니다. ${mon(w.to)}까지 쓸 수 있습니다.`;
+    return '';
+  }
+  const SKIP = '안 써도 됨';
+  LTC.notes = { SKIP, writeIn, blockOf, outOf, freeOf, lastDuty, noReview, outStaff, freeStaff, GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15], [/안전\s*보건.*채용|채용.*안전\s*보건/, 16], [/산업\s*안전|안전\s*보건/, 17]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

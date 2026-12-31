@@ -2701,3 +2701,6 @@ body #app table.gn-r.gn-r :is(th, td) { min-width: 0 !important; } body #app tab
 /* 서명방법 */
 .sg-way { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 34px; } .sg-way .ck { white-space: nowrap; }
 form.rd .sg-way .rd-off { display: inline-flex !important; } .nt-cell.na { color: #5b6679; word-break: keep-all; font-size: 14px; line-height: 1.25; }
+/* 급여개시·종료 때 안 써도 되는 칸 */
+.nt-cell.add.free { color: #445064; border: 1px dashed #c3cddb; background: #f7f9fc; } .nt-cell.free b { font-weight: 600; font-size: 14px; word-break: keep-all; white-space: normal !important; } .nt-cell.free small { font-size: 12.5px; word-break: keep-all; } .nt-cell.no small { font-size: 12px; font-weight: 500; word-break: keep-all; }
+#app .nt-cell.free { padding: 3px 0; } #app .nt-cell.free b, #app .nt-cell.free small { white-space: nowrap !important; } #app .nt-cell.free small { font-size: 12px; letter-spacing: -.3px; } #app table.nt-gm .nt-cell.free b { font-size: 12.5px; letter-spacing: -.6px; }
