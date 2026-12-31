@@ -531,9 +531,11 @@
           if (h) { const c = { target: v.service, code: v.service === 'bath' ? '' : v.code }; without[contractKey(c)] = c; }
         }
       }
-      part.sunday += each * (org.sundayPremium !== false ? num(v.sunday) : 0);
-      part.holiday += each * num(v.holiday);
-      part.night += each * num(v.night);
+      // 가족요양은 휴일·야간 가산수당 대상이 아니다
+      const off = v.service === 'family' ? 0 : each;
+      part.sunday += off * (org.sundayPremium !== false ? num(v.sunday) : 0);
+      part.holiday += off * num(v.holiday);
+      part.night += off * num(v.night);
     });
     const ownParts = Object.values(own);
 
@@ -1206,7 +1208,7 @@
     const ordinary = o.juhyu === 'included' ? num(o.hourly) / 1.2 : num(o.hourly);
     // 주 15시간 미만(주휴 없음)이면 휴일 규정이 적용되지 않는다. 공휴일에 일한 시급제는 유급휴일분 100%를 더 받는다
     const full = o.juhyu !== 'none';
-    const premium = o.five === false ? 0 : { night: 0.5, sunday: full ? 0.5 : 0, holiday: full ? (o.holidayPay === false ? 0.5 : 1.5) : 0 }[o.dayType] || 0;
+    const premium = o.five === false || o.service === 'family' ? 0 : { night: 0.5, sunday: full ? 0.5 : 0, holiday: full ? (o.holidayPay === false ? 0.5 : 1.5) : 0 }[o.dayType] || 0;
     const wageAt = (w) => c.hours * (w * juhyu + (o.juhyu === 'included' ? w / 1.2 : w) * premium);
     const wage = wageAt(num(o.hourly)) + severe;
     const insuranceCost = wage * employerRate(ins, r);

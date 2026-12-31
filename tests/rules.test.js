@@ -635,3 +635,9 @@ test('일정: 월요일부터 시작하는 달력', () => {
   assert.equal(S.weeks('2026-11', true)[0][6], '2026-11-01');                                  // 1일이 일요일인 달
   assert.equal(S.weeks('2026-12')[0][2], '2026-12-01');                                       // 기관 연간 일정은 일요일부터 그대로
 });
+
+test('가족요양은 방문에 야간·휴일 횟수가 적혀 있어도 휴일·야간수당을 넣지 않는다', () => {
+  const s = worker(contract({ hourly: 13000, juhyuIncluded: false, annualIncluded: false, weekly: 15 })), o = { sunday: 1, holiday: 1, night: 1 };
+  const p = pay(s, { [YM]: { visits: [Object.assign(visit(20, o), { service: 'family', code: '60' })] } }); assert.deepEqual(['holprem', 'paidhol', 'night'].map((k) => line(p, k) || 0), [0, 0, 0]);
+  const q = pay(s, { [YM]: { visits: [visit(20, o)] } }); assert.ok(line(q, 'holprem') > 0 && line(q, 'paidhol') > 0 && line(q, 'night') > 0);
+});

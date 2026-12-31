@@ -47,12 +47,19 @@
     return out;
   }
 
-  /* 가족요양 방문인가를 가리는 함수. 태그로 옮겨 온 지난 일정에는 가족요양도 '요양'으로 적혀 있어 청구내역으로 가린다
-     그달 청구에서 그 직원과 수급자가 가족요양뿐이면 가족요양. 그달 청구에 없으면 다른 달의 같은 짝을 보고, 그 직원이 그달 일반 요양을 하지 않았어도 가족요양으로 본다 */
+  /* 가족요양 방문인가를 가리는 함수. 태그로 옮겨 온 지난 일정에는 가족요양도 '요양'으로 적혀 있어 차례로 가린다
+     1) 일정에 가족관계(kin)가 적혀 있거나 그달 같은 짝의 다른 일정이 가족요양 2) 그달 청구에서 그 직원과 수급자가 가족요양뿐, 일반 요양도 있으면 방문 시간으로
+     3) 그달 청구에 없으면 다른 달의 같은 짝이 가족요양을 한 적이 있거나, 그 직원이 그달 가족요양만 함 */
   function kinOf(data, ym) {
-    const read = (l, m, w) => (l || []).forEach((v) => { const k = v.service === 'family' ? 1 : v.service === 'care' ? 2 : 0; if (!k) return; const p = `${v.clientId}|${v.staffId}`; m.set(p, m.get(p) | k); if (w) w.set(v.staffId, w.get(v.staffId) | k); });
-    const now = new Map(), who = new Map(), ever = new Map(), M = data.months || {}; read((M[ym] || {}).visits, now, who); Object.keys(M).forEach((k) => read(M[k].visits, ever));
-    return (p, id) => { if (p.service === 'family') return true; if (p.service !== 'care') return false; const k = `${p.clientId}|${id}`; return now.has(k) ? now.get(k) === 1 : who.get(id) === 1 || ever.get(k) === 1; };
+    const M = data.months || {}, now = new Map(), who = new Map(), ever = new Map(), mark = new Set(), at = (p, id) => `${p.clientId}|${id}`;
+    const read = (l, m, w) => (l || []).forEach((v) => { const k = v.service === 'family' ? 'f' : v.service === 'care' ? 'c' : ''; if (!k) return; const p = at(v, v.staffId), o = m.get(p) || { f: new Set(), c: new Set() }; o[k].add(String(v.code)); m.set(p, o); if (w) w.set(v.staffId, (w.get(v.staffId) || 0) | (k === 'f' ? 1 : 2)); });
+    read((M[ym] || {}).visits, now, who); Object.keys(M).forEach((k) => read(M[k].visits, ever));
+    ((M[ym] || {}).plans || []).forEach((p) => { if (p.service === 'family' || (p.service === 'care' && p.kin)) [p.staffId, p.staffId2].filter(Boolean).forEach((id) => mark.add(at(p, id))); });
+    return (p, id) => {
+      if (p.service === 'family') return true; if (p.service !== 'care') return false; if (p.kin) return true;
+      const k = at(p, id), o = now.get(k), c = String(p.code); if (o) return !!o.f.size && (!o.c.size || o.f.has(c) || !o.c.has(c));
+      return mark.has(k) || who.get(id) === 1 || !!(ever.get(k) || { f: new Set() }).f.size;
+    };
   }
   /* 방문 일정에서 직원마다 공휴일·밤에 일한 시간과 가족요양 시간. 가족요양은 휴일·야간 시간에 넣지 않는다 */
   function extra(plans, holi, kin) {

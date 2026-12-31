@@ -49,3 +49,8 @@ test('급여 점검: 가족요양은 휴일·야간수당 점검에 나오지 �
   assert.deepEqual(e.fam, { off: 0, night: 0, kin: 2 }); assert.deepEqual(e.mix, { off: 1, night: 1, kin: 2 });
   assert.ok(!of(good(), '2026-03', e.fam).some((r) => /가산수당/.test(r[0]))); assert.ok(has(of(good(), '2026-03', e.mix), '휴일 가산수당')); assert.ok(has(of(good(), '2026-03', e.mix), '야간 가산수당'));
 });
+test('급여 점검: 가족관계가 적힌 일정, 일반 요양과 섞인 짝, 청구가 없는 달도 가족요양을 가려낸다', () => {
+  const v = (clientId, staffId, service, code) => ({ clientId, staffId, service, code, count: 20 }), p = (clientId, staffId, o) => Object.assign({ clientId, staffId, service: 'care', code: '60', date: '2026-01-02', from: '05:00' }, o);
+  const d = { months: { '2025-11': { visits: [v('c4', 'd', 'family', '60'), v('c4', 'd', 'care', '180')] }, '2026-01': { visits: [v('c2', 'b', 'family', '60'), v('c2', 'b', 'care', '180')], plans: [p('c5', 'e', { kin: '자녀' })] } } }, k = A.kinOf(d, '2026-01');
+  assert.ok(k(p('c1', 'a', { kin: '배우자' }), 'a')); assert.ok(k(p('c2', 'b'), 'b')); assert.ok(!k(p('c2', 'b', { code: '180' }), 'b')); assert.ok(k(p('c4', 'd'), 'd')); assert.ok(k(p('c5', 'e'), 'e')); assert.ok(!k(p('c6', 'f'), 'f'));
+});
