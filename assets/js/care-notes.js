@@ -349,8 +349,10 @@
   const span = (a, z) => { const n = (Number(z.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(z.slice(5, 7)) - Number(a.slice(5, 7)); return n < 1 ? '달' : n < 3 ? '분기' : n < 6 ? '반기' : '해'; };
   const outOf = (c, a, z) => { const s = startOf(c), e = endOf(c); if ((Array.isArray(c.past) ? c.past : []).some((p) => p.from && p.from <= z && !(p.to && p.to < a))) return ''; return s && s > z ? '급여개시 전' : e && e < a ? '종결 후' : ''; };
   const FIRST = ['need', 'fall', 'sore', 'cog', 'plan'], AFTER = ['consult', 'review', 'act', 'guide'];
-  function freeOf(c, type, a, z) {
+  /* data를 주면 계약 중이어도 그달에 이용한 서비스가 없던 분의 업무수행일지·상담일지를 뺀다 */
+  function freeOf(c, type, a, z, data) {
     const s = startOf(c), e = endOf(c), first = FIRST.includes(type);
+    if (data && (type === 'duty' || type === 'consult') && a.slice(0, 7) === z.slice(0, 7) && LTC.clientFlow && LTC.clientFlow.noService && LTC.clientFlow.noService(data, c, a, z)) return '서비스 없음';
     if (LTC.clientFlow && LTC.clientFlow.holdAll && (first || type === 'duty' || AFTER.includes(type)) && !(inP(e, a, z) && type === 'duty') && LTC.clientFlow.holdAll(c, a, z)) return '보류 중';
     if (!first && !AFTER.includes(type)) return '';
     if (inP(e, a, z) && !(first && inP(s, a, z))) return `종료한 ${span(a, z)}`;

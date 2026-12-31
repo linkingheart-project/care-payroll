@@ -34,7 +34,7 @@
     const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), own = LTC.notes.mine(data.notes, c.id), mine = own.filter((r) => (r.date.slice(0, 4) === year || (r.type === 'cog' && LTC.cogForm && LTC.cogForm.covers(r, [`${year}-01-01`, `${year}-12-31`])))), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
     const at = (type, kind) => ({ who: 'client', pid: c.id, type, kind: kind || '' }), of = (type, kind) => mine.filter((r) => r.type === type && (!kind || r.kind === kind)), H = P(B.halves(year)), Y = P(yearOf(year));
     // 급여개시·종료 때 안 써도 되는 기간은 뺀다
-    const keep = (type, l) => l.filter((p) => !LTC.notes.freeOf(c, type, p[0], p[1])), free = (type, l, r) => (l.length && r.st === 'none' && !keep(type, l).length ? Object.assign(r, { t: LTC.notes.SKIP }) : r);
+    const keep = (type, l) => l.filter((p) => !LTC.notes.freeOf(c, type, p[0], p[1], data)), free = (type, l, r) => (l.length && r.st === 'none' && !keep(type, l).length ? Object.assign(r, { t: LTC.notes.SKIP }) : r);
     const one = (type, periods, kind) => free(type, periods, check(of(type, kind), keep(type, periods), { today, year, n: at(type, kind) })), x = {};
     x.rights = one('guide', Y, '직원인권 보호지침'); x.consult = one('consult', P(monthsOf(year)));
     { const T = LTC.notice, V = T ? P(monthsOf(year)).map((p) => [p, p[0].slice(0, 7)]).filter(([p, m]) => p[1] < today).map(([p, m]) => [p, m, T.visitsOf(data, m)[c.id]]).filter((v) => v[2]).map(([p, m, v]) => [p, m, T.stateOf(data, c.id, v.svc, m, today)]).filter((v) => v[2].st !== 'skip') : [], bad = V.filter((v) => v[2].st === 'todo' || v[2].st === 'again'), last = V.length ? V[V.length - 1] : null;
@@ -52,7 +52,7 @@
     { const plans = own.filter((r) => r.type === 'plan'), l = of('review'), bad = l.filter((r) => !plans.some((p) => p.date >= r.date && p.date <= plus(r.date, 30)) && !(LTC.notes.calm(r) === 'ok' && plus(r.date, 30) < today)).sort((a, b) => a.date.localeCompare(b.date)), by = bad.length ? plus(bad[0].date, 30) : '', still = bad.length ? LTC.notes.calm(bad[0]) : '';
       x.again = !l.length ? none() : still ? { st: still === 'ok' ? 'soon' : B.urgent(by, today), t: '확인', s: still === 'ok' ? '변화 없음: 다시 쓰지 않아도 인정됨, 총평의 판단근거 확인' : '변화 없음: 총평에 상태가 동일하다는 판단근거를 적으면 다시 쓰지 않아도 인정됨', miss: bad.length, need: l.length, by, n: Object.assign(at('review'), { id: bad[0].id }) } : bad.length ? { st: B.urgent(by, today), t: '쓰기', s: '', miss: bad.length, need: l.length, by, n: Object.assign(at('plan'), { id: '' }) } : { st: 'done', t: '다시 씀', s: '', miss: 0, need: l.length, n: null }; }
     if (!o.weekly || !W) x.weekly = none(); else {
-      const weeks = []; for (let w = W.weekOf(`${year}-01-01`); w <= today && w <= `${year}-12-31`; w = W.shift(w, 1)) if (w.slice(0, 4) === year && W.targets([c], w).length) weeks.push(w);
+      const weeks = []; for (let w = W.weekOf(`${year}-01-01`); w <= today && w <= `${year}-12-31`; w = W.shift(w, 1)) if (w.slice(0, 4) === year && W.targets([c], w, data).length) weeks.push(w);
       const lack = weeks.filter((w) => W.statusOf(W.find(o.weekly, c.id, w)) === 'none'), last = W.history(o.weekly, c.id).find((r) => r.week.slice(0, 4) === year);
       x.weekly = !weeks.length ? none() : lack.length ? { st: B.urgent(plus(lack[0], 6), today), t: '쓰기', s: `${lack.length}주 빠짐`, miss: lack.length, need: weeks.length, page: 'weekly' } : { st: 'done', t: short(last.written || last.week, year), s: '', miss: 0, need: weeks.length, page: 'weekly' }; }
     return x;

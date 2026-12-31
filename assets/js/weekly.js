@@ -14,13 +14,13 @@
   const statusOf = (r) => (!r || !count(r.text) ? 'none' : r.checked ? 'ok' : 'in');
   const find = (records, clientId, week) => (records || []).find((r) => r.clientId === clientId && r.week === week);
   // 그 주에 기록을 받아야 하는 수급자: 이용이 끝났거나 아직 시작 전이면 뺀다
-  function targets(clients, week) {
+  function targets(clients, week, data) {
     const end = shift(week, 1);
     const last = new Date(Date.parse(`${week}T00:00:00Z`) + 6 * 86400000).toISOString().slice(0, 10), F = LTC.clientFlow;
-    return clients.filter((c) => { const f = c.flow || {}; if (F && F.holdAll && F.holdAll(c, week, last)) return false; return !(f.end && f.end.date && f.end.date < week) && !(f.service && f.service.date && f.service.date >= end); });
+    return clients.filter((c) => { const f = c.flow || {}; if (F && F.holdAll && F.holdAll(c, week, last)) return false; if (data && F && F.noService && F.noService(data, c, week, last)) return false; return !(f.end && f.end.date && f.end.date < week) && !(f.service && f.service.date && f.service.date >= end); });
   }
-  function summary(clients, records, week) {
-    const rows = targets(clients, week).map((c) => { const r = find(records, c.id, week); return { client: c, record: r || null, state: statusOf(r) }; });
+  function summary(clients, records, week, data) {
+    const rows = targets(clients, week, data).map((c) => { const r = find(records, c.id, week); return { client: c, record: r || null, state: statusOf(r) }; });
     const n = (s) => rows.filter((x) => x.state === s).length;
     return { rows, total: rows.length, none: n('none'), wait: n('in'), ok: n('ok') };
   }

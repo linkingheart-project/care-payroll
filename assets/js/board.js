@@ -14,7 +14,7 @@
   const has = (v, show) => (v ? cell(show || v, 'ok') : cell('미입력', 'miss'));
   const NA = (t) => cell(t || '–', 'na');
   /* 이용을 시작하기 전이거나 종결한 뒤의 기간 */
-  const outOf = (p, a, z) => (z.length === 10 && a.length === 10 ? LTC.notes.outOf(p, a, z) : ''), freeOf = (p, t, a, z) => (z.length === 10 && a.length === 10 ? LTC.notes.freeOf(p, t, a, z) : '');
+  const outOf = (p, a, z) => (z.length === 10 && a.length === 10 ? LTC.notes.outOf(p, a, z) : ''), freeOf = (p, t, a, z, data) => (z.length === 10 && a.length === 10 ? LTC.notes.freeOf(p, t, a, z, data) : '');
   /* 쓰지 않아도 되는 칸: 까닭을 작게 적고, 그래도 쓰려면 누를 수 있게 n을 단다 */
   const skip = (why, n) => Object.assign(cell(LTC.notes.SKIP, 'na', why), n ? { n } : {});
 
@@ -86,11 +86,11 @@
         const talk = N.talkAfter(c, notes, today); if (talk) add('case', '상담', '직원변경 상담 쓰기', talk.by, rec('consult', '직원변경 상담'));
         const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id), late = plans.filter((p) => !p.done && p.date < today && !F.holdOn(c, p.date));
         if (late.length) add('record', '쓰기', `기록 없는 방문 ${late.length}건 쓰기`, late.map((p) => p.date).sort()[0], { tab: 'record' });
-        if (!has('duty', `${ym}-01`, lastDay(ym)) && !N.freeOf(c, 'duty', `${ym}-01`, lastDay(ym))) add('record', '쓰기', `${Number(ym.slice(5))}월 업무수행일지 쓰기`, lastDay(ym), rec('duty'));
+        if (!has('duty', `${ym}-01`, lastDay(ym)) && !N.freeOf(c, 'duty', `${ym}-01`, lastDay(ym), data)) add('record', '쓰기', `${Number(ym.slice(5))}월 업무수행일지 쓰기`, lastDay(ym), rec('duty'));
         if (opts.weekly && LTC.weekly) { const W = LTC.weekly;
-          for (let w = W.weekOf(`${ym}-01`); w <= today; w = W.shift(w, 1)) { if (!W.targets([c], w).length) continue; const r = W.find(opts.weekly, c.id, w), sun = new Date(Date.parse(w + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10); if (W.statusOf(r) === 'none') add('record', '쓰기', `${W.label(w)} 상태변화 쓰기`, sun, { week: w }); else if ((r.written || '') > out.record.last) out.record.last = r.written; } }
+          for (let w = W.weekOf(`${ym}-01`); w <= today; w = W.shift(w, 1)) { if (!W.targets([c], w, data).length) continue; const r = W.find(opts.weekly, c.id, w), sun = new Date(Date.parse(w + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10); if (W.statusOf(r) === 'none') add('record', '쓰기', `${W.label(w)} 상태변화 쓰기`, sun, { week: w }); else if ((r.written || '') > out.record.last) out.record.last = r.written; } }
         const did = plans.filter((p) => p.done).map((p) => p.date).sort().pop() || ''; if (did > out.record.last) out.record.last = did;
-        if (!has('consult', `${ym}-01`, lastDay(ym)) && !N.freeOf(c, 'consult', `${ym}-01`, lastDay(ym))) add('case', '쓰기', `${Number(ym.slice(5))}월 방문상담 쓰기`, lastDay(ym), rec('consult'));
+        if (!has('consult', `${ym}-01`, lastDay(ym)) && !N.freeOf(c, 'consult', `${ym}-01`, lastDay(ym), data)) add('case', '쓰기', `${Number(ym.slice(5))}월 방문상담 쓰기`, lastDay(ym), rec('consult'));
       }
     }
     if (opts.copay && may('copay')) monthsOf(year).filter((m) => m <= ym).forEach((m) => { const b = opts.copay(m), x = b && b[c.id]; if (!x || (x.due <= 0 && x.paid <= 0)) return; if (x.paid >= x.due) out.pay.done = `${Number(m.slice(5))}월분`; else if (m < ym) out.pay.list.push({ v: '미납', text: `${Number(m.slice(5))}월분 본인부담금 ${LTC.fmt(x.due - x.paid)}원 받기`, by: lastDay(m), u: 'over', tab: 'pay' }); });
@@ -191,7 +191,7 @@
       for (let w = W.weekOf(first); w <= last; w = W.shift(w, 1)) weeks.push(w);
       cols = weeks.map((w) => W.label(w).replace(/월 /g, '.').replace(/일/g, '').replace(' ~ ', '~'));
       cellsOf = (c) => weeks.map((w) => {
-        if (!W.targets([c], w).length) return NA('대상 아님');
+        if (!W.targets([c], w, data).length) return NA('대상 아님');
         const r = W.find(opts.weekly || [], c.id, w), st = W.statusOf(r);
         return st === 'none' ? cell('미작성', 'miss') : cell(md(r.written || r.at) || '작성', 'ok', [staffName(r.staffId), st === 'in' ? '확인 전' : ''].filter(Boolean).join(' · '));
       });
@@ -217,7 +217,7 @@
       const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
       const pick = (c, type, from, to, kind) => { const l = N.mine(notes, c.id).filter((r) => r.type === type && (LTC.cogForm ? LTC.cogForm.inside(r, from, to) : r.date >= from && r.date <= to) && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
       const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) })), on = (x, from, to) => { if (x.n && !x.n.id && from.length === 10 && from.slice(0, 7) === to.slice(0, 7)) x.n.span = [from, to]; return x; };
-      const show = (c, list, from, to) => on(tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) && freeOf(c, list.n.type, from, to) ? skip(freeOf(c, list.n.type, from, to), Object.assign({ id: '' }, list.n)) : due(c, from, to) ? Object.assign(cell('미작성', 'miss', list.n.type === 'duty' && N.lastDuty(c, from, to) ? '못 갔으면 사유만' : ''), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(outOf(c, from, to)), list), from, to);
+      const show = (c, list, from, to) => on(tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) && freeOf(c, list.n.type, from, to, data) ? skip(freeOf(c, list.n.type, from, to, data), Object.assign({ id: '' }, list.n)) : due(c, from, to) ? Object.assign(cell('미작성', 'miss', list.n.type === 'duty' && N.lastDuty(c, from, to) ? '못 갔으면 사유만' : ''), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(outOf(c, from, to)), list), from, to);
       // 점수 서식은 점수를 크게, 쓴 사람과 날짜를 작게
       const seen = {}, turn = (r) => { const c = data.clients.find((x) => x.id === r.clientId), l = seen[r.clientId] || (seen[r.clientId] = N.roundsOf(c, notes, year)), g = l.find((x) => x.recs.includes(r)); return g && g.no > 1 ? ` · ${g.no}회차` : ''; };
       const big = (x, list) => { const r = list[0]; return r && x.k !== 'na' ? Object.assign(x, { m: r.score !== undefined ? `${r.score}점` : r.type === 'cog' && r.result ? r.result : '작성 완료', b: r.result === '고위험' || r.result === '치매진단' ? r.result : '', s2: `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}${turn(r)}`.trim(), risk: r.result || '' }) : x; };

@@ -58,7 +58,7 @@
   start(() => {
     if (!week) { week = W.weekOf(today()); if (!remote && W.fillWritten(recs())) store.save(); }   // 글 머리에 적힌 작성일을 한 번 채운다
     if (!ready) { app.innerHTML = `${bar('주간 상태변화 기록', '')}<p class="hint">서버에서 주간 기록을 불러오는 중입니다.</p><dialog id="dlg"></dialog>`; return; }
-    const all = recs(), clients = store.data.clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), s = W.summary(clients, all, week);
+    const all = recs(), clients = store.data.clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')), s = W.summary(clients, all, week, store.data);
     const fixes = new Map(s.rows.map((x) => [x.client.id, fixOf(x.record)])), fixN = s.rows.filter((x) => fixes.get(x.client.id).length).length, shown = s.rows.filter((x) => filt === 'all' || (filt === 'fix' ? fixes.get(x.client.id).length : x.state === filt)); { const rk = (x) => (x.client.id === sel ? 0 : x.state === 'none' ? 1 : 2); shown.sort((a, b) => rk(a) - rk(b)); } // 보던 분, 안 쓴 분 먼저 shownIds = shown.map((x) => x.client.id);
     const chips = [['all', `전체 (${s.total})`], ['none', `미작성 (${s.none})`], ['in', `받음 (${s.wait})`], ['ok', `확인함 (${s.ok})`], ['fix', `보완 필요 (${fixN})`]].map(([k, label]) => `<button type="button" class="btn small" data-wfilt="${k}" aria-pressed="${filt === k}">${label}</button>`).join('');
     const c = clients.find((x) => x.id === sel), hist = c ? W.history(all, c.id) : [];

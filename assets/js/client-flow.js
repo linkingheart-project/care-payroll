@@ -235,6 +235,22 @@
       return now && !doneAt(c, 'consult');   // 상담만 한 분은 아직 이용 전이다
     };
   }
+  /* 계약 중이어도 그 기간에 이용한 서비스가 하나도 없었나. 업무수행일지·상담일지·상태변화 기록의 대상을 정할 때 본다.
+     지난 달만 본다. 실적이 없거나 이용한 분의 절반도 안 들어온 달은 아직 덜 올린 것으로 보고 '없음'이라고 하지 않는다 */
+  let served = null;
+  function servedOf(data, ym) {
+    if (!served) { served = new Map(); Promise.resolve().then(() => { served = null; }); }   // 화면을 한 번 그리는 동안만 기억한다
+    if (!served.has(data)) served.set(data, {}); const box = served.get(data); if (ym in box) return box[ym];
+    const m = ((data || {}).months || {})[ym] || {}, did = (m.visits || []).filter((v) => v.count === undefined || Number(v.count) > 0), ids = new Set(did.concat(m.stays || []).map((v) => v.clientId));
+    (m.plans || []).forEach((p) => { if (p.done || !did.length) ids.add(p.clientId); }); const a = `${ym}-01`, b = `${ym}-31`;
+    const on = (data.clients || []).filter((c) => { const s = beginOf(c), e = doneAt(c, 'end'); return s && s <= b && !(e && e < a) && !holdAll(c, a, b); }).length;
+    return (box[ym] = ids.size && ids.size * 2 >= on ? ids : null);
+  }
+  function noService(data, c, from, to) {
+    if (!data || !c || !from || !to) return false; const d = new Date(), now = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = ym.slice(5) === '12' ? `${Number(ym.slice(0, 4)) + 1}-01` : `${ym.slice(0, 5)}${String(Number(ym.slice(5)) + 1).padStart(2, '0')}`) { if (ym >= now) return false; const ids = servedOf(data, ym); if (!ids || ids.has(c.id)) return false; }
+    return true;
+  }
   const startsAfter = (c, ym) => { const s = beginOf(c); return s && s > `${ym}-31` ? s : ''; };
   /* 그달에 일한 직원인가 */
   const workedIn = (s, ym) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym);
@@ -243,6 +259,6 @@
     const end = String(leave || (s || {}).leave || '').slice(0, 7); if (!end || !s) return ''; const M = (data || {}).months || {};
     return Object.keys(M).filter((ym) => ym > end && ((M[ym] || {}).visits || []).some((v) => (v.staffId === s.id || v.staffId2 === s.id) && Number(v.count) > 0)).sort().pop() || '';
   }
-  LTC.clientFlow = { workAfter, HOLD_WHY, holdsOf, holdOn, holdAll, holdPart, resume, holdBad, usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, telMove, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { workAfter, HOLD_WHY, holdsOf, holdOn, holdAll, holdPart, resume, holdBad, usedIn, noService, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, telMove, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
