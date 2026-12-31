@@ -29,7 +29,7 @@
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
     { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
-      '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide']], ['work', '근무·수당', ''],
+      '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide', 'guide?v=news']], ['work', '근무·수당', ''],
       '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
@@ -76,8 +76,8 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|miss|give|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
-  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|miss|give|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre|news))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk', 'guide'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
   /* 직원 계정: 메뉴마다 안 보임(0)·보기(1)·고치기(2). 대표 계정은 모두 2. 실제로 가리고 막는 일은 서버가 한다(roles.js) */
@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.27.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.28.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -240,6 +240,7 @@
     [['board?g=c-duty', '업무수행일지', '사회복지사가 급여 중에 방문해 쓰는 일지'], ['board?g=c-consult', '방문상담', '달마다 한 상담']],
     [['office', '할 일', '기관이 해야 할 일과 기한'], ['calendar', '연간 일정', '기한이 있는 일과 메모를 달력으로 봄']],
     [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
+    [['pays?v=rule', '수당·공제 기준', '수당과 공제를 계산하는 방법'], ['guide', '적용하는 값', '요율·수가와 계산 방법, 근거'], ['guide?v=news', '해마다 달라진 것', '지난해와 달라진 수가·요율과 규칙']],
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];
   /* 메뉴마다 위에 두는 튜토리얼 단추: 업무흐름도의 따라 해 보기를 이 화면 위에 바로 연다. 필요한 파일은 처음 누를 때 받는다 */
@@ -252,7 +253,7 @@
     try { await Promise.all(['care-notes', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'trip', 'eval', 'selfcheck', 'flowmap', 'practice-seed', 'tour'].map(add)); LTC.tour.open(LTC.flowmap.node(b.dataset.tut) ? b.dataset.tut : b.dataset.tutof, () => { const x = document.querySelector('[data-tut]'); if (x) x.focus({ preventScroll: true }); }); } catch (err) { toast('튜토리얼을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); } finally { tutBusy = false; }
   });
   function bar(given, actions) {
-    const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
+    const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) && hereG !== 'guide?v=news' ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */

@@ -16,7 +16,19 @@
     ['산재보험료율', '고용노동부 사업종류별 산재보험요율 (공공데이터포털, 2026년)', 'https://www.data.go.kr/data/15068737/fileData.do'],
   ];
 
+  /* 해마다 달라진 것: 두 해의 값을 견준 표와, 숫자로 견줄 수 없는 규칙 */
+  const NEWS = /[?&]v=news\b/.test(location.search), f = { year: '', kind: 'diff' };
+  function newsView() {
+    const R = LTC.ruleNews, K = LTC.kit, ys = R.years(), t = new Date().toLocaleDateString('sv'), y = Number(f.year) || ys[0], all = R.compare(y), list = all.filter((x) => f.kind !== 'diff' || !x.same), rules = R.of(y), D = (d) => d.replace(/-/g, '.'), box = (n, l, o) => `<label class="fsel${f[n] && f[n] !== 'diff' ? ' on' : ''}"><span>${l}</span>${LTC.ui.select(o, String(f[n] || y), { name: `gn-${n}` })}</label>`; let g = '';
+    app.innerHTML = `${bar('해마다 달라진 것')}<div class="bd-bar">${box('year', '연도', ys.map((v) => [String(v), `${v}년`]))}${box('kind', '숫자', [['diff', '달라진 것만'], ['all', '모두 보기']])}<b class="bd-n">숫자 ${all.filter((x) => !x.same).length}가지, 규칙 ${rules.length}가지</b></div>
+      <div class="gn-two"><section><h2>달라진 규칙</h2>${rules.length ? K.table(['시행일', '분야', '달라진 것', '할 일', '여는 곳'], rules.map((r) => `<tr><td class="nw">${r.from > t ? `<span class="tagu soon">${D(r.from)}</span>` : D(r.from)}</td><td class="nw">${esc(r.area)}</td><td class="l">${esc(r.what)}<small class="hint">${esc(r.law)}</small></td><td class="l">${esc(r.todo)}</td><td class="nw">${LTC.ui.canOpen(r.go[0]) ? `<a href="${link(r.go[0])}">${esc(r.go[1])}</a>` : esc(r.go[1])}</td></tr>`), { cls: 'gn-r' }) : `<p class="hint">${y}년에 달라진 규칙은 아직 정리하지 않았습니다. 옆의 숫자는 두 해의 고시 값을 견준 것입니다.</p>`}</section>
+      <section><h2>달라진 숫자</h2>${K.table(['구분', '항목', `${y - 1}년`, `${y}년`, '차이'], list.map((x) => { const h = x.g !== g; g = x.g; return `<tr${x.same ? '' : ' class="gn-on"'}><td class="nw gn-c">${h ? esc(x.g) : `<span class="sr">${esc(x.g)}</span>`}</td><th scope="row" class="l">${h ? `<small class="gn-g">${esc(x.g)}</small>` : ''}${esc(x.t)}</th><td class="r">${x.a || '–'}</td><td class="r"><b>${x.b || '–'}</b></td><td class="r">${x.same || !x.a || !x.b ? '–' : x.pct ? `${x.d > 0 ? '+' : ''}${x.d}%p` : `${x.up > 0 ? '+' : ''}${x.up}%`}</td></tr>`; }), { cls: 'gn-n', none: `${y}년에 달라진 숫자가 없습니다.` })}</section></div>
+      <p class="hint bd-legend">숫자는 급여 계산에 쓰는 값 그대로입니다. 규칙은 고시와 법령에서 확인한 것만 적었습니다. 방문요양·방문목욕·방문간호에 해당하는 것만 나옵니다.</p>`;
+  }
+  app.addEventListener('change', (e) => { const n = e.target.name || ''; if (!n.startsWith('gn-')) return; f[n.slice(3)] = e.target.value; LTC.ui.render(); });
+
   start(() => {
+    if (NEWS) { newsView(); return; }
     const ym = LTC.ui.ym;
     const r = LTC.ratesFor(ym, LTC.store.data.rateOverrides);
     const sev = r.severe || LTC.SEVERE;
