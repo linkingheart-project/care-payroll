@@ -6,7 +6,7 @@
   const table = (rows) => `<table class="bd au-t" data-nonum data-nosort data-sort-keep><colgroup><col style="width:44px"><col style="width:150px"><col style="width:178px"><col></colgroup><thead><tr><th scope="col">쓰기</th><th scope="col">자료</th><th scope="col">날짜</th><th scope="col">내용</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   /* 창의 틀. x {title, sub, SP, S, had, load() → 약속, one() 없어도 됨, two(), make(), keep(칸 모음), done, act(e) 단추} */
   async function stage(x) {
-    const dlg = document.createElement('dialog'), S = x.S; dlg.id = 'au-win'; dlg.setAttribute('aria-labelledby', 'au-t'); document.body.appendChild(dlg); dlg.addEventListener('close', () => dlg.remove());
+    const dlg = document.createElement('dialog'), S = x.S; dlg.id = 'au-win'; if (x.cls) dlg.className = x.cls; dlg.setAttribute('aria-labelledby', 'au-t'); document.body.appendChild(dlg); dlg.addEventListener('close', () => dlg.remove());
     const title = (n) => `<h2 id="au-t">${esc(x.title)} <small>${esc(x.sub)}</small>${n ? `<span class="sr"> ${n}단계</span>` : ''}</h2>`;
     dlg.innerHTML = `<form method="dialog" novalidate>${title(0)}<div class="au-b"><p class="hint">자료를 불러오는 중입니다.</p></div><div class="foot"><button type="button" class="btn" data-x>닫기</button></div></form>`; dlg.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) dlg.close(); }); dlg.addEventListener('submit', (e) => e.preventDefault()); dlg.showModal();
     await x.load(); if (!dlg.isConnected) return; const pages = x.one ? [x.one, x.two] : [x.two], last = pages.length + 1; let out = null; const body = () => dlg.querySelector('.au-b'), three = () => { out = x.make(); return U.sheet({ S, had: x.had, SP: x.SP, out }); };

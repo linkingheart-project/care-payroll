@@ -154,6 +154,8 @@
   }
   /* 참고로 보여 줄 앞선 기록. o {clientId, date, not, type} */
   function gather(data, o) { const mine = (data.notes || []).filter((r) => r.clientId === o.clientId && r.id !== o.not && r.date <= o.date && !G.hollow(r)).sort((a, b) => b.date.localeCompare(a.date)), of = (t) => mine.filter((r) => r.type === t); return { last: of(o.type).find((r) => r.date < o.date) || null, fall: of('fall')[0] || null, sore: of('sore')[0] || null, cog: of('cog')[0] || null, duty: of('duty')[0] || null, talks: of('consult').filter((r) => r.date >= G.plus(o.date, -60)).slice(0, 5) }; }
-  LTC.autoNeed = { NAME, write, risk, gather, moved, picks, opinion, blank, done, bare, wants };
+  /* 급여제공계획 자동작성(auto-plan.js)도 같은 말로 읽는다 */
+  const SET = { BASIC, TOOL, BODY }, tool = { find, arr, names, subOf, two, txt, ills, noIll, cogs, walk, lv: (v, s, re) => { const r = find(s, re); return has(v, r) ? Number(v[r.key]) : null; }, levels: (v, n) => levels(v, rowsL(SET[n])), helped: (v, n) => helped(v, SET[n]) };
+  LTC.autoNeed = { tool, NAME, write, risk, gather, moved, picks, opinion, blank, done, bare, wants };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
