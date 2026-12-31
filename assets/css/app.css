@@ -2876,3 +2876,18 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
   html.rail-mini :is(#railfix, #raillost)::before { content: "!"; font-size: 18px; font-weight: 700; line-height: 1; } html.rail-mini #railnew::before { content: "새 판"; font-size: 12px; font-weight: 700; line-height: 1; }
   html.rail-mini #rail .railme { width: 40px; padding: 0; justify-content: center; font-size: 0; } html.rail-mini #rail .railme::before { content: "계정"; font-size: 13px; }
 }
+/* 겹친 테두리 줄이기: 상자 안의 표·달력은 테두리를 빼고, 칸을 나누는 선은 연하게 한다. 인쇄물은 그대로 */
+@media screen and (min-width: 761px) {
+  #app .pv .dcard .scroll, #app .pv .dcard .cal.cv { border-color: transparent; }
+  #app .pv .dcard > .scroll > table > thead > tr:first-child > :first-child, #app .pv .dcard > .flowlog > thead > tr:first-child > :first-child { border-top-left-radius: 6px; }
+  #app .pv .dcard > .scroll > table > thead > tr:first-child > :last-child, #app .pv .dcard > .flowlog > thead > tr:first-child > :last-child { border-top-right-radius: 6px; }
+  #app .pv .dcard .month { border-color: #dfe4ec; }
+  #app .pv .wtabs { border-bottom-color: transparent; }
+  #app .pv .flowlog > tbody > tr > * { border-bottom-color: #e9edf3; }
+  #app .pv .pv-info dt { border-right-color: transparent; } #app .pv .pv-info > div { border-color: #e9edf3; }
+  #app .pv table.nt-g > * > tr > * { border-color: #e6eaf1; } #app .pv table.nt-g > * > tr > :first-child { border-left-color: transparent; } #app .pv table.nt-g > * > tr > :last-child { border-right-color: transparent; }
+  #app .pv table.nt-g > thead > tr > :not(:first-child):not(:last-child) { border-color: #d0daea; }
+  #app .cal .cal-d { border-color: #e6eaf1; }
+  #app table.bd.v2 > tbody > tr > * { border-right-color: #eef1f6; border-bottom-color: #e6eaf1; }
+  #app table.bd.v2.lk > tbody > tr > * { border-right-color: transparent; }
+}
