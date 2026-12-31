@@ -144,7 +144,7 @@
     if (LTC.orgDue) { const O = LTC.orgDue, l = O.list(data, '', today).filter((x) => x.s.u !== 'done'), T = O.TYPES; // 신고·안전·개인정보: 끝내지 않은 것만
       Object.keys(T).forEach((k) => { const mine = l.filter((x) => x.r.type === k); if (mine.length) { add('필요할 때', T[k].name, `office?v=${T[k].tab}`, mine.map((x) => [O.title(x.r, data), x.s.t].filter(Boolean).join(' ')).join(', '), mine[0].s.by); out[out.length - 1].u = mine[0].s.u; } });
       if (!O.all(data).some((r) => r.type === 'risk' && r.date.slice(0, 4) === year)) add('해마다', '위험성평가', 'office?v=safe', `${year}년 평가하기`, `${year}-12-31`); }
-    if (LTC.equip && LTC.equip.visits) { const l = (data.clients || []).filter((c) => LTC.equip.visits(data.equip, data.notes, c, year, today).lack); if ((data.equip || []).some((r) => r.kind === 'rent')) { add('매월', '복지용구 정기점검', 'equip?v=check', l.length ? '점검하기' : '', lastDay(ym)); out[out.length - 1].names = l.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'ko')); } }
+    if (LTC.equip && LTC.equip.visits) { const l = (data.clients || []).filter((c) => LTC.equip.visits(data.equip, data.notes, c, year, today).lack); if ((data.equip || []).some((r) => r.kind === 'rent')) { add('매월', '복지용구 정기점검', 'equip?v=check', l.length ? '점검하기' : '', lastDay(ym)); out[out.length - 1].where = '수급자'; out[out.length - 1].names = l.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'ko')); } }
     if (LTC.budget) LTC.budget.schedule(year, data.budgetSched, today).filter((r) => r.at || r.left <= 60).forEach((r) => add('해마다', r.name, 'budget?t=sched', r.at ? '' : r.text, r.due));
     const E = ['매월', '분기', '반기', '해마다', '필요할 때']; return out.map((r, i) => [r, i]).sort((a, b) => E.indexOf(a[0].every) - E.indexOf(b[0].every) || a[1] - b[1]).map(([r]) => r);
   }

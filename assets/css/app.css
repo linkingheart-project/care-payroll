@@ -2570,3 +2570,6 @@ body.solo #dv-dlg .dv { max-height: 100vh; height: 100vh; }
 }
 @media (max-width: 1000px) { .dw-two.has { grid-template-columns: minmax(0, 1fr); } .dw-t { position: static; max-height: 320px; } }
 @media (max-width: 760px) { .dw-top { flex-direction: column; align-items: stretch; gap: 8px; margin: 0 12px 8px; } .dw-top .vmode button { flex: 1; } .dw-back { margin: 0 12px 8px; } .dw-g li > label { grid-template-columns: 18px minmax(0, 1fr) auto; } .dw-g li > label .dw-x { grid-column: 2 / -1; } .dw-to { grid-row: 1; grid-column: 3; } .dw-g details { padding-left: 40px; } .dw-l li { grid-template-columns: minmax(0, 1fr); gap: 4px; } #au-win .foot { flex-wrap: wrap; } .dw-c > h3 > label { flex: 1 1 calc(100% - 70px); } .dw-c > h3 > .au-o { order: 3; margin-left: 0; } }
+/* 기관 할 일: 줄 전체를 눌러 연다. 수급자 서류: 1536 폭에서 끝 칸까지 */
+@media screen { tr[data-rowgo] { cursor: pointer; } tr[data-rowgo]:hover > * { background: #f2f7fd; } table.od-duty thead th { white-space: nowrap; } table.od-duty td:nth-child(4) { min-width: 78px; } }
+@media screen and (min-width: 1024px) and (max-width: 1700px) { body #app > .scroll > table.bd.v2.lk.rd > tbody td.bd-click { min-width: 100px; padding: 3px; } table.bd.v2.rd .cb { padding: 3px 4px; gap: 0 4px; } table.bd.v2.rd .cb small { letter-spacing: -.3px; } table.bd.v2.rd tbody th { white-space: nowrap; } }

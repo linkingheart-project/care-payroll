@@ -23,8 +23,8 @@
     const all = R.duties(store.data, { today: K.today(), ym: K.today().slice(0, 7), weekly: weekly || undefined, copay }).filter((r) => LTC.ui.canOpen(r.page)), rows = all.filter((r) => (!f.todo || (f.todo === 'yes') === (r.u !== 'done')) && (!f.every || r.every === f.every) && (!f.where || r.where === f.where));
     const pins = LTC.desk.posts(store.data, K.today()).filter((p) => LTC.desk.pinned(p, K.today())).slice(0, 3);
     return `${pins.length ? `<div class="of-pin">${pins.map((p) => `<a href="${link(`desk?open=${encodeURIComponent(p.id)}`)}"><b>${esc(p.kind)}</b> ${esc(p.title)}</a>`).join('')}</div>` : ''}${line(`${box('todo', '할 일', TODO)}${box('every', '주기', [['', '전체']].concat(['매월', '분기', '반기', '해마다', '필요할 때'].map((x) => [x, x])))}${box('where', '어디', [['', '전체'], ['수급자', '수급자'], ['직원', '직원'], ['기관', '기관']])}`, `${rows.length}가지`)}
-      ${K.table(['주기', '할 일', '어디', '지금 상태', '남은 것', '바로 가기'], rows.map((r) => `<tr><td>${r.every}</td><th scope="row">${esc(r.name)}</th><td>${r.where}</td><td>${r.u === 'done' ? cell('done', '남은 것 없음') : cell(r.u, r.names.length ? `${r.names.length}명 남음` : r.u === 'over' ? '지남' : '남음')}</td><td class="l">${esc(r.names.length ? names(r.names) : r.left) || '<span class="mut">–</span>'}</td>${go(r.page)}</tr>`),
-      { cls: 'od', none: '고른 조건에 맞는 할 일이 없습니다.', hint: `빨강은 기한이 지난 것, 진한 노랑은 7일 안에 할 것입니다.${NOWEEK()}` })}`;
+      ${K.table(['주기', '할 일', '어디', '지금 상태', '남은 것', '열기'], rows.map((r) => `<tr data-rowgo="${esc(link(r.page))}"><td>${r.every}</td><th scope="row">${esc(r.name)}</th><td>${r.where}</td><td>${r.u === 'done' ? cell('done', '남은 것 없음') : cell(r.u, r.names.length ? `${r.names.length}명 남음` : r.u === 'over' ? '지남' : '남음')}</td><td class="l">${esc(r.names.length ? names(r.names) : r.left) || '<span class="mut">–</span>'}</td>${go(r.page)}</tr>`),
+      { cls: 'od od-duty', none: '고른 조건에 맞는 할 일이 없습니다.', hint: `줄을 누르면 그 일을 하는 화면이 열립니다. 빨강은 기한이 지난 것, 진한 노랑은 7일 안에 할 것입니다.${NOWEEK()}` })}`;
   }
 
   /* ---------- 기관정보·보험 ---------- */
@@ -128,4 +128,6 @@
   K.clicks({ ...U.clicks, doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { LTC.ui.goTo(link(`meetings?open=${encodeURIComponent(id)}`)); }, go: (v) => { LTC.ui.goTo(link(v)); },
     make: (id) => { const s = R.sheets(store.data, opts()).find((x) => x.id === id); xlsx(s.name, s.rows); toast(`${s.name}을 만들었습니다.`); } },
   { 'od-print': () => U.print(), 'of-print': () => LTC.print.table({ title: (VIEWS[VIEW] || [''])[0], left: `${K.today().replace(/-/g, '.')} 기준` }), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
+  // 기관 할 일: 줄 어디를 눌러도 그 일을 하는 화면으로 간다
+  document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-rowgo]'); if (tr && !e.target.closest('a, button, input, select') && !String(window.getSelection())) LTC.ui.goTo(tr.dataset.rowgo); });
 })();
