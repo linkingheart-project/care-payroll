@@ -36,7 +36,7 @@
   function openCell(td) {
     const d = td.dataset;
     if (d.note) { const [who, pid, type, id, kind] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
-    if (d.act) { openGrant(d.go); return; }
+    if (d.act) { ({ outpay: openOutPay, push: openPush }[d.act] || openGrant)(d.go); return; }
     if (d.doc) { const C = gid[0] === 'c'; LTC.docsUI.view(personOf(d.go), C ? 'client' : 'staff', d.doc, ''); return; }   // 서류 칸: 그 서류를 바로 본다
     if (d.stage && gid === 'c-flow' && openStage(d.go, d.stage)) return;
     if (d.page) { LTC.ui.goTo(link(d.page)); return; }
@@ -53,6 +53,29 @@
     const K = LTC.kit, s = store.data.staff.find((x) => x.id === id), L = LTC.leave.of(s, store.data, today()), p = L.period; if (!p) return;
     K.win(`${s.name} 연차 날수`, `<p class="nt-facts"><span>기간 <b>${p.from.replace(/-/g, '.')} ~ ${p.to.replace(/-/g, '.')} 전날</b></span><span>입사일로 센 날수 <b>${p.grant}일</b></span>${L.why ? `<span>${esc(L.why)}</span>` : ''}</p><label class="f">발생한 날수<input type="number" name="n" min="0" max="60" step="0.5" value="${L.own ? L.grant : ''}" placeholder="비우면 저절로 셉니다"></label>`, K.SAVE, (form, f) => {
       form.addEventListener('submit', () => { const v = f('n').value, all = store.data.leaveSet = Object.assign({}, store.data.leaveSet), mine = Object.assign({}, all[id]); if (v === '') delete mine[p.from]; else mine[p.from] = Math.max(0, Number(v) || 0); if (Object.keys(mine).length) all[id] = mine; else delete all[id]; store.save(); document.getElementById('dlg').close(); render(); toast('저장했습니다.'); }); });
+  }
+  /* 퇴사한 뒤 14일 안에 임금과 퇴직금을 준 기록 */
+  function openOutPay(id) {
+    const K = LTC.kit, O = LTC.orgDue, s = store.data.staff.find((x) => x.id === id), o = (s.flow || {}).out || {}, dot = (d) => (d || '').replace(/-/g, '.'), D = (l, k) => `<label class="f">${l}<input type="date" name="${k}" value="${esc(o[k] || '')}"></label>`, C = (l, k) => `<label class="check"><input type="checkbox" name="${k}"${o[k] ? ' checked' : ''}> ${l}</label>`;
+    K.win(`${s.name} 임금·퇴직금 지급`, `<p class="nt-facts"><span>퇴사일 <b>${dot(s.leave)}</b></span><span>줄 기한 <b>${dot(LTC.leave.dayAfter(s.leave, 14))}</b></span><span>퇴사한 날부터 14일 안에 줍니다. 서로 합의하면 늦출 수 있습니다.</span></p>
+      <div class="grid">${D('임금 준 날', 'wage')}${D('퇴직금 준 날', 'sev')}</div><div class="nt-people od-ck">${C('퇴직연금 계좌(IRP)로 보냄', 'irp')}${C('퇴직금 대상 아님 (1년 미만이거나 주 15시간 미만)', 'none')}</div>
+      <h3>늦추기로 한 경우</h3><div class="grid" data-may>${D('합의한 날', 'agree')}${D('합의한 지급일', 'until')}</div><label class="f" style="margin-top:14px">메모<textarea name="memo" rows="2">${esc(o.memo || '')}</textarea></label>
+      ${K.flow(K.go('payroll', '급여대장') + K.go('pays?v=retire', '퇴직적립금'), K.go('pays?v=report', '신고 자료'))}`, `${Object.keys(o).length ? '<button type="button" class="btn danger" data-del>지우기</button>' : ''}${K.SAVE}`, (form, f) => {
+      const save = (out, t) => { store.data.staff = store.data.staff.map((x) => { if (x.id !== id) return x; const flow = Object.assign({}, x.flow); if (Object.keys(out).length) flow.out = out; else delete flow.out; return Object.assign({}, x, { flow }); }); store.save(); document.getElementById('dlg').close(); render(); toast(t); };
+      const del = form.querySelector('[data-del]'); if (del) del.addEventListener('click', async () => { document.getElementById('dlg').close(); if (await LTC.links.ask({ title: `${s.name} 임금·퇴직금 지급 기록을 지울까요?`, sections: LTC.links.list('이 기록을 쓰는 곳', '미작성으로 바뀜', ['기관 할 일']) })) save({}, '지웠습니다.'); });
+      form.addEventListener('submit', () => { const v = {}; ['wage', 'sev', 'agree', 'until', 'memo'].forEach((k) => { v[k] = f(k).value; }); ['irp', 'none'].forEach((k) => { v[k] = f(k).checked; });
+        if (v.until && !v.agree) { toast('늦추기로 합의한 날을 넣어 주세요.'); f('agree').focus(); return; } if (v.until && v.until < s.leave) { toast('합의한 지급일이 퇴사일보다 빠릅니다.'); f('until').focus(); return; } if (v.sev && v.none) { toast('퇴직금 준 날을 넣었으면 ‘퇴직금 대상 아님’은 빼 주세요.'); return; }
+        save(O.cleanOut(v), '저장했습니다.'); }); });
+  }
+  /* 연차 사용 촉진: 남은 날을 알린 날, 직원이 답한 날, 센터가 정해 알린 날을 따로 */
+  function openPush(id) {
+    const K = LTC.kit, s = store.data.staff.find((x) => x.id === id), P = LTC.orgDue.push(s, store.data, today()); if (!P) return; const v = P.v, dot = (d) => (d || '').replace(/-/g, '.'), key = `p:${P.p.from}`, D = (l, k) => `<label class="f">${l}<input type="date" name="${k}" value="${esc(v[k] || '')}"></label>`;
+    K.win(`${s.name} 연차 사용 촉진`, `<p class="nt-facts"><span>남은 연차 <b>${LTC.fmt(P.left)}일</b></span><span>없어지는 날 <b>${dot(P.p.to)}</b></span></p><p class="hint">차례대로 서면으로 알리면 쓰지 않은 연차의 수당을 주지 않아도 됩니다. 꼭 해야 하는 일은 아닙니다. (근로기준법 제61조)</p>
+      <table class="ag-t" data-nonum data-nosort><thead><tr><th scope="col">차례</th><th scope="col">언제</th><th scope="col">한 날</th></tr></thead><tbody>${[['ask', '남은 날수를 알리고 쓸 날을 정해 달라고 서면으로 요청', `${dot(P.from)} ~ ${dot(P.askBy)}`], ['got', '직원이 쓸 날을 정해 알려 옴', '요청받고 10일 안'], ['set', '답이 없으면 센터가 쓸 날을 정해 서면으로 알림', `${dot(P.setBy)}까지`]].map(([k, l, w], i) => `<tr><th scope="row" style="text-align:left">${i + 1}. ${l}</th><td>${w}</td><td><input type="date" name="${k}" value="${esc(v[k] || '')}" aria-label="${l}"></td></tr>`).join('')}</tbody></table>
+      <label class="f" style="margin-top:14px">정한 휴가 날<textarea name="plan" rows="2" placeholder="예: 12월 7일, 8일">${esc(v.plan || '')}</textarea></label>${K.flow('<span class="hint">입사일과 휴가 기록에서 셌습니다</span>', K.go(`forms?f=s-push&p=${encodeURIComponent(id)}`, '사용 촉진 통지서 인쇄'))}`, `${Object.keys(v).length ? '<button type="button" class="btn danger" data-del>지우기</button>' : ''}${K.SAVE}`, (form, f) => {
+      const save = (x, t) => { const all = store.data.leaveSet = Object.assign({}, store.data.leaveSet), mine = Object.assign({}, all[id]); if (Object.keys(x).length) mine[key] = x; else delete mine[key]; if (Object.keys(mine).length) all[id] = mine; else delete all[id]; store.save(); document.getElementById('dlg').close(); render(); toast(t); };
+      const del = form.querySelector('[data-del]'); if (del) del.addEventListener('click', async () => { document.getElementById('dlg').close(); if (await LTC.links.ask({ title: `${s.name} 연차 사용 촉진 기록을 지울까요?`, sections: LTC.links.list('이 기록을 쓰는 곳', '함께 빠짐', ['연차·휴가']) })) save({}, '지웠습니다.'); });
+      form.addEventListener('submit', () => { const x = {}; ['ask', 'got', 'set', 'plan'].forEach((k) => { const t = f(k).value.trim(); if (t) x[k] = t; }); if ((x.got || x.set) && !x.ask) { toast('남은 날수를 알린 날을 먼저 넣어 주세요.'); f('ask').focus(); return; } const bad = ['got', 'set'].find((k) => x[k] && x[k] < x.ask); if (bad) { toast('알린 날보다 빠른 날입니다.'); f(bad).focus(); return; } save(x, '저장했습니다.'); }); });
   }
   /* 종결·퇴사: 표에 아직 없는 사람을 골라 바로 시작한다 */
   function pickOut() {

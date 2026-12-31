@@ -5,7 +5,7 @@
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const grade = (id) => (GRADES.find((g) => g.id === id) || {}).label || '';
   const rate = (c) => (LTC.COPAY[c.copay] || LTC.COPAY.general).home;
-  let sel = new URLSearchParams(location.search).get('sel') || '', tab = 'list';
+  let sel = new URLSearchParams(location.search).get('sel') || '', tab = /[?&]v=check\b/.test(location.search) ? 'check' : 'list', cy = '', cq = '';
   const recs = () => { if (!Array.isArray(store.data.equip)) store.data.equip = []; return store.data.equip; };
   const limit = () => Number(store.data.equipLimit) || Q.YEAR_LIMIT;
 
@@ -21,13 +21,22 @@
       ${diff ? `<p class="hint">연 한도액은 급여확인서의 적용구간(${dot(s.win.from)} ~ ${dot(s.win.to)})으로 셉니다. 인정 유효기간 시작일로 세면 ${dot(own.from)} ~ ${dot(own.to)}입니다.</p>` : ''}
       ${p.got.length ? `<h4>발행일에 이미 받은 품목</h4><ul class="eq-got">${p.got.map((g) => `<li>${esc((Q.itemOf(g.id) || g).name)} <span class="hint">${esc(g.code)}</span> ${has(g) ? '<span class="pill ok">계약 기록 있음</span>' : '<span class="pill warn">계약 기록 없음</span>'}</li>`).join('')}</ul>` : ''}</section>`;
   }
+  /* 대여 정기점검: 달마다 한 칸. 누르면 그달 점검 기록을 쓰거나 본다 */
+  function checkView(clients, all, t) {
+    const K = LTC.kit, y = cy || t.slice(0, 4), ys = Array.from(new Set([t.slice(0, 4), y].concat(all.map((r) => String(r.date).slice(0, 4))))).filter((x) => /^20\d\d$/.test(x)).sort().reverse(), rows = clients.map((c) => ({ c, v: Q.visits(all, store.data.notes, c, y, t) })).filter((r) => r.v.months.some((m) => m.need || m.recs.length) || (y === t.slice(0, 4) && r.v.rents.some((x) => Q.active(x, t)))), names = (r) => Array.from(new Set(r.v.rents.filter((x) => x.date.slice(0, 4) <= y && (!x.to || x.to.slice(0, 4) >= y)).map((x) => Q.itemOf(x.itemId).name)));
+    const cellOf = (r, m) => { const l = m.recs, last = l[l.length - 1]; if (last) return K.click(`chk=${r.c.id}|${last.id}|`, K.cell('done', `${Number(last.date.slice(8))}일`, l.length > 1 ? `${last.method} 외 ${l.length - 1}` : last.method)); return m.need ? K.click(`chk=${r.c.id}||${m.ym}`, K.cell(m.u, m.u === 'over' ? '빠짐' : '쓰기')) : `<td>${K.cell('none', '–')}</td>`; };
+    return `<div class="eq-f"><label class="fsel"><span>연도</span>${select(ys.map((x) => [x, x]), y, { id: 'q-year' })}</label><label class="fsel"><span>분기 방문</span>${select([['', '전체'], ['lack', '남음']], cq, { id: 'q-q' })}</label></div>
+      ${K.table(['수급자', '빌린 품목', '분기 방문'].concat(r12.map((m) => `${m}월`)), rows.filter((r) => !cq || r.v.quarters.some((q) => q.need && !q.ok)).map((r) => { const n = r.v.quarters.filter((q) => q.need), no = n.filter((q) => !q.ok); return `<tr><th scope="row">${K.nameLink(r.c.id, r.c.name)}</th><td class="l">${names(r).map(esc).join(', ')}</td><td>${!n.length ? K.cell('none', '다음 달부터') : no.length ? K.cell(no.some((q) => q.u === 'over') ? 'over' : 'todo', `${no.map((q) => q.q).join('·')}분기 남음`) : K.cell('done', '다 함')}</td>${r.v.months.map((m) => cellOf(r, m)).join('')}</tr>`; }), { cls: 'rd eq-chk', none: '복지용구를 빌려 쓰는 분이 없습니다. ‘수급자별 계약’에서 대여 계약을 넣으면 여기에 나옵니다.', hint: '빌린 다음 달부터 매월 한 번 이상 방문하거나 전화해 점검하고, 분기마다 한 번은 방문합니다. 칸을 누르면 그달 점검 기록이 열립니다.' })}`;
+  }
+  const r12 = Array.from({ length: 12 }, (_, i) => i + 1);
+
   start(() => {
     const t = today(), all = recs(), clients = store.data.clients.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const sums = {}; clients.forEach((c) => { sums[c.id] = Q.summary(all, c, t, limit()); });
     const using = clients.filter((c) => sums[c.id].list.length), warn = clients.filter((c) => sums[c.id].warns.some((w) => w.level === 'err')).length;
-    const chips = [['list', '수급자별 계약'], ['items', '품목 기준']].map(([k, label]) => `<button type="button" data-qtab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('');
+    const chips = [['list', '수급자별 계약'], ['check', '정기점검'], ['items', '품목 기준']].map(([k, label]) => `<button type="button" data-qtab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('');
     let body;
-    if (tab === 'items') {
+    if (tab === 'check') body = checkView(clients, all, t); else if (tab === 'items') {
       body = `<div class="scroll" ><table class="bd v2 lk"><thead><tr><th scope="col">품목</th><th scope="col">급여방식</th><th scope="col" class="r">사용 가능 햇수</th><th scope="col" class="r">급여 한도</th></tr></thead>
         <tbody>${Q.ITEMS.map((it) => `<tr><th scope="row">${esc(it.name)}</th><td>${Q.MODE[it.mode]}</td><td class="r">${it.years ? it.years + '년' : '–'}</td><td class="r">${it.max}개</td></tr>`).join('')}</tbody></table></div>
         <p class="hint">「복지용구 급여범위 및 급여기준 등에 관한 고시」 별표 2의 기준입니다. 사용 가능 햇수가 없는 품목은 연 한도액 적용기간 안의 개수로 봅니다. 전동침대와 수동침대는 같은 품목으로 봅니다.</p>
@@ -101,7 +110,9 @@
     if (d.qsel) sel = d.qsel; else tab = d.qtab;
     render();
   });
+  LTC.kit.clicks({ chk: (v) => { const [pid, id, ym] = v.split('|'); LTC.notesUI.open('client', pid, 'gear', id, { date: !ym || ym === today().slice(0, 7) ? today() : '' }); } });
   app.addEventListener('change', (e) => {
+    if (e.target.id === 'q-year') { cy = e.target.value; render(); return; } if (e.target.id === 'q-q') { cq = e.target.value; render(); return; }
     if (e.target.id !== 'q-limit') return;
     const n = Number(String(e.target.value).replace(/\D/g, ''));
     if (n > 0) { store.data.equipLimit = n; store.save(); render(); toast('연 한도액을 저장했습니다.'); } else toast('금액을 숫자로 넣어 주세요.');

@@ -35,7 +35,7 @@
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
     { group: '기관 운영', items: [['office', '기관 할 일', ''],
-      '기관 자료', ['office?v=info', '기관정보·보험', ''], ['desk', '공지·자료실', ''], ['forms', '서식 모음', ''], ['desk?v=goods', '비품', ''], ['desk?v=bath', '목욕장비 소독', ''],
+      '기관 자료', ['office?v=info', '기관정보·보험', ''], ['office?v=report', '신고·안전·개인정보', '', ['office?v=safe', 'office?v=priv']], ['desk', '공지·자료실', ''], ['forms', '서식 모음', ''], ['desk?v=goods', '비품', ''], ['desk?v=bath', '목욕장비 소독', ''],
       '회의·인계·예산', ['meetings', '회의록', ''], ['desk?v=hand', '업무 인계', ''], ['budget', '예산·결산', ''],
       '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '시스템 옮겨 오기', ''], ['access', '직원 계정·권한', ''], ['settings', '설정·백업', ''], ['desk?v=sent', '발송 내역', '']] },
     { group: '평가 준비', items: [['eval', '지표별 현황', ''],
@@ -77,7 +77,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
@@ -96,7 +96,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.18.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.19.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));

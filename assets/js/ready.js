@@ -127,7 +127,7 @@
     ['분기', '요양보호사 상담', '직원', /분기 직원상담/, 'board?g=s-talk'],
     ['반기', '낙상·욕창·인지 평가', '수급자', /낙상위험도|욕창위험도|인지기능/, 'board?g=c-assess'], ['반기', '급여제공 결과평가', '수급자', /결과평가/, 'board?g=c-review'], ['반기', '인지프로그램 교육', '직원', /인지프로그램/, 'board?g=s-edu2'], ['반기', '노인인권 교육', '직원', /노인인권/, 'board?g=s-edu'],
     ['해마다', '욕구사정', '수급자', /욕구사정/, 'board?g=c-assess'], ['해마다', '급여제공계획', '수급자', /급여제공계획 쓰기/, 'board?g=c-plan'], ['해마다', '건강검진', '직원', /건강검진/, 'board?g=s-health'], ['해마다', '운영규정·지침 교육', '직원', /(운영규정|급여제공지침) 교육/, 'board?g=s-edu2'], ['해마다', '보수교육', '직원', /보수교육/, 'board?g=s-edu'], ['해마다', '법정 교육', '직원', /법정 교육/, 'board?g=s-edu'],
-    ['필요할 때', '계획 서명과 공단 통보', '수급자', /급여제공계획 (설명|공단)/, 'board?g=c-plan'], ['필요할 때', '인정 유효기간 갱신', '수급자', /유효기간/, 'board?g=c-basic'], ['필요할 때', '신규직원 교육 (7일 안)', '직원', /신규직원 교육/, 'board?g=s-edu2'], ['필요할 때', '고충 처리', '직원', /고충/, 'board?g=s-griev'], ['필요할 때', '급여계약', '직원', /급여계약/, 'contracts'],
+    ['필요할 때', '계획 서명과 공단 통보', '수급자', /급여제공계획 (설명|공단)/, 'board?g=c-plan'], ['필요할 때', '인정 유효기간 갱신', '수급자', /유효기간/, 'board?g=c-basic'], ['필요할 때', '신규직원 교육 (7일 안)', '직원', /신규직원 교육/, 'board?g=s-edu2'], ['필요할 때', '고충 처리', '직원', /고충/, 'board?g=s-griev'], ['필요할 때', '급여계약', '직원', /급여계약/, 'contracts'], ['필요할 때', '퇴사 뒤 임금·퇴직금 (14일 안)', '직원', /임금·퇴직금|(임금|퇴직금) 주기/, 'board?g=s-out'],
     ['필요할 때', '수급자 계약과 서류', '수급자', /./, 'board?g=c-docs'], ['필요할 때', '직원 정보와 서류', '직원', /./, 'board?g=s-docs']];
   function duties(data, o) {
     const rows = DUTY.map(([every, name, where, re, page]) => ({ every, name, where, re, page, who: {}, u: '' })), { today } = o, year = today.slice(0, 4), ym = today.slice(0, 7);
@@ -141,6 +141,10 @@
     if (LTC.desk) { const Q = LTC.desk.giftYear(data, year, today).filter((q) => q.due && !q.ok); add('분기', '직원 복지·포상', 'desk?v=gift', Q.map((q) => q.name).join(', '), Q.length ? Q[0].to : ''); }
     const h = B.halves(year).filter((x) => x[0] <= today).find((x) => !(data.meetings || []).some((m) => m.kind === 'case' && m.date >= x[0] && m.date <= x[1])); add('반기', '사례관리 회의', 'meetings', h ? h[2] : '', h ? h[1] : '');
     { const l = ODOCS.map((d) => [d, officeDoc(d.id, data, { today, year })]).filter(([d, x]) => d.id !== 'liab' && x.miss); add('해마다', '기관 서류 확인', 'office?v=docs', l.map(([d]) => d.name).join(', '), `${year}-12-31`); const b = officeDoc('liab', data, { today, year }); add('해마다', '배상책임보험', 'office?v=info', b.miss ? b.t : '', (b.rec || {}).to); }
+    if (LTC.orgDue) { const O = LTC.orgDue, l = O.list(data, '', today).filter((x) => x.s.u !== 'done'), T = O.TYPES; // 신고·안전·개인정보: 끝내지 않은 것만
+      Object.keys(T).forEach((k) => { const mine = l.filter((x) => x.r.type === k); if (mine.length) { add('필요할 때', T[k].name, `office?v=${T[k].tab}`, mine.map((x) => [O.title(x.r, data), x.s.t].filter(Boolean).join(' ')).join(', '), mine[0].s.by); out[out.length - 1].u = mine[0].s.u; } });
+      if (!O.all(data).some((r) => r.type === 'risk' && r.date.slice(0, 4) === year)) add('해마다', '위험성평가', 'office?v=safe', `${year}년 평가하기`, `${year}-12-31`); }
+    if (LTC.equip && LTC.equip.visits) { const l = (data.clients || []).filter((c) => LTC.equip.visits(data.equip, data.notes, c, year, today).lack); if ((data.equip || []).some((r) => r.kind === 'rent')) { add('매월', '복지용구 정기점검', 'equip?v=check', l.length ? '점검하기' : '', lastDay(ym)); out[out.length - 1].names = l.map((c) => c.name).sort((a, b) => a.localeCompare(b, 'ko')); } }
     if (LTC.budget) LTC.budget.schedule(year, data.budgetSched, today).filter((r) => r.at || r.left <= 60).forEach((r) => add('해마다', r.name, 'budget?t=sched', r.at ? '' : r.text, r.due));
     const E = ['매월', '분기', '반기', '해마다', '필요할 때']; return out.map((r, i) => [r, i]).sort((a, b) => E.indexOf(a[0].every) - E.indexOf(b[0].every) || a[1] - b[1]).map(([r]) => r);
   }

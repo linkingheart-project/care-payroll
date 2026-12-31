@@ -13,6 +13,7 @@
     plan: { what: '급여제공계획', remote: true, copy: '1부 드린 날', home: '집에 둔 날', crew: true },
     guide: { what: '안내 자료', home: '집에 둔 것을 확인한 날' },
     review: { what: '결과평가', remote: true, copy: '1부 드린 날', may: true },
+    gear: { what: '사용법', copy: '기록지 드린 날', may: true },
     edu: { what: '교육', staff: true, know: '아는지 확인한 날' },
   };
   const itemsOf = (r) => (r && r.type === 'guide' ? ITEMS[r.kind] || [] : []);

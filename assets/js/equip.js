@@ -142,6 +142,17 @@
     return { win, paper, list, used, limit: max, left: Math.max(0, max - used), warns, renting: list.filter((r) => active(r, today)).length };
   }
 
-  LTC.equip = { FORM, formOf, readPaper, chain, certOf, allowed, ITEMS, MODE, YEAR_LIMIT, itemOf, windowOf, costIn, active, summary };
+  /* 대여 정기점검: 빌린 다음 달부터 매월 한 번 이상, 분기마다 한 번은 방문(복지용구 평가 매뉴얼 5번, 고시 제5조제3호).
+     months: [{ym, need, recs, u}], quarters: [{q, need, ok}], lack: 이번 달이나 이번 분기에 할 일이 남음 */
+  function visits(records, notes, c, year, today) {
+    const now = today.slice(0, 7), rents = (records || []).filter((r) => r.clientId === c.id && r.kind === 'rent' && isDate(r.date)), out = isDate(((c.flow || {}).end || {}).date) ? c.flow.end.date.slice(0, 7) : '';
+    const recs = (notes || []).filter((r) => r.type === 'gear' && r.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), seen = (r) => r.method === '방문' || !!(r.x || {}).noGo;
+    const months = Array.from({ length: 12 }, (_, i) => { const ym = `${year}-${String(i + 1).padStart(2, '0')}`, l = recs.filter((r) => r.date.slice(0, 7) === ym), on = ym <= now && (!out || ym <= out) && rents.some((r) => r.date.slice(0, 7) < ym && (!isDate(r.to) || r.to.slice(0, 7) >= ym)); return { ym, need: on, recs: l, u: l.length ? 'done' : !on ? 'none' : ym < now ? 'over' : 'todo' }; });
+    const quarters = [0, 1, 2, 3].map((q) => { const m = months.slice(q * 3, q * 3 + 3), need = m.some((x) => x.need), ok = m.some((x) => x.recs.some(seen)), last = `${year}-${String(q * 3 + 3).padStart(2, '0')}`; return { q: q + 1, need, ok, u: ok ? 'done' : !need ? 'none' : last < now ? 'over' : 'todo' }; });
+    const m = months.find((x) => x.ym === now), q = quarters[Math.floor((Number(now.slice(5)) - 1) / 3)], here = year === now.slice(0, 4);
+    return { rents, months, quarters, lack: here && ((m.need && !m.recs.length) || (q.need && !q.ok && Number(now.slice(5)) % 3 === 0)) };
+  }
+
+  LTC.equip = { visits, FORM, formOf, readPaper, chain, certOf, allowed, ITEMS, MODE, YEAR_LIMIT, itemOf, windowOf, costIn, active, summary };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

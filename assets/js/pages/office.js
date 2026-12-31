@@ -2,7 +2,7 @@
 (() => {
   const LTC = window.LTC, { store } = LTC, K = LTC.kit, R = LTC.ready, B = LTC.board;
   const { app, bar, esc, start, render, toast, link, empty } = LTC.ui, { cell, click } = K, WS = LTC.cloud && LTC.cloud.weeklyStore;
-  const VIEW = (/[?&]v=(todo|info|client|staff|docs|pre)\b/.exec(location.search) || [])[1] || 'todo';
+  const VIEW = (/[?&]v=(todo|info|client|staff|docs|pre|report|safe|priv)\b/.exec(location.search) || [])[1] || 'todo';
   const f = { q: '', todo: '', every: '', where: '', year: '', stage: '', who: '', job: '' }, { box, find, hit, line } = K.filters(f);
   const TODO = [['', '전체'], ['yes', '있음'], ['no', '없음']], year = () => f.year || K.today().slice(0, 4);
   const years = () => { const s = new Set([K.today().slice(0, 4)].concat(Object.keys(store.data.months).map((m) => m.slice(0, 4)), (store.data.notes || []).concat(store.data.snotes || []).map((r) => String(r.date).slice(0, 4)))); return Array.from(s).filter((y) => /^20\d\d$/.test(y)).sort().reverse().map((y) => [y, y]); };
@@ -123,8 +123,9 @@
 
   const PRINT = '<button type="button" class="btn" id="of-xlsx">엑셀로 받기</button><button type="button" class="btn" id="of-print">인쇄</button>', ONLY = '<button type="button" class="btn" id="of-print">인쇄</button>';
   const VIEWS = { todo: ['기관 할 일', todoView, ONLY], info: ['기관정보·보험', infoView, `<a class="btn" href="${link('settings')}">설정·백업</a>`], client: ['수급자 서류', clientView, PRINT], staff: ['직원 서류', staffView, PRINT], docs: ['기관 서류', docsView, ONLY], pre: ['사전 준비자료', preView, ''] };
+  const U = LTC.orgDueUI; U.tabs && LTC.orgDue.TABS.forEach(([k]) => { VIEWS[k] = ['신고·안전·개인정보', () => U.view(k), `${U.tabs(k)}<button type="button" class="btn" id="od-print">인쇄</button>`]; });
   start(() => { if (!f.year) f.year = K.today().slice(0, 4); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act)}${view()}${K.DIALOG}`; });
-  K.clicks({ doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { LTC.ui.goTo(link(`meetings?open=${encodeURIComponent(id)}`)); }, go: (v) => { LTC.ui.goTo(link(v)); },
+  K.clicks({ ...U.clicks, doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { LTC.ui.goTo(link(`meetings?open=${encodeURIComponent(id)}`)); }, go: (v) => { LTC.ui.goTo(link(v)); },
     make: (id) => { const s = R.sheets(store.data, opts()).find((x) => x.id === id); xlsx(s.name, s.rows); toast(`${s.name}을 만들었습니다.`); } },
-  { 'of-print': () => LTC.print.table({ title: (VIEWS[VIEW] || [''])[0], left: `${K.today().replace(/-/g, '.')} 기준` }), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
+  { 'od-print': () => U.print(), 'of-print': () => LTC.print.table({ title: (VIEWS[VIEW] || [''])[0], left: `${K.today().replace(/-/g, '.')} 기준` }), 'of-xlsx': () => (VIEW === 'client' ? xlsx('수급자 서류', sheetRows(shown, R.CDOCS, '수급자')) : xlsx('직원 서류', sheetRows(shown, R.SDOCS, '직원'))) });
 })();

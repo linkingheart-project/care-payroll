@@ -27,6 +27,8 @@
       ['pay', '본인부담금', 'select', ['정산 완료', '미납 있음']], ['done', '확인한 것', 'checks', ['남은 일정 정리', '공단 계약 종료 확인', '요양보호사에게 알림', '기록지 모두 회수', '서류 보관']]] },
     notice: { label: '급여내역 안내', tab: 'notice', every: 'once', kinds: ['알림톡', '문자', '이메일', '우편', '직접 드림', '공단 앱'], kindLabel: '방법', dateLabel: '보낸 날', byLabel: '보낸 직원', textLabel: '비고', fields: [
       ['ym', '급여 월', 'month'], ['to', '받는 분', 'text'], ['got', '받은 것 확인', 'select', ['받음', '못 받음']], ['what', '보낸 내용', 'checks', ['급여제공내역', '급여제공기록지', '본인부담금 청구서', '납부확인서']]] },
+    gear: { label: '복지용구 정기점검', tab: 'gear', every: 'once', methods: ['방문', '유선'], to: '상담한 분 (관계)', action: '조치한 것 (해당 시)', dateLabel: '확인한 날', byLabel: '담당자', textLabel: '사용하며 불편한 점, 특이사항', fields: [
+      ['goods', '점검한 제품', 'text'], ['work', '기능·안전', 'select', ['이상 없음', '손볼 것 있음']], ['clean', '위생 상태', 'select', ['깨끗함', '닦거나 바꿔야 함']], ['stay', '수급자가 계신 곳', 'select', ['댁', '병원 입원', '시설 입소']], ['done', '조치한 날 (해당 시)', 'date'], ['noGo', '방문하지 못한 까닭 (해당 시)', 'select', ['입원', '섬·벽지', '천재지변', '그 밖']]] },
     // 직원 기록. 기록의 clientId 칸에 그 직원의 id를 넣는다(작성자는 staffId)
     cert: { who: 'staff', label: '자격증', tab: 'cert', every: 'once', kinds: ['요양보호사', '사회복지사', '간호사', '간호조무사', '물리치료사', '그 밖'], to: '자격증 번호', dateLabel: '발급일', textLabel: '발급기관' },
     edu: { who: 'staff', label: '교육', tab: 'edu', every: 'year', kinds: ['개인정보', '긴급지원', '노인인권', '노인학대', '보수교육', '아동학대', '자살예방', '장애인인식', '장애인학대', '직장 내 괴롭힘', '직장 내 성희롱', '퇴직연금', '운영규정', '급여제공지침', '신규직원 교육', '인지프로그램', '그 밖'], to: '교육 시간·기관', dateLabel: '교육한 날', textLabel: '교육 내용' },
@@ -42,7 +44,7 @@
   const REQUIRED_EDU = LAW_EDU;
   const OLD_EDU = { '노인인권·학대예방': '노인인권', '직장 내 성희롱 예방': '직장 내 성희롱', '개인정보 보호': '개인정보', '장애인 인식개선': '장애인인식', '직장 내 괴롭힘 예방': '직장 내 괴롭힘' };
   const whoOf = (type) => (TYPES[type] || {}).who || 'client';
-  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['notice', '급여내역 안내'], ['due', '미납 관리'], ['assign', '배정·인계'], ['close', '종결 서류']];
+  const TABS = [['assess', '기초평가'], ['consult', '상담일지'], ['duty', '업무수행일지'], ['guide', '안내사항'], ['notice', '급여내역 안내'], ['due', '미납 관리'], ['assign', '배정·인계'], ['close', '종결 서류'], ['gear', '복지용구 점검']];
   /* ---------- 기초평가 회차 ----------
      날짜가 달라도 같은 회차면 한 줄이다. 회차를 정하지 않은 기록은 날짜로 묶어 보여 주기만 하고, 회차를 고르거나 만들 때 비로소 적어 둔다.
      수급자.rounds = [{id, y: 연도, h: 1|2, why: 이유, at: 만든 날}], 기록.round = 회차 id */
@@ -183,6 +185,7 @@
     if (type === 'transfer') { const cl = closing(c, notes), rv = mine('review'), plan = mine('plan'); x.org = ((cl.close || {}).x || {}).where || '';
       x.gave = [[...new Set(Object.values(data.months || {}).flatMap((m) => (m.visits || []).filter((v) => v.clientId === c.id).map((v) => SVC[v.service])).filter(Boolean))].join(', '), [(f.service || {}).date, cl.end].filter(Boolean).map((d) => d.replace(/-/g, '.')).join(' ~ ')].filter(Boolean).join(' / ');
       x.state = ['신체 상태', '질병', '인지 상태', '영양 상태'].map((a) => (area(a) ? `[${a}] ${area(a)}` : '')).filter(Boolean).join('\n') || (rv ? rv.text : ''); x.next = plan ? plan.action || '' : ''; return { x }; }
+    if (type === 'gear') { const Q = LTC.equip, last = mine('gear'); x.goods = Q ? [...new Set((data.equip || []).filter((r) => r.clientId === c.id && Q.active(r, today)).map((r) => [Q.itemOf(r.itemId).name, r.code && `(${r.code})`].filter(Boolean).join(' ')))].join(', ') : ''; Object.assign(x, { work: '이상 없음', clean: '깨끗함', stay: '댁' }); return { x, to: (last || {}).to || (c.guardian ? `${c.guardian}${c.guardianRel ? ` (${c.guardianRel})` : ''}` : `${c.name || ''} (본인)`) }; }
     return { x };
   }
 
@@ -284,7 +287,7 @@
   const A = ['date', 'staffId'];
   const REQ = { consult: { red: ['date', 'method', 'staffId', 'to', 'text'] }, fall: { red: A }, sore: { red: A }, cog: { red: A }, need: { red: A },
     duty: { blue: ['date', 'staffId', 'kind', 'to', 'text'] }, edu: { red: ['date', 'to', 'text'] }, assign: { red: ['date', 'x-to', 'x-body', 'x-ill', 'x-home', 'text'] }, talk: { red: ['date', 'method', 'text', 'x-need'] }, grief: { red: ['date', 'text', 'action'] }, log: { red: ['date', 'x-did'] },
-    caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
+    gear: { red: ['date', 'method', 'staffId', 'to', 'x-goods', 'x-work', 'x-clean', 'x-stay'] }, caseMeet: { red: ['date', 'clientId', 'topic', 'text', 'plan', 'who'] }, meet: { red: ['date', 'place', 'text', 'plan', 'who'] } };
   function star(form, req) {
     if (!form || !req) return; let any = false;
     [['red', req.red || []], ['blue', (req.blue || []).filter((n) => !(req.red || []).includes(n))]].forEach(([color, names]) => names.forEach((n) => {

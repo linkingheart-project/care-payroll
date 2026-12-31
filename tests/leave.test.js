@@ -28,7 +28,7 @@ test('휴가 동안 남은 방문을 할 일로, 대신 갈 직원에게 넘기�
   assert.deepEqual(V.visitsOn(D, r).map((p) => p.id), ['2', '4']);
   const todo = () => L.board.staffWork(D.staff[0], D, { today: T }).by.work.list.filter((x) => /휴가/.test(x.text)); assert.equal(todo().length, 1); assert.equal(todo()[0].by, '2026-12-31'); assert.equal(todo()[0].n.id, 'r');
   D.months['2026-12'].plans[1].staffId = 'b'; D.months['2027-01'].plans[0].staffId2 = 'b'; assert.equal(todo().length, 0);
-  const row = L.board.build('s-leave', D, { today: T, ym: '2026-12', byYear: true }).rows[0].cells; assert.deepEqual(row.map((c) => c.t), ['23.03.02', '16일', '3일', '13일', '27.03.02', '26.12.31']);
+  const row = L.board.build('s-leave', D, { today: T, ym: '2026-12', byYear: true }).rows[0].cells; assert.deepEqual(row.map((c) => c.t), ['23.03.02', '16일', '3일', '13일', '27.03.02', '–', '26.12.31']);
 });
 test('엑셀로 받은 휴가를 다시 올려도 대신 갈 직원과 날수가 그대로', () => {
   const staff = [who(), who({ id: 'b', name: '한결' })], r = rec({ text: '가족 행사', x: { to: '2027-01-04', days: '2', cover: 'b' } }), rows = N.rowsOf([r], [], staff, 'staff'), back = N.merge([], rows, [], staff, () => 'n', 'staff');
