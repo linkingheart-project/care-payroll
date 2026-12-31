@@ -27,3 +27,5 @@ test('비급여 이용은 더 받은 돈에서 빠지고, 입금을 지우면 �
   box('2026-12').pays = []; B.tidy(d); assert.equal('backs' in box('2026-12'), false);
 });
 test('모자란 사유는 못 받은 달에 함께 나온다', () => { const d = make(false, { ym: '2026-12', pays: [paid({ amount: 100, gap: '나누어 입금' })] }); assert.equal(B.unpaid(d, '2027-01')[0].months[0].say, '나누어 입금'); });
+test('못 받은 달에는 사유를 적을 입금 번호가 함께 나온다', () => { const d = make(false, { ym: '2026-12', pays: [paid({ amount: 100, dep: 'd9' })] }); assert.equal(B.unpaid(d, '2027-01')[0].months[0].pay, 'd9'); assert.equal(B.unpaid(make(false, { ym: '2026-12' }), '2027-01')[0].months[0].pay, ''); });
+test('근거 없는 입금의 사유가 가리키는 방법은 모두 입금 방법에 있다', () => { Object.entries(B.BASIS_HOW).forEach(([k, v]) => { assert.ok(B.BASIS.includes(k)); assert.ok(B.HOWS.includes(v)); }); });

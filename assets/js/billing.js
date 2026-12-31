@@ -31,13 +31,14 @@
     }).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko'));
   }
 
+  const payId = (pays) => { const p = pays[pays.length - 1]; return p ? p.dep || p.id : ''; };
   // 모자라거나 더 받은 까닭으로 적어 둔 글
   const sayOf = (pays) => pays.map((p) => p.gap).filter(Boolean).join(', ');
   /* before 달보다 앞선 달에서 아직 못 받은 돈. 오래된 달부터 */
   function unpaid(data, before) {
     const by = {};
     monthsWith(data).filter((ym) => ym < before && !blankMonth(data, ym)).forEach((ym) => monthRows(data, ym).filter((r) => r.left > 0).forEach((r) => {
-      const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid, say: sayOf(r.pays) }); x.left += r.left;
+      const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid, say: sayOf(r.pays), pay: payId(r.pays) }); x.left += r.left;
     }));
     return Object.values(by).sort((a, b) => a.months[0].ym.localeCompare(b.months[0].ym) || b.left - a.left);
   }
@@ -76,6 +77,8 @@
     });
   }
   const HOWS = ['계좌이체', '자동이체', '카드', '현금', '급여 공제'];
+  /* 통장에도 급여대장에도 없는 입금의 사유. 받은 방법이 드러나는 사유는 방법도 함께 바꾼다 */
+  const BASIS = ['급여공제 미기록', '현금으로 받음', '카드로 받음', '다른 통장으로 받음', '통장내역을 아직 안 올림', '케어포에 잘못 적음', '입금 확인 안 됨'], BASIS_HOW = { '급여공제 미기록': '급여 공제', '현금으로 받음': '현금', '카드로 받음': '카드' };
   const howOf = (p) => (HOWS.includes(p.how) ? p.how : p.src === 'bank' ? '계좌이체' : '');
 
   /* 일정 · 급여기록 · 청구 횟수를 수급자와 급여 종류마다 견준다. today까지 지난 일정만 기록이 있어야 한다
@@ -97,6 +100,6 @@
     return { limit, cost: b ? b.total : 0, inside: b ? b.copay : 0, over: b ? b.over : 0, pay: b ? b.selfPay : 0, nhis: b ? b.nhis : 0 };
   }
 
-  LTC.billing = { onlyClaim, blankMonth, monthRows, unpaid, yearRows, yearSum, compare, quote, monthsWith, HOWS, howOf, overs, putBack, dropBack, tidy, backText };
+  LTC.billing = { onlyClaim, blankMonth, monthRows, unpaid, yearRows, yearSum, compare, quote, monthsWith, HOWS, howOf, overs, putBack, dropBack, tidy, backText, payId, BASIS, BASIS_HOW };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

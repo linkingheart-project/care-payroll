@@ -2727,3 +2727,7 @@ table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; 
 
 /* 도움말은 한 문장에 한 줄, 앞에 ㆍ */
 .ln { display: block; position: relative; padding-left: 15px; } .ln::before { content: 'ㆍ'; position: absolute; left: 0; font-weight: 700; } .bd-legend:has(> .ln) { margin-top: 8px; } .ln + .ln { margin-top: 1px; } .lns { display: block; min-width: 0; } label.f .hint .ln, label.k .hint .ln { white-space: normal; }
+
+/* 통장·급여대장에 없는 입금의 사유 */
+.gap-why select { width: auto !important; min-width: 170px !important; max-width: 100%; height: 34px; min-height: 34px; padding: 4px 28px 4px 10px; font-size: 15px; } .gap-why select.blank { background-color: #fbeeec; border-color: #d3a199; } .base-why { justify-content: center; } td.l .base-why { justify-content: flex-start; } .base-why input[type=text] { flex-basis: 170px; width: 170px !important; }
+.cp-un td:not(.l) > div > .gap-why { justify-content: center; margin-bottom: 5px; }
