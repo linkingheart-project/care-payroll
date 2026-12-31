@@ -56,7 +56,7 @@
   // 결과평가는 급여를 시작한 반기에는 하지 않아도 되고 다음 반기부터 본다(2027년 평가매뉴얼 방문요양 24번)
   function workOf(c, data, opts) {
     const F = LTC.clientFlow, N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
-    const stage = stageOf(c, data, today), out = {}, notes = (data.notes || []).filter((r) => r.clientId === c.id), start = at('service') || at('contract');
+    const stage = stageOf(c, data, today), out = {}, notes = LTC.notes.mine(data.notes, c.id), start = at('service') || at('contract');
     WORK.forEach((w) => { out[w.id] = { last: '', list: [] }; });
     const add = (g, v, text, by, more) => !hid(more) && out[g].list.push(Object.assign({ v, text, by: by || '', u: urgent(by, today) }, more));
     const lastOf = (types, to) => notes.filter((r) => types.includes(r.type) && (!to || r.date <= to)).map((r) => r.date).sort().pop() || '';
@@ -215,7 +215,7 @@
       const N = LTC.notes, notes = data.notes || [], startOf = (c) => { const f = c.flow || {}; return (f.service || {}).date || (f.contract || {}).date || ''; }, endOf = (c) => ((c.flow || {}).end || {}).date || '';
       // 그 기간(from~to)에 이용 중이었고 이미 시작된 기간인가
       const due = (c, from, to) => from <= today && !(startOf(c) && startOf(c) > to) && !(endOf(c) && endOf(c) < from);
-      const pick = (c, type, from, to, kind) => { const l = notes.filter((r) => r.clientId === c.id && r.type === type && (LTC.cogForm ? LTC.cogForm.inside(r, from, to) : r.date >= from && r.date <= to) && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
+      const pick = (c, type, from, to, kind) => { const l = N.mine(notes, c.id).filter((r) => r.type === type && (LTC.cogForm ? LTC.cogForm.inside(r, from, to) : r.date >= from && r.date <= to) && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date)); l.n = { who: 'client', pid: c.id, type, kind: kind || '' }; return l; };
       const tag = (x, list) => (x.k === 'na' ? x : Object.assign(x, { n: Object.assign({ id: list.length ? list[0].id : '' }, list.n) })), on = (x, from, to) => { if (x.n && !x.n.id && from.length === 10 && from.slice(0, 7) === to.slice(0, 7)) x.n.span = [from, to]; return x; };
       const show = (c, list, from, to) => on(tag(list.length ? cell(md(list[0].date), 'ok', [list[0].type === 'consult' || list[0].type === 'guide' || list[0].type === 'duty' ? '' : N.summaryOf(list[0]), list.length > 1 ? `외 ${list.length - 1}건` : ''].filter(Boolean).join(' · ')) : due(c, from, to) && freeOf(c, list.n.type, from, to) ? skip(freeOf(c, list.n.type, from, to), Object.assign({ id: '' }, list.n)) : due(c, from, to) ? Object.assign(cell('미작성', 'miss', list.n.type === 'duty' && N.lastDuty(c, from, to) ? '못 갔으면 사유만' : ''), { by: to.length === 10 ? (to.slice(5) > '12-31' || Number(to.slice(8)) > 28 ? lastDay(to.slice(0, 7)) : to) : '' }) : NA(outOf(c, from, to)), list), from, to);
       // 점수 서식은 점수를 크게, 쓴 사람과 날짜를 작게
@@ -245,7 +245,7 @@
         cells.work = w; return cells; };
     } else if (id === 'c-plan' || id === 'c-review' || id === 'c-case' || id === 'c-end') {
       const Y = [`${year}-01-01`, `${year}-12-31`], startOf = (c) => ((c.flow || {}).service || {}).date || ((c.flow || {}).contract || {}).date || '', notes = data.notes || [], N0 = LTC.notes;
-      const pick = (c, type, from, to, kind) => notes.filter((r) => r.clientId === c.id && r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date));
+      const pick = (c, type, from, to, kind) => N0.mine(notes, c.id).filter((r) => r.type === type && r.date >= from && r.date <= to && (!kind || r.kind === kind)).sort((a, b) => b.date.localeCompare(a.date));
       const to = (x, c, type, r, kind) => Object.assign(x, { n: { who: 'client', pid: c.id, type, kind: kind || '', id: r ? r.id : '' } }), miss = (t, by) => Object.assign(cell(t, 'miss'), { by: by || '' });
       const live = (c, from, till) => from <= today && !(startOf(c) && startOf(c) > till) && !(F.ended(c) && c.flow.end.date < from), who2 = (r) => `${staffName(r.staffId)} ${Number(r.date.slice(5, 7))}.${r.date.slice(8)}`.trim();
       if (id === 'c-plan') {

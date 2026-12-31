@@ -31,7 +31,7 @@
     return kind === 'bath' ? !!seen.bath : !!(seen.care || seen.family || seen.cognitive);
   }
   function clientDocs(c, data, o) {
-    const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), mine = (data.notes || []).filter((r) => r.clientId === c.id && (r.date.slice(0, 4) === year || (r.type === 'cog' && LTC.cogForm && LTC.cogForm.covers(r, [`${year}-01-01`, `${year}-12-31`])))), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
+    const { year, today } = o, W = LTC.weekly, from = startOf(c), end = endOf(c), own = LTC.notes.mine(data.notes, c.id), mine = own.filter((r) => (r.date.slice(0, 4) === year || (r.type === 'cog' && LTC.cogForm && LTC.cogForm.covers(r, [`${year}-01-01`, `${year}-12-31`])))), P = (l) => l.filter((p) => p[0] <= today && !(from && from > p[1]) && !(end && end < p[0]));
     const at = (type, kind) => ({ who: 'client', pid: c.id, type, kind: kind || '' }), of = (type, kind) => mine.filter((r) => r.type === type && (!kind || r.kind === kind)), H = P(B.halves(year)), Y = P(yearOf(year));
     // 급여개시·종료 때 안 써도 되는 기간은 뺀다
     const keep = (type, l) => l.filter((p) => !LTC.notes.freeOf(c, type, p[0], p[1])), free = (type, l, r) => (l.length && r.st === 'none' && !keep(type, l).length ? Object.assign(r, { t: LTC.notes.SKIP }) : r);
@@ -49,7 +49,7 @@
     { const l = (data.meetings || []).filter((m) => m.kind === 'case' && m.clientId === c.id && m.date.slice(0, 4) === year).sort((a, b) => b.date.localeCompare(a.date)), bad = l.filter((m) => (!m.apply || !m.review)), m = bad[0] || l[0];
       x.case = !l.length ? none('', null) : bad.length ? { st: B.urgent(plus(m.date, 30), today), t: m.apply ? '평가' : '반영', s: `회의 ${short(m.date, year)}`, miss: bad.length, need: l.length, meet: m.id } : { st: 'done', t: short(m.date, year), s: '', miss: 0, need: l.length, meet: m.id }; }
     x.review = one('review', H); // 급여를 시작한 반기는 빼고 다음 반기부터(LTC.notes.freeOf)
-    { const plans = (data.notes || []).filter((r) => r.clientId === c.id && r.type === 'plan'), l = of('review'), bad = l.filter((r) => !plans.some((p) => p.date >= r.date && p.date <= plus(r.date, 30)) && !(LTC.notes.calm(r) === 'ok' && plus(r.date, 30) < today)).sort((a, b) => a.date.localeCompare(b.date)), by = bad.length ? plus(bad[0].date, 30) : '', still = bad.length ? LTC.notes.calm(bad[0]) : '';
+    { const plans = own.filter((r) => r.type === 'plan'), l = of('review'), bad = l.filter((r) => !plans.some((p) => p.date >= r.date && p.date <= plus(r.date, 30)) && !(LTC.notes.calm(r) === 'ok' && plus(r.date, 30) < today)).sort((a, b) => a.date.localeCompare(b.date)), by = bad.length ? plus(bad[0].date, 30) : '', still = bad.length ? LTC.notes.calm(bad[0]) : '';
       x.again = !l.length ? none() : still ? { st: still === 'ok' ? 'soon' : B.urgent(by, today), t: '확인', s: still === 'ok' ? '변화 없음: 다시 쓰지 않아도 인정됨, 총평의 판단근거 확인' : '변화 없음: 총평에 상태가 동일하다는 판단근거를 적으면 다시 쓰지 않아도 인정됨', miss: bad.length, need: l.length, by, n: Object.assign(at('review'), { id: bad[0].id }) } : bad.length ? { st: B.urgent(by, today), t: '쓰기', s: '', miss: bad.length, need: l.length, by, n: Object.assign(at('plan'), { id: '' }) } : { st: 'done', t: '다시 씀', s: '', miss: 0, need: l.length, n: null }; }
     if (!o.weekly || !W) x.weekly = none(); else {
       const weeks = []; for (let w = W.weekOf(`${year}-01-01`); w <= today && w <= `${year}-12-31`; w = W.shift(w, 1)) if (w.slice(0, 4) === year && W.targets([c], w).length) weeks.push(w);

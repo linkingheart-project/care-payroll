@@ -5,6 +5,9 @@
   const KEY = 'ltc-pay.rail', rail = document.getElementById('rail'), root = document.documentElement;
   const put = () => { try { const f = rail.querySelector('.fly:not([hidden])'); if (rail.querySelector('nav')) sessionStorage.setItem(KEY, JSON.stringify({ html: rail.innerHTML, top: f ? f.scrollTop : 0 })); } catch (e) { /* 저장 못 하는 브라우저 */ } };
   window.addEventListener('pagehide', put);
+  // 메뉴에 마우스를 올리거나 손을 대면 그 화면을 미리 받아 둔다(화면 글만, 자료는 아님)
+  const got = new Set(), warm = (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target || a.origin !== location.origin || !/\.html$/.test(a.pathname)) return; const u = a.href.split('#')[0]; if (got.has(u) || u === location.href.split('#')[0]) return; got.add(u); const l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'document'; l.href = u; document.head.appendChild(l); };
+  let slow = 0; rail.addEventListener('pointerover', (e) => { clearTimeout(slow); slow = setTimeout(() => warm(e), 60); }); document.addEventListener('pointerdown', warm, { passive: true });
   try {
     const was = JSON.parse(sessionStorage.getItem(KEY)); if (was && was.html) {
       rail.innerHTML = was.html; const page = location.pathname.split('/').pop() || './', all = Array.from(rail.querySelectorAll('a[href]')), q = new URLSearchParams(location.search);

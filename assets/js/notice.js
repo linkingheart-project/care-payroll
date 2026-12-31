@@ -4,7 +4,7 @@
   const LTC = root.LTC = root.LTC || {}, p2 = (n) => String(n).padStart(2, '0'), APP = '공단 앱';
   const lastDay = (ym) => `${ym}-${p2(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate())}`;
   const move = (ym, n) => { const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}`; };
-  const recsOf = (data, cid) => (data.notes || []).filter((r) => r.type === 'notice' && r.clientId === cid).sort((a, b) => b.date.localeCompare(a.date));
+  const recsOf = (data, cid) => (LTC.notes ? LTC.notes.mine(data.notes, cid) : (data.notes || []).filter((r) => r.clientId === cid)).filter((r) => r.type === 'notice').sort((a, b) => b.date.localeCompare(a.date));
   /* 그달 방문한 횟수. 청구자료가 있으면 그 횟수, 없으면 일정 */
   function visitsOf(data, ym) {
     const m = (data.months || {})[ym] || {}, by = {}, got = (id) => by[id] = by[id] || { plan: 0, done: 0, claim: 0, svc: {} };

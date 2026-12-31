@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.40.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.41.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -253,7 +253,7 @@
     try { await Promise.all(['care-notes', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'trip', 'eval', 'selfcheck', 'flowmap', 'practice-seed', 'tour'].map(add)); LTC.tour.open(LTC.flowmap.node(b.dataset.tut) ? b.dataset.tut : b.dataset.tutof, () => { const x = document.querySelector('[data-tut]'); if (x) x.focus({ preventScroll: true }); }); } catch (err) { toast('튜토리얼을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); } finally { tutBusy = false; }
   });
   function bar(given, actions) {
-    const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) && hereG !== 'guide?v=news' ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
+    const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || hereG === 'copay?v=proof' || ['guide', 'report', 'tax', 'simulator'].includes(here) && hereG !== 'guide?v=news' ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
     const closed = store.data.months[ym] && store.data.months[ym].closed;
     /* 달마다 보는 자료에는 월 고르기, 해마다 보는 자료에는 연도 고르기, 오늘을 기준으로 보거나 전체를 보는 화면에는 아무것도 두지 않는다.
        통합 현황 표는 해마다 보는 표에 저마다 연도 고르기가 있고, 주마다 상태변화만 달마다 본다 */
@@ -406,7 +406,7 @@
     if (here === 'index') { location.replace(link(first)); return; }
     $('#app').innerHTML = `<div class="pagehead slim"><h1>볼 수 없는 화면</h1></div>${empty(`이 계정에서는 볼 수 없는 화면입니다. 필요하면 기관 대표에게 권한을 부탁하세요. <a href="${link(first)}">${i < 0 ? '내 계정' : PAGES[i].group}으로 가기</a>`)}`;
   }
-  function draw() { if (shut()) { shutPage(); return; } fillGuard(); renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
+  function draw() { if (shut()) { shutPage(); return; } fillGuard(); if (LTC.notes && LTC.notes.quick) LTC.notes.quick(store.data.notes, renderPage); else renderPage(); archState(); renderStatus(); sortTables(); $$('[data-find]').forEach(applyFind); }
   // 보기만 할 수 있는 메뉴에서는 저장 단추를 눌러도 저장하지 않는다
   document.addEventListener('submit', (e) => {
     if (!me() || nowLevel() > 1 || !e.target.closest('dialog')) return;

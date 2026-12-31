@@ -177,10 +177,14 @@
   const fieldRows = (r, staff) => ((TYPES[r.type] || {}).fields || []).map(([k, label, how]) => { const v = (r.x || {})[k]; return [label, how === 'staff' ? ((staff || []).find((s) => s.id === v) || {}).name || '' : how === 'date' ? t(v).replace(/-/g, '.') : Array.isArray(v) ? v.join(', ') : t(v), how]; }).filter((x) => x[1]);
   /* ---------- 배정·인계와 종결 ---------- */
   const plus = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  /* 한 수급자의 기록만. 화면을 그리는 동안(quick)에는 한 번 나눠 둔 것을 쓴다: 그리는 동안에는 기록을 고치지 않는다 */
+  let now = null;
+  const mine = (notes, cid) => { if (!now || now.l !== notes || now.n !== notes.length) return (notes || []).filter((r) => r.clientId === cid); if (!now.by) { now.by = new Map(); notes.forEach((r) => { const g = now.by.get(r.clientId); if (g) g.push(r); else now.by.set(r.clientId, [r]); }); } return (now.by.get(cid) || []).slice(); };
+  const quick = (notes, fn) => { if (now || !Array.isArray(notes)) return fn(); now = { l: notes, n: notes.length }; try { return fn(); } finally { now = null; } };
   const newest = (l) => l.slice().sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   /* 이번 이용 기간의 종결 서류. need: 연계기록지가 필요한가(yes 써야 함 · may 필요하면 · no 해당 없음), left: 남은 서류 종류 */
   function closing(c, notes) {
-    const end = ((c.flow || {}).end || {}).date || '', from = (Array.isArray(c.past) ? c.past : []).map((x) => x.to || '').sort().pop() || '', of = (k) => newest((notes || []).filter((r) => r.clientId === c.id && r.type === k && r.date > from)), close = of('close'), transfer = of('transfer'), settle = of('settle'), why = close ? (close.x || {}).why || '' : '';
+    const end = ((c.flow || {}).end || {}).date || '', from = (Array.isArray(c.past) ? c.past : []).map((x) => x.to || '').sort().pop() || '', own = mine(notes, c.id), of = (k) => newest(own.filter((r) => r.type === k && r.date > from)), close = of('close'), transfer = of('transfer'), settle = of('settle'), why = close ? (close.x || {}).why || '' : '';
     const need = /^타/.test(why) ? 'yes' : why === '사망' || why === '계약기간 종료' ? 'no' : 'may';
     return { end, close, transfer, settle, why, need, left: !end || !close ? [] : (need === 'yes' && !transfer ? ['transfer'] : []).concat(settle ? [] : ['settle']) };
   }
@@ -197,9 +201,9 @@
   }
   /* 직원이 바뀐 뒤 14일 안에 할 상담: 가장 최근에 바뀐 것만 본다(14일 안에 다시 바뀌면 앞의 것은 하지 않아도 된다) → {rec, start, by} 또는 null */
   function talkAfter(c, notes, today) {
-    const r = (notes || []).filter((x) => x.clientId === c.id && x.type === 'assign' && x.kind === '직원 변경').map((x) => [x, (x.x || {}).start || x.date]).filter(([, d]) => d <= today).sort((a, b) => b[1].localeCompare(a[1]))[0];
+    const r = mine(notes, c.id).filter((x) => x.type === 'assign' && x.kind === '직원 변경').map((x) => [x, (x.x || {}).start || x.date]).filter(([, d]) => d <= today).sort((a, b) => b[1].localeCompare(a[1]))[0];
     if (!r) return null;
-    return (notes || []).some((x) => x.clientId === c.id && x.type === 'consult' && x.kind === '직원변경 상담' && x.date >= r[1]) ? null : { rec: r[0], start: r[1], by: plus(r[1], 13) };
+    return mine(notes, c.id).some((x) => x.type === 'consult' && x.kind === '직원변경 상담' && x.date >= r[1]) ? null : { rec: r[0], start: r[1], by: plus(r[1], 13) };
   }
   /* 가장 최근 달에 그 급여를 가장 많이 맡은 직원 */
   const mainOf = (c, data, svc) => { const m = data.months || {}, n = {}, last = Object.keys(m).sort().reverse().find((ym) => (m[ym].visits || []).some((v) => v.clientId === c.id && v.service === svc)); if (last) m[last].visits.filter((v) => v.clientId === c.id && v.service === svc && v.staffId).forEach((v) => { n[v.staffId] = (n[v.staffId] || 0) + (Number(v.count) || 0); }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
@@ -384,7 +388,7 @@
     return '';
   }
   const SKIP = '안 써도 됨';
-  LTC.notes = { SKIP, writeIn, blockOf, outOf, freeOf, lastDuty, noReview, outStaff, freeStaff, GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { mine, quick, SKIP, writeIn, blockOf, outOf, freeOf, lastDuty, noReview, outStaff, freeStaff, GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15], [/안전\s*보건.*채용|채용.*안전\s*보건/, 16], [/산업\s*안전|안전\s*보건/, 17]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */
