@@ -38,7 +38,8 @@
   const up = LTC.up = {
     btn, AT, inside: INSIDE, busy: false, get job() { return job; },
     /* o: { who: client·staff·'', kind, pid: 서류 줄에서 올렸으면 그 사람, files: [File] } */
-    open(o) { box(); job = o; queue = []; now = -1; strip(); dlg.querySelector('iframe').src = 'upload.html?embed=1'; if (!dlg.open) dlg.showModal(); },
+    open(o) { if (LTC.talkUI && !INSIDE && !o.plain && (o.files || []).length && o.files.every((f) => /\.(txt|srt|vtt)$/i.test(f.name))) { LTC.talkUI.looks(o.files).then((y) => (y ? LTC.talkUI.open(o.files) : up.open(Object.assign({}, o, { plain: true })))); return; }   // 상담녹음 글이면 방문과 수급자를 찾는 창으로
+      box(); job = o; queue = []; now = -1; strip(); dlg.querySelector('iframe').src = 'upload.html?embed=1'; if (!dlg.open) dlg.showModal(); },
     pick(o) { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; if (o.accept) inp.accept = o.accept; inp.dataset.zip = 'own'; inp.addEventListener('change', () => { if (inp.files.length) up.open(Object.assign({ files: Array.from(inp.files) }, o)); }); inp.click(); },
     /* 창 안에서 부른다: 다른 화면에서 넣을 자료를 알려 두고(queue), 그 화면으로 옮긴다(go) */
     queue(list) { queue = list; }, go,

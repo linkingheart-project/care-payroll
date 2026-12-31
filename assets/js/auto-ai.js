@@ -84,19 +84,30 @@
       <div data-ai-pre${x.see ? '' : ' hidden'}></div>${r ? `<p class="au-ok" role="status">${esc(r.names.join(', '))}에 ${r.n}가지를 넣었습니다. 아래에서 확인하고 고치세요.${r.raw ? ` ${r.raw}줄은 메모에 적은 말 그대로 넣었습니다.` : ''}${r.want ? ' 새로 바라는 급여의 이름을 적어 주세요.' : ''}</p>${r.left.length ? `<div class="au-ask"><h3>넣지 못한 줄 ${r.left.length}개</h3><ul>${r.left.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}` : ''}</section>`;
   }
   /* 처음 한 번: 보내는 것과 동의서 문구를 확인한다 */
-  function agree() {
-    if ((store.data.org || {}).aiOk) return Promise.resolve(true);
+  function agree(what) {
+    const key = what === 'talk' ? 'aiTalk' : 'aiOk'; if ((store.data.org || {})[key]) return Promise.resolve(true);
     return new Promise((ok) => {
       const d = document.createElement('dialog'); d.className = 'ask'; d.id = 'au-agree'; d.setAttribute('aria-labelledby', 'aa-t'); let yes = false;
-      d.innerHTML = `<form method="dialog"><div class="body"><h2 id="aa-t">지피티에 보내기 전에 확인해 주세요</h2><p>메모에는 건강 상태가 들어 있습니다. 적은 메모만 오픈AI(미국 회사)로 보냅니다.</p><ul><li>가리는 것: 이름, 전화번호, 주소, 인정번호, 주민등록번호, 생년월일</li><li>보내지 않는 것: 수급자 정보, 급여 자료, 지난 기록, 올린 파일</li><li>오픈AI 안내: 보낸 글을 학습에 쓰지 않으며, 점검 기록에 최대 30일 남을 수 있음</li></ul><label class="ck"><input type="checkbox" id="aa-c"> 수급자 동의서에 ‘외부 AI에 처리를 맡김’ 내용이 있는 것을 확인했습니다</label></div><div class="foot"><button type="submit" class="btn main" id="aa-ok" disabled>확인하고 쓰기</button><button type="button" class="btn" id="aa-no">닫기</button></div></form>`;
+      d.innerHTML = `<form method="dialog"><div class="body"><h2 id="aa-t">지피티에 보내기 전에 확인해 주세요</h2><p>${what === 'talk' ? '상담 대화에는 건강 상태가 들어 있습니다. 화면에 나온 말만 오픈AI(미국 회사)로 보냅니다.' : '메모에는 건강 상태가 들어 있습니다. 적은 메모만 오픈AI(미국 회사)로 보냅니다.'}</p><ul><li>가리는 것: 이름, 전화번호, 주소, 인정번호, 주민등록번호, 생년월일</li><li>보내지 않는 것: 수급자 정보, 급여 자료, 지난 기록, 올린 파일</li><li>오픈AI 안내: 보낸 글을 학습에 쓰지 않으며, 점검 기록에 최대 30일 남을 수 있음</li></ul><label class="ck"><input type="checkbox" id="aa-c"> 수급자 동의서에 ‘외부 AI에 처리를 맡김’ 내용이 있는 것을 확인했습니다</label></div><div class="foot"><button type="submit" class="btn main" id="aa-ok" disabled>확인하고 쓰기</button><button type="button" class="btn" id="aa-no">닫기</button></div></form>`;
       d.addEventListener('change', () => { d.querySelector('#aa-ok').disabled = !d.querySelector('#aa-c').checked; }); d.addEventListener('submit', () => { if (!d.querySelector('#aa-c').checked) return; yes = true; }); d.querySelector('#aa-no').addEventListener('click', () => d.close());
-      d.addEventListener('close', () => { d.remove(); if (yes) { store.data.org.aiOk = { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), v: 1 }; store.save(); } ok(yes); }); document.body.appendChild(d); d.showModal();
+      d.addEventListener('close', () => { d.remove(); if (yes) { store.data.org[key] = { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), v: 1 }; store.save(); } ok(yes); }); document.body.appendChild(d); d.showModal();
     });
+  }
+  /* 같은 글은 나눠 둔 것을 다시 쓴다 */
+  async function fetched(kind, src, at) {
+    const id = keyOf(kind, src), kept = (store.data.aiMemos || []).find((q) => q.id === id); let pieces = kept && kept.pieces;
+    if (!pieces) { pieces = (await LTC.cloud.memo({ action: 'split', kind, lines: src, agreed: at })).pieces; if (!Array.isArray(pieces)) throw Error('지피티의 답을 읽지 못했습니다. 다시 해 주세요.'); store.data.aiMemos = [{ id, at: new Date().toISOString(), pieces }].concat(store.data.aiMemos || []).slice(0, KEEP); store.save(); }
+    return pieces;
+  }
+  /* 상담녹음에서 고른 말을 다시 나눈다. 말한 사람은 녹음 글에 나온 대로 둔다. rows [{by, text, item}] → 새 rows */
+  async function talk(rows, client) {
+    const list = rows.filter((r) => String(r.text || '').trim()), src = list.map((r) => cut(mask(r.text, store.data, client).text).replace(/\n+/g, ' ').slice(0, 380)); if (!src.length) { toast('나눌 말이 없습니다.'); return false; } if (src.length > 60) { toast('한 번에 60줄까지 나눌 수 있습니다. 넣지 않을 사람을 먼저 골라 주세요.'); return false; } if (!await agree('talk')) return false;
+    const pieces = await fetched('duty', src, store.data.org.aiTalk.at);
+    return src.flatMap((s, i) => { const got = settle([s], pieces.filter((p) => p && p.line === i + 1).map((p) => Object.assign({}, p, { line: 1 })), ITEMS.duty).pieces, r = list[i]; return got.length ? got.map((p) => ({ item: r.item === 'told' && p.item !== 'told' ? 'told' : p.item === 'client' && r.by === '보호자' ? 'keeper' : p.item === 'keeper' && r.by === '수급자' ? 'client' : p.item, by: r.by, text: r.item === 'told' ? r.text : p.text, ask: r.ask || '' })) : [Object.assign({}, r, { item: '' })]; });
   }
   async function run(kind, S, client, seedNames) {
     const x = S.ai, m = mask(x.t, store.data, client), src = lines(m.text); if (!src.length) { toast('나눌 메모를 적어 주세요.'); return false; } if (src.length > 60) { toast('한 번에 60줄까지 나눌 수 있습니다.'); return false; } if (!await agree()) return false;
-    const id = keyOf(kind, src), kept = (store.data.aiMemos || []).find((q) => q.id === id); let pieces = kept && kept.pieces;
-    if (!pieces) { pieces = (await LTC.cloud.memo({ action: 'split', kind, lines: src, agreed: store.data.org.aiOk.at })).pieces; if (!Array.isArray(pieces)) throw Error('지피티의 답을 읽지 못했습니다. 다시 해 주세요.'); store.data.aiMemos = [{ id, at: new Date().toISOString(), pieces }].concat(store.data.aiMemos || []).slice(0, KEEP); store.save(); }
+    const pieces = await fetched(kind, src, store.data.org.aiOk.at);
     const got = settle(src, pieces, ITEMS[kind]), g = group(got.pieces); return { g, r: { n: got.pieces.length, raw: got.raw, left: got.left, want: !!g.want, names: ITEMS[kind].filter((k) => g[k]).map((k) => (seedNames && seedNames[k]) || NAME[k] || k) } };
   }
   /* 창에 단다. o {S, kind, client, keep, draw, names} */
@@ -110,5 +121,5 @@
       if (res) { FILL[o.kind](S, res.g); S.ai.r = res.r; S.ai.t = ''; S.ai.see = false; } if (S.step === step) o.draw();
     });
   }
-  Object.assign(LTC.autoAI, { box, wire, ready });
+  Object.assign(LTC.autoAI, { box, wire, ready, talk });
 })(typeof window === 'undefined' ? globalThis : window);

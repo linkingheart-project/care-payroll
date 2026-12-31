@@ -39,6 +39,7 @@
     if (!dlg.isConnected) return; const g = G.gather(store.data, { clientId: o.client.id, date: o.date, kind: o.kind, not: o.not, link: o.link, weekly: wk || [] }), refs = A.refsOf(g), late = LTC.arch ? G.months(g.from, o.date).filter((ym) => LTC.arch.waiting('visits', ym)) : [];
     const S = { step: 1, off: [], now: JSON.parse(JSON.stringify(o.form || {})), trend: {}, memo: {}, refs: refs.map((r) => ({ on: false, to: r.guess })), talk: {}, want: false, wantText: '', etc: '', replan: '', edit: {}, use: {}, open: {} };
     { const k = K.keyOf(SP, /^급여제공계획 재작성 여부$/); if (S.now[k] !== undefined) S.replan = String(S.now[k]); } const had = JSON.parse(JSON.stringify(o.form || {})), start = {}; A.ITEMS.forEach((it) => { start[it.id] = A.rowsFor(it).length > 0 && A.rowsFor(it).every((r) => filled(had, r)); });
+    if (o.seed && LTC.autoAI) { LTC.autoAI.FILL.duty(S, o.seed); S.step = 2; if ((o.seed.want || []).some((p) => /목욕/.test(p.text))) S.wantText = '방문목욕'; }   // 상담녹음에서 나눈 말
     const baseNow = () => A.baseOf(S.off.includes('last') ? Object.assign({}, g, { last: null }) : g);
     /* 1. 불러온 자료 */
     function one() {
