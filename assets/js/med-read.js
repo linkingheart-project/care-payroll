@@ -48,6 +48,19 @@
     const all = reg.concat(now), lack = []; if (all.some((g) => !g.use.length) && !sleep) lack.push('사유'); if (all.some((g) => !g.hosp)) lack.push('병원명'); if (reg.some((g) => !g.days)) lack.push('진료주기');
     return { on, text, lack, use: uniq(L.flatMap((x) => x.use)), drugs: L.flatMap((x) => x.drugs).filter((d, i, a) => a.findIndex((y) => y.name === d.name) === i), from: uniq(L.map((x) => x.date).filter(Boolean)) };
   }
-  LTC.medRead = { parse, fill, hospital, daysOf, cycle, isMed };
+  /* ---------- 약에 따라 살필 점 ---------- 급여제공계획에 쓴다. 요양보호사가 보고 알리는 일만 적고, 약을 바꾸거나 끊는 말은 쓰지 않는다
+     근거: 식약처 어르신 의약품 안전사용(혈압약 어지럼, 당뇨약 저혈당의 식은땀·떨림, 안정제·수면제 졸림과 낙상, 우울증약 기립성 저혈압), 약학정보원(항혈전제 멍·출혈, 치매약 구역·식욕부진·어지럼, 레보도파 기립성 저혈압·졸음·환각, 탐스로신 기립성 저혈압), 알렌드론산 허가사항(30분 눕지 않기) */
+  const WORD = [['고혈압', /고혈압|혈압약|혈압/], ['당뇨', /당뇨|혈당/], ['고지혈증', /고지혈|콜레스테롤|이상지질/], ['치매', /치매|알츠하이머/], ['파킨슨병', /파킨슨/], ['뇌졸중', /뇌졸중|뇌경색|뇌출혈|중풍/], ['혈전 예방', /혈전|항응고|혈소판|아스피린/], ['협심증', /협심증/], ['부정맥', /부정맥/], ['심부전', /심부전/], ['전립선비대', /전립선/], ['과민성 방광', /과민성방광/], ['골다공증', /골다공/], ['관절염', /관절염/], ['우울증', /우울/], ['불안', /불안|안정제/], ['수면장애', /수면|불면/], ['갑상선질환', /갑상선/], ['천식', /천식/], ['만성폐쇄성폐질환', /폐쇄성폐/], ['위식도역류', /역류/], ['통증', /통증|진통/], ['변비', /변비/]];
+  const LOOK = [['일어설 때 어지럼', /^(고혈압|전립선비대|파킨슨병|우울증)$/], ['졸림', /^(수면장애|불안|파킨슨병)$/], ['저혈당(식은땀, 떨림)', /^당뇨$/], ['멍과 출혈', /^혈전 예방$/], ['메스꺼움과 식욕저하', /^치매$/], ['헛것이 보이는 증상', /^파킨슨병$/]], BONE = /^(알렌드론|포사맥스|리세드론|악토넬|이반드론|본비바)$/;
+  /* 글 → 약의 쓰임. 괄호 안은 병원과 주기라 보지 않는다 */
+  const usesOf = (t) => { const s = flat(String(t || '').replace(/\([^)]*\)?/g, ' ')); return WORD.filter(([n, re]) => re.test(s) || DRUG.some(([d, u]) => u === n && s.includes(d))).map(([n]) => n); };
+  /* o {text 복약 칸의 글, sleep 수면약, use·drugs 투약 서류에서 읽은 것, many 3가지 이상, often '정기적으로 ', lie 누워 지냄, bath} → {use, lines [상태 한 줄, 살필 점 한 줄]} */
+  function care(o) {
+    const use = uniq(usesOf(o.text).concat(o.use || [], o.sleep ? ['수면장애'] : [])), look = LOOK.filter(([, re]) => use.some((u) => re.test(u))).map(([n], i) => (!i && o.lie ? '자세를 바꿀 때 어지럼' : n)), bone = (o.drugs || []).some((d) => BONE.test(d.name)) || (DRUG.some(([d]) => BONE.test(d) && flat(o.text).includes(d)));
+    const what = use.length ? `${use.slice(0, 6).join(', ')}${use.length > 6 ? ' 등' : ''} 약을` : o.many ? '3가지 이상의 약을' : '처방약을', see = look.length ? look : o.many || !use.length ? ['어지럼', '졸림'] : [];
+    const last = (t) => { const c = t.replace(/\([^)]*\)$/, '').charCodeAt(t.replace(/\([^)]*\)$/, '').length - 1); return (c - 44032) % 28 ? '이' : '가'; };
+    return { use, lines: [`투약상태는 ${what} ${o.often || ''}복용하고 있어 ${o.bath ? '목욕 전 복약 여부 확인이 필요함' : '정해진 시간과 용량에 맞는 복약확인이 필요함'}`, see.length ? `${o.bath ? '목욕 전후' : '약 복용 후'} ${see.join(', ')}${last(see[see.length - 1])} 있는지 관찰하고 이상 시 보호자에게 알리도록 함` : '', bone && !o.bath ? '골다공증 약은 충분한 물과 함께 복용하고 30분 동안 눕지 않도록 도움' : ''].filter(Boolean) };
+  }
+  LTC.medRead = { parse, fill, hospital, daysOf, cycle, isMed, usesOf, care };
   if (typeof module !== 'undefined' && module.exports) module.exports = LTC.medRead;
 })(typeof window !== 'undefined' ? window : globalThis);

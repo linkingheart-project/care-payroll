@@ -2412,8 +2412,7 @@ body.member [data-pick-del="staff"], body.member [data-pick-del="clients"], body
 .dk-rel { margin: 0 0 6px; padding: 0; list-style: none; } .dk-rel li { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid var(--line); line-height: 1.5; } .dk-rel li > :first-child { font-weight: 600; } .dk-rel li span { overflow-wrap: anywhere; word-break: keep-all; }
 .railbot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .railbot .railver, .railfoot .railbot .railver { flex: none; display: inline; height: auto; padding: 0; font-size: 12px; font-weight: 600; color: #174a8c; background: none; white-space: nowrap; } .railbot a.railver:hover { text-decoration: underline; } .railbot span.railver { color: #445064; }
 .railfoot.bad .railbot { flex-wrap: wrap; } .railfoot.bad .railbot small { flex: 1 1 100%; }
-@media (max-width: 760px) { .dk-rel li { grid-template-columns: 1fr; } }
-/* ---------- 입력창: 묶음마다 제목 줄이 있는 표. 조회 화면의 기본정보와 같은 모양 ---------- */
+@media (max-width: 760px) { .dk-rel li { grid-template-columns: 1fr; } }/* ---------- 입력창: 묶음마다 제목 줄이 있는 표. 조회 화면의 기본정보와 같은 모양 ---------- */
 @media screen {
   dialog#dlg form :is(h3) + .hint { margin-top: 0; }
   dialog#dlg form.win.win .body > h3, dialog#dlg form.win.win section > h3, dialog#dlg form.win.win .blk > h3 { margin: 12px 0 0; padding: 0 0 5px; border: 0; font-size: 15.5px; line-height: 22px; font-weight: 700; color: #174a8c; }
@@ -2784,3 +2783,4 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 @media (max-width: 760px) { .pl-top, .pl-l { grid-template-columns: minmax(0, 1fr); } .pl-ev { grid-template-columns: 1fr 1fr; } #au-win.pl .au-w table { min-width: 760px; } }
 #au-win .pl-re { display: grid; justify-items: start; align-content: start; gap: 5px; margin: 8px 0 0; } #au-win .pl-top .au-f { margin: 0; } #au-win .pl-top small { margin-left: 0; } .au-g button > span { white-space: pre-line; } #au-win.pl .au-w td[rowspan]:first-child { vertical-align: top; }
 #au-win.pl .au-w :is(th, td) { word-break: keep-all; } #au-win.pl .au-w th:first-child { min-width: 118px; }
+#au-win .pl-memo { margin: 0 0 12px; font-weight: 700; } #au-win .pl-memo small { display: inline; margin-left: 6px; font-size: 13.5px; font-weight: 400; color: #445064; } #au-win .pl-memo textarea { width: 100%; margin-top: 5px; font-weight: 400; line-height: 1.6; }
