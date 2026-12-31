@@ -58,6 +58,19 @@
     return t.some((x) => x.level === 'err') ? 'err' : t.some((x) => x.level === 'warn') ? 'warn' : 'ok';
   }
 
-  LTC.staffFlow = { STAGES, CONSULT_DAYS, HEALTH_DAYS, states, todos, status };
+  /* 재입사: 퇴사한 지 6개월 안이면 장기근속 장려금(공단)의 근속기간을 이어서 센다(고시의 장기근속 장려금 조문 제3항 제1호).
+     쉰 기간은 넣지 않으므로(같은 조문 제4항 제2호) 채운 달만큼 앞당긴 날을 근속 기산일로 삼는다.
+     maybe: 방문 요양보호사는 처음 장려금을 받기 전이면 12개월까지 되는데, 받은 적이 있는지는 사람이 보아야 한다 */
+  function rehire(s, join) {
+    const none = { from: '', months: 0, maybe: false }, start = s.longevityFrom || s.join, ym = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1; if (!join || !s.leave || !start || join <= s.leave || start > s.leave) return none;
+    const plus = (n) => { const m = ym(s.leave) + n, y = Math.floor(m / 12), last = new Date(Date.UTC(y, (m % 12) + 1, 0)).getUTCDate(); return `${y}-${String((m % 12) + 1).padStart(2, '0')}-${String(Math.min(last, Number(s.leave.slice(8, 10)))).padStart(2, '0')}`; };
+    if (join > plus(6)) return Object.assign(none, { maybe: s.job === 'caregiver' && join <= plus(12) });
+    const end = new Date(Date.UTC(Number(s.leave.slice(0, 4)), Number(s.leave.slice(5, 7)), 0)).getUTCDate() === Number(s.leave.slice(8, 10));
+    // 온전히 채운 달만 센다. 퇴사한 달과 재입사한 달이 같으면 그 달은 한 번도 세지 않는다
+    const months = Math.max(0, ym(s.leave) - ym(start) + 1 - (start.slice(8, 10) === '01' ? 0 : 1) - (end ? 0 : 1)), m = ym(join) - months;
+    return { from: months ? `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}-${join.slice(8, 10) === '01' ? '01' : '02'}` : '', months, maybe: false };
+  }
+
+  LTC.staffFlow = { STAGES, CONSULT_DAYS, HEALTH_DAYS, states, todos, status, rehire };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

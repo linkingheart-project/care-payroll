@@ -92,7 +92,7 @@
       const bigDays = [...new Set(big.map((p) => p.date))]; if (g !== '5' && g !== '6') add('longn', id, big.filter((p) => bigDays.indexOf(p.date) >= room), `${heavy(g) ? '270분 이상은 한 달 8일' : '210분 이상은 한 달 4일'}까지입니다. 이달 ${bigDays.length}일입니다.`);
       add('both', id, pick((d) => by[d].filter((p) => p.service === 'bath' && by[d].some((x) => { const a = span(p), b = span(x); return CARE.includes(x.service) && a && b && a.a < b.b && b.a < a.b; }))), '방문요양과 방문목욕은 같은 시간에 함께 할 수 없습니다.');
       const cog = l.filter((p) => p.service !== 'bath' && (p.cog || p.service === 'cognitive')); add('cog1', id, cog.filter((p, i) => cog.findIndex((x) => x.date === p.date) !== i), '인지활동형 방문요양은 하루 1회입니다.');
-      add('cogt', id, cog.filter((p) => p.service !== 'family' && (L(p) < 120 || L(p) > 210)), '인지활동형은 120분 이상 180분 이하입니다. 모자라면 사유를 기록지에 적습니다.');
+      add('cogt', id, cog.filter((p) => p.service !== 'family' && (L(p) < 120 || L(p) > 180)), '인지활동형은 120분 이상 180분 이하입니다. 모자라거나 넘으면 사유를 기록지에 적습니다.');
       const f90 = l.filter((p) => p.service === 'family'), f60 = f90.filter((p) => String(p.code) !== '90'), f60d = [...new Set(f60.map((p) => p.date))];
       add('fam1', id, pick((d) => fam(d).slice(1)), '가족요양은 하루 1회만 청구합니다.'); add('fam20', id, f60.filter((p) => f60d.indexOf(p.date) >= 20), `60분 가족요양은 한 달 20일까지입니다. 이달 ${f60d.length}일입니다.`);
       add('famother', id, pick((d) => (fam(d).length ? care(d) : [])), '가족요양을 한 날에는 다른 방문요양을 청구할 수 없습니다.');

@@ -244,10 +244,13 @@
     dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${people.length === 1 ? esc(people[0].name) : `${people.length}명`} 재입사</h2>
       <p class="hint"${people.length === 1 ? ' hidden' : ''}>${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
       <label class="f">재입사일<input type="date" name="join" value="${today}" required></label>
-      <ul class="plain" style="margin-top:14px"><li>지난 근무 기간(입사일~퇴사일)은 ‘이전 근무’로 남고, 그때의 급여와 실적도 그대로입니다.</li><li>재입사한 달의 4대보험 신고서에 취득 신고가 나옵니다.</li><li>장기근속 장려금(공단)은 재입사일부터 다시 셉니다.</li><li>근속수당(센터)은 이전 근무 기간까지 더해 1년을 따집니다.</li><li>급여계약은 재입사일에 맞춰 급여계약에서 다시 확인하세요.</li></ul></div>
+      <ul class="plain" style="margin-top:14px"><li>지난 근무 기간(입사일~퇴사일)은 ‘이전 근무’로 남고, 그때의 급여와 실적도 그대로입니다.</li><li>재입사한 달의 4대보험 신고서에 취득 신고가 나옵니다.</li><li id="re-long"></li><li>근속수당(센터)은 이전 근무 기간까지 더해 1년을 따집니다.</li><li>급여계약은 재입사일에 맞춰 급여계약에서 다시 확인하세요.</li></ul></div>
       <div class="foot"><button type="submit" class="btn main">재입사</button><button type="button" class="btn" id="cancel">닫기</button></div></form>`;
     const form = $('form', dlg);
     $('#cancel', form).addEventListener('click', () => dlg.close());
+    const tell = () => { const at = form.elements.namedItem('join').value, l = people.map((s) => LTC.staffFlow.rehire(s, at)), on = l.filter((x) => x.from).length, may = l.filter((x) => x.maybe).length, head = '장기근속 장려금(공단): ';
+      $('#re-long', form).textContent = head + (people.length === 1 ? (l[0].from ? `퇴사한 지 6개월 안이라 지난 근무 ${l[0].months}개월에 이어서 셉니다. 쉰 기간은 빼고 셉니다.` : '재입사일부터 다시 셉니다.') : `퇴사한 지 6개월 안인 ${on}명은 지난 근무에 이어서 세고, 나머지 ${l.length - on}명은 재입사일부터 다시 셉니다.`) + (may ? ` 방문요양은 첫 장려금을 받기 전이면 12개월까지 이어서 셀 수 있습니다${people.length > 1 ? `(${may}명)` : ''}. 해당하면 직원 정보의 ‘근속 기산일’을 고치세요.` : ''); };
+    form.elements.namedItem('join').addEventListener('input', tell); tell();
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const join = form.elements.namedItem('join').value;
@@ -257,7 +260,7 @@
         if (!people.some((p) => p.id === s.id)) return s;
         if (join <= s.leave) { skipped += 1; return s; }
         done += 1;
-        return Object.assign({}, s, { past: (s.past || []).concat(s.join ? [{ join: s.join, leave: s.leave }] : []), join, leave: '', longevityFrom: '' });
+        return Object.assign({}, s, { past: (s.past || []).concat(s.join ? [{ join: s.join, leave: s.leave }] : []), join, leave: '', longevityFrom: LTC.staffFlow.rehire(s, join).from });
       });
       LTC.ui.clearPicks('staff'); store.save(); dlg.close(); render();
       toast(`${done}명을 재입사 처리했습니다.${skipped ? ` 재입사일이 퇴사일보다 빠른 ${skipped}명은 그대로 두었습니다.` : ''}`);

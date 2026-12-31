@@ -215,7 +215,7 @@ test('급여제공계획·결과평가·사례관리·종결 표', () => {
   const p = B.build('c-plan', d, opts()), at = (l) => p.rows[0].cells[p.cols.findIndex((c) => c.label === l)];
   assert.deepEqual([at('계획서 (방문요양)').k, at('설명·서명').t, at('공단 통보').t], ['ok', '26.12.06', '통보']);
   assert.equal(at('계획서 (방문목욕)').k, 'na');                                               // 방문목욕을 쓰지 않는 분
-  assert.deepEqual(B.build('c-review', d, opts()).rows[0].cells.map((c) => c.k), ['miss', 'miss', 'na', 'warn']);
+  assert.deepEqual(B.build('c-review', d, opts()).rows[0].cells.map((c) => c.k), ['na', 'miss', 'na', 'warn']); // 상반기에 급여를 시작한 분은 하반기부터
   assert.deepEqual(B.build('c-case', d, opts()).rows[0].cells.slice(3).map((c) => c.t), ['26.05.14', '반영함', '미작성']);
   const e = B.build('c-end', d, opts());
   assert.deepEqual(e.rows.map((r) => [r.name, r.cells[0].t]), [['나들꽃', '25.01.05 ~ 26.03.01']]);
@@ -238,4 +238,16 @@ test('직원 할 일: 단계, 분기 상담, 홀·짝수년생 보수교육, 새
   assert.ok(fresh.by.edu.list.some((x) => x.text.includes('신규직원 교육') && x.by === '2027-01-03'));  // 입사일부터 7일 안
   assert.ok(N);
   ['s-home', 's-docs', 's-health', 's-talk', 's-griev', 's-out'].forEach((g) => { const t = B.build(g, data, opts({ all: true })); assert.equal(t.rows.length, 2, g); t.rows.forEach((r) => assert.equal(r.cells.length, t.cols.length, g)); });
+});
+
+test('재입사: 6개월 안이면 근속기간을 쉰 기간만 빼고 이어서 센다', () => {
+  const R = globalThis.LTC.staffFlow.rehire, M = globalThis.LTC.serviceMonths, s = { job: 'caregiver', join: '2025-01-01', leave: '2026-03-31', longevityFrom: '' };
+  const x = R(s, '2026-07-01'); assert.deepEqual([x.months, x.from], [15, '2025-04-01']); assert.equal(M({ join: '2026-07-01', longevityFrom: x.from }, '2026-07'), 16);
+  const y = R(Object.assign({}, s, { join: '2025-01-10', leave: '2026-03-20' }), '2026-07-15'); assert.equal(y.months, 13); assert.equal(M({ join: '2026-07-15', longevityFrom: y.from }, '2026-07'), 13); assert.equal(M({ join: '2026-07-15', longevityFrom: y.from }, '2026-08'), 14);
+  assert.equal(R(s, '2026-09-30').months, 15); assert.deepEqual(R(s, '2026-10-01'), { from: '', months: 0, maybe: true }); assert.equal(R(s, '2027-04-01').maybe, false); assert.equal(R(Object.assign({}, s, { job: 'social' }), '2026-10-01').maybe, false);
+  assert.deepEqual(R(s, '2026-03-31'), { from: '', months: 0, maybe: false }); assert.equal(R(Object.assign({}, s, { join: '' }), '2026-05-01').from, ''); assert.equal(R(Object.assign({}, s, { leave: '2025-08-31' }), '2026-02-28').months, 8);
+});
+test('급여를 시작한 반기에는 결과평가를 알리지 않는다', () => {
+  const at = (date) => globalThis.LTC.board.workOf({ id: 'z', name: '가', grade: '3', copay: 'general', flow: { contract: { date }, service: { date } } }, { notes: [], months: {} }, { today: '2026-12-10' }).by.assess.list.map((t) => t.text).filter((t) => /결과평가/.test(t));
+  assert.deepEqual(at('2026-07-01'), []); assert.deepEqual(at('2026-06-30'), ['하반기 결과평가 쓰기']); assert.deepEqual(at('2025-12-31'), ['상반기 결과평가 쓰기', '하반기 결과평가 쓰기']);
 });

@@ -45,7 +45,7 @@
     x.change = one('consult', [], '직원변경 상담');
     { const l = (data.meetings || []).filter((m) => m.kind === 'case' && m.clientId === c.id && m.date.slice(0, 4) === year).sort((a, b) => b.date.localeCompare(a.date)), bad = l.filter((m) => (!m.apply || !m.review)), m = bad[0] || l[0];
       x.case = !l.length ? none('', null) : bad.length ? { st: B.urgent(plus(m.date, 30), today), t: m.apply ? '평가' : '반영', s: `회의 ${short(m.date, year)}`, miss: bad.length, need: l.length, meet: m.id } : { st: 'done', t: short(m.date, year), s: '', miss: 0, need: l.length, meet: m.id }; }
-    x.review = one('review', H);
+    x.review = one('review', H.filter((h) => !(from >= h[0]))); // 급여를 시작한 반기는 빼고 다음 반기부터
     { const plans = (data.notes || []).filter((r) => r.clientId === c.id && r.type === 'plan'), l = of('review'), bad = l.filter((r) => !plans.some((p) => p.date >= r.date && p.date <= plus(r.date, 30)) && !(LTC.notes.calm(r) === 'ok' && plus(r.date, 30) < today)).sort((a, b) => a.date.localeCompare(b.date)), by = bad.length ? plus(bad[0].date, 30) : '', still = bad.length ? LTC.notes.calm(bad[0]) : '';
       x.again = !l.length ? none() : still ? { st: still === 'ok' ? 'soon' : B.urgent(by, today), t: '확인', s: still === 'ok' ? '변화 없음: 다시 쓰지 않아도 인정됨, 총평의 판단근거 확인' : '변화 없음: 총평에 상태가 동일하다는 판단근거를 적으면 다시 쓰지 않아도 인정됨', miss: bad.length, need: l.length, by, n: Object.assign(at('review'), { id: bad[0].id }) } : bad.length ? { st: B.urgent(by, today), t: '쓰기', s: '', miss: bad.length, need: l.length, by, n: Object.assign(at('plan'), { id: '' }) } : { st: 'done', t: '다시 씀', s: '', miss: 0, need: l.length, n: null }; }
     if (!o.weekly || !W) x.weekly = none(); else {

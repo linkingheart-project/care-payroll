@@ -48,7 +48,7 @@
   const famWarn = (c, info) => { const fam = famOf(c, info); if (!fam) return ''; const out = [];
     if (fam.claim && c.fam && c.fam.type && fam.claim !== c.fam.type) out.push(`청구자료는 ${fam.claim}분입니다`);
     if (fam.type === '90' && !fam.why.length) out.push('90분 사유를 체크해 주세요');
-    if (F.FAM_CHECK.some(([k]) => !fam.check.includes(k))) out.push('가족요양 확인 사항을 체크해 주세요'); return out.join(' · '); };
+    if (F.FAM_CHECK.some(([k]) => !fam.check.includes(k))) out.push('가족요양 확인 사항을 체크해 주세요'); else if (F.FAM_CHECK.some(([k]) => !((c.fam || {}).at || {})[k])) out.push('가족요양을 확인한 날을 넣어 주세요'); return out.join(' · '); };
 
   // 전 과정 기록 가운데 고른 단계만 표로
   /* 단계마다 실제로 쓰는 기록 서식. 이 단계들은 '한 날·메모'가 아니라 그 서식 창이 열리고, 한 날은 가장 최근 기록의 날짜다 */

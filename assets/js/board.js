@@ -48,6 +48,7 @@
   const WORK = [['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].map(([id, label, hue]) => ({ id, label, hue }));
   // 숨긴 메뉴의 할 일은 그 직원 계정에 알리지 않는다
   const hid = (m) => { const id = m && m.n && LTC.roles && LTC.ui && LTC.ui.lvl && LTC.roles.NOTE[m.n.type]; return !!id && !LTC.ui.lvl(id); };
+  // 결과평가는 급여를 시작한 반기에는 하지 않아도 되고 다음 반기부터 본다(2027년 평가매뉴얼 방문요양 24번)
   function workOf(c, data, opts) {
     const F = LTC.clientFlow, N = LTC.notes, D = LTC.docs, today = opts.today, year = today.slice(0, 4), ym = today.slice(0, 7), f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
     const stage = stageOf(c, data, today), out = {}, notes = (data.notes || []).filter((r) => r.clientId === c.id), start = at('service') || at('contract');
@@ -66,7 +67,7 @@
         if (x.state === 'miss') add('start', '넣기', `${short} 넣기`, '', { tab: 'start' }); else if (x.state === 'sign') add('start', '서명', `${short} 서명 받기`, '', { tab: 'start', u: 'soon' }); else add('start', '갱신', `${short} 새로 받기`, x.doc.until, { tab: 'start' }); });
       if (stage === '이용 중' || stage === '시작 준비') {
         const using = stage === '이용 중', H = halves(year).filter((h) => h[0] <= today && !(start && start > h[1]));
-        [['fall', '낙상위험도'], ['sore', '욕창위험도'], ['cog', '인지기능']].concat(using ? [['review', '결과평가']] : []).forEach(([t, label]) => H.forEach((h) => { if (!has(t, h[0], h[1])) add('assess', '쓰기', `${h[2]} ${label} 쓰기`, using ? h[1] : '', rec(t)); }));
+        [['fall', '낙상위험도'], ['sore', '욕창위험도'], ['cog', '인지기능']].concat(using ? [['review', '결과평가']] : []).forEach(([t, label]) => H.forEach((h) => { if (t === 'review' && start >= h[0]) return; if (!has(t, h[0], h[1])) add('assess', '쓰기', `${h[2]} ${label} 쓰기`, using ? h[1] : '', rec(t)); }));
         if (!has('need', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '욕구사정 쓰기', using ? `${year}-12-31` : '', rec('need'));
         // 계획은 급여 종류마다 한 장: 방문목욕은 정한 요일이 있거나 전에 계획을 쓴 분만
         const plans = notes.filter((r) => r.type === 'plan').sort((a, b) => b.date.localeCompare(a.date)), RT = c.routine || [], bathOnly = RT.length > 0 && RT.every((r) => r.service === 'bath'), needs = [['방문요양', !bathOnly], ['방문목욕', RT.some((r) => r.service === 'bath') || plans.some((r) => r.kind === '방문목욕')]].filter(([, on]) => on).map(([k]) => k);
@@ -249,7 +250,7 @@
           const bad = L.find((r) => !after(r) && !(N0.calm(r) === 'ok' && due(r) < today)), r = bad || L[L.length - 1], still = N0.calm(r); if (!bad) { const x = after(r); return x ? to(cell(md(x.date), 'ok', '다시 씀'), c, 'plan', x) : to(cell('유지', 'ok', '판단근거 있음'), c, 'review', r); }
           return still === 'ok' ? to(Object.assign(cell('판단근거 확인', 'miss', '다시 쓰지 않아도 인정됨'), { u: 'soon' }), c, 'review', r) : still ? to(Object.assign(cell('판단근거 적기', 'miss', '변화 없음: 총평에 적으면 인정됨'), { by: due(r) }), c, 'review', r) : to(Object.assign(miss('다시 쓰기', due(r))), c, 'plan'); };
         cellsOf = (c) => { const left = F.daysTo(F.endOfCert(c), today);
-          return halves(year).map((h) => { const l = pick(c, 'review', h[0], h[1]), r = l[0]; return r ? to(Object.assign(cell(md(r.date), 'ok', staffName(r.staffId)), { m: '작성 완료', s2: who2(r) }), c, 'review', r) : live(c, h[0], h[1]) ? to(miss('미작성', h[1]), c, 'review') : NA(); })
+          return halves(year).map((h) => { const l = pick(c, 'review', h[0], h[1]), r = l[0]; return r ? to(Object.assign(cell(md(r.date), 'ok', staffName(r.staffId)), { m: '작성 완료', s2: who2(r) }), c, 'review', r) : live(c, h[0], h[1]) && !(startOf(c) >= h[0]) ? to(miss('미작성', h[1]), c, 'review') : NA(); })
             .concat(again(c), Object.assign(left === null ? cell('미입력', 'miss') : left < 0 ? cell(md(c.certTo), 'err', `${-left}일 지남`) : left <= F.RENEW_DAYS ? cell(md(c.certTo), 'warn', `${left}일 남음`) : cell(md(c.certTo), 'ok'), { tab: 'info' })); };
       } else if (id === 'c-case') {
         const meets = (data.meetings || []).filter((m) => m.kind === 'case' && m.date >= Y[0] && m.date <= Y[1]);
