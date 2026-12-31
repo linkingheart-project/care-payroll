@@ -33,7 +33,7 @@
   function open(ym, id, date, cid) {
     const plans = plansOf(ym), old = plans.find((p) => p.id === id), dlg = document.getElementById('dlg');
     if (dlg.open) dlg.close();
-    const clients = store.data.clients.filter((c) => !endOf(c) || endOf(c).slice(0, 7) >= ym || (old && c.id === old.clientId)).sort(byName), staff = store.data.staff.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym || (old && [old.staffId, old.staffId2].includes(s.id))).sort(byName);
+    const on = LTC.clientFlow.usedIn(store.data, ym, { today: today(), ahead: true }), clients = store.data.clients.filter((c) => on(c) || (old && c.id === old.clientId)).sort(byName), staff = store.data.staff.filter((s) => LTC.clientFlow.workedIn(s, ym) || (old && [old.staffId, old.staffId2].includes(s.id))).sort(byName);
     if (!clients.length || !staff.length) { toast('먼저 수급자와 직원을 등록하세요.'); return; }
     // 새 일정은 그분의 마지막 방문이나 기본 이용 일정에서 급여·시각·직원을 가져온다
     const guess = (c) => { const l = plans.filter((p) => p.clientId === c).slice(-1)[0], r = l || ((store.data.clients.find((y) => y.id === c) || {}).routine || [])[0] || {}; return { time: r.time || '09:00', staffId: r.staffId || '', staffId2: r.staffId2 || '', service: r.service || 'care', code: r.code || '180', cog: r.cog }; };

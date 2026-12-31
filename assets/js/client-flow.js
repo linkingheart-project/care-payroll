@@ -184,6 +184,23 @@
   }
   /* 급여 서류를 보존해야 하는 끝 날: 급여가 끝난 날부터 5년(노인장기요양보험법 시행규칙 제27조제4항) */
   const keepTo = (c) => { const d = (((c || {}).flow || {}).end || {}).date || ''; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(0, 4)) + 5}${d.slice(4)}` : ''; };
-  LTC.clientFlow = { keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  /* 그달에 이용한 분인가: 그달에 방문이 있거나, 시작한 뒤이고 종결하기 전. 다시 이용하기 전의 지난 기간(past)도 본다.
+     today를 주면 날짜가 하나도 없는 분을 이번 달부터 이용 중으로 보고, ahead면 이번 달 이후에는 곧 시작할 분도 넣는다. '앞으로 시작'은 startsAfter로 안다 */
+  const beginOf = (c) => doneAt(c, 'service') || doneAt(c, 'contract');
+  function usedIn(data, ym, o) {
+    const { today, ahead } = o || {}, months = (data || {}).months || {}, m = months[ym] || {}, seen = new Set([].concat(m.visits || [], m.plans || [], m.stays || []).map((v) => v.clientId)), a = `${ym}-01`, b = `${ym}-31`, now = !!today && ym >= today.slice(0, 7);
+    let first = null; const firstOf = (id) => { if (!first) { first = {}; Object.keys(months).sort().forEach((k) => (months[k].visits || []).forEach((v) => { if (v.clientId && !first[v.clientId]) first[v.clientId] = `${k}-01`; })); } return first[id] || ''; };
+    return (c) => {
+      if (!c) return false; if (seen.has(c.id)) return true;
+      if ((Array.isArray(c.past) ? c.past : []).some((p) => isDate(p.from) && p.from <= b && !(isDate(p.to) && p.to < a))) return true;
+      const e = doneAt(c, 'end'); if (e && e < a) return false;
+      const s = beginOf(c) || firstOf(c.id); if (s) return s <= b || (now && !!ahead);
+      return now && !doneAt(c, 'consult');   // 상담만 한 분은 아직 이용 전이다
+    };
+  }
+  const startsAfter = (c, ym) => { const s = beginOf(c); return s && s > `${ym}-31` ? s : ''; };
+  /* 그달에 일한 직원인가 */
+  const workedIn = (s, ym) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym);
+  LTC.clientFlow = { usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

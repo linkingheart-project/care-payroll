@@ -217,7 +217,7 @@
 
   // 태어난 달이나 입사일이 없으면 나이와 입사일로 정하는 보험을 맞출 수 없다
   function missing(list, ym) {
-    const now = list.filter((s) => !s.leave || s.leave.slice(0, 7) >= ym);
+    const now = list.filter((s) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym));
     const b = now.filter((s) => !s.birth).length, j = now.filter((s) => !s.join).length;
     if (!b && !j) return '';
     return `<div class="notice"><p>${[b && `태어난 달이 없는 직원 ${b}명`, j && `입사일이 없는 직원 ${j}명`].filter(Boolean).join(', ')}. 넣어야 나이와 입사일에 맞춰 국민연금, 고용보험, 장기근속 장려금을 계산합니다.</p><div class="actions"><button type="button" class="btn small" id="dates2">한꺼번에 넣기</button></div></div>`;

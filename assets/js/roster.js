@@ -25,8 +25,7 @@
   }
   /* 그달에 이용한 분: 그달에 방문 실적·일정이 있거나, 시작한 뒤이고 종결하기 전 */
   function using(data, ym) {
-    const m = (data.months || {})[ym] || {}, seen = new Set([].concat(m.visits || [], m.plans || [], m.stays || []).map((v) => v.clientId)), a = `${ym}-01`, b = `${ym}-31`, first = firstMonths(data);
-    return named(data).filter((c) => { if (seen.has(c.id)) return true; const s = startOf(c, first), e = at(c, 'end'); return !!s && s <= b && !(e && e < a); });
+    return named(data).filter(LTC.clientFlow.usedIn(data, ym));
   }
   /* 달마다 통계. people로 숫자마다 명단을 준다 */
   function monthly(data, ym, today) {
