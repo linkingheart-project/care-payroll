@@ -27,8 +27,8 @@
     if (h.length && h[0].from) l.push({ from: '', to: '', [v]: h[0].from });
     h.forEach((x) => l.push({ from: x.at, to: '', [v]: x.to, src: x.src || '' }));
     if (k === 'copay') { if (!l.length && c.copay) l.push({ from: '', to: '', kind: c.copay }); return tidy(l, k); }
-    if (ok(c.certFrom)) { const had = l.find((x) => x.from === c.certFrom), now = { to: ok(c.certTo) ? c.certTo : '', no: c.no || '', seq: c.issueNo || '' }; if (had) Object.assign(had, now); else l.push(Object.assign({ from: c.certFrom, grade: c.grade || '', src: '' }, now)); }
-    else if (!l.length && c.grade) l.push({ from: '', to: ok(c.certTo) ? c.certTo : '', grade: c.grade, no: c.no || '', seq: c.issueNo || '' });
+    if (ok(c.certFrom)) { const had = l.find((x) => x.from === c.certFrom), now = { to: ok(c.certTo) ? c.certTo : '', no: c.no || '', seq: c.issueNo || '', sn: c.seqNo || '' }; if (had) Object.assign(had, now); else l.push(Object.assign({ from: c.certFrom, grade: c.grade || '', src: '' }, now)); }
+    else if (!l.length && c.grade) l.push({ from: '', to: ok(c.certTo) ? c.certTo : '', grade: c.grade, no: c.no || '', seq: c.issueNo || '', sn: c.seqNo || '' });
     return tidy(l, k);
   }
   const has = (c, k) => Array.isArray(c[KEY[k]]), list = (c, k) => (has(c, k) ? c[KEY[k]] : derive(c, k));
@@ -41,7 +41,7 @@
     c.history = rest.concat(out).sort((a, b) => String(a.at).localeCompare(String(b.at)));
     const now = nowOf(l, today); if (!now) return;
     if (now[v]) c[k] = now[v];
-    if (k === 'grade' && now.from) { c.certFrom = now.from; if (now.full || now.to) c.certTo = now.to; if (now.seq) c.issueNo = now.seq; const no = now.no || (l.find((t) => t.no) || {}).no; if (no && !c.no) { c.no = no; if (LTC.clientImport && LTC.clientImport.tailOf) c.tail = LTC.clientImport.tailOf(no); } }
+    if (k === 'grade' && now.from) { c.certFrom = now.from; if (now.full || now.to) c.certTo = now.to; if (now.seq) c.issueNo = now.seq; if (now.sn) c.seqNo = now.sn; const no = now.no || (l.find((t) => t.no) || {}).no; if (no && !c.no) { c.no = no; if (LTC.clientImport && LTC.clientImport.tailOf) c.tail = LTC.clientImport.tailOf(no); } }
   }
   /* 여러 줄을 한 번에 넣는다 → 달라졌나 */
   function add(c, k, items, today) {
@@ -52,9 +52,9 @@
   /* 한 줄을 고치거나 지운다. i는 list(c, k)의 자리, t가 없으면 지운다 */
   function edit(c, k, i, t, today) { const l = list(c, k).map((x) => Object.assign({}, x)); if (i >= 0) l.splice(i, 1); if (t) l.push(t); c[KEY[k]] = tidy(l, k); if (!c[KEY[k]].length) delete c[KEY[k]]; else sync(c, k, today); return list(c, k); }
   /* 다른 곳(기본정보 고치기, 서류 올리기)에서 지금 값을 바꾼 뒤에 부른다: 이력을 쓰는 수급자면 지금 인정기간을 이력에도 적는다 */
-  function touch(c, src, today) { if (!has(c, 'grade') || !ok(c.certFrom) || !c.grade) return; const at = c.certs.find((t) => t.from === c.certFrom); if (at && at.grade === c.grade && (at.full || at.to) === (c.certTo || '') && (at.seq || '') === (c.issueNo || '')) return;
+  function touch(c, src, today) { if (!has(c, 'grade') || !ok(c.certFrom) || !c.grade) return; const at = c.certs.find((t) => t.from === c.certFrom); if (at && at.grade === c.grade && (at.full || at.to) === (c.certTo || '') && (at.seq || '') === (c.issueNo || '') && (!at.sn || at.sn === (c.seqNo || ''))) return;
     if (at && at.grade !== c.grade && c.history.some((h) => h.field === 'grade' && h.at > c.certFrom && h.to === c.grade)) { return; }
-    edit(c, 'grade', at ? c.certs.indexOf(at) : -1, { from: c.certFrom, to: c.certTo || '', grade: c.grade, no: c.no || '', seq: c.issueNo || '', src }, today); }
+    edit(c, 'grade', at ? c.certs.indexOf(at) : -1, { from: c.certFrom, to: c.certTo || '', grade: c.grade, no: c.no || '', seq: c.issueNo || '', sn: c.seqNo || '', src }, today); }
   // 갱신한 인정서까지 보았을 때 인정이 끝나는 날
   const until = (c) => (Array.isArray(c.certs) ? c.certs : []).reduce((a, t) => ((t.full || t.to || '') > a && t.from <= (a ? move(a, 1) : t.from) ? t.full || t.to : a), c.certTo || '');
 

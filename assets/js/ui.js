@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.22.1'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.22.2'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -1019,7 +1019,18 @@
   const sortHead = (cls, cols, ord) => `<div class="${cls}">${cols.map(([k, l]) => `<button type="button" data-ord="${k}" title="${l} 차례로 보기" aria-pressed="${ord.k === k}">${l}<i aria-hidden="true">${ord.k === k ? (ord.d > 0 ? '▲' : '▼') : ''}</i></button>`).join('')}</div>`;
   const onSort = (cls, ord, base = { k: ord.k, d: ord.d }) => document.addEventListener('click', (e) => { const b = e.target.closest(`.${cls} [data-ord]`); if (!b) return; if (ord.k === b.dataset.ord && ord.d < 0) { ord.k = base.k; ord.d = base.d; } else if (ord.k === b.dataset.ord) ord.d = -1; else { ord.k = b.dataset.ord; ord.d = 1; } render(); });
 
-  LTC.ui = {
+  /* 인정번호 - 발행번호 - 시퀀스 번호를 한 줄에. 이름은 인정번호만 보이고 뒤 두 칸은 화면 읽기 이름만 둔다.
+     o: cls 칸 너비, hint 아래 글, fixed 인정번호는 보기만, bare 칸만(자료 올리기 표) */
+  function certNo(v, o) {
+    const p = o || {}, box = (k, l, max, ph) => `<input type="text" class="cn-${k}" ${p.bare ? `data-v="${k}"` : `name="${k}"`} value="${esc(v[k] || '')}" maxlength="${max}" placeholder="${ph}" aria-label="${l}" title="${l}"${k === 'no' ? (p.fixed ? ' disabled' : '') : ' inputmode="numeric"'} autocomplete="off">`;
+    const row = `<div class="cn">${box('no', '인정번호', 26, 'L0000000000')}<i aria-hidden="true">-</i>${box('issueNo', '발행번호', 3, '000')}<i aria-hidden="true">-</i>${box('seqNo', '시퀀스 번호', 5, '000')}</div>`;
+    return p.bare ? row : `<div class="f${p.cls ? ` ${p.cls}` : ''}"><span>인정번호</span>${row}${p.hint ? `<span class="hint">${p.hint}</span>` : ''}</div>`;
+  }
+  /* 읽는 글: 서류에 적힌 모양 그대로 L0000000000-000 (000) */
+  const certText = (no, issue, seq) => `${no || ''}${issue ? `${no ? '-' : ''}${issue}` : ''}${seq ? ` (${seq})` : ''}`.trim();
+  // 번호를 통째로 붙여 넣으면 세 칸에 나눠 넣는다
+  document.addEventListener('input', (e) => { const t = e.target; if (!t.matches || !t.matches('.cn .cn-no') || !LTC.clientImport) return; const P = LTC.clientImport.partsOf(t.value), at = t.closest('.cn'); if (!P.no || !P.issueNo) return; t.value = P.no; [['issueNo', P.issueNo], ['seqNo', P.seqNo]].forEach(([k, x]) => { const b = at.querySelector(`.cn-${k}`); if (x) { b.value = x; if (b.dataset.v) b.dispatchEvent(new Event('change', { bubbles: true })); } }); });
+  LTC.ui = { certNo, certText,
     pages: PAGES,
     me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
     sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,

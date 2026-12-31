@@ -2517,3 +2517,12 @@ table.eq-chk :is(td, th):nth-child(n+4) { min-width: 0; padding-left: 3px; paddi
 /* 서류 보기 창의 새 창 단추 */
 @media (min-width: 761px) { dialog:has(> .wm-out) .body > h2:first-of-type { padding-right: 160px !important; } .dv-top h2 { white-space: nowrap; } #dv-dlg:has(> .wm-out) .dv-top h2, #pp-dlg:has(> .wm-out) .ppw-top h2 { margin-right: 66px; } #pp-dlg:has(> .wm-out) .ppw-top { padding-right: 20px; } dialog[open] > .wm-out { border-radius: 8px; } }
 body.solo #dv-dlg .dv { max-height: 100vh; height: 100vh; }
+
+/* 인정번호 - 발행번호 - 시퀀스 번호 한 줄 */
+.cn { display: flex; align-items: center; gap: 6px; min-width: 0; } .cn i { flex: none; font-style: normal; color: #445064; }
+.cn.cn input, dialog#dlg form .cn.cn input { flex: 0 1 62px; width: 62px; min-width: 44px; height: 32px; min-height: 32px; margin: 0; padding: 0 6px; border: 1px solid #ccd6e4; border-radius: 5px; font-size: 15px; font-weight: 400; color: #1f2937; text-align: center; font-variant-numeric: tabular-nums; }
+.cn.cn input.cn-no, dialog#dlg form .cn.cn input.cn-no { flex: 1 1 130px; width: 130px; min-width: 108px; max-width: 200px; text-align: left; padding: 0 8px; } .cn.cn input:disabled { background: #f6f8fb; color: #1f2937; opacity: 1; }
+.up-now .cn { gap: 3px; } .up-now .cn.cn input { flex-basis: 46px; width: 46px; min-width: 36px; padding: 0 3px; } .up-now .cn.cn input.cn-no { min-width: 100px; padding: 0 5px; }
+@media screen { dialog#dlg form.win.win :is(.grid, .grid2) > .f > :is(.cn, .cl-bd) { grid-column: 2; } dialog#dlg form.win.win .g3 > .two { grid-column: span 2; } #cinfo .cl-bd { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; } #cinfo :is(.cl-bd > *, .cl-day input) { font-weight: 400; } #cinfo .cl-bd > * { height: 32px; min-height: 32px; min-width: 0; width: 100%; padding: 0 6px; border: 1px solid #ccd6e4; border-radius: 5px; font-size: 15px; }
+  form.rd .cn.cn input:not(.rd-no):not(.rd-on) { flex: 0 1 auto; width: 40px; min-width: 0; padding: 0; } form.rd .cn.cn input.cn-no:not(.rd-no):not(.rd-on) { width: 112px; } }
+@media (max-width: 760px) { dialog#dlg form.win.win .g3 > .two { grid-column: 1 / -1; } .cn { gap: 3px; } .cn.cn input, dialog#dlg form .cn.cn input { flex: 0 0 42px; min-width: 42px; height: 38px; padding: 0 2px; } .cn.cn input.cn-no, dialog#dlg form .cn.cn input.cn-no { flex: 1 1 118px; min-width: 116px; padding: 0 5px; } }

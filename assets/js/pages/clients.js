@@ -140,8 +140,7 @@
   // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
   const noText = (c) => (c.no ? `인정번호 ${esc(c.no)}` : c.tail ? `인정번호 끝 ${esc(c.tail)}` : '');
   // 넣은 인정번호를 살펴 저장한다. 모양이 틀리거나 다른 수급자와 겹치면 false
-  const noBoxes = (c, bare) => `<label class="f">발행번호<input type="text" name="issueNo" value="${esc(c.issueNo || '')}" maxlength="3" inputmode="numeric" placeholder="예: 102" title="인정번호 뒤 -000">${bare ? '' : '<span class="hint">인정번호 뒤 -000</span>'}</label>
-          <label class="f">시퀀스 번호<input type="text" name="seqNo" value="${esc(c.seqNo || '')}" maxlength="5" inputmode="numeric" placeholder="예: 002" title="괄호 안 (000)">${bare ? '' : '<span class="hint">괄호 안 (000)</span>'}</label>`;
+  const noBoxes = (c, cls) => LTC.ui.certNo({ no: c.no, issueNo: c.issueNo, seqNo: c.seqNo }, { cls, hint: !c.no && c.tail ? `지금은 끝 네 자리(${esc(c.tail)})만 있습니다` : '' });
   function setNo(c, raw, form) {
     const I = LTC.clientImport, no = I.noOf(raw), P = I.partsOf(raw), box = (k) => String(form.elements.namedItem(k).value).trim(), seq = box('issueNo') || P.issueNo, plan = box('seqNo') || P.seqNo;
     if ((seq && !I.three(seq)) || (plan && !I.three(plan))) { toast('발행번호와 시퀀스 번호는 숫자 세 자리로 넣어 주세요.'); return false; }
@@ -194,8 +193,10 @@
     const head = (a) => `<thead><tr>${a.map((x) => `<th scope="col">${x}</th>`).join('')}<th scope="col" class="no-print"><span class="sr">고치기·지우기</span></th></tr></thead>`;
     return `${!l.length ? '<p class="hint">등록된 이력이 없습니다. 인정서나 공단 자료를 올리면 저절로 채워집니다.</p>' : k === 'copay'
       ? `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['적용 시작일', '끝난 날', '부담률', '자격 구분', '근거'])}<tbody>${rows.map(([t, i]) => `<tr${i === on ? ' class="on"' : ''}><th scope="row" class="nw">${esc(t.from || '처음부터')}</th><td class="nw">${t.to ? esc(t.to) : '계속'}</td><td class="nw"><b>${kindText(t.kind)}</b>${tag(t)}</td><td>${esc(t.note || (COPAY[t.kind] || {}).label || '')}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`
-      : `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['유효기간', '등급', '인정번호', '발행번호', '근거'])}<tbody>${rows.map(([t, i]) => `<tr${i === on ? ' class="on"' : ''}><th scope="row" class="nw">${esc(t.from || '?')} ~ ${esc(t.to || '')}${t.full && t.full !== t.to ? `<br><span class="hint">원래 ${esc(t.full)}까지</span>` : ''}</th><td class="nw"><b>${gradeText(t.grade)}</b>${tag(t)}</td><td class="nw">${esc(t.no || c.no || '')}</td><td class="nw">${esc(t.seq || '')}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`}`;
+      : `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['유효기간', '등급', '인정번호', '근거'])}<tbody>${rows.map(([t, i]) => `<tr${i === on ? ' class="on"' : ''}><th scope="row" class="nw">${esc(t.from || '?')} ~ ${esc(t.to || '')}${t.full && t.full !== t.to ? `<br><span class="hint">원래 ${esc(t.full)}까지</span>` : ''}</th><td class="nw"><b>${gradeText(t.grade)}</b>${tag(t)}</td><td class="nw">${esc(LTC.ui.certText(t.no || c.no, t.seq, snOf(c, t)))}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`}`;
   }
+  /* 그 인정서의 시퀀스 번호. 따로 적어 두지 않았으면 지금 번호와 발행번호가 같은 줄만 지금 것을 보인다 */
+  const snOf = (c, t) => t.sn || (t.seq && t.seq === c.issueNo ? c.seqNo : '') || '';
   const termTitle = (k) => (k === 'copay' ? '본인부담률 변경 이력' : '인정등급 변경·갱신 이력');
   const termCard = (c, k) => `<section class="dcard"><h3>${termTitle(k)} <button type="button" class="btn small no-print" data-term="${k}|-1">새로 등록</button></h3>${termTable(c, k)}</section>`;
   /* 급여 계약과 공단에 통보한 급여제공계획: 공단 자료에서 온 것을 보기만 한다 */
@@ -210,14 +211,15 @@
     const at = (n, l, v) => `<label class="f">${l}<input type="date" name="${n}" value="${esc(v || '')}" max="2099-12-31"></label>`;
     dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '수급자')} · ${k === 'copay' ? '본인부담률 변경' : '인정등급 변경·갱신'}${i < 0 ? ' 등록' : ' 이력'}</h2>${i < 0 && was ? `<p class="tm-now"><span>지금</span> <b>${k === 'copay' ? `${kindText(was.kind)} ${esc(was.note || (COPAY[was.kind] || {}).label || '')}` : gradeText(was.grade)}</b> <span>${esc(was.from || '처음')}부터${k === 'grade' && was.to ? ` ${esc(was.to)}까지` : ''}</span></p>` : ''}
       <div class="grid">${k === 'copay' ? `${at('from', '적용 시작일', t.from)}<label class="f">부담률${select([['', '고르세요']].concat(['general', 'cut40', 'cut60', 'none'].filter((x) => COPAY[x]).map((x) => [x, COPAY[x].label])), t.kind || '', { name: 'kind' })}</label><label class="f">자격 구분<input type="text" name="note" value="${esc(t.note || '')}" placeholder="예: 의료급여"></label>`
-      : `${at('from', '유효기간 시작', t.from)}${at('to', '유효기간 끝', t.full || t.to)}<label class="f">등급${select(gradeList, t.grade || '', { name: 'grade' })}</label><label class="f">인정번호<input type="text" name="no" value="${esc(t.no || (i < 0 ? c.no : '') || '')}"></label><label class="f">발행번호<input type="text" name="seq" value="${esc(t.seq || '')}" inputmode="numeric" maxlength="3"></label>`}</div>
+      : `${at('from', '유효기간 시작', t.from)}${at('to', '유효기간 끝', t.full || t.to)}<label class="f">등급${select(gradeList, t.grade || '', { name: 'grade' })}</label>${LTC.ui.certNo({ no: t.no || c.no, issueNo: t.seq, seqNo: snOf(c, t) }, { cls: 'full' })}`}</div>
       <p class="hint" style="margin-top:12px">${k === 'copay' ? '끝난 날은 다음에 바뀐 날의 전날로 저절로 정해집니다. 바뀐 날부터 본인부담금이 새 부담률로 계산됩니다.' : '갱신한 인정서는 미리 등록해 두세요. 시작하는 날부터 저절로 새 등급과 유효기간으로 바뀝니다.'}</p>
       <section class="tm-list"><h3>${termTitle(k)}${i >= 0 ? ` <button type="button" class="btn small" data-term="${k}|-1">새로 등록</button>` : ''}</h3>${termTable(c, k, i)}</section></div>
       <div class="foot"><button type="submit" class="btn main">저장</button><button type="button" class="btn" id="tm-x">닫기</button></div></form>`;
-    const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim(); form.querySelector('#tm-x').onclick = () => dlg.close();
+    const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim(), I = LTC.clientImport; form.querySelector('#tm-x').onclick = () => dlg.close();
     form.addEventListener('submit', (e) => { e.preventDefault(); const need = k === 'copay' ? (!v('kind') && '부담률') : (!v('grade') && '등급'); if (!v('from') && !(i >= 0 && !t.from)) { toast('시작하는 날을 넣어 주세요.'); return; } if (need) { toast(`${need}을 골라 주세요.`); return; }
+      if (k === 'grade' && v('no') && !I.noOf(v('no'))) { toast('인정번호는 L과 숫자 10자리로 넣어 주세요.'); return; } if (k === 'grade' && ['issueNo', 'seqNo'].some((n) => v(n) && !I.three(v(n)))) { toast('발행번호와 시퀀스 번호는 숫자 세 자리로 넣어 주세요.'); return; }
       if (k === 'grade' && v('to') && v('to') < v('from')) { toast('유효기간의 끝이 시작보다 빠릅니다.'); return; } if (T.list(c, k).some((x, j) => j !== i && x.from === v('from'))) { toast('같은 날 시작하는 이력이 이미 있습니다. 그 줄을 고쳐 주세요.'); return; }
-      const next = k === 'copay' ? { from: v('from'), to: '', kind: v('kind'), note: v('note') } : { from: v('from'), to: v('to'), grade: v('grade'), no: v('no'), seq: v('seq') ? v('seq').padStart(3, '0') : '' }; T.edit(c, k, i, Object.assign(next, { src: '직접 등록' }), today()); store.save(); dlg.close(); render(); toast('이력을 저장했습니다.'); });
+      const next = k === 'copay' ? { from: v('from'), to: '', kind: v('kind'), note: v('note') } : { from: v('from'), to: v('to'), grade: v('grade'), no: I.noOf(v('no')), seq: I.three(v('issueNo')), sn: I.three(v('seqNo')) }; T.edit(c, k, i, Object.assign(next, { src: '직접 등록' }), today()); store.save(); dlg.close(); render(); toast('이력을 저장했습니다.'); });
     if (back) form.dataset.noread = '1'; dlg.showModal();
   }
   /* 성별, 생신, 담당 사회복지사, 청구서 받는 곳처럼 있을 때만 한 줄로 보이는 것 */
@@ -257,9 +259,9 @@
     dlg.classList.remove('big');
     dlg.innerHTML = `<form id="cinfo" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '새 수급자')} 기본정보</h2>
           <h3>수급자</h3><div class="grid g3"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>${text('birth', '생년월일', 'date')}<label class="f">성별${select([['', '고르기'], ['여', '여'], ['남', '남']], c.sex || '', { name: 'sex' })}</label>
-            <label class="f">인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="24" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>${noBoxes(c, 1)}
-            ${text('tel', '연락처', 'tel')}${text('bday', '생신일', 'date')}<label class="f">음력·양력${select([['', '고르기'], ['양력', '양력'], ['음력', '음력']], c.lunar || '', { name: 'lunar' })}</label>
-            <label class="f full">주소<input type="text" name="addr" value="${esc(c.addr || '')}"></label><label class="f full">주요 질환<input type="text" name="sick" value="${esc(c.sick || '')}"></label></div>
+            ${noBoxes(c, 'two')}${text('tel', '연락처', 'tel')}
+            <div class="f"><span>생신</span><div class="cl-bd"><input type="date" name="bday" value="${esc(c.bday || '')}" max="2099-12-31" aria-label="생신일">${select([['', '음·양력'], ['양력', '양력'], ['음력', '음력']], c.lunar || '', { name: 'lunar', 'aria-label': '음력·양력' })}</div></div><label class="f two">주요 질환<input type="text" name="sick" value="${esc(c.sick || '')}"></label>
+            <label class="f full">주소<input type="text" name="addr" value="${esc(c.addr || '')}"></label></div>
           <h3>인정·본인부담</h3><div class="grid g3"><label class="f">등급${select(gradeList, c.grade, { name: 'grade', class: c.grade ? null : 'need' })}</label>${text('certFrom', '유효기간 시작', 'date')}${text('certTo', '유효기간 끝', 'date')}
             <label class="f">본인부담${select(copayList, c.copay, { name: 'copay', class: c.copay ? null : 'need' })}</label><label class="f" title="바뀐 등급·본인부담이 적용되는 날">변경 적용일<input type="date" name="termAt" value="${today()}" max="2099-12-31"></label>
             <label class="f">사회복지사${select([['', c.keeperName && !c.keeper ? `${c.keeperName} (직원 명단에 없음)` : '고르기']].concat(store.data.staff.filter((s) => s.id === c.keeper || (!s.leave && ['social', 'director'].includes(s.job))).map((s) => [s.id, s.name])), c.keeper || '', { name: 'keeper' })}</label></div>
@@ -481,7 +483,6 @@
     dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name || '이름 없는 수급자')} 수급자 상세정보</h2>
       <div class="dgrid"><section class="dcard"><h3>기본정보 · 인정 정보</h3>
         <div class="grid"><label class="f">수급자명<input type="text" name="name" value="${esc(c.name)}"></label>
-          <label class="f">장기요양인정번호<input type="text" name="no" value="${esc(c.no || '')}" maxlength="24" placeholder="L0000000000">${!c.no && c.tail ? `<span class="hint">지금은 끝 네 자리(${esc(c.tail)})만 있습니다</span>` : ''}</label>
           ${noBoxes(c)}
           <label class="f">장기요양등급${select(gradeList, c.grade, { name: 'grade' })}</label>
           <label class="f">본인부담 구분${select(copayList, c.copay, { name: 'copay' })}</label></div>
