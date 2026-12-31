@@ -22,7 +22,8 @@
       }
       { const n = out.querySelectorAll('.pp').length; num.textContent = n > 1 ? `${n}장` : ''; } goBtn.disabled = false; fit(); out.scrollTop = 0;
     }
-    function go() {
+    async function go() {
+      if (LTC.signs && out.querySelector('.sgi')) { goBtn.disabled = true; const was = num.textContent; num.textContent = '서명을 불러오는 중'; await LTC.signs.ready(out); if (!dlg.isConnected) return; num.textContent = was; goBtn.disabled = false; }
       const p = document.createElement('div'); p.id = 'pp-out'; p.innerHTML = out.innerHTML; document.body.appendChild(p); document.body.classList.add('pp-printing');
       const end = () => { document.body.classList.remove('pp-printing'); p.remove(); }; window.addEventListener('afterprint', end, { once: true });
       Promise.all(Array.from(p.querySelectorAll('img')).map((x) => (x.decode ? x.decode().catch(() => 0) : 0))).then(() => setTimeout(() => window.print(), 50));

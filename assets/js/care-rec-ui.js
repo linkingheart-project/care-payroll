@@ -46,7 +46,7 @@
     function keep() {
       const from = g('from').value, to = g('to').value, v = read(), n = len(from, to); if (!from || !to) { toast('시작과 끝 시각을 넣어 주세요.'); g(from ? 'to' : 'from').focus(); return false; }
       if (!bath && R.sum(v) > n) { toast(`한 일의 시간이 방문한 ${n}분보다 많습니다.`); return false; } if (v.sg.c && !v.by) { toast('서명한 사람을 골라 주세요.'); g('by').focus(); return false; }
-      p.done = true; p.from = from; p.to = to; p.note = R.noteOf(v, bath); p.rec = bath ? { place: v.place, way: v.way, pre: v.pre, post: v.post } : { it: v.it }; if (Object.keys(v.sg).length) p.rec.sg = v.sg; if (v.by) p.rec.by = v.by; delete p.af; store.save(); return true;
+      p.done = true; p.from = from; p.to = to; p.note = R.noteOf(v, bath); const nw = (store.data.org || {}).sgAt && !(p.rec && !p.rec.nw && !p.af); p.rec = bath ? { place: v.place, way: v.way, pre: v.pre, post: v.post } : { it: v.it }; if (nw) p.rec.nw = 1; if (Object.keys(v.sg).length) p.rec.sg = v.sg; if (v.by) p.rec.by = v.by; delete p.af; store.save(); return true;
     }
     form.addEventListener('submit', (e) => { e.preventDefault(); if (!keep()) return; const go = e.submitter && e.submitter.hasAttribute('data-next') && next; dlg.close(); LTC.ui.renderNow(); toast('기록지를 저장했습니다.'); if (go) visit(ym, go); });
     /* 기록만 지운다. 일정은 남아 다시 쓸 수 있다 */

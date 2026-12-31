@@ -56,7 +56,7 @@
       if (!v('name').trim()) { toast('서류명을 넣어 주세요.'); return; }
       if (v('date') && v('until') && v('date') > v('until')) { toast('유효기간 끝이 작성일보다 빠릅니다.'); return; }
       const rec = D.put(person, { id: doc && doc.id, name: v('name'), kind: v('kind'), date: v('date'), until: v('until'), sign: v('sign'), where: v('where'), memo: v('memo'), num: form.elements.namedItem('issueNo') ? [v('issueNo').trim(), v('seqNo').trim() && `(${v('seqNo').trim()})`].filter(Boolean).join(' ') || (numOf(d.num).issueNo ? '' : d.num || '') : undefined }, store.id), box = form.elements.namedItem('dfile'), picks = box ? Array.from(box.files) : []; let ok = 0;
-      if (picks.length) { toast('파일을 올리는 중입니다.'); const at = { clientId: person.id, id: rec.id, file: rec.file, more: rec.more }; LTC.notesUI.attach.add = true; try { for (const f of picks) if (await LTC.notesUI.attach(type, at, f.name, f)) ok += 1; } finally { LTC.notesUI.attach.add = false; } if (at.file) rec.file = at.file; if (at.more && at.more.length) rec.more = at.more; }
+      if (picks.length) { toast('파일을 올리는 중입니다.'); const at = { clientId: person.id, id: rec.id, file: rec.file, more: rec.more }; LTC.notesUI.attach.add = true; try { for (const f of picks) if (await LTC.notesUI.attach(type, at, f.name, f)) { ok += 1; if (type === 'staff' && /자격증|면허증/.test(rec.name || '') && LTC.signsUI) await LTC.signsUI.fromCert(person.id, f, f.name); } } finally { LTC.notesUI.attach.add = false; } if (at.file) rec.file = at.file; if (at.more && at.more.length) rec.more = at.more; }
       store.save(); dlg.close(); render(); toast(!picks.length ? '저장했습니다.' : ok === picks.length ? `저장하고 파일 ${ok}개를 붙였습니다.` : `저장했습니다. 파일 ${picks.length}개 중 ${ok}개만 붙었습니다.`);
     });
     dlg.showModal();

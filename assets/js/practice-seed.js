@@ -26,6 +26,7 @@
     s.posts = [{ id: 'prq', title: '연습용 공지입니다', kind: '공지', date: today, pin: true, text: '' }]; s.hands = [];
     s.trips = LTC.trip && LTC.trip.blank ? LTC.trip.blank() : s.trips;
     if (s.trips && LTC.trip.newPlan) { const p = LTC.trip.newPlan(so, ym); p.visits = [a, b].map((c, i) => ({ id: `prv${i}`, day: today, seq: i + 1, clientId: c.id, jobs: [], start: `${10 + i}:00`, arrive: `${10 + i}:00`, end: `${10 + i}:40`, depart: `${10 + i}:40` })); s.trips.plans = [p]; }
+    if (LTC.signs) LTC.signs.demo(s);
     return LTC.store.normalize ? LTC.store.normalize(s) : s;
   }
   LTC.practice = { build };

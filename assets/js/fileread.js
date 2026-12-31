@@ -8,7 +8,7 @@
     for (const f of Array.from(files)) { const e = ext(f.name);
       if (!OK.includes(e)) { bad.push(f.name); continue; }
       if (e !== 'zip') { out.push({ name: f.name, path: f.name, blob: async () => f }); continue; }
-      try { const inside = await LTC.pdfText.zipList(f), use = inside.filter((z) => OK.includes(ext(z.name)) && ext(z.name) !== 'zip' && !/^(__MACOSX|\.)/.test(z.path)); if (!use.length) bad.push(f.name); use.forEach((z) => out.push({ name: z.name, path: z.path, blob: async () => new Blob([await z.bytes()]) })); } catch (err) { bad.push(f.name); } }
+      try { const inside = await LTC.pdfText.zipList(f), use = inside.filter((z) => OK.includes(ext(z.name)) && ext(z.name) !== 'zip' && !/^(__MACOSX|\.)/.test(z.path) && !(LTC.signs && (LTC.signs.isSign(z.name) || /^서명없는.*목록\.csv$/.test(z.name.normalize('NFC'))))); if (!use.length) bad.push(f.name); use.forEach((z) => out.push({ name: z.name, path: z.path, blob: async () => new Blob([await z.bytes()]) })); } catch (err) { bad.push(f.name); } }
     return { items: out, bad };
   }
 

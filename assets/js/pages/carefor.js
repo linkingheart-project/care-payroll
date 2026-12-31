@@ -100,9 +100,10 @@
   });
 
   async function read(files) {
+    if (LTC.signsUI) { const s = await LTC.signsUI.split(files); if (s.signs.length) { LTC.signsUI.open(s.signs); files = s.rest; if (!files.length) return; } }
     skipped = []; done = null; const lost = []; let bare = 0;   // bare: 날짜만 있는 현황·내역 목록. 읽지도 보여 주지도 않는다
     /* 압축파일은 안의 엑셀 파일을 모두 꺼내 함께 읽는다 */
-    { const all = []; for (const file of files) { if (/\.zip$/i.test(file.name) && LTC.pdfText) { try { const list = (await LTC.pdfText.zipList(file)).filter((z) => /\.(xlsx?|csv)$/i.test(z.name)); for (const z of list) all.push(new File([await z.bytes()], z.name)); if (!list.length) skipped.push(file.name + ' (엑셀 파일 없음)'); } catch (err) { skipped.push(file.name + ' (압축파일을 열지 못함)'); } } else all.push(file); } files = all; }
+    { const all = []; for (const file of files) { if (/\.zip$/i.test(file.name) && LTC.pdfText) { try { const list = (await LTC.pdfText.zipList(file)).filter((z) => /\.(xlsx?|csv)$/i.test(z.name) && !/^서명없는/.test(z.name)); for (const z of list) all.push(new File([await z.bytes()], z.name)); if (!list.length) skipped.push(file.name + ' (엑셀 파일 없음)'); } catch (err) { skipped.push(file.name + ' (압축파일을 열지 못함)'); } } else all.push(file); } files = all; }
     for (const file of files) {
       try {
         const buf = await file.arrayBuffer(), sheets = LTC.xlsRead && LTC.xlsRead.isXls(buf) ? LTC.xlsRead.read(buf) : await LTC.sheet.readSheets(buf);

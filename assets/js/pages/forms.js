@@ -14,7 +14,7 @@
         <tr><th scope="row">방문일시${BQ}</th><td colspan="2" data-k="when">      년    월    일 (   :   )</td><td colspan="3">${B('급여제공 중 방문', '급여제공 외 시간 방문')}</td></tr>
         <tr><th scope="row">방문장소</th><td colspan="5">${B('수급자 자택', '기타장소(                    )')}</td></tr>
         <tr><th scope="row">방문불가 사유</th><td colspan="5">${B('사망', '입원', '월 중 급여제공 종료', '기타(            )')}<br>내용: <u class="fm-in fm-long"></u></td></tr>
-        <tr><th scope="row">방문(확인)자 성명${BQ}</th><td colspan="2" class="r" data-k="by">(서명)</td><th scope="row">시설장(관리책임자) 성명${BQ}</th><td colspan="2" class="r">${esc(org.owner || '')} (서명)</td></tr></tbody></table>
+        <tr><th scope="row">방문(확인)자 성명${BQ}</th><td colspan="2" class="r" data-k="by">(서명)</td><th scope="row">시설장(관리책임자) 성명${BQ}</th><td colspan="2" class="r fx">${esc(org.owner || '')} <span class="fm-seal">(서명)${org.ownerSeal ? `<img src="${esc(org.ownerSeal)}" alt="">` : ''}</span></td></tr></tbody></table>
       <h3>2. 욕구조사${BQ}</h3><table><tbody>
         ${TR('가. 보유질환', TD(B('없음', '있음(                              )')))}
         ${TR('나. 영양상태', TD(B('양호', '불량 [ ]식욕부진 [ ]체중감소 [ ]체중과다 [ ]기타(        )')))}
@@ -79,7 +79,7 @@
       ${f.say ? `<p class="fm-say">${esc(f.say)}</p>` : ''}
       ${(f.check || []).length ? `<ul class="fm-check">${f.check.map((x) => `<li><span></span>${esc(x)}</li>`).join('')}</ul>` : ''}
       <p class="fm-day">${today()}</p>
-      <div class="fm-sign">${f.sign.map((s) => `<p>${esc(s)}: ${s === '기관장' ? esc(org.owner || '') : ''} <i></i> (서명 또는 인)</p>`).join('')}</div>
+      <div class="fm-sign">${f.sign.map((s) => `<p>${esc(s)}: ${s === '기관장' ? esc(org.owner || '') : ''} <i></i> <span class="fm-seal">(서명 또는 인)${s === '기관장' && org.ownerSeal ? `<img src="${esc(org.ownerSeal)}" alt="">` : ''}</span></p>`).join('')}</div>
       <p class="fm-org">${f.foot ? esc(f.foot) : `${esc(org.name || '')} ${esc(f.to || '귀중')}`}</p></section>`;
   }
   /* 대장: 직원 기록에 적은 교육·고충을 서식 모음집의 대장 모양으로 보여 준다 */
@@ -128,7 +128,7 @@
     if (saved) { const m = marks(), c = cells(); (saved.on || []).forEach((i) => m[i] && flip(m[i], true)); Object.keys(saved.text || {}).forEach((i) => { if (c[i]) c[i].innerText = saved.text[i]; }); return; }
     const r = fid === 'c-duty' && pid ? duties().find((x) => x.id === fromId()) : null;   // 수급자 기록의 업무수행일지를 법정 서식 칸으로 옮긴다
     if (r) { const put = (k, v) => { const el = paper.querySelector(`[data-k="${k}"]`); if (el && v) el.innerText = v; }, [y, m, d] = r.date.split('-'), by = (store.data.staff.find((s) => s.id === r.staffId) || {}).name || '';
-      put('when', `${y}년 ${Number(m)}월 ${Number(d)}일 ${r.to ? `(${r.to})` : ''}`); put('by', by ? `${by} (서명)` : ''); put(`ok-${r.kind || '방문요양'}`, r.text); put('note', r.action);
+      put('when', `${y}년 ${Number(m)}월 ${Number(d)}일 ${r.to ? `(${r.to})` : ''}`); put('by', by ? `${by} (서명)` : ''); if (LTC.signs) { const el = paper.querySelector('[data-k="by"]'), h = LTC.signs.mark(r, store.data, '작성자'); if (el && h) el.insertAdjacentHTML('beforeend', h); } put(`ok-${r.kind || '방문요양'}`, r.text); put('note', r.action);
       const row = paper.querySelector(`[data-k="ok-${r.kind || '방문요양'}"]`); if (row && r.text) { const g = row.parentNode.querySelector('.fm-b'); if (g) flip(g, true); } }
   }
   const WHO = [['client', '수급자'], ['staff', '직원'], ['list', '대장']], KIND = { client: '수급자 서식', staff: '직원 서식', list: '대장' }; let only = '';

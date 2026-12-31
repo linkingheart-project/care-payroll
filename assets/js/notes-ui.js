@@ -88,6 +88,7 @@
     const r = await FS().put(path, blob, TYPE[ext]);
     if (!r.ok) return false;
     if (extra) rec.more = (rec.more || []).concat({ path, name, size: blob.size }); else rec.file = { path, name, size: blob.size };
+    if (who === 'staff' && rec.type === 'cert' && LTC.signsUI) await LTC.signsUI.fromCert(rec.clientId, blob, name);   // 자격증을 올리면 사진이 없는 직원의 증명사진을 함께 넣는다
     return true;
   }
   const download = (file) => LTC.docView.download(file), look = (r, title) => LTC.docView.files([r.file].concat(r.more || []), title);   // 붙인 파일은 내려받지 않고 그 자리에서 보인다

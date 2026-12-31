@@ -70,6 +70,8 @@
   function guess(r) { const g = best('', r.name, false); if (g.kind || g.pid) Object.assign(r, { who: g.who, kind: g.kind || r.kind, pid: g.pid || '', many: g.many, date: g.date, v: g.v }); }
 
   async function read() {
+    /* 서명 파일은 사람마다 보관하는 창으로 */
+    if (LTC.signsUI && job.files.length) { const s = await LTC.signsUI.split(job.files); if (s.signs.length) { LTC.signsUI.open(s.signs, () => LTC.ui.render()); job.files = s.rest; if (!s.rest.length) { step = 'wait'; renderNow(); return; } } }
     const { items, bad } = await FR.list(job.files); bad.forEach((n) => odd.push(`${n}: 읽을 수 없는 파일입니다.`)); count = [0, items.length]; renderNow();
     const tick = () => { count[0] += 1; const el = document.getElementById('up-n'); if (el) el.textContent = `${count[0]} / ${count[1]}`; };
     const one = async (item) => {

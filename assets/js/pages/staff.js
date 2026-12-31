@@ -107,7 +107,7 @@
     const kv = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v || '–'}</dd></div>`, need = '<span class="neg">넣어 주세요</span>', bank = (LTC.BANKS.find((x) => x[0] === s.bank) || [])[1] || s.bank || '';
     const body = stab === 'docs' ? LTC.docsUI.card(s, 'staff') + LTC.notesUI.card(s, 'staff', ['cert']) : stab === 'edu' ? eduCard(s, t) + LTC.notesUI.card(s, 'staff', ['edu', 'health'])
       : stab === 'work' ? planCard(s, m, t) + LTC.notesUI.card(s, 'staff', ['leave']) + LTC.notesUI.card(s, 'staff', ['log']) : stab === 'talk' ? talkCard(s, t) + giftCard(s, t) + LTC.notesUI.card(s, 'staff', ['talk']) : stab === 'pay' ? payCard(s, m, terms) : baseCards(s, m, st);
-    return `<section class="pv-id" aria-label="${esc(s.name || '')} 기본정보"><div class="pv-who"><h2>${esc(s.name || '이름 없는 직원')}</h2><p>${esc(jobLabel(s.job).split(' · ')[0])}</p><p>${[s.sex, age !== null && s.birth && `만 ${age}세`].filter(Boolean).map(esc).join(' · ')}</p></div>
+    return `<section class="pv-id" aria-label="${esc(s.name || '')} 기본정보"><div class="pv-who st">${LTC.signsUI ? LTC.signsUI.staffTop(s) : ''}<div class="nm"><h2>${esc(s.name || '이름 없는 직원')}</h2><p>${[s.sex, age !== null && s.birth && `만 ${age}세`].filter(Boolean).map(esc).join(' · ')}</p></div>${LTC.signsUI ? LTC.signsUI.staffEnd(s) : ''}</div>
         <header class="pv-bar">
         <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '근무 중' && w.stage === '휴직 중' ? w.stage : x)).map((x) => `<li${x === w.stage ? ' class="on" aria-current="step"' : ''}>${x}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}
@@ -204,7 +204,7 @@
     const tabs = [['now', '재직'], ['left', '퇴사'], ['all', '전체']].map(([k, label]) => `<button type="button" class="btn small" data-view="${k}" data-key="view-${k}" aria-pressed="${view === k}">${label} ${count[k]}명</button>`).join('');
     { const ul0 = app.querySelector('.cl-list ul'), top0 = ul0 ? ul0.scrollTop : 0; if (ul0) setTimeout(() => { const ul1 = app.querySelector('.cl-list ul'); if (ul1) ul1.scrollTop = top0; }, 0); } /* 다시 그려도 명단은 보던 자리에 */
     app.innerHTML = `
-      ${bar(mode === 'table' ? '직원 표로 고치기' : '직원 관리', '<button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many" hidden>여러 명 추가</button>' + (mode === 'list' && everyone.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
+      ${bar(mode === 'table' ? '직원 표로 고치기' : '직원 관리', '<button type="button" class="btn" data-sgmany>자격증에서 사진 가져오기</button><button type="button" class="btn" id="dates">생년월·입사일 넣기</button><button type="button" class="btn" id="many" hidden>여러 명 추가</button>' + (mode === 'list' && everyone.length ? '' : '<button type="button" class="btn main" data-edit="">직원 추가</button>'))}${notices(LTC.ui.month())}${oldInsNotice()}
       ${everyone.length && mode === 'table' ? LTC.ui.kpis([['전체 재직 직원', `${count.now}명`], ['요양보호사', `${everyone.filter((s) => !s.leave && jobLabel(s.job) === '요양보호사').length}명`, '', 'plum'], ['그 밖의 직종', `${everyone.filter((s) => !s.leave && jobLabel(s.job) !== '요양보호사').length}명`, '', 'teal'], ['이번 달 입사', `${everyone.filter((s) => String(s.join || '').slice(0, 7) === ym).length}명`]]) : ''}
       ${missing(everyone.filter((x) => !x.leave), ym)}
       ${everyone.length && mode === 'table' ? `<div class="actions" style="margin-bottom:14px">${tabs}${modeChips()}</div>` : ''}

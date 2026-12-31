@@ -122,7 +122,8 @@
   const xlsx = (name, rows) => LTC.ui.download(`${year()}년_${name.replace(/\s/g, '_')}.xlsx`, LTC.sheet.writeXlsx(rows, name.slice(0, 20)));
 
   const PRINT = '<button type="button" class="btn" id="of-xlsx">엑셀로 받기</button><button type="button" class="btn" id="of-print">인쇄</button>', ONLY = '<button type="button" class="btn" id="of-print">인쇄</button>';
-  const VIEWS = { todo: ['기관 할 일', todoView, ONLY], info: ['기관정보·보험', infoView, `<a class="btn" href="${link('settings')}">설정·백업</a>`], client: ['수급자 서류', clientView, PRINT], staff: ['직원 서류', staffView, PRINT], docs: ['기관 서류', docsView, ONLY], pre: ['사전 준비자료', preView, ''] };
+  const LACK = '<button type="button" class="btn" data-sglack>서명 없는 서류 엑셀</button>';
+  const VIEWS = { todo: ['기관 할 일', todoView, ONLY], info: ['기관정보·보험', infoView, `<a class="btn" href="${link('settings')}">설정·백업</a>`], client: ['수급자 서류', clientView, LACK + PRINT], staff: ['직원 서류', staffView, LACK + PRINT], docs: ['기관 서류', docsView, ONLY], pre: ['사전 준비자료', preView, ''] };
   const U = LTC.orgDueUI; U.tabs && LTC.orgDue.TABS.forEach(([k]) => { VIEWS[k] = ['신고·안전·개인정보', () => U.view(k), `${U.tabs(k)}<button type="button" class="btn" id="od-print">인쇄</button>`]; });
   start(() => { if (!f.year) f.year = K.today().slice(0, 4); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act)}${view()}${K.DIALOG}`; });
   K.clicks({ ...U.clicks, doc: openDoc, info: openInfo, note: (v) => { const [who, pid, type, id, kind, ym] = v.split('|'); LTC.notesUI.open(who, pid, type, id, { kind, ym }); }, meet: (id) => { LTC.ui.goTo(link(`meetings?open=${encodeURIComponent(id)}`)); }, go: (v) => { LTC.ui.goTo(link(v)); },

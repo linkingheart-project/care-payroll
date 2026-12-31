@@ -54,7 +54,7 @@
   const four = (page) => Array.from({ length: 4 }, (_, i) => page[i] || null);
   const today = new Date();
   const sign = (who) => `<p class="p-date">${today.getFullYear()}년&emsp;${today.getMonth() + 1}월&emsp;${today.getDate()}일</p>
-    <p class="p-sign"><span>${who}</span>${org('owner', '대표자 이름', 'owner')}<span class="faint">(서명 또는 인)</span><span>/ ${mark(false, '보험사무대행기관')}</span><span class="faint">(서명 또는 인)</span></p>
+    <p class="p-sign"><span>${who}</span>${org('owner', '대표자 이름', 'owner')}<span class="faint fm-seal">(서명 또는 인)${store.data.org.ownerSeal ? `<img src="${esc(store.data.org.ownerSeal)}" alt="">` : ''}</span><span>/ ${mark(false, '보험사무대행기관')}</span><span class="faint">(서명 또는 인)</span></p>
     <p class="p-to"><strong>국민연금공단 이사장/국민건강보험공단 이사장/근로복지공단 ○○지역본부(지사)장</strong> 귀하</p>
     <p class="p-size">297mm×210mm[백상지(80g/㎡) 또는 중질지(80g/㎡)]</p>`;
   const title = (page, word) => {
