@@ -19,6 +19,7 @@
   Object.assign(KINDS, {
     rfid: { label: 'RFID 전송내용', who: 'visits', need: ['인정번호', '급여제공년월', '시작일시', '전송구분'] },
     fixed: { label: '청구확정내역', who: 'visits', need: ['청구년월', '수급자인정번호', '수급자부담금'] },
+    sent: { label: '서비스관리자 전송내역', who: 'visits', need: ['서비스관리자명', '수급자명', '인정번호', '서비스제공', '사용여부'] },
     sched: { label: '일정계획', who: 'visits', need: ['일자', '시작시간', '수급자인정번호', '요양보호사명', '수가코드'] },
   });
   // 이 화면에서 읽지 않는 공단 파일: 어디에 쓰는지 알려 준다
@@ -84,6 +85,7 @@
       const blank = (v) => (v === '-' ? '' : v);
       const list = body.map((r) => {
         const client = get(r, nameCol).split(/\n/)[0].trim();
+        if (kind === 'sent') { const at = head.indexOf('서비스제공'), a = text(r[at]), b = text(r[at + 1]); return { date: day(a), time: hm(a), end: day(b) === day(a) ? hm(b) : '', mins: minsOf(a, b), no: noOf(get(r, '인정번호')), client, staff: get(r, '서비스관리자명'), social: true, service: svcOf(get(r, '급여종류')), used: get(r, '사용여부') === '사용' }; }
         if (kind === 'sched') return { date: day(get(r, '일자')), time: hm(get(r, '시작시간')), mins: minsOf(get(r, '시작시간'), get(r, '종료시간')), no: noOf(get(r, '수급자인정번호')), client, staff: get(r, '요양보호사명'), birth: day(get(r, '생년월일')), social: /사회복지사|시설장/.test(get(r, '종사자구분')), service: /^Y/i.test(get(r, '가족여부')) && svcOf(get(r, '서비스구분')) === 'care' ? 'family' : svcOf(get(r, '서비스구분')), cog: /인지/.test(get(r, '수가명')), kin: get(r, '가족관계'), won: num(get(r, '수가')), kc: get(r, '수가코드'), bath: /아니/.test(get(r, '수가명')) ? 'none' : /가정/.test(get(r, '수가명')) ? 'home' : 'in' };
         if (kind === 'fixed') { const ym = get(r, '청구년월'); return { ym: /^\d{6}$/.test(ym) ? `${ym.slice(0, 4)}-${ym.slice(4)}` : '', no: noOf(get(r, '수급자인정번호')), client, service: /^방문/.test(get(r, '서비스구분')) ? svcOf(get(r, '서비스구분')) : '', kind: get(r, '서비스구분'), total: num(get(r, '총액')), self: num(get(r, '수급자부담금')), add: num(get(r, '가산금')), state: get(r, '처리상태') }; }
         const did = DID.map((k) => [DID_LABEL[k] || k, blank(get(r, k))]).filter(([, v]) => v).map(([k, v]) => `${k} ${v.replace(/\s/g, '')}`);
@@ -304,7 +306,7 @@
   const kindOfSvc = (s) => (s === 'bath' ? 'bath' : 'care');   // 태그에는 가족요양·인지활동이 따로 없고 모두 '요양'으로 온다
   const codeFor = (g) => { if (g.service === 'bath') return g.bath || 'none'; const l = LTC.SERVICES && LTC.SERVICES[g.service] ? LTC.SERVICES[g.service].codes.map((c) => Number(c.id)).filter(Number.isFinite).sort((a, b) => a - b) : CARE; return String(l.filter((m) => m <= g.mins).pop() || l[0]); };
   function planVisits(files, data, plansOf, newId) {
-    const out = { months: {}, visits: [], sw: {}, fixed: {}, claimed: {}, other: {}, noClient: new Set(), noStaff: new Set(), fixedBad: 0 }, maps = {}, taken = new Set(), swSeen = new Set();
+    const out = { months: {}, visits: [], sw: {}, fixed: {}, claimed: {}, other: {}, noClient: new Set(), noStaff: new Set(), fixedBad: 0, sent: [], sentOff: 0, sentWho: {} }, maps = {}, taken = new Set(), swSeen = new Set();
     const mo = (ym) => (out.months[ym] = out.months[ym] || { add: [], done: [], same: 0, unused: 0, worse: 0 });
     // 그달에 있는 일정과 이번에 넣을 일정을 '날·수급자·급여'로 찾는다
     const at = (p) => `${p.date}|${p.clientId}|${kindOfSvc(p.service)}`, mapOf = (ym) => { if (!maps[ym]) { maps[ym] = new Map(); plansOf(ym).forEach((p) => hold(ym, p)); } return maps[ym]; }, hold = (ym, p) => { const m = maps[ym], k = at(p); if (m.has(k)) m.get(k).push(p); else m.set(k, [p]); };
@@ -356,6 +358,9 @@
         else put(ym, Object.assign(planned(ym) ? { ex: 1 } : {}, { id: newId(), date: g.date, clientId: g.cid, service: g.service, time: g.time, code: g.service === 'bath' ? 'none' : g.mins ? careCode(g.mins) : '60' }, patch));
       });
     });
+    // 서비스관리자 전송내역: 실제로 다녀온 방문이므로 방문 기록으로 남기고, 출장 일정에는 확정으로 넣는다(trip.js confirmReal)
+    files.filter((f) => f.kind === 'sent').forEach((f) => { const on = f.list.filter((x) => x.used && x.time); out.sentOff += f.list.length - on.length;
+      on.forEach((x) => { const c = cOf(x); if (!c) { out.noClient.add(x.client); return; } const s = sOf(x); if (!s) { out.sentWho[x.staff || '이름 없음'] = (out.sentWho[x.staff || '이름 없음'] || 0) + 1; return; } out.visits.push({ cid: c.id, date: x.date }); social(Object.assign({}, x, { cid: c.id, sid: s.id }), true); out.sent.push({ cid: c.id, sid: s.id, date: x.date, start: x.time, end: x.end }); }); });
     files.filter((f) => f.kind === 'fixed').forEach((f) => f.list.forEach((x) => {
       if (!x.service) { const o = out.other[x.ym] = out.other[x.ym] || {}, k = (x.kind || '기타'); o[k] = (o[k] || 0) + x.total; return; }   // 장기근속 장려금, 보수교육 급여비용
       const c = cOf(x); if (!c) { out.noClient.add(x.client); return; }
@@ -369,7 +374,7 @@
   }
   /* 넣기: monthOf(ym)는 그달 자료(없으면 만들어서)를 준다. keep(ym, 일정들)을 주면 그달 일정은 저장 자료가 아니라 거기에 보관한다 → {add, done, visits, fixed} */
   function applyVisits(data, plan, monthOf, keep) {
-    let add = 0, done = 0, visits = 0, fixed = 0;
+    let add = 0, done = 0, visits = 0, fixed = 0; const seen = new Set();
     Object.keys(plan.months).forEach((ym) => {
       const m = monthOf(ym), x = plan.months[ym];
       if (!Array.isArray(m.plans)) m.plans = [];
@@ -380,7 +385,7 @@
     Object.keys(plan.sw || {}).forEach((ym) => { const m = monthOf(ym), key = (v) => v.slice(0, 4).join('|'), l = (m.sw || []).slice(), at = new Map(l.map((v, i) => [key(v), i])); plan.sw[ym].forEach((v) => { if (at.has(key(v))) { l[at.get(key(v))] = v; return; } const i = l.findIndex((o) => o[0] === v[0] && o[1] === v[1] && o[2] === v[2] && near(o[3], v[3]) <= 120); if (i >= 0) { if (v[5] && !l[i][5]) l[i] = v; } else l.push(v); }); m.sw = l.sort((a, b) => (a[2] + a[3] < b[2] + b[3] ? -1 : 1)); });
     plan.visits.forEach((v) => {
       const c = data.clients.find((x) => x.id === v.cid), old = c && c.flow && c.flow.visit;
-      if (c && (!old || old.date < v.date)) { c.flow = Object.assign({}, c.flow, { visit: { date: v.date, memo: NOTE } }); visits += 1; }
+      if (c && (!old || old.date < v.date)) { c.flow = Object.assign({}, c.flow, { visit: { date: v.date, memo: NOTE } }); if (!seen.has(c.id)) { seen.add(c.id); visits += 1; } }
     });
     Object.keys(plan.fixed).forEach((ym) => {
       const m = monthOf(ym); if (!m.copay || typeof m.copay !== 'object') m.copay = {};

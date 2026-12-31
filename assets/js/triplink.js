@@ -51,7 +51,7 @@
   function ours(trips, months) {
     const items = {}, on = new Set(months);
     trips.plans.filter((p) => on.has(p.month)).forEach((p) => {
-      p.visits.forEach((v) => { items[`v|${p.month}|${p.staffId}|${v.clientId}`] = { sig: vSig(v), val: v }; if (v.consent) items[`c|${p.month}|${p.staffId}|${v.clientId}`] = { sig: v.consent, val: v.consent }; });
+      p.visits.forEach((v) => { const vk = `v|${p.month}|${p.staffId}|${v.clientId}`, hold = v.src === 'nhis' || !!(items[vk] || {}).hold; items[vk] = Object.assign({ sig: vSig(v), val: v }, hold ? { hold: 1 } : {}); if (v.consent) items[`c|${p.month}|${p.staffId}|${v.clientId}`] = { sig: v.consent, val: v.consent }; });
       const has = new Set(p.visits.map((v) => v.day)); p.days.filter((d) => has.has(d.day) && dSig(d) !== NONE).forEach((d) => { items[`d|${p.month}|${p.staffId}|${d.day}`] = { sig: dSig(d), val: d }; });
     });
     trips.blocks.forEach((b) => { items[`b|${b.clientId}|${b.reason}|${b.from}`] = { sig: b.to || '', val: b }; });
@@ -71,6 +71,7 @@
     Array.from(new Set(Object.keys(mine).concat(Object.keys(his)))).sort().forEach((key) => {
       if (wait && wait.has('vc'.includes(key[0]) ? key.split('|')[3] : 'bp'.includes(key[0]) ? key.split('|')[1] : '')) return; // 같은 분인지 아직 고르지 않았다
       const kind = key[0], a = mine[key], b = his[key], sa = a ? a.sig : '-', sb = b ? b.sig : '-', was = sigs((base || {})[key]); if (sa === sb) return;
+      if ((a && a.hold) || ('vc'.includes(kind) && (mine['v' + key.slice(1)] || {}).hold)) return; // 공단 전송내역으로 확정한 방문은 실제로 다녀온 기록이라 어느 쪽으로도 옮기지 않는다
       let ca = was ? was[0] !== sa : !!a, cb = was ? was[1] !== sb : !!b;
       if (!b && can && !can(key)) cb = false;
       if (kind === 'd') { const at = key.split('|').slice(2).join('|'); if (!a && !md.has(at)) ca = false; if (!b && !hd.has(at)) cb = false; } // 그날 방문이 없으면 출발·도착도 볼 것이 없다

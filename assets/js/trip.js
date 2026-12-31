@@ -86,12 +86,13 @@
       const end = v.end ? hm(v.end) : start === null ? null : start + consult, leave = v.depart ? hm(v.depart) : end;
       const stop = (why) => { state = 'blocked'; notes.push(why); };
       if (!c) stop('수급자 자료 없음');
-      if (key && seen.has(key) && !same) stop('같은 주소는 붙여서 방문');
+      const real = v.src === 'nhis' && !!v.confirmedAt; // 공단 전송내역으로 확정한 실제 방문은 순서와 시각을 따지지 않는다
+      if (key && seen.has(key) && !same && !real) stop('같은 주소는 붙여서 방문');
       const block = blockOn(trips.blocks, v.clientId, day);
       if (!v.confirmedAt) { const rule = agreed ? '' : dayRule(pref, day); if (rule) stop(rule); if (block) stop(block.reason); } else if (block) notes.push(`${block.reason}과 겹침`);
       if (arrive === null || start === null || end === null || leave === null) { if (state === 'ok') state = 'unknown'; notes.push(drive === null ? '이동 시간 없음' : '시각 없음'); }
       else {
-        if ((prevDepart !== null && arrive < prevDepart) || start < arrive || end <= start || leave < end) stop('시각의 앞뒤가 맞지 않음');
+        if (!real && ((prevDepart !== null && arrive < prevDepart) || start < arrive || end <= start || leave < end)) stop('시각의 앞뒤가 맞지 않음');
         const tr = v.confirmedAt || agreed ? '' : timeRule(pref, day, start, end); if (tr) stop(tr);
       }
       stops.push({ visit: v, client: c, drive, known: v.driveMin == null && known !== null, agreed, same, consult, arrive, start, end, depart: leave, waited, state, notes });
@@ -217,6 +218,36 @@
       fix[v.id] = { confirmedAt: now, driveMin: s.same ? 0 : s.drive, arrive: fromMin(s.arrive), start: fromMin(s.start), end: fromMin(s.end), depart: fromMin(s.depart) };
     });
     return { plan: Object.assign({}, plan, { visits: plan.visits.map((v) => (fix[v.id] ? Object.assign({}, v, fix[v.id]) : v)) }), done: Object.keys(fix).length, left };
+  }
+  /* 공단의 '서비스관리자 전송내역'(실제로 다녀온 방문)을 확정 방문으로 바꾼다. 아무것도 저장하지 않는다.
+     rows: [{cid, sid, date, start, end}]. 같은 날 같은 분을 여러 번 전송한 것은 한 번의 방문으로 묶는다
+     짜 둔 방문이 같은 날에 있으면 시각만 채우고, 다른 날에 있으면 실제로 간 날로 옮기고(move), 다른 출장자에게 확정 전으로 있으면 실제로 간 사람에게 옮긴다(swap)
+     off: 옮기지 않을 것의 이름표. 그러면 짜 둔 방문은 두고 실제 방문만 새로 넣는다
+     → { plans: 새 계획 전체, by: {달: {add, fix, move, swap, same}}, moves: [{key, kind, cid, sid, from, day, start, fromSid, sure}], log } */
+  function confirmReal(trips, rows, o) {
+    const off = o.off || new Set(), by = {}, moves = [], log = [], groups = new Map(), plans = (trips.plans || []).slice(), got = new Set();
+    rows.slice().sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1)).forEach((r) => { const k = `${r.date.slice(0, 7)}|${r.sid}`, g = groups.get(k) || groups.set(k, new Map()).get(k), v = `${r.cid}|${r.date}`, had = g.get(v); got.add(`${r.date.slice(0, 7)}|${r.sid}|${r.cid}`); if (had) { if (r.end && r.end > had.end) had.end = r.end; } else g.set(v, { cid: r.cid, day: r.date, start: r.start, end: r.end > r.start ? r.end : '' }); });
+    const put = (p) => { const i = plans.findIndex((x) => x.month === p.month && x.staffId === p.staffId); if (i < 0) plans.push(p); else plans[i] = p; };
+    [...groups.keys()].sort().forEach((k) => {
+      const [ym, sid] = k.split('|'), n = by[ym] = by[ym] || { add: 0, fix: 0, move: 0, swap: 0, same: 0 }; let plan = plans.find((p) => p.month === ym && p.staffId === sid) || Object.assign(newPlan(sid, ym), { origin: o.origin || '' });
+      const all = [...groups.get(k).values()], days = new Set(), used = new Set(), who = [], left = []; let list = plan.visits.slice();
+      const real = (v, g) => Object.assign({}, v, { day: g.day, start: g.start, end: g.end || (v.start === g.start && v.end) || '', src: 'nhis', confirmedAt: v.confirmedAt || o.now });
+      const whole = (v) => Object.assign(v, { arrive: v.arrive && v.arrive <= v.start ? v.arrive : v.start, depart: v.depart && v.depart >= v.end ? v.depart : v.end }, v.consent === 'ok' ? { consentFor: `${v.day} ${v.start}` } : {});
+      const swapIn = (old, v) => { days.add(old.day); days.add(v.day); list = list.map((x) => (x.id === old.id ? v : x)); used.add(v.id); who.push(v.clientId); };
+      all.forEach((g) => { const v = list.find((x) => x.clientId === g.cid && x.day === g.day && !used.has(x.id)); if (!v) { left.push(g); return; }
+        if (v.src === 'nhis' && v.confirmedAt && v.start === g.start && (!g.end || v.end === g.end)) { used.add(v.id); n.same += 1; return; } swapIn(v, whole(real(v, g))); n.fix += 1; });
+      left.forEach((g) => {
+        const key = `${sid}|${g.cid}|${g.day}`, mine = list.find((x) => x.clientId === g.cid && !used.has(x.id) && x.src !== 'nhis');
+        if (mine) { moves.push({ key, kind: 'move', cid: g.cid, sid, from: mine.day, day: g.day, start: g.start, fromSid: sid, sure: !!mine.confirmedAt }); if (!off.has(key)) { swapIn(mine, whole(real(Object.assign({}, mine, { driveMin: null, waitMin: null, arrive: '', start: '', end: '', depart: '' }), g))); n.move += 1; return; } }
+        else { const p = plans.find((x) => x.month === ym && x.staffId !== sid && !got.has(`${ym}|${x.staffId}|${g.cid}`) && x.visits.some((y) => y.clientId === g.cid && !y.confirmedAt)), v = p && p.visits.find((y) => y.clientId === g.cid && !y.confirmedAt);
+          if (v) { moves.push({ key, kind: 'swap', cid: g.cid, sid, from: v.day, day: g.day, start: g.start, fromSid: p.staffId, sure: false }); if (!off.has(key)) { put(withDay(p, v.day, dayVisits(p, v.day).filter((y) => y.id !== v.id))); const x = whole(real(Object.assign({}, v, { driveMin: null, waitMin: null, arrive: '', start: '', end: '', depart: '' }), g)); list.push(x); used.add(x.id); days.add(g.day); who.push(g.cid); n.swap += 1; return; } } }
+        const x = whole(real({ id: o.newId(), day: g.day, seq: 99, clientId: g.cid }, g)); list.push(x); used.add(x.id); days.add(g.day); who.push(g.cid); n.add += 1;
+      });
+      if (!who.length) return;
+      const next = Object.assign({}, plan, { visits: list }); plan = next; days.forEach((d) => { const l = list.filter((v) => v.day === d).sort((a, b) => a.seq - b.seq), timed = l.filter((v) => v.confirmedAt && v.start).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0)); plan = withDay(plan, d, timed.concat(l.filter((v) => !timed.includes(v)))); });
+      put(plan); log.push({ at: o.now, act: '공단 전송내역으로 확정', staffId: sid, day: '', more: ym, who: Array.from(new Set(who)) });
+    });
+    return { plans, by, moves, log };
   }
   /* 확정 풀기: 순서와 시각은 남는다 */
   const unconfirmDay = (plan, day) => Object.assign({}, plan, { visits: plan.visits.map((v) => (v.day === day && v.confirmedAt ? Object.assign({}, v, { confirmedAt: '' }) : v)) });
@@ -355,6 +386,6 @@
     return n;
   }
 
-  LTC.trip = { settleAsks, diffLog, addLog, JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
+  LTC.trip = { settleAsks, diffLog, addLog, JOBS, blank, newPlan, toMin, fromMin, monthDates, dow, regionOf, blockOn, dayRule, timeRule, dayVisits, daySetting, originOf, destinationOf, dayLine, placement, addVisit, removeVisit, moveVisit, editVisit, setDay, tidyDay, confirmDay, confirmReal, unconfirm, unconfirmDay, clearTimes, insertVisit, mergeDays, swapDays, autoAssign, recommend, learn, legOf, ruleKey, sameAddr, copyFromPrev, stats, jobsDue, readOld, matchOld, previewOld, oldRule, previewRules };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
