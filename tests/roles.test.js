@@ -32,12 +32,12 @@ test('직원 아이디는 한글 3자부터, 비밀번호는 4자부터 된다',
   assert.equal(R.pwOf(m, '12345678'), '12345678'); assert.equal(R.pwOf(m, '123'), '123'); assert.equal(R.pwOf('a@b.kr', '1234'), '1234');
 });
 
-test('세부 메뉴 권한: 낮춘 것만 남고, 급여청구 묶음의 업무수행일지는 수급자 권한을 따른다', () => {
-  const G = [['client', ['clients', 'board?g=c-assess']], ['staff', ['staff', 'labor']], ['plan', ['schedule']], ['claim', ['claims', 'schedule?v=record', 'board?g=c-duty']], ['copay', ['copay']], ['pay', ['payroll']], ['office', ['desk', 'budget']], ['eval', ['eval']]];
-  const want = { clients: 2, 'board?g=c-assess': 0, staff: 2, labor: 1, schedule: 1, claims: 0, 'schedule?v=record': 2, 'board?g=c-duty': 2, copay: 0, payroll: 1, desk: 2, budget: 2, eval: 1 };
-  const p = R.build(G, want); assert.deepEqual(p, { client: 2, staff: 2, plan: 1, claim: 0, copay: 0, pay: 1, office: 2, eval: 1, sub: { 'board?g=c-assess': 0, labor: 1 } });
+test('세부 메뉴 권한: 낮춘 것만 남고, 서비스 묶음의 업무수행일지·상태변화기록·급여제공기록은 수급자 권한을 따른다', () => {
+  const G = [['client', ['clients', 'board?g=c-assess']], ['staff', ['staff', 'labor']], ['plan', ['schedule', 'board?g=c-visit', 'weekly', 'board?g=c-duty']], ['claim', ['claims']], ['copay', ['copay']], ['pay', ['payroll']], ['office', ['desk', 'budget']], ['eval', ['eval']]];
+  const want = { clients: 2, 'board?g=c-assess': 0, staff: 2, labor: 1, schedule: 1, claims: 0, 'board?g=c-visit': 2, weekly: 1, 'board?g=c-duty': 2, copay: 0, payroll: 1, desk: 2, budget: 2, eval: 1 };
+  const p = R.build(G, want); assert.deepEqual(p, { client: 2, staff: 2, plan: 1, claim: 0, copay: 0, pay: 1, office: 2, eval: 1, sub: { 'board?g=c-assess': 0, labor: 1, weekly: 1 } });
   G.forEach(([k, ids]) => ids.forEach((id) => assert.equal(R.subLevel(p, id, k), id === 'budget' ? 1 : want[id], id)));
   assert.equal(R.subLevel(R.build(G, Object.assign({}, want, { payroll: 0 })), 'labor', 'staff'), 0); assert.deepEqual(R.clean(JSON.parse(JSON.stringify(p))), p);
-  const only = R.build(G, { 'board?g=c-duty': 1 }); assert.equal(only.client, 1); assert.equal(R.subLevel(only, 'clients', 'client'), 0); assert.equal(R.subLevel(only, 'board?g=c-duty', 'claim'), 1);
+  const only = R.build(G, { 'board?g=c-duty': 1 }); assert.equal(only.client, 1); assert.equal(R.subLevel(only, 'clients', 'client'), 0); assert.equal(R.subLevel(only, 'board?g=c-duty', 'plan'), 1); { const v = R.build(G, { 'board?g=c-visit': 2 }); assert.deepEqual([v.client, v.plan, R.subLevel(v, 'schedule', 'plan'), R.subLevel(v, 'board?g=c-visit', 'plan')], [0, 2, 0, 2]); }
   assert.deepEqual(R.clean({ client: 2, sub: { 'x<y': 0, clients: 2, 'board?g=c-plan': '1' } }).sub, { 'board?g=c-plan': 1 }); assert.equal(R.setName(p), '직접 정함');
 });

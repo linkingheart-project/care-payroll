@@ -12,20 +12,19 @@
   const PAGES = [
     { group: '수급자', items: [['board?g=c-home', '전체 현황', '', ['board?g=c-flow', 'board?g=c-basic']], ['clients', '수급자 정보', '', ['notes']],
       '이용 시작 전', ['intake', '초기상담', 'consult'], ['board?g=c-docs', '계약·동의서', 'consult', ['board?g=c-guide']], ['board?g=c-assess', '기초평가', 'assess'], ['board?g=c-plan', '급여제공계획', 'plan'],
-      '이용 중', ['board?g=c-visit', '급여제공기록', 'record', ['board?g=c-weekly']], ['weekly', '상태변화기록', 'record'], ['board?g=c-consult', '방문상담', 'case'], ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
+      '이용 중', ['board?g=c-case', '직원변경·사례관리', 'case'], ['board?g=c-review', '결과평가', 'schedule'],
       '종결', ['board?g=c-end', '종결 관리', 'close'],
       '모아 보기', ['roster', '명단·통계', '']] },
     { group: '직원', items: [['board?g=s-home', '전체 현황', '', ['board?g=s-flow', 'board?g=s-basic']], ['staff', '직원 정보', '', ['snotes']],
       '입사', ['board?g=s-docs', '입사 서류', 'consult'], ['labor', '근로계약', 'consult'],
       '근무 중', ['board?g=s-edu', '교육', 'assess', ['board?g=s-edu2']], ['board?g=s-health', '건강검진', 'plan', ['board?g=s-notes']], ['board?g=s-talk', '직원상담', 'case'], ['board?g=s-griev', '고충처리', 'case'], ['attend?v=plan', '근무일정', 'schedule'], ['attend', '출퇴근·근무일지', 'record'], ['board?g=s-leave', '연차·휴가', 'record'], ['attend?v=holi', '유급휴일 근무', 'record'], ['desk?v=gift', '복지·포상', 'case'],
       '퇴사', ['board?g=s-out', '휴직·퇴사 관리', 'close']] },
-    { group: '일정', items: [['schedule', '월 달력', ''], ['schedule?v=day', '하루 일정', ''],
-      '수급자·직원별', ['schedule?v=client', '수급자별 일정', ''], ['schedule?v=staff', '요양보호사별 일정', ''],
-      '방문 출장', ['trip?v=home', '복지사 가정방문', ''], ['trip', '출장 짜기', ''], ['trip?v=month', '출장 달력', ''], ['trip?v=block', '방문 불가', ''], ['trip?v=log', '확정 일정표', ''], ['trip?v=ask', '일정 수정 요청', ''],
-      '기관 일정', ['calendar', '기관 연간 일정', '']] },
+    { group: '서비스', items: [['schedule?v=day', '오늘 방문', ''],
+      '짜기', ['schedule', '일정 짜기', 'schedule', ['schedule?v=client', 'schedule?v=staff']],
+      '기록', ['board?g=c-visit', '급여제공기록', 'record', ['schedule?v=miss', 'schedule?v=record', 'schedule?v=check', 'schedule?v=give']], ['weekly', '상태변화기록', 'record', ['board?g=c-weekly']],
+      '사회복지사 방문', ['trip?v=home', '가정방문 짜기', 'schedule', ['trip', 'trip?v=month', 'trip?v=log', 'trip?v=block']], ['board?g=c-duty', '업무수행일지·상담', 'case', ['board?g=c-consult']], ['trip?v=ask', '일정 수정 요청', 'schedule']] },
     { group: '급여청구', items: [['billing', '청구 전체 현황', ''],
-      '청구 전 확인', ['schedule?v=record', '급여기록 확인', '', ['schedule?v=check']], ['board?g=c-duty', '업무수행일지', ''],
-      '청구 뒤 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
+      '청구와 확인', ['claims', '청구자료 올리기', ''], ['nhis', '공단 자료 올리기', ''], ['billing?v=diff', '일정·청구 비교', ''], ['billing?v=notice', '급여내역 안내', ''], ['services', '서비스 실적', ''],
       '따로 쓰는 급여', ['equip', '복지용구', '']] },
     { group: '본인부담금', items: [['copay', '청구·입금 현황', ''], '청구와 입금', ['copay?v=match', '입금 맞추기', ''], ['copay?v=unpaid', '미납 관리', ''], ['board?g=c-copay', '수급자별 납부', ''],
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
@@ -34,7 +33,7 @@
       '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
-    { group: '기관 운영', items: [['office', '기관 할 일', ''],
+    { group: '기관 운영', items: [['office', '기관 할 일', '', ['calendar']],
       '기관 자료', ['office?v=info', '기관정보·보험', ''], ['office?v=report', '신고·안전·개인정보', '', ['office?v=safe', 'office?v=priv']], ['desk', '공지·자료실', ''], ['forms', '서식 모음', ''], ['desk?v=goods', '비품', ''], ['desk?v=bath', '목욕장비 소독', ''],
       '회의·인계·예산', ['meetings', '회의록', ''], ['desk?v=hand', '업무 인계', ''], ['budget', '예산·결산', ''],
       '자료 넣기와 보관', ['entry', '자료 입력', ''], ['carefor', '시스템 옮겨 오기', ''], ['access', '직원 계정·권한', ''], ['settings', '설정·백업', ''], ['desk?v=sent', '발송 내역', '']] },
@@ -77,7 +76,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|miss|give|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
@@ -96,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.20.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.21.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -154,14 +153,14 @@
         ${PAGES.map((g, i) => {
           const items = itemsOf(g, i); if (!items.length) return '';
           const ids = items.filter(Array.isArray).reduce((a, [id, , , also]) => a.concat(id, also || []), []);
-          const n = level(i) === 1 ? 0 : ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = items.some((x) => Array.isArray(x) && isHere(x));
+          const see = !!me() && items.every((x) => !Array.isArray(x) || lvl(x[0]) < 2), n = see ? 0 : ids.reduce((s, id) => s + (todo[id] ? todo[id].n : 0), 0), err = ids.some((id) => todo[id] && todo[id].error), on = items.some((x) => Array.isArray(x) && isHere(x));
           // 번호는 메뉴가 가려져도 바뀌지 않게 전체 메뉴에서의 차례로 매긴다
           const nos = g.items.filter(Array.isArray);
-          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${level(i) === 1 ? '<i class="rsee">읽기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
+          return `<div class="rgroup${on ? ' on' : ''}"><button type="button" class="rbtn" data-rail="${i}" aria-expanded="${on}" aria-controls="fly${i}"${on ? ' aria-current="true"' : ''}><span><i class="rno">${i + 1}.</i>${g.group}</span>${see ? '<i class="rsee">읽기만</i>' : ''}${n ? `<b class="rn${err ? ' err' : ''}">${n}<span class="sr">건 남음</span></b>` : ''}<i class="rgo" aria-hidden="true"></i></button>
           <div class="tabs fly" id="fly${i}"${on ? '' : ' hidden'}>${items.map((x) => {
             if (!Array.isArray(x)) return `<p>${x}</p>`;
             const [id, label, dot, also] = x, no = nos.indexOf(x) + 1;
-            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${me() && level(i) > 1 && lvl(id) === 1 ? '<i class="rsee">읽기만</i>' : ''}${flag(id)}${(also || []).map(flag).join('')}</a>`;
+            return `<a href="${link(id)}"${isHere(x) ? ' aria-current="page"' : ''}>${dot ? `<i class="mdot d-${dot}"></i>` : ''}<span><i class="rno">${i + 1}-${no}</i>${label}</span>${me() && !see && lvl(id) === 1 ? '<i class="rsee">읽기만</i>' : ''}${flag(id)}${(also || []).map(flag).join('')}</a>`;
           }).join('')}</div></div>`;
         }).join('')}
       </nav>
@@ -234,18 +233,23 @@
 
   // 페이지마다 맨 위에 놓는 줄
   const TWINS = [
-    [['schedule?v=record', '방문마다 보기', '방문 한 건씩 정한 시간, 기록, 청구한 시각을 견줌'], ['schedule?v=check', '청구 전 점검', '고시 규칙에 어긋난 것과 사유가 빠진 것을 한 분씩 모음']],
+    [['schedule', '월 달력', '날마다 몇 건인지 한 달로 보고 일정을 넣음'], ['schedule?v=client', '수급자별', '한 분의 한 달 방문'], ['schedule?v=staff', '요양보호사별', '한 직원의 한 달 방문']],
+    [['board?g=c-visit', '기록지 쓰기', '수급자마다 달마다 기록한 방문과 잡힌 일정'], ['schedule?v=miss', '빠진 기록', '다녀왔는데 기록이 없는 방문'], ['schedule?v=record', '일정과 다른 기록', '방문 한 건씩 정한 시간, 기록, 청구한 시각을 견줌'], ['schedule?v=check', '청구 전 점검', '고시 규칙에 어긋난 것과 사유가 빠진 것을 한 분씩 모음'], ['schedule?v=give', '기록지 드리기', '주마다 기록지를 드린 날과 받은 분 서명']],
+    [['weekly', '기록 쓰기', '한 주의 상태변화를 쓰고 확인함'], ['board?g=c-weekly', '주마다 보기', '한 달 동안 빠진 주를 한눈에 봄']],
+    [['trip?v=home', '이달 현황', '이달 방문한 집과 남은 집'], ['trip', '출장 짜기', '하루에 갈 집의 차례와 시각'], ['trip?v=month', '출장 달력', '출장자의 한 달 방문'], ['trip?v=log', '확정 일정표', '확정한 방문을 표로 뽑음'], ['trip?v=block', '방문 불가', '방문을 받을 수 없는 날']],
+    [['board?g=c-duty', '업무수행일지', '사회복지사가 급여 중에 방문해 쓰는 일지'], ['board?g=c-consult', '방문상담', '달마다 한 상담']],
+    [['office', '할 일', '기관이 해야 할 일과 기한'], ['calendar', '연간 일정', '기한이 있는 일과 메모를 달력으로 봄']],
     [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];
   /* 메뉴마다 위에 두는 튜토리얼 단추: 업무흐름도의 따라 해 보기를 이 화면 위에 바로 연다. 필요한 파일은 처음 누를 때 받는다 */
-  const tut = () => (!hereItem || hereQ !== here || window.LTC_PRACTICE_ON || document.body.classList.contains('embed') ? '' : `<button type="button" class="btn small tut" data-tut="${hereItem[0]}" title="이 메뉴에서 하는 일을 연습용 자료로 따라 해 봅니다">튜토리얼</button>`);
+  const tut = () => (!hereItem || hereQ !== here || window.LTC_PRACTICE_ON || document.body.classList.contains('embed') ? '' : `<button type="button" class="btn small tut" data-tut="${hereG}" data-tutof="${hereItem[0]}" title="이 메뉴에서 하는 일을 연습용 자료로 따라 해 봅니다">튜토리얼</button>`);
   let tutBusy = false;
   document.addEventListener('click', async (e) => {
     const b = e.target.closest && e.target.closest('[data-tut]'); if (!b || tutBusy) return; tutBusy = true;
     const had = (n) => Array.from(document.scripts).some((s) => (s.getAttribute('src') || '').startsWith(`assets/js/${n}.js`)), v = LTC.VERSION || (/\?v=(\d+)/.exec((document.querySelector('script[src*="boot.js"]') || {}).src || '') || [])[1] || '';
     const add = (n) => (had(n) ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = `assets/js/${n}.js?v=${v}`; s.async = false; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(n)); }; document.body.appendChild(s); }));
-    try { await Promise.all(['care-notes', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'trip', 'eval', 'selfcheck', 'flowmap', 'practice-seed', 'tour'].map(add)); LTC.tour.open(b.dataset.tut, () => { const x = document.querySelector('[data-tut]'); if (x) x.focus({ preventScroll: true }); }); } catch (err) { toast('튜토리얼을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); } finally { tutBusy = false; }
+    try { await Promise.all(['care-notes', 'form-kit', 'form-specs', 'gather', 'auto-duty', 'trip', 'eval', 'selfcheck', 'flowmap', 'practice-seed', 'tour'].map(add)); LTC.tour.open(LTC.flowmap.node(b.dataset.tut) ? b.dataset.tut : b.dataset.tutof, () => { const x = document.querySelector('[data-tut]'); if (x) x.focus({ preventScroll: true }); }); } catch (err) { toast('튜토리얼을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); } finally { tutBusy = false; }
   });
   function bar(given, actions) {
     const title = !hereItem || (me() && here === 'settings') || hereQ !== here || given === '시작하기' || ['guide', 'report', 'tax', 'simulator'].includes(here) ? given : hereItem[1] === '전체 현황' ? (hereG[8] === 'c' ? '수급자 ' : '직원 ') + hereItem[1] : hereItem[1];
@@ -263,7 +267,8 @@
         <button type="button" data-month="1" data-key="month-next" aria-label="다음 달">›</button>
       </div>`;
     // 같은 자료의 다른 모습은 메뉴를 늘리지 않고 화면 위에서 오간다
-    const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), open = twin ? twin.filter(([id]) => canOpen(id)) : [], tabs = open.length > 1 ? `<nav class="vmode twin" aria-label="함께 보는 화면">${open.map(([id, l, t]) => `<a href="${link(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
+    const who = new URLSearchParams(location.search).get(here === 'weekly' ? 'sel' : 'c') || '', carry = (id) => (!who ? '' : id === 'weekly' ? `?sel=${encodeURIComponent(who)}` : /^(schedule|board)\?/.test(id) ? `&c=${encodeURIComponent(who)}` : ''); // 보던 사람은 다른 모습으로 바꿔도 그대로
+    const twin = TWINS.find((l) => l.some(([id]) => id === hereG)), open = twin ? twin.filter(([id]) => canOpen(id)) : [], tabs = open.length > 1 ? `<nav class="vmode twin" aria-label="함께 보는 화면">${open.map(([id, l, t]) => `<a href="${link(id)}${carry(id)}" title="${t}"${id === hereG ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>` : '';
     if (LTC.up) actions = LTC.up.btn(here === 'index' ? 'home' : here) + (actions || '');
     if (!pay) return `<div class="pagehead slim"><h1>${title}</h1>${tut()}${tabs}${picker}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
     return `<div class="pagehead slim pay"><h1>${title}</h1>${tut()}${tabs}${picker}
@@ -999,6 +1004,8 @@
   document.addEventListener('visibilitychange', lookNew); window.addEventListener('focus', lookNew); setInterval(lookNew, 300000);
   window.addEventListener('pageshow', (e) => { if (e.persisted) looked = 0; lookNew(); });
   const fresh = (url) => { const u = new URL(url, location.href), n = newest(); if (n && u.origin === location.origin && /(\/|\.html)$/.test(u.pathname) && !/\/view\.html$/.test(u.pathname)) u.searchParams.set('ver', n); return u.href; };
+  /* 수급자·직원 기본정보 아래 줄: 이 사람의 서비스 기록을 쓰는 화면으로 바로 간다 */
+  const goList = (label, list, id) => { const l = list.filter(([p]) => canOpen(p)), q = id ? encodeURIComponent(id) : ''; return l.length ? `<div class="wide pv-go no-print"><dt>${label}</dt><dd>${l.map(([p, t]) => `<a href="${link(p)}${!q ? '' : p === 'weekly' ? `?sel=${q}` : `&c=${q}`}">${t}</a>`).join('')}</dd></div>` : ''; };
   const goTo = (url) => { location.href = fresh(url); };
   document.addEventListener('click', (e) => {   // 다른 처리가 끝난 뒤, 그대로 넘어가는 링크만
     const a = e.target.closest ? e.target.closest('a[href]') : null; if (!a || a.hasAttribute('download') || /^(#|blob:|data:|mailto:|tel:|javascript:)/.test(a.getAttribute('href')) || (a.pathname === location.pathname && a.search === location.search && a.hash)) return;
@@ -1015,7 +1022,7 @@
   LTC.ui = {
     pages: PAGES,
     me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
-    sortHead, onSort, goTo, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,
+    sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,

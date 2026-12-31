@@ -5,7 +5,7 @@
   const text = (e) => same(e.innerText || e.textContent);
   let T = null;
   const LOOK = () => document.documentElement.dataset.look === '1';   // 보기만: 누르거나 적지 못하고 '다음'으로만 넘긴다
-  const nameOf = (id) => { let out = null; LTC.ui.pages.forEach((g, i) => g.items.filter(Array.isArray).forEach((x, j) => { if (x[0] === id) out = { no: `${i + 1}-${j + 1}`, name: x[1], group: `${i + 1}. ${g.group}` }; })); return out || { no: '', name: id, group: '' }; };
+  const nameOf = (id) => { let out = null; LTC.ui.pages.forEach((g, i) => g.items.filter(Array.isArray).forEach((x, j) => { if (x[0] === id) out = { no: `${i + 1}-${j + 1}`, name: x[1], group: `${i + 1}. ${g.group}` }; })); if (out) return out; const sub = ((F.SUB || {})[id] || []); return sub[0] ? Object.assign(nameOf(sub[0]), { sub: sub[1] }) : { no: '', name: id, group: '' }; };
 
   /* 자리 찾기: 연습 화면 안에서 말로 적은 자리를 찾는다. 열린 창이 있으면 그 안부터 본다 */
   function find(doc, at) {
@@ -45,10 +45,10 @@
 
   function start(id) {
     stop(); const n = F.node(id), at = nameOf(id), d = box(), old = T && T.done;
-    T = { id, n, at, d, i: 0, done: old, steps: [{ at: 'm:', say: `왼쪽 메뉴 '${at.group}'에서 ${at.no} ${at.name}을 누르면 이 화면이 나옵니다. ${n.what}`.replace(/을 누르면/, `${LTC.autoDuty ? LTC.autoDuty.josa(at.name, '을', '를').slice(at.name.length) : '을'} 누르면`) }].concat(n.steps, [{ end: true, at: '', say: '다 해 보았습니다.' }]) };
+    T = { id, n, at, d, i: 0, done: old, steps: [{ at: 'm:', say: `왼쪽 메뉴 '${at.group}'에서 ${at.no} ${at.name}${eul(at.name)} 누르${at.sub ? `고 위에서 '${at.sub}'${eul(at.sub)} 고르` : ''}면 이 화면이 나옵니다. ${n.what}` }].concat(n.steps, [{ end: true, at: '', say: '다 해 보았습니다.' }]) };
     window.LTC_PRACTICE = { mem: new Map(), ses: new Map() };
     window.LTC_PRACTICE.mem.set(LTC.big ? LTC.big.KEY : 'ltc-pay.v2', LTC.pack.enc(JSON.stringify(LTC.practice.build(new Date().toLocaleDateString('sv')))));
-    d.querySelector('h2').textContent = `${at.no} ${at.name} 따라 해 보기`; d.querySelector('[data-tour="real"]').href = link(id); d.querySelector('[data-tour="real"]').hidden = LOOK() || !document.querySelector('.fl-board'); d.querySelector('header p').textContent = LOOK() ? '보기 전용입니다. 다음을 눌러 넘겨 보세요.' : '연습용 자료입니다. 실제 자료에는 저장되지 않습니다.';
+    d.querySelector('h2').textContent = `${at.no} ${at.name}${at.sub ? ` (${at.sub})` : ''} 따라 해 보기`; d.querySelector('[data-tour="real"]').href = link(id); d.querySelector('[data-tour="real"]').hidden = LOOK() || !document.querySelector('.fl-board'); d.querySelector('header p').textContent = LOOK() ? '보기 전용입니다. 다음을 눌러 넘겨 보세요.' : '연습용 자료입니다. 실제 자료에는 저장되지 않습니다.';
     d.querySelector('.tour-dots').innerHTML = T.steps.map(() => '<li></li>').join('');
     let f = d.querySelector('iframe'); const fresh = document.createElement('iframe'); fresh.title = '연습 화면'; fresh.dataset.practice = ''; fresh.inert = LOOK(); f.replaceWith(fresh); f = T.f = fresh;
     d.querySelector('.tour-say').innerHTML = '<p>연습 화면을 여는 중입니다…</p>'; d.querySelector('.tour-hole').hidden = true;
@@ -92,6 +92,7 @@
     const g = 14, spots = [[x2 + g, y], [x, y2 + g], [x - sw - g, y], [x, y - sh - g]].map(([a, b]) => [a, Math.min(Math.max(8, b), H - sh - 8)]), ok = spots.find(([a, b], i) => a >= 8 && a + sw <= W - 8 && (i % 2 === 0 || (i === 1 ? y2 + g + sh <= H - 8 : y - sh - g >= 8))) || [Math.min(Math.max(8, x), W - sw - 8), y2 + g + sh <= H - 8 ? y2 + g : y - sh - g >= 8 ? y - sh - g : H - sh - 16];
     say.style.left = `${Math.min(Math.max(8, ok[0]), W - sw - 8)}px`; say.style.top = `${ok[1]}px`;
   }
+  function eul(w) { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 === 0 ? '를' : '을'; }
   const open = (id, done) => { if (done && !T) T = { done }; start(id); };
   LTC.tour = { open, find, nameOf, get now() { return T; } };
 })();

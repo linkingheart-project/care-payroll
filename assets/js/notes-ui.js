@@ -118,7 +118,7 @@
     if (ty === 'close') return `<p class="hint">저장하면 수급자가 종결로 바뀝니다. 지난 실적과 기록은 그대로 남습니다.${old ? ' 이 기록을 지우면 다시 이용 중이 됩니다.' : ''}</p>`;
     if (ty === 'leave') return leaveLine(pid, old);
     if (ty === 'log') return '<p class="hint">그날 이 직원이 쓴 상담·평가 기록이 있으면 오늘 한 일에 먼저 채워 둡니다. 고쳐서 저장하세요.</p>';
-    if (ty === 'notice') return `<p class="hint">기록지는 주마다 한 번, 태그로 전송한 급여는 달마다 한 번 드립니다. 보호자가 공단 앱을 쓰면 방법에서 공단 앱을 고르고 앱을 설치한 날을 적습니다. <a href="${LTC.ui.link(`schedule?v=record&c=${encodeURIComponent(pid)}`)}">급여기록 확인</a></p>`;
+    if (ty === 'notice') return `<p class="hint">기록지는 주마다 한 번, 태그로 전송한 급여는 달마다 한 번 드립니다. 보호자가 공단 앱을 쓰면 방법에서 공단 앱을 고르고 앱을 설치한 날을 적습니다. <a href="${LTC.ui.link(`schedule?v=give&c=${encodeURIComponent(pid)}`)}">기록지 드리기</a></p>`;
     const left = remains(pid);
     return `<p class="nt-facts"><span${left.owe ? ' class="neg"' : ''}>남은 본인부담금 <b>${left.owe ? LTC.fmt(left.owe) + '원' : '없음'}</b></span><span${left.after ? ' class="neg"' : ''}>종결한 뒤로 잡힌 일정 <b>${left.after}건</b></span><span${left.blank ? ' class="neg"' : ''}>기록 없는 방문 <b>${left.blank}건</b></span></p>`;
   }

@@ -3,7 +3,7 @@
    see: 하나라도 보기 이상이면 보인다('*'은 누구나). edit: 하나라도 고치기면 고친다. 여기에 없는 묶음은 대표 계정에만 보인다 */
 (function (root) {
   const LTC = (root.LTC = root.LTC || {});
-  const MENUS = [['client', '수급자'], ['staff', '직원'], ['plan', '일정'], ['claim', '급여청구'], ['copay', '본인부담금'], ['pay', '직원 급여'], ['office', '기관 운영'], ['eval', '평가 준비']];
+  const MENUS = [['client', '수급자'], ['staff', '직원'], ['plan', '서비스'], ['claim', '급여청구'], ['copay', '본인부담금'], ['pay', '직원 급여'], ['office', '기관 운영'], ['eval', '평가 준비']];
   const LEVELS = ['숨김', '읽기', '쓰기'];
   const r = (see, edit) => ({ see: see.split(' ').filter(Boolean), edit: edit.split(' ').filter(Boolean) });
   const RULES = {
@@ -62,10 +62,10 @@
   ];
   /* 세부 메뉴 권한(perm.sub): 큰 메뉴보다 낮출 때만 적는다. 서버가 자료를 가리는 일은 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다 */
   const SUB = /^[a-z]{2,12}(\?[a-z]=[a-z0-9-]{1,14})?$/;
-  const DUTY = 'board?g=c-duty', CHECK = 'schedule?v=record';
+  const DUTY = 'board?g=c-duty', WEEK = 'weekly', VISIT = 'board?g=c-visit', OWN = [DUTY, WEEK, VISIT, 'labor', 'budget'];
   const bigOf = (perm, k) => Math.min(2, Math.max(0, Math.floor(Number((perm || {})[k]) || 0)));
-  // 세부 메뉴가 가질 수 있는 가장 높은 권한. 업무수행일지와 급여기록은 급여청구 묶음에 있어도 수급자 기록이다
-  const most = (perm, id, k) => { const b = (x) => bigOf(perm, x); return id === DUTY ? Math.max(b('client'), b('claim')) : id === CHECK ? Math.max(b('client'), b('plan'), Math.min(1, b('claim'))) : id === 'labor' ? (b('pay') ? b(k) : 0) : id === 'budget' ? Math.min(b(k), b('pay')) : b(k); };
+  // 세부 메뉴가 가질 수 있는 가장 높은 권한. 서비스 묶음에 있어도 업무수행일지·상담과 상태변화기록은 수급자 기록이고, 급여제공기록은 수급자 권한으로도 쓴다(서버의 규칙과 같다)
+  const most = (perm, id, k) => { const b = (x) => bigOf(perm, x); return id === DUTY || id === WEEK ? Math.max(b('client'), b('claim'), Math.min(1, b('plan'))) : id === VISIT ? Math.max(b('client'), b('plan'), Math.min(1, b('claim'))) : id === 'labor' ? (b('pay') ? b(k) : 0) : id === 'budget' ? Math.min(b(k), b('pay')) : b(k); };
   const subLevel = (perm, id, k) => { const m = most(perm, id, k), s = (perm || {}).sub || {}; return has(s, id) ? Math.min(m, bigOf(s, id)) : m; };
   // 기록 종류가 속한 세부 메뉴와 큰 메뉴
   const NOTE = { fall: 'board?g=c-assess', sore: 'board?g=c-assess', cog: 'board?g=c-assess', need: 'board?g=c-assess', plan: 'board?g=c-plan', review: 'board?g=c-review', consult: 'board?g=c-consult', duty: DUTY, due: 'copay?v=unpaid', guide: 'board?g=c-docs', assign: 'board?g=c-case', close: 'board?g=c-end', transfer: 'board?g=c-end', settle: 'board?g=c-end', notice: 'billing?v=notice', gear: 'equip',
@@ -73,10 +73,10 @@
   const clean = (perm) => { const out = Object.fromEntries(MENUS.map(([k]) => [k, bigOf(perm, k)])), s = (perm || {}).sub || {}, sub = Object.fromEntries(Object.keys(s).filter((id) => SUB.test(id) && bigOf(s, id) < 2).sort().map((id) => [id, bigOf(s, id)])); if (Object.keys(sub).length) out.sub = sub; return out; };
   /* 세부 메뉴마다 고른 값(want)으로 저장할 권한을 만든다. groups: [[큰 메뉴, [세부 메뉴…]]…] */
   function build(groups, want) {
-    const out = {}, own = [DUTY, CHECK, 'labor', 'budget'], top = (ids) => ids.reduce((n, id) => Math.max(n, want[id] || 0), 0), sub = {};
-    groups.forEach(([k, ids]) => { out[k] = top(ids.filter((id) => !own.includes(id))); });
-    if ((want[DUTY] || 0) > Math.max(out.client, out.claim)) out.client = want[DUTY];
-    if ((want[CHECK] || 0) > most(out, CHECK, 'claim')) out.client = want[CHECK];
+    const out = {}, top = (ids) => ids.reduce((n, id) => Math.max(n, want[id] || 0), 0), sub = {};
+    groups.forEach(([k, ids]) => { out[k] = top(ids.filter((id) => !OWN.includes(id))); });
+    if ((want[VISIT] || 0) > most(out, VISIT, 'plan')) out.plan = want[VISIT];
+    { const w = Math.max(want[DUTY] || 0, want[WEEK] || 0); if (w > most(out, DUTY, 'plan')) out.client = w; }
     groups.forEach(([k, ids]) => ids.forEach((id) => { const w = want[id] || 0, m = id === 'labor' || id === 'budget' ? out[k] : most(out, id, k); if (w < m) sub[id] = w; }));
     return clean(Object.assign(out, { sub }));
   }

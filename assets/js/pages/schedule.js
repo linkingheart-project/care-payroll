@@ -1,4 +1,4 @@
-/* 일정: 월 달력 · 하루 일정 · 수급자별 · 요양보호사별. 화면은 확인만 하고, 누르면 창에서 일정을 넣거나 다녀온 기록을 쓴다 */
+/* 서비스: 오늘 방문 · 일정 짜기(월 달력, 수급자별, 요양보호사별) · 급여제공기록(빠진 기록, 일정과 다른 기록, 청구 전 점검, 기록지 드리기). 화면은 확인만 하고, 누르면 창에서 일정을 넣거나 다녀온 기록을 쓴다 */
 (() => {
   const LTC = window.LTC, { store, SERVICES } = LTC, S = LTC.schedule;
   const { app, bar, esc, start, render, select, toast, empty, link } = LTC.ui;
@@ -7,11 +7,12 @@
   const codeLabel = (p) => ((SERVICES[p.service] || { codes: [] }).codes.find((c) => String(c.id) === String(p.code)) || {}).label || '';
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-  const P = LTC.precheck, PU = LTC.planUI, Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record', 'check'].includes(Q.get('v')) ? Q.get('v') : 'month';
+  const P = LTC.precheck, PU = LTC.planUI, Q = new URLSearchParams(location.search), VIEW = ['day', 'client', 'staff', 'record', 'miss', 'give', 'check'].includes(Q.get('v')) ? Q.get('v') : 'month';
   const f = { q: '', svc: '', who: '', state: '', grade: '', range: Q.get('state') ? 'month' : '' };
   if (Q.get('state')) f.state = Q.get('state');
-  if (VIEW === 'check') { f.lv = ''; f.q = (store.data.clients.find((c) => c.id === Q.get('c')) || {}).name || ''; }
-  if (VIEW === 'record') { f.res = Q.get('c') ? '' : 'todo'; f.q = (store.data.clients.find((c) => c.id === Q.get('c')) || {}).name || ''; }
+  const FROM = (store.data.clients.concat(store.data.staff).find((x) => x.id === Q.get('c')) || {}).name || ''; // 한 사람을 보다가 온 때
+  if (['check', 'record', 'miss', 'give'].includes(VIEW) || (['client', 'staff'].includes(VIEW) && LTC.ui.mode(`by${VIEW}`) === 'list')) f.q = FROM;
+  if (VIEW === 'check') f.lv = ''; if (VIEW === 'record') f.res = FROM ? '' : 'todo'; if (VIEW === 'give') f.res = '';
   let day = /^\d{4}-\d{2}-\d{2}$/.test(Q.get('d') || '') ? Q.get('d') : '';
 
   const plansOf = (ym) => { const m = store.monthOf(ym); if (!Array.isArray(m.plans)) m.plans = []; return m.plans; };
@@ -34,7 +35,7 @@
     const word = (p) => !q || [(cl[p.clientId] || {}).name].concat(names(p)).some((n) => LTC.ui.has(n, q));
     return { t, all, clash, cl, st, names, plans: all.filter((p) => hit(p) && word(p)), hit, q };
   }
-  const flags = (x) => { const miss = x.all.filter((p) => S.statusOf(p, x.t) === 'miss').length, c = x.clash.size; return `${miss ? `<a class="tagu soon" href="${link('schedule?v=day')}&state=miss">기록 없음 ${miss}</a>` : ''}${c ? `<a class="tagu over" href="${link('schedule?v=day')}&state=clash">시간 겹침 ${c}</a>` : ''}`; };
+  const flags = (x) => { const miss = x.all.filter((p) => S.statusOf(p, x.t) === 'miss').length, c = x.clash.size; return `${miss ? `<a class="tagu soon" href="${link('schedule?v=miss')}">기록 없음 ${miss}</a>` : ''}${c ? `<a class="tagu over" href="${link('schedule?v=day')}&state=clash">시간 겹침 ${c}</a>` : ''}`; };
   const find = (ph) => `<input type="search" class="find" id="sc-q" data-key="sc-q" placeholder="${ph}" aria-label="찾기" value="${esc(f.q)}">`;
   const whoBox = (x) => box('who', '요양보호사', [['', '전체']].concat(Array.from(new Set(x.all.flatMap((p) => [p.staffId, p.staffId2]).filter((id) => x.st[id]))).map((id) => [id, x.st[id].name]).sort((a, b) => a[1].localeCompare(b[1], 'ko'))));
   const svcBox = () => box('svc', '급여', [['', '전체']].concat(VISIT));
@@ -69,11 +70,13 @@
   function dayView(ym, x) {
     const whole = f.range === 'month', list = x.plans.filter((p) => whole || p.date === day), T = (LTC.notes || {}).TYPES || {};
     const docs = (p) => (store.data.notes || []).filter((r) => r.clientId === p.clientId && r.date === p.date).map((r) => (T[r.type] || {}).label).filter(Boolean);
-    const rec = (p) => (p.done ? `<span class="cb done"><span>${p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '기록함'}</span><small>${p.diff ? '다르게 제공' : '계획대로'}</small></span>` : p.date < x.t ? '<span class="cb soon"><span>쓰기</span></span>' : '<span class="cb none"><span>예정</span></span>');
+    const rec = (p) => (p.done ? `<span class="cb done"><span>${p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '기록함'}</span><small>${p.diff ? '다르게 제공' : '계획대로'}</small></span>` : p.date < x.t ? '<span class="cb soon"><span>쓰기</span></span>' : p.date === x.t ? '<span class="cb todo"><span>쓰기</span></span>' : '<span class="cb none"><span>예정</span></span>');
+    const sheet = (p) => `data-vrec="${p.date.slice(0, 7)}|${p.id}"`; // 다녀온 방문과 오늘 방문은 기록지, 앞으로 갈 방문은 일정이 열린다
     return `<div class="bd-bar"><span class="sc-nav"><button type="button" class="btn small" data-step="-1" aria-label="앞날"${whole ? ' disabled' : ''}>‹</button><input type="date" name="sc-day" value="${day}" aria-label="날짜"${whole ? ' disabled' : ''}><button type="button" class="btn small" data-step="1" aria-label="다음 날"${whole ? ' disabled' : ''}>›</button></span>
         ${box('range', '기간', [['', '하루'], ['month', '이달 전체']])}${find('수급자, 요양보호사')}${box('state', '할 일', STATES)}${svcBox()}${whoBox(x)}${whole ? modeBox('allday') : ''}<b class="bd-n">${list.length}건</b></div>
-      ${whole && mode('allday') === 'cal' ? manyCal(ym, list.map((p) => ({ p })), ({ p }) => chip(stateOf(p, x.t, x.clash), `${esc(p.time || '미정')} ${esc((x.cl[p.clientId] || {}).name || '')}`, `data-plan="${p.id}"`, whoTip(p, x))) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr>${whole ? '<th scope="col">날짜</th>' : ''}<th scope="col">시간</th><th scope="col">수급자</th><th scope="col">등급</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">급여기록</th><th scope="col">특이사항</th><th scope="col">그날 본인 서류</th></tr></thead>
-        <tbody>${list.map((p) => { const c = x.cl[p.clientId] || {}, d = docs(p); return `<tr>${whole ? `<td class="nw">${dayText(p.date)}</td>` : ''}<td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}${x.clash.has(p.id) ? ' <span class="tagu over">겹침</span>' : ''}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc(c.name || '')}</a></th><td>${esc(gradeOf(c))}</td><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${esc(x.names(p).join(', ') || '직원 미정')}</td><td class="bd-click" tabindex="0" role="button" data-plan="${p.id}">${rec(p)}</td><td class="l">${esc(p.diff && p.why ? p.why + (p.note ? ' / ' : '') : '')}${esc(p.note || '')}</td><td>${d.length ? esc(d.join(', ')) : '–'}</td></tr>`; }).join('') || `<tr class="bd-none"><td colspan="9">${whole ? '조건에 맞는 일정이 없습니다.' : '이날 일정이 없습니다.'}</td></tr>`}</tbody></table></div>`}`;
+      ${whole && mode('allday') === 'cal' ? manyCal(ym, list.map((p) => ({ p })), ({ p }) => chip(stateOf(p, x.t, x.clash), `${esc(p.time || '미정')} ${esc((x.cl[p.clientId] || {}).name || '')}`, sheet(p), whoTip(p, x))) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr>${whole ? '<th scope="col">날짜</th>' : ''}<th scope="col">시간</th><th scope="col">수급자</th><th scope="col">등급</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">급여기록</th><th scope="col">특이사항</th><th scope="col">그날 본인 서류</th></tr></thead>
+        <tbody>${list.map((p) => { const c = x.cl[p.clientId] || {}, d = docs(p); return `<tr>${whole ? `<td class="nw">${dayText(p.date)}</td>` : ''}<td class="nw bd-click" tabindex="0" role="button" data-plan="${p.id}" title="일정 고치기">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}${x.clash.has(p.id) ? ' <span class="tagu over">겹침</span>' : ''}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc(c.name || '')}</a></th><td>${esc(gradeOf(c))}</td><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${esc(x.names(p).join(', ') || '직원 미정')}</td><td class="bd-click" tabindex="0" role="button" ${sheet(p)}>${rec(p)}</td><td class="l">${esc(p.diff && p.why ? p.why + (p.note ? ' / ' : '') : '')}${esc(p.note || '')}</td><td>${d.length ? esc(d.join(', ')) : '–'}</td></tr>`; }).join('') || `<tr class="bd-none"><td colspan="9">${whole ? '조건에 맞는 일정이 없습니다.' : '이날 일정이 없습니다. 위의 일정 넣기로 넣거나 일정 짜기에서 한 달을 채우세요.'}</td></tr>`}</tbody></table></div>`}
+      <p class="hint bd-legend">급여기록 칸을 누르면 기록지를 쓰고, 시간을 누르면 일정을 고칩니다.</p>`;
   }
 
   const heads = (ym, t) => Array.from({ length: S.lastDay(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, hol = (LTC.attend || { holiday: () => '' }).holiday(d), w = hol ? 0 : S.weekday(d); return { d, cls: `${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim(), th: `<th scope="col" class="${`dd ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}${d === t ? ' now' : ''}`.trim()}"${hol ? ` title="${esc(hol)}"` : ''}>${i + 1}<small>${DAYS[S.weekday(d)]}</small></th>` }; });
@@ -110,13 +113,24 @@
     const a = mins(p.from), b = mins(p.to), s = mins(p.time), len = Number(p.code) || 0; if (a === null || b === null || s === null) return ['done', '기록 있음', ''];
     const real = (b - a + 1440) % 1440, short = len - real, off = Math.abs(a - s); return short > 0 ? ['todo', `${short}분 짧음`, ''] : off > 30 ? ['todo', `${off}분 ${a > s ? '늦게' : '일찍'} 시작`, ''] : ['done', '기록 있음', ''];
   }
-  function recordView(ym, x) {
+  function recordView(ym, x, miss) {
     const cv = P.pairs(store.data, ym), sayCv = (p) => { const z = cv.of.get(p.id); return !z ? '–' : !z.c ? '<span class="neg">청구 없음</span>' : `<span${z.state === 'same' ? '' : ' class="neg"'}>${esc(z.c.start)} ~ ${esc(z.c.end)}</span>${z.c.bad ? '<small class="neg">심사불능</small>' : ''}`; }, whoOf = (p) => `${esc(x.names(p).join(', ') || '직원 미정')}${p.sid0 ? `<small class="hint">정한 직원 ${esc((x.st[p.sid0] || {}).name || '')}</small>` : ''}${p.ex ? '<small class="hint">계획에 없던 방문</small>' : ''}`; x.bad = {}; P.all(store.data, ym, x.t).forEach((o) => o.ids.forEach((id) => { if (!x.bad[id]) x.bad[id] = o; }));
-    const past = x.plans.filter((p) => p.date <= x.t && (p.date < x.t || p.done)).map((p) => ({ p, r: checkOf(p, x) })), n = past.filter((o) => o.r[0] !== 'done').length, list = past.filter((o) => !f.res || (f.res === 'todo') === (o.r[0] !== 'done'));
-    return `<div class="bd-bar">${find('수급자, 요양보호사')}${box('res', '결과', [['', '전체'], ['todo', '확인할 것'], ['ok', '기록 있음']])}${svcBox()}${whoBox(x)}${n ? `<span class="tagu soon">확인할 것 ${n}</span>` : ''}${modeBox('record')}<b class="bd-n">${list.length}건</b></div>
-      ${mode('record') === 'cal' ? manyCal(ym, list, ({ p, r }) => chip(r[0], `${esc((x.cl[p.clientId] || {}).name || '')} ${esc(r[1])}`, `data-plan="${p.id}"`, `${p.time || ''} ${whoTip(p, x)}`), (d) => { const k = past.filter((o) => o.p.date === d && o.r[0] === 'done').length; return k && f.res !== 'ok' ? `<span class="cv-n0">기록 있음 ${k}</span>` : ''; }) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">정한 시간</th><th scope="col">급여기록</th>${cv.has ? '<th scope="col">청구한 시각</th>' : ''}<th scope="col">결과</th></tr></thead>
-        <tbody>${list.map(({ p, r }) => `<tr><td class="nw">${dayText(p.date)}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc((x.cl[p.clientId] || {}).name || '')}</a></th><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${whoOf(p)}</td><td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '시각 없음') : '–'}</td>${cv.has ? `<td class="nw">${sayCv(p)}</td>` : ''}<td class="bd-click" tabindex="0" role="button" data-plan="${p.id}"><span class="cb ${r[0]}"><span>${esc(r[1])}</span>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</span></td></tr>`).join('') || `<tr class="bd-none"><td colspan="${cv.has ? 8 : 7}">${past.length ? '확인할 기록이 없습니다. 모두 맞습니다.' : '이달에 다녀온 방문이 없습니다.'}</td></tr>`}</tbody></table></div>`}
-      <p class="hint bd-legend">기록이 없거나, 정한 시간보다 짧거나, 30분 넘게 다르게 시작했거나, 고시 규칙에 어긋난 방문을 확인할 것으로 봅니다. 결과를 누르면 기록 창이 열립니다.</p>`;
+    const past = x.plans.filter((p) => p.date <= x.t && (p.date < x.t || p.done)).map((p) => ({ p, r: checkOf(p, x) })).filter(({ p, r }) => (miss ? !p.done : p.done || r[0] === 'over')), left = miss ? 0 : x.plans.filter((p) => S.statusOf(p, x.t) === 'miss').length, open = (p) => (miss ? `data-vrec="${ym}|${p.id}"` : `data-plan="${p.id}"`), n = past.filter((o) => o.r[0] !== 'done').length, list = past.filter((o) => miss || !f.res || (f.res === 'todo') === (o.r[0] !== 'done'));
+    return `<div class="bd-bar">${find('수급자, 요양보호사')}${miss ? '' : box('res', '결과', [['', '전체'], ['todo', '확인할 것'], ['ok', '기록 있음']])}${svcBox()}${whoBox(x)}${n && !miss ? `<span class="tagu soon">확인할 것 ${n}</span>` : ''}${left ? `<a class="tagu soon" href="${link('schedule?v=miss')}">빠진 기록 ${left}</a>` : ''}${modeBox('record')}<b class="bd-n">${list.length}건</b></div>
+      ${mode('record') === 'cal' ? manyCal(ym, list, ({ p, r }) => chip(r[0], `${miss ? esc(p.time || '미정') + ' ' : ''}${esc((x.cl[p.clientId] || {}).name || '')}${miss ? '' : ` ${esc(r[1])}`}`, open(p), `${p.time || ''} ${whoTip(p, x)}`), (d) => { const k = past.filter((o) => o.p.date === d && o.r[0] === 'done').length; return k && f.res !== 'ok' ? `<span class="cv-n0">기록 있음 ${k}</span>` : ''; }) : `<div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">날짜</th><th scope="col">수급자</th><th scope="col">급여</th><th scope="col">요양보호사</th><th scope="col">정한 시간</th><th scope="col">급여기록</th>${cv.has ? '<th scope="col">청구한 시각</th>' : ''}<th scope="col">결과</th></tr></thead>
+        <tbody>${list.map(({ p, r }) => `<tr><td class="nw">${dayText(p.date)}</td><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(p.clientId)}">${esc((x.cl[p.clientId] || {}).name || '')}</a></th><td class="nw">${esc((SERVICES[p.service] || {}).label || '')} ${esc(codeLabel(p))}</td><td class="nw">${whoOf(p)}</td><td class="nw">${p.time ? `${esc(p.time)} ~ ${S.endText(p)}` : '시간 미정'}</td><td class="nw">${p.done ? (p.from ? `${esc(p.from)} ~ ${esc(p.to || '')}` : '시각 없음') : '–'}</td>${cv.has ? `<td class="nw">${sayCv(p)}</td>` : ''}<td class="bd-click" tabindex="0" role="button" ${open(p)}><span class="cb ${r[0]}"><span>${miss ? '쓰기' : esc(r[1])}</span>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</span></td></tr>`).join('') || `<tr class="bd-none"><td colspan="${cv.has ? 8 : 7}">${past.length ? '확인할 기록이 없습니다. 모두 맞습니다.' : miss ? '빠진 기록이 없습니다. 다녀온 방문을 모두 적었습니다.' : '이달에 기록한 방문이 없습니다.'}</td></tr>`}</tbody></table></div>`}
+      <p class="hint bd-legend">${miss ? '날짜가 지났는데 급여기록이 없는 방문입니다. 누르면 기록지를 씁니다.' : '정한 시간보다 짧거나, 30분 넘게 다르게 시작했거나, 고시 규칙에 어긋난 방문을 확인할 것으로 봅니다. 결과를 누르면 기록 창이 열립니다.'}</p>`;
+  }
+
+  /* 기록지 드리기: 손으로 쓴 기록지를 주마다 드린 날과 받은 분 서명 */
+  function giveView(ym, x) {
+    const R = LTC.careRec, all = R.toGive(store.data, ym, x.t), weeks = [...new Set(all.map((o) => o.week))].sort(), md = (d) => `${Number(d.slice(5, 7))}.${d.slice(8)}`, by = {}; all.forEach((o) => { (by[o.clientId] = by[o.clientId] || {})[o.week] = o; });
+    const rows = store.data.clients.filter((c) => by[c.id]).map((c) => ({ c, l: Object.values(by[c.id]), left: Object.values(by[c.id]).filter((o) => !o.gave).length })).filter((r) => (!x.q || LTC.ui.has(r.c.name, x.q)) && (!f.grade || r.c.grade === f.grade) && (!f.res || (f.res === 'todo') === r.left > 0)).sort((a, b) => byName(a.c, b.c)), left = all.filter((o) => !o.gave).length;
+    if (!all.length) return empty(`이달에 손으로 쓴 기록지 가운데 드릴 것이 아직 없습니다. 한 주(월~일)가 끝나면 여기에 나옵니다. <a href="${link('board?g=c-visit')}">기록지 쓰기</a>`);
+    const one = (o, id) => (!o ? '<td class="mut">–</td>' : `<td class="bd-click" tabindex="0" role="button" data-give="${id}"><span class="cb ${o.gave ? 'done' : 'soon'}"><span>${o.gave ? md(o.gave) : '드리기'}</span>${o.gave && o.given.how ? `<small>${esc(o.given.how)}${o.given.how === R.HAND[0] ? (o.given.sg ? ', 서명 받음' : ', 서명 없음') : ''}</small>` : ''}</span></td>`);
+    return `<div class="bd-bar">${find('수급자')}${box('res', '할 일', [['', '전체'], ['todo', '드릴 것 있음'], ['ok', '모두 드림']])}${box('grade', '등급', [['', '전체']].concat(LTC.GRADES.map((g) => [g.id, g.label])))}${left ? `<span class="tagu soon">드릴 것 ${left}</span>` : ''}<b class="bd-n">${rows.length}명</b></div>
+      <div class="scroll bd-wrap"><table class="bd v2 sc-t" data-sort-keep><thead><tr><th scope="col">수급자</th><th scope="col">등급</th>${weeks.map((w) => `<th scope="col">${md(w)} ~ ${md(R.plus(w, 6))}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><th scope="row" class="nw"><a href="${link('clients')}?sel=${encodeURIComponent(r.c.id)}&tab=record">${esc(r.c.name)}</a></th><td>${esc(gradeOf(r.c))}</td>${weeks.map((w) => one(by[r.c.id][w], r.c.id)).join('')}</tr>`).join('') || `<tr class="bd-none"><td colspan="${weeks.length + 2}">조건에 맞는 분이 없습니다.</td></tr>`}</tbody></table></div>
+      <p class="hint bd-legend">손으로 쓴 기록지는 한 주에 한 번 이상 수급자나 보호자에게 드립니다. 칸을 누르면 그분의 이달 기록지를 인쇄하고, 드린 날과 받은 분 서명을 남깁니다. 태그로 전송한 방문은 나오지 않습니다.</p>`;
   }
 
   /* 청구 전 점검: 고시 규칙에 어긋나 청구가 막히거나 깎일 것, 기록지에 사유가 빠진 것을 한 분씩 모아 보인다 */
@@ -135,8 +149,8 @@
   start(() => {
     const ym = LTC.ui.ym, t = today(); if (!day || day.slice(0, 7) !== ym) day = t.slice(0, 7) === ym ? t : `${ym}-01`;
     const x = pick(ym), ready = store.data.clients.length && store.data.staff.length;
-    app.innerHTML = `${bar('일정', VIEW === 'check' ? '' : VIEW === 'record' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
-      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' ? recordView(ym, x) : VIEW === 'check' ? checkView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
+    app.innerHTML = `${bar('일정', VIEW === 'check' ? '' : VIEW === 'give' ? '<button type="button" class="btn" id="sc-book">제공대장 인쇄</button>' : VIEW === 'record' || VIEW === 'miss' ? '<button type="button" class="btn" id="sc-print">인쇄</button>' : VIEW === 'day' ? '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>' : '<button type="button" class="btn" id="sc-print">인쇄</button><button type="button" class="btn" id="copy-prev">지난달 일정 복사</button><button type="button" class="btn" id="fill-all">기본 일정으로 채우기</button><button type="button" class="btn main" id="add-plan">일정 넣기</button>')}
+      ${!ready ? empty(`일정을 넣으려면 먼저 <a href="${link('clients')}">수급자</a>와 <a href="${link('staff')}">직원</a>을 등록하세요.`) : VIEW === 'day' ? dayView(ym, x) : VIEW === 'record' || VIEW === 'miss' ? recordView(ym, x, VIEW === 'miss') : VIEW === 'give' ? giveView(ym, x) : VIEW === 'check' ? checkView(ym, x) : VIEW === 'client' ? clientView(ym, x) : VIEW === 'staff' ? staffView(ym, x) : monthView(ym, x)}
       <dialog id="dlg" aria-labelledby="dlg-title"></dialog>`;
   });
 
@@ -176,7 +190,7 @@
   /* 인쇄: 월 일정표, 1~31일 표, 급여제공기록지(별지 제12호·제13호서식) */
   const PAPER = [['cal', '월 일정표 (기관 전체)'], ['calc', '월 일정표 (수급자)'], ['cals', '월 일정표 (요양보호사)'], ['grid', '수급자별 1~31일'], ['grids', '요양보호사별 1~31일'], ['care', '방문요양 제공기록지'], ['bath', '방문목욕 제공기록지']];
   function openPaper() {
-    const P = LTC.papers, D = store.data, months = Object.keys(D.months || {}).filter((m) => ((D.months[m] || {}).plans || []).length || LTC.arch.at('visits', m)).sort().reverse(), kind = { client: 'grid', staff: 'grids', record: 'care' }[VIEW] || 'cal';
+    const P = LTC.papers, D = store.data, months = Object.keys(D.months || {}).filter((m) => ((D.months[m] || {}).plans || []).length || LTC.arch.at('visits', m)).sort().reverse(), kind = { client: 'grid', staff: 'grids', record: 'care', miss: 'care' }[VIEW] || 'cal';
     const plans = (v) => ((D.months[v.ym] || {}).plans || []), isS = (v) => v.kind === 'cals', fit = (v) => plans(v).filter((p) => (v.kind === 'bath' ? p.service === 'bath' : v.kind === 'care' ? p.service !== 'bath' : true));
     const people = (v) => { const ids = new Set(fit(v).flatMap((p) => (isS(v) ? [p.staffId, p.staffId2] : [p.clientId]))); return (isS(v) ? D.staff : D.clients).filter((x) => ids.has(x.id)).sort(byName); };
     LTC.print.open({ title: '일정 인쇄', back: (v) => v.kind === 'care' || v.kind === 'bath', start: { kind, ym: months.includes(LTC.ui.ym) ? LTC.ui.ym : months[0], who: '' },
@@ -188,14 +202,14 @@
   function goDay(d) { const was = LTC.ui.ym; day = d; if (d.slice(0, 7) === was) { render(); return; } LTC.ui.goMonth(d.slice(0, 7)); }
 
   app.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pcal], [data-lv], [data-check], [data-goday], [data-plan], [data-new], [data-list], [data-step], #add-plan, #copy-prev, #fill-all, #sc-print');
+    const b = e.target.closest('[data-pcal], [data-lv], [data-check], [data-goday], [data-plan], [data-new], [data-list], [data-step], [data-give], #sc-book, #add-plan, #copy-prev, #fill-all, #sc-print');
     if (!b) return;
     const d = b.dataset;
     if (d.pcal !== undefined) { one = d.pcal; render(); return; } if (d.lv !== undefined) { f.lv = d.lv; render(); return; } if (d.check !== undefined) { PU.openCheck(LTC.ui.ym, checks[Number(d.check)]); return; }
-    if (b.id === 'add-plan') open('', ''); else if (b.id === 'copy-prev') copyPrev(); else if (b.id === 'fill-all') fillAll(); else if (b.id === 'sc-print') openPaper();
+    if (d.give) { LTC.careRecUI.give(LTC.ui.ym, d.give); return; } if (b.id === 'sc-book') LTC.careRecUI.book(LTC.ui.ym); else if (b.id === 'add-plan') open('', ''); else if (b.id === 'copy-prev') copyPrev(); else if (b.id === 'fill-all') fillAll(); else if (b.id === 'sc-print') openPaper();
     else if (d.plan) open(d.plan); else if (d.new) { const [c, at] = d.new.split('|'); open('', at, c); } else if (d.list) openList(...d.list.split('|')); else if (d.step) step(Number(d.step)); else if (d.goday) location.href = `${link('schedule?v=day')}&d=${d.goday}`;
   });
-  app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td[data-plan], td[data-check]'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
+  app.addEventListener('keydown', (e) => { const td = e.target.closest && e.target.closest('td[data-plan], td[data-check], td[data-vrec], td[data-give]'); if (td && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); td.click(); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; if (!e.isComposing) render(); } });
   app.addEventListener('compositionend', (e) => { if (e.target.id === 'sc-q') { f.q = e.target.value; render(); } });
   app.addEventListener('change', (e) => { const n = e.target.name || ''; if (n === 'sc-day') { const v = e.target.value; if (v) goDay(v); } else if (n.startsWith('f-')) { f[n.slice(2)] = e.target.value; render(); } });

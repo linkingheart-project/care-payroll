@@ -12,9 +12,10 @@
   // 칸을 누르면 그 사람의 화면을 떠 있는 창으로 연다: 묶음 → [쪽, 탭]
   const FRAME = { 'c-basic': ['clients', 'tab=info'], 'c-flow': ['clients', 'tab=base'], 'c-docs': ['clients', 'tab=start'], 'c-weekly': ['weekly', ''], 'c-visit': ['clients', 'tab=record'], 'c-copay': ['clients', 'tab=pay'], 's-basic': ['staff', 'tab=info'], 's-flow': ['staff', 'tab=sum'], 's-docs': ['staff', 'tab=docs'] };
   { const g = new URLSearchParams(location.search).get('g'); if (B.GROUPS.some((x) => x.id === g)) gid = g; }
+  { const c = new URLSearchParams(location.search).get('c'), p = c && store.data.clients.concat(store.data.staff).find((x) => x.id === c); if (p) { f.q = p.name; all = true; } } // 다른 화면에서 한 사람을 보다가 온 때
   // 한 메뉴에서 오가는 표
-  const SETS = [['c-home', 'c-flow', 'c-basic'], ['c-docs', 'c-guide'], ['c-visit', 'c-weekly'], ['s-home', 's-flow', 's-basic'], ['s-edu', 's-edu2']];
-  const TAB = { 'c-home': '할 일', 'c-flow': '진행 단계', 'c-basic': '기본정보', 'c-docs': '서류', 'c-guide': '안내한 날', 'c-visit': '방문 기록', 'c-weekly': '주마다 상태변화', 's-home': '할 일', 's-flow': '진행 단계', 's-basic': '기본정보', 's-edu': '법정 교육', 's-edu2': '평가 교육' };
+  const SETS = [['c-home', 'c-flow', 'c-basic'], ['c-docs', 'c-guide'], ['s-home', 's-flow', 's-basic'], ['s-edu', 's-edu2']];
+  const TAB = { 'c-home': '할 일', 'c-flow': '진행 단계', 'c-basic': '기본정보', 'c-docs': '서류', 'c-guide': '안내한 날', 's-home': '할 일', 's-flow': '진행 단계', 's-basic': '기본정보', 's-edu': '법정 교육', 's-edu2': '평가 교육' };
   // 해마다 보는 표(연도 고르기). 주마다 상태변화는 달마다(월 고르기), 나머지는 오늘 기준이다
   const BYYEAR = ['c-assess', 'c-plan', 'c-consult', 'c-duty', 'c-guide', 'c-visit', 'c-copay', 'c-review', 'c-case', 'c-end', 's-health', 's-notes', 's-edu', 's-edu2', 's-talk', 's-griev', 's-leave'];
   const STAGES = [['초기상담', 'consult'], ['시작 준비', 'assess'], ['이용 중', 'record'], ['종결 중', 'close'], ['종결', 'close']];
