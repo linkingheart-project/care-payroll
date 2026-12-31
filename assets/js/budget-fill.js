@@ -79,7 +79,7 @@
     /* 본인부담금: 입금 기록이 있으면 실제로 받은 돈, 하나도 없으면 청구한 금액 */
     const got = []; all.forEach((ym) => (((months[ym].copay || {}).pays) || []).concat(((months[ym].copay || {}).backs || []).map((b) => Object.assign({}, b, { amount: -b.amount, back: true }))).forEach((p) => { const d = String(p.date || ''), when = paid && d ? d.slice(0, 4) : ym.slice(0, 4); if (when === String(y)) got.push({ ym, p }); }));
     info.pays = got.filter((x) => !x.p.back).length;
-    got.forEach(({ ym, p }) => { const x = ((at(ym) || {}).clients || {})[p.clientId]; lay(share(p.amount, x ? x.w : {}), 'i112', ['copay?v=match', '입금 기록']); });
+    got.forEach(({ ym, p }) => { const x = ((at(ym) || {}).clients || {})[p.clientId]; lay(share(p.amount, x ? x.w : {}), 'i112', ['copay?v=match', '입금 기록']); if (p.how === '비급여') lay(share(-p.amount, x ? x.w : {}), 'i116', ['copay?v=unpaid', '비급여 이용']); });
     live.forEach((ym) => {
       const p = at(ym), nhis = {}; Object.keys(p.benefit).forEach((k) => { nhis[k] = n(p.benefit[k]) - (p.self[k] || 0); });
       if (got.length) Object.values(p.clients).forEach((c) => lay(c.pay, 'i112', ['copay?v=match', '입금 기록'])); else lay(p.self, 'i112', ['copay', '청구한 금액']);

@@ -150,7 +150,7 @@
     const b = box(), nm = nameIn(data), m = (data.months || {})[ym] || {}, cs = new Set(rows.map((r) => r.clientId).filter(Boolean)), ss = new Set(rows.flatMap((r) => [r.staffId, r.staffId2]).filter(Boolean));
     (m.plans || []).filter((p) => cs.has(p.clientId) && (!ss.size || ss.has(p.staffId))).forEach((p) => b.add('같은 달 방문 일정·기록', STAY, { d: p.date, t: `${nm(p.clientId)} · ${nm(p.staffId)}` }));
     cs.forEach((id) => { b.add('수급자의 급여비용·본인부담금', REDO, { d: ym, t: nm(id) }); }); ss.forEach((id) => { b.add('직원의 급여', REDO, { d: ym, t: nm(id) }); });
-    const c = m.copay || {}; (c.pays || []).filter((p) => cs.has(p.clientId)).forEach((p) => b.add('받은 본인부담금', STAY, { d: p.date || ym, t: `${nm(p.clientId)} · ${won(p.amount)}` })); (c.backs || []).filter((p) => cs.has(p.clientId) && p.amount > 0).forEach((p) => b.add('돌려주거나 넘긴 본인부담금', STAY, { d: p.date || ym, t: `${nm(p.clientId)} · ${won(p.amount)}` })); cs.forEach((id) => { if ((c.fixed || {})[id] !== undefined) b.add('확정 본인부담금', STAY, { d: ym, t: `${nm(id)} · ${won(c.fixed[id])}` }); });
+    const c = m.copay || {}; (c.pays || []).filter((p) => cs.has(p.clientId)).forEach((p) => b.add('받은 본인부담금', STAY, { d: p.date || ym, t: `${nm(p.clientId)} · ${won(p.amount)}` })); (c.backs || []).filter((p) => cs.has(p.clientId) && p.amount > 0).forEach((p) => b.add('돌려주거나 넘긴 돈, 비급여', STAY, { d: p.date || ym, t: `${nm(p.clientId)} · ${won(p.amount)}` })); cs.forEach((id) => { if ((c.fixed || {})[id] !== undefined) b.add('확정 본인부담금', STAY, { d: ym, t: `${nm(id)} · ${won(c.fixed[id])}` }); });
     return b.out();
   }
   function plan(data, ym, p) {

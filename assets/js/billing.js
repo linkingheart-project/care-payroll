@@ -31,11 +31,13 @@
     }).sort((a, b) => a.client.name.localeCompare(b.client.name, 'ko'));
   }
 
+  // 모자라거나 더 받은 까닭으로 적어 둔 글
+  const sayOf = (pays) => pays.map((p) => p.gap).filter(Boolean).join(', ');
   /* before 달보다 앞선 달에서 아직 못 받은 돈. 오래된 달부터 */
   function unpaid(data, before) {
     const by = {};
     monthsWith(data).filter((ym) => ym < before && !blankMonth(data, ym)).forEach((ym) => monthRows(data, ym).filter((r) => r.left > 0).forEach((r) => {
-      const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid }); x.left += r.left;
+      const x = by[r.id] = by[r.id] || { id: r.id, client: r.client, months: [], left: 0 }; x.client = r.client; x.months.push({ ym, left: r.left, due: r.due, paid: r.paid, say: sayOf(r.pays) }); x.left += r.left;
     }));
     return Object.values(by).sort((a, b) => a.months[0].ym.localeCompare(b.months[0].ym) || b.left - a.left);
   }
@@ -44,21 +46,25 @@
   function overs(data) {
     return monthsWith(data).flatMap((ym) => monthRows(data, ym).flatMap((r) => (r.state === 'over' ? [{ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: r.paid - r.due, pays: r.pays, done: null }] : []).concat(r.backs.filter((b) => b.amount > 0).map((b) => ({ id: r.id, client: r.client, ym, self: r.self, due: r.due, got: r.paid + r.back, paid: r.paid, over: b.amount, pays: r.pays, done: b }))))).sort((a, b) => !!a.done - !!b.done || b.ym.localeCompare(a.ym) || a.client.name.localeCompare(b.client.name, 'ko'));
   }
-  /* 돌려주거나(to 없음) 다른 달로 넘긴다(to). 받은 입금 기록은 그대로 두고 따로 적는다. 넘기면 두 달에 짝으로 적는다. box(ym)는 그달의 copay 칸 */
+  /* 더 받은 돈이 비급여 이용(non)이면 본인부담금에서 빼고 비급여로 받은 돈으로 적는다. pay: 그 입금의 번호(입금을 지우면 함께 지운다)
+     돌려주거나(to 없음) 다른 달로 넘긴다(to). 받은 입금 기록은 그대로 두고 따로 적는다. 넘기면 두 달에 짝으로 적는다. box(ym)는 그달의 copay 칸 */
   function putBack(box, o) {
-    const put = (ym, x) => { const b = box(ym); b.backs = (b.backs || []).concat(x); }, one = { id: o.id, clientId: o.cid, date: o.date, amount: o.amount, how: o.to ? '넘김' : '환불' }; if (o.memo) one.memo = o.memo;
+    const put = (ym, x) => { const b = box(ym); b.backs = (b.backs || []).concat(x); }, one = { id: o.id, clientId: o.cid, date: o.date, amount: o.amount, how: o.non ? '비급여' : o.to ? '넘김' : '환불' }; if (o.memo) one.memo = o.memo;
+    if (o.non) { put(o.ym, Object.assign(one, o.pay ? { pay: o.pay } : {})); return; }
     put(o.ym, Object.assign({}, one, o.to ? { to: o.to } : { way: o.way || '', name: o.name || '' })); if (o.to) put(o.to, Object.assign({}, one, { amount: -o.amount, from: o.ym }));
   }
+  // 입금을 지우거나 다른 달로 옮긴 뒤 남은 비급여 기록을 치운다
+  const tidy = (data) => Object.values(data.months || {}).forEach((m) => { const b = m.copay; if (!b || !b.backs) return; b.backs = b.backs.filter((x) => x.how !== '비급여' || !x.pay || (b.pays || []).some((p) => (p.dep || p.id) === x.pay && p.clientId === x.clientId)); if (!b.backs.length) delete b.backs; });
   const dropBack = (data, id) => Object.values(data.months || {}).forEach((m) => { const b = m.copay; if (b && b.backs) { b.backs = b.backs.filter((x) => x.id !== id); if (!b.backs.length) delete b.backs; } });
-  const backText = (b) => (b.how === '환불' ? '돌려줌' : b.amount > 0 ? '다른 달로 넘김' : '다른 달에서 넘어옴');
+  const backText = (b) => (b.how === '비급여' ? '비급여 이용' : b.how === '환불' ? '돌려줌' : b.amount > 0 ? '다른 달로 넘김' : '다른 달에서 넘어옴');
 
   /* 한 해: 수급자마다 달별 청구·입금·미납 */
   function yearRows(data, year) {
     const rows = {}, blank = (v) => Array(12).fill(v);
     for (let i = 0; i < 12; i++) monthRows(data, `${year}-${p2(i + 1)}`).forEach((x) => {
-      const r = rows[x.id] = rows[x.id] || { id: x.id, name: x.client.name, copay: x.client.copay, due: blank(0), paid: blank(0), left: blank(0), total: blank(0), nhis: blank(0), day: blank(''), receipt: blank(''), card: blank(0), pays: [] };
+      const r = rows[x.id] = rows[x.id] || { id: x.id, name: x.client.name, copay: x.client.copay, due: blank(0), paid: blank(0), left: blank(0), total: blank(0), nhis: blank(0), day: blank(''), receipt: blank(''), card: blank(0), non: blank(0), pays: [] };
       r.copay = x.client.copay; r.due[i] = x.due; r.paid[i] = x.paid; r.left[i] = blankMonth(data, x.ym) ? 0 : x.left; r.total[i] = x.total; r.nhis[i] = x.nhis; r.receipt[i] = x.receipt;
-      x.pays.forEach((p) => { if (howOf(p) === '카드') r.card[i] += p.amount; r.pays.push({ date: p.date || '', amount: p.amount, month: i + 1, how: howOf(p) }); if ((p.date || '') > r.day[i]) r.day[i] = p.date || ''; }); x.backs.forEach((b) => r.pays.push({ date: b.date || '', amount: -b.amount, month: i + 1, how: backText(b), back: true }));
+      x.pays.forEach((p) => { if (howOf(p) === '카드') r.card[i] += p.amount; r.pays.push({ date: p.date || '', amount: p.amount, month: i + 1, how: howOf(p), id: p.dep || p.id }); if ((p.date || '') > r.day[i]) r.day[i] = p.date || ''; }); x.backs.forEach((b) => { if (b.how === '비급여') { r.non[i] += b.amount; const l = r.pays.filter((p) => p.month === i + 1 && !p.back), p = l.find((y) => y.id === b.pay) || l.find((y) => y.amount - (y.non || 0) >= b.amount); if (p) { p.non = (p.non || 0) + b.amount; p.item = b.memo || ''; if (p.how === '카드') r.card[i] -= b.amount; return; } } r.pays.push({ date: b.date || '', amount: -b.amount, month: i + 1, how: backText(b), back: true }); });
     });
     return Object.values(rows).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   }
@@ -91,6 +97,6 @@
     return { limit, cost: b ? b.total : 0, inside: b ? b.copay : 0, over: b ? b.over : 0, pay: b ? b.selfPay : 0, nhis: b ? b.nhis : 0 };
   }
 
-  LTC.billing = { onlyClaim, blankMonth, monthRows, unpaid, yearRows, yearSum, compare, quote, monthsWith, HOWS, howOf, overs, putBack, dropBack, backText };
+  LTC.billing = { onlyClaim, blankMonth, monthRows, unpaid, yearRows, yearSum, compare, quote, monthsWith, HOWS, howOf, overs, putBack, dropBack, tidy, backText };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

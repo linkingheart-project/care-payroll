@@ -102,7 +102,7 @@
     const m = monthOf(ym);
     m.closed = new Date().toISOString();
     m.snapshot = JSON.parse(JSON.stringify({
-      staff: data.staff, clients: data.clients, org: data.org, rates: LTC.ratesFor(ym, data.rateOverrides), rules: LTC.RULES,
+      staff: data.staff, clients: data.clients, org: data.org, rates: LTC.ratesFor(ym, data.rateOverrides), rules: LTC.RULES, kinPay: LTC.kinCopay(data, ym),
     }));
     return save();
   }

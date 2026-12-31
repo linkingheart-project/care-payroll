@@ -49,7 +49,7 @@
     ${baseOnly ? '' : `<h3>추가 수당</h3><p class="hint">기본급과 따로 더 주는 수당입니다. ${base ? '' : '‘매월’은 그달에 이 근무를 한 직원에게 한 번 줍니다. '}비과세 요건을 확인한 항목만 비과세로 선택하세요. 비과세 식대와 차량유지비는 각각 월 20만 원까지 적용합니다.</p>
     <div class="mini adds" id="adds">${(c.adds || []).map((a) => addRow(a, c.target)).join('')}</div><button type="button" class="link" id="add-add">수당 추가</button>`}
     ${base ? `<div class="grid">${n('meal', '식대(월, 원)', '기본급과 따로 주는 식대')}${n('car', '차량유지비(월, 원)', '기본급과 따로 주는 차량유지비')}</div><p class="hint">식대와 차량유지비는 각각 월 20만 원까지 세금과 보험료가 붙지 않습니다. 넘는 금액은 기타수당으로 자동으로 옮깁니다.</p>` : ''}
-    ${c.target === 'family' ? `<label class="k"><input type="checkbox" name="copayDeduct"${c.copayDeduct ? ' checked' : ''}><span>수급자 본인부담금을 급여에서 공제<span class="hint">이 직원이 한 가족요양의 본인부담금을 세금과 보험료를 뗀 급여에서 뺍니다. 직원의 서면 동의를 받아 두세요.</span></span></label>` : ''}`;
+    ${c.target === 'family' ? `<label class="k"><input type="checkbox" name="copayDeduct"${c.copayDeduct ? ' checked' : ''}><span>수급자 본인부담금을 급여에서 공제<span class="hint">이 직원이 한 가족요양의 본인부담금을 세금과 보험료를 뗀 급여에서 뺍니다. 직원의 서면 동의를 받아 두세요. 2027년 1월 급여부터는 통장 입금내역을 올리면 입금이 있는 달은 공제하지 않고, 입금이 없는 달은 공제합니다.</span></span></label>` : ''}`;
   }
 
   // 화면에 적힌 값으로 계약을 만든다

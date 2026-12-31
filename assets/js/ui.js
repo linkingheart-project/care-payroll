@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.41.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.42.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -109,13 +109,14 @@
 
   /* 확인할 일을 어느 화면에서 고치는지. 문구로 가른다 */
   const FIX = [
+    ['copay?v=match', /입금 맞추기에서 확인/],
     ['staff', /실업급여 제외|보험이 빠져|빠져 있습니다|주 소정근로시간|퇴사일을 넣/],
     ['contracts', /급여계약|계약에 금액|최저임금|급여가 빠졌/],
     ['clients', /등급이 비어|본인부담 구분이 비어/],
     ['services', /월 한도액을|방문 실적|가산 횟수|가족요양 60분은|방문목욕은 2인/],
     ['work', /공제할 금액|연차를 넣|휴일수당을 넣지/],
   ];
-  const FIX_LABEL = { staff: '직원에서 고치기', contracts: '급여계약에서 고치기', clients: '수급자에서 고치기', services: '서비스 실적에서 고치기', work: '근무·수당에서 고치기', report: '신고서 만들기' };
+  const FIX_LABEL = { 'copay?v=match': '입금 맞추기에서 확인하기', staff: '직원에서 고치기', contracts: '급여계약에서 고치기', clients: '수급자에서 고치기', services: '서비스 실적에서 고치기', work: '근무·수당에서 고치기', report: '신고서 만들기' };
   const pageOf = (w) => (w.tag === '신고' ? 'report' : (FIX.find(([, re]) => re.test(w.text)) || [''])[0]);
   // 메뉴마다 남은 일: error가 있으면 '수정 필요', 확인할 것만 있으면 '확인 필요'
   function todoByPage() {
@@ -278,7 +279,7 @@
   }
 
   // 일한 직원 절반 넘게 급여가 정해지지 않았으면 남는 돈을 말하지 않는다
-  const monthNow = () => { const m = LTC.computeMonth(store.data, ym); return LTC.pastPay ? LTC.pastPay.put(m) : m; };   // 지난 달은 옮겨 온 급여대장의 금액으로
+  const monthNow = () => { const m = LTC.computeMonth(store.data, ym); if (ym >= LTC.KIN_FROM && !mayMonth('copay') && !m.closed) m.warnings.push({ level: 'error', text: '본인부담금 메뉴를 볼 수 없는 계정이라 통장 입금을 확인하지 못했습니다. 가족요양 본인부담금은 급여계약대로 계산했으니 대표 계정에서 마감하세요.' }); return LTC.pastPay ? LTC.pastPay.put(m) : m; };   // 지난 달은 옮겨 온 급여대장의 금액으로
   const unready = (m) => m.part || m.noPay > 0 && m.noPay * 2 >= m.pays.filter((p) => p.workedHours > 0).length;
 
   function renderStatus() {

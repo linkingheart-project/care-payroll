@@ -492,7 +492,9 @@
     const hourly = num(staff.hourly);
 
     // 1) 방문 실적을 근무시간과 건당 수당으로 바꾼다. 방문별 계약이 있으면 계약마다 따로 묶는다
-    const serviceHours = {}, own = {}, copayBy = {};
+    const serviceHours = {}, own = {}, copayBy = {}, kinSay = { cut: [], drop: [], wait: [] };
+    // 가족요양 본인부담금을 공제하는가: 통장 입금으로 정한 것이 있으면 그것, 없으면 급여계약대로
+    const takeCopay = (id, deal) => { const st = ctx.kinPay && ctx.kinPay.by[id], on = st === 'paid' ? false : st === 'none' ? true : deal, say = st === 'wait' ? 'wait' : on === deal ? '' : on ? 'cut' : 'drop'; if (say && !kinSay[say].includes(id)) kinSay[say].push(id); return on; };
     const newPart = (contract, o) => Object.assign({ contract, hours: 0, count: 0, amount: 0, sunday: 0, holiday: 0, night: 0 }, o);
     const baseLabel = old ? '기본급' : '기본급(시급)';
     const basic = newPart(Object.assign({}, terms.base, { payType: 'hourly' }), { label: baseLabel });
@@ -524,8 +526,9 @@
         part.hours += h;
         part.count += count;
         part.amount += contract.payType === 'visit' ? count * num(contract.perVisit) : h * num(contract.hourly);
-        if (contract.copayDeduct && v.service === 'family') copayBy[v.clientId] = (copayBy[v.clientId] || 0) + num(self);
+        if (v.service === 'family' && takeCopay(v.clientId, !!contract.copayDeduct)) copayBy[v.clientId] = (copayBy[v.clientId] || 0) + num(self);
       } else {
+        if (v.service === 'family' && takeCopay(v.clientId, false)) copayBy[v.clientId] = (copayBy[v.clientId] || 0) + num(self);
         if (v.service === 'bath' && h && !num(staff.bathPay)) mixedBath += h;
         const unitPay = v.service === 'bath' ? num(staff.bathPay) : v.service === 'nurse' ? num(staff.nursePay) : 0;
         if (unitPay) { perVisit.push({ service: v.service, count, pay: unitPay }); perVisitHours += h; }
@@ -844,6 +847,13 @@
       warn('info', `급여계약 기간이 ${Number(last.slice(0, 4))}년 ${Number(last.slice(5))}월에 끝났습니다. 같은 조건으로 계산했으니 급여계약에서 새 기간을 정하세요.`, '급여계약 기간이 끝났습니다. 같은 조건으로 계산했으니 급여계약에서 새 기간을 정하세요.');
     }
     if (!old && !byMonth && hourly && mixedBath && mixedBath < regular) warn('info', '방문목욕 계약이 없어 기본 계약 시급으로 계산했습니다. 목욕 금액이 다르면 급여계약에서 목욕 템플릿을 고르세요.');
+    // 급여계약과 다르게 공제한 가족요양 본인부담금
+    if (ctx.kinPay && fixDed.copay === undefined) {
+      const nm = (l) => l.map((id) => (ctx.names || {})[id] || '').filter(Boolean).join(', '), day = `${Number(ctx.kinPay.to.slice(5, 7))}월 ${Number(ctx.kinPay.to.slice(8, 10))}일`, cut = kinSay.cut.filter((id) => copayBy[id] > 0);
+      if (cut.length) warn('info', `${nm(cut)} 님 본인부담금 입금이 통장(${day}까지)에 없어 급여에서 공제했습니다. 계약은 미공제이니 직원의 서면 동의를 받아 두세요.`, `본인부담금 입금이 통장(${day}까지)에 없어 급여에서 공제했습니다. 계약은 미공제이니 직원의 서면 동의를 받아 두세요.`);
+      if (kinSay.drop.length) warn('info', `${nm(kinSay.drop)} 님 본인부담금이 입금되어 급여 공제를 뺐습니다.`, '본인부담금이 입금되어 급여 공제를 뺐습니다.');
+      if (kinSay.wait.length) warn('error', `${nm(kinSay.wait)} 님 입금이 아직 저장되지 않아 본인부담금을 급여계약대로 계산했습니다. 입금 맞추기에서 확인하고 저장하세요.`, '입금이 아직 저장되지 않아 본인부담금을 급여계약대로 계산했습니다. 입금 맞추기에서 확인하고 저장하세요.');
+    }
     if (deducted > gross && deducted > 0) warn('error', `공제할 금액이 급여보다 ${fmt(deducted - gross)}원 많습니다.`);
     if (num(e.annual) && lines.some((l) => l.key === 'annual-in')) warn('info', '급여계약에 연차수당이 들어 있는데 근무·수당에도 연차를 넣었습니다. 두 번 주는지 확인하세요.');
     if (!old && five && !holidays && holidayHours > 0) {
@@ -1030,6 +1040,21 @@
     return grade === c.grade && copay === c.copay ? c : Object.assign({}, c, { grade, copay });
   }
 
+  /* 2027년 1월 급여부터: 가족요양 본인부담금을 급여에서 공제할지 통장 입금으로 정한다(급여계약은 그대로 두고 그달 급여에만).
+     그 급여 월의 다음 달 뒤로 들어온 통장 입금이 올라와 있어야 정한다. 급여 공제로 적은 입금은 받은 돈으로 세지 않는다
+     → null(계약대로) 또는 { to: 통장을 확인한 마지막 날, by: {수급자: 'paid' 입금 있음 · 'none' 입금 없음 · 'wait' 올렸지만 아직 저장하지 않은 입금 있음} } */
+  const KIN_FROM = '2027-01';
+  function kinCopay(data, ym) {
+    if (ym < KIN_FROM) return null; const months = data.months || {}, ids = new Set(((months[ym] || {}).visits || []).filter((v) => v.service === 'family').map((v) => v.clientId)); if (!ids.size) return null;
+    const i = monthIndex(ym) + 1, next = `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`, deps = (data.deposits || []).concat(...Object.values(months).map((m) => (m.copay || {}).pending || []));
+    let to = ''; const see = (d) => { if (d && d > to) to = d; }; deps.forEach((d) => see(d.date)); Object.values(months).forEach((m) => ((m.copay || {}).pays || []).forEach((p) => { if (p.src === 'bank') see(p.date); }));
+    if (to < `${next}-01`) return null;
+    const by = {}, pays = ((months[ym] || {}).copay || {}).pays || []; ids.forEach((id) => {
+      const got = sum(pays.filter((p) => p.clientId === id && p.how !== '급여 공제'), (p) => num(p.amount));
+      by[id] = got > 0 ? 'paid' : deps.some((d) => !d.out && (d.clientId === id || (d.also || []).includes(id)) && String(d.date) >= `${ym}-01` && String(d.date) <= `${next}-31`) ? 'wait' : 'none'; });
+    return { to, by };
+  }
+
   function contextOf(data, ym) {
     const month = Object.assign(emptyMonth(), data.months[ym]);
     const snap = month.closed && month.snapshot;
@@ -1040,6 +1065,7 @@
       org: snap ? snap.org : data.org,
       rates: snap ? snap.rates : LTC.ratesFor(ym, data.rateOverrides),
       rules: snap ? snap.rules || 1 : RULES,
+      kinPay: snap ? snap.kinPay || null : kinCopay(data, ym),
       filed: month.filed || {},
     };
   }
@@ -1231,6 +1257,6 @@
   Object.assign(LTC, {
     num, fmt, floor10, sum, WEEKS, lastDay, monthIndex, tableTax, incomeTax, insurance, insuranceOf, employerRate,
     employedRatio, serviceMonths, pastMonths, asOf, clientAsOf, clientValueAt, ageAt, monthlyPaidHours, visitPrice, visitRevenue, stayRevenue, payroll, clientBill, contextOf, emptyMonth,
-    computeMonth, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, addPaidOf, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
+    computeMonth, kinCopay, KIN_FROM, simulateVisit, isClaimed, RULES, ADD_TYPES, addPoints, addPaidOf, BANKS, bankCode, bankName, accountOf, PAY_ITEMS, ALLOW_ITEMS, DEDUCT_ITEMS, EXTRA_NAMES, OTHER_PAY, NONTAX_CAP, ANNUAL_RATE, annualOn, extraNameOf, allowanceKind, hourUnits, payNeed, splitPay, isFixed, eiParts, insuredAt, filingsFor, hoursByStaff, TERMS, TARGETS, contractKey, contractLabel, contractsOf, termsAt, contractFor, withContract, assignContract, contractFrom, sameTerms, isEnded, fiscalYear, defaultTemplates,
   });
 })(typeof window !== 'undefined' ? window : globalThis);
