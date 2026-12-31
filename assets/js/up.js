@@ -11,7 +11,7 @@
   function box() {
     if (dlg) return dlg;
     dlg = document.createElement('dialog'); dlg.id = 'up-win'; dlg.className = 'big'; dlg.setAttribute('aria-label', '자료 올리기');
-    dlg.innerHTML = '<div class="sheet"><div class="up-next" hidden></div><iframe title="자료 올리기"></iframe><div class="foot"><button type="button" class="btn" data-upclose>닫기</button></div></div>';
+    dlg.innerHTML = '<div class="sheet"><div class="up-next" hidden></div><iframe title="자료 올리기"></iframe><div class="foot"><button type="button" class="btn" data-upclose autofocus>닫기</button></div></div>';
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => { if (e.target.closest('[data-upclose]')) shut(); const g = e.target.closest('[data-upgo]'); if (g) go(Number(g.dataset.upgo)); });
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });

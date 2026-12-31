@@ -92,6 +92,8 @@
   const hereItem = PAGES.reduce((a, g) => a || g.items.find((x) => Array.isArray(x) && isHere(x)), null);
   const filePage = location.protocol === 'file:';
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
+  /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
+  if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -511,7 +513,7 @@
   const colKey = (t) => `${document.body.dataset.page || ''}${(/[?&]v=(\w+)/.exec(location.search) || ['', ''])[1]}|${Array.from(t.tHead.rows[0].cells).slice(0, 5).map((h) => h.textContent.replace(/[▲▼\s]/g, '').slice(0, 8)).join('|')}`;
   const canSize = (t) => t && t.tHead && t.tHead.rows.length && !t.tHead.querySelector('[rowspan]') && t.tHead.rows[0].cells.length > 1 && !Array.from(t.tHead.rows[0].cells).some((h) => h.colSpan > 1) && !t.matches(NO_SIZE);
   function sizeTable(t, set) {
-    const heads = Array.from(t.tHead.rows[0].cells), box = t.parentElement; let k = kept.get(t);
+    const heads = Array.from(t.tHead.rows[0].cells), box = t.parentElement; let k = kept.get(t); if (!k && !Object.keys(set).some((i) => i < heads.length)) return;   // 이 표에 없는 열의 너비만 있으면 손대지 않는다
     if (!k) { const w = heads.map((h) => h.getBoundingClientRect().width); if (!w.every(Boolean)) return; let g = t.querySelector('colgroup'); if (!g) { g = document.createElement('colgroup'); t.insertBefore(g, t.firstChild); } const own = g.children.length; while (g.children.length < heads.length) g.appendChild(document.createElement('col')); k = { w, g, own, css: Array.from(g.children).map((c) => c.style.width) }; kept.set(t, k); }
     const ids = Object.keys(set).filter((i) => i < heads.length); if (!ids.length) { t.classList.remove('szd'); t.style.width = ''; Array.from(k.g.children).forEach((c, i) => { c.style.width = k.css[i]; }); if (!k.own) k.g.remove(); kept.delete(t); return; }
     const w = k.w.map((n, i) => (set[i] ? Number(set[i]) : n)), room = box.clientWidth - 2, sum = w.reduce((a, n) => a + n, 0), first = Math.min(...ids.map(Number)); let free = w.map((_, i) => i).filter((i) => !set[i] && i > first); if (!free.length) free = w.map((_, i) => i).filter((i) => !set[i]);
@@ -537,7 +539,7 @@
   window.addEventListener('afterprint', () => sizeAll());
   let wait = 0; window.addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { $$('table.szd').forEach((t) => sizeTable(t, {})); sizeAll(); }, 150); });
   const numberAll = () => { $$('table').forEach(numberTable); sizeAll(); };
-  new MutationObserver((l) => { if (l.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1))) numberAll(); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((l) => { if (l.some((m) => Array.from(m.addedNodes).some((n) => n.nodeType === 1 && !/^COL/.test(n.tagName)))) numberAll(); }).observe(document.body, { childList: true, subtree: true });
 
   function start(fn) {
     renderPage = fn;

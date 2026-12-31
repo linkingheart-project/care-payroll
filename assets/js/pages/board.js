@@ -116,7 +116,7 @@
         <tbody>${t.shown.map((r) => { const w = r.cells.work, n1 = w && w.all[0], hue = (STG.find(([s]) => s === r.stage) || ['', 'record'])[1];
           return `<tr${r.stage === (isC ? '종결' : '퇴사') || !r.name ? ' data-gone' : ''} data-q="${esc([r.name].concat(isC ? helperOf(r.id) : []).join(' '))}"><th scope="row" class="bd-name"><a href="${link(isC ? 'clients' : 'staff')}?sel=${encodeURIComponent(r.id)}">${esc(r.name)}</a></th><td class="bd-g">${esc(isC ? String((LTC.GRADES.find((g) => g.id === r.p.grade) || {}).label || '–').replace('등급', '') : ((LTC.JOBS.find((j) => j.id === r.p.job) || {}).label || '–').split(' · ')[0])}</td><td class="bd-st"><i class="mdot d-${hue}"></i> ${r.stage}</td>${r.cells.map((c) => td(c, r)).join('')}${home ? `<td class="bd-next">${n1 ? `<span class="tagu ${n1.u}">${B.tagOf(n1, today())}</span> ${esc(n1.text)}${w.all.length > 1 ? ` 외 ${w.all.length - 1}` : ''}` : '<span class="mut">없음</span>'}</td>` : ''}</tr>`; }).join('') || none}</tbody></table></div>
       ${NOTE[gid] || (gid === 'c-home' && failed) ? `<p class="hint bd-legend">${esc(gid === 'c-home' ? '서버에 닿지 않아 상태변화기록은 할 일에서 뺐습니다.' : NOTE[gid])}</p>` : ''}
-      <dialog id="dlg" aria-labelledby="dlg-title"></dialog><dialog id="bd-frame" class="big" aria-label="자세히 보기"><div class="sheet"><iframe title="자세히 보기"></iframe><div class="foot"><button type="button" class="btn main" id="bd-close">확인</button></div></div></dialog>`;
+      <dialog id="dlg" aria-labelledby="dlg-title"></dialog><dialog id="bd-frame" class="big" aria-label="자세히 보기"><div class="sheet"><iframe title="자세히 보기"></iframe><div class="foot"><button type="button" class="btn main" id="bd-close" autofocus>확인</button></div></div></dialog>`;
     find();
   });
   function find() {
