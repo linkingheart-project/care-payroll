@@ -112,8 +112,8 @@
       ${c.memo ? `<h2>메모</h2><p>${esc(c.memo)}</p>` : ''}</section>`;
   }
   function schedCard(c, m, t) {
-    const wait = LTC.arch ? LTC.arch.need(m.ym) : '', nav = `<div class="month" role="group" aria-label="급여 월"><button type="button" data-month="-1" data-key="sc-prev" aria-label="이전 달">‹</button><b>${LTC.ui.monthLabel(m.ym)}</b><button type="button" data-month="1" data-key="sc-next" aria-label="다음 달">›</button></div>`;
-    if (wait) return `<section class="dcard"><h3>급여제공기록</h3><div class="vm-r">${nav}</div><p class="hint${wait === 'bad' ? ' err' : ''}" role="status">${wait === 'bad' ? '이 달 방문을 불러오지 못했습니다. 로그인했는지 확인하세요.' : '이 달 방문을 불러오는 중입니다…'}</p></section>`;
+    const nav = LTC.ui.monthNav('sc'), wait = LTC.ui.monthWait(m.ym);
+    if (wait) return `<section class="dcard"><h3>급여제공기록</h3><div class="vm-r">${nav}</div>${wait}</section>`;
     const plans = ((store.data.months[m.ym] || {}).plans || []).filter((p) => p.clientId === c.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
     const ST = { done: ['ok', '기록함'], miss: ['err', '기록 없음'], plan: ['gray', '예정'] }, stOf = (p) => (p.done ? 'done' : p.date < t ? 'miss' : 'plan');
     const n = { done: plans.filter((p) => stOf(p) === 'done').length, miss: plans.filter((p) => stOf(p) === 'miss').length };
@@ -131,11 +131,11 @@
     const pays = (box.pays || []).filter((p) => p.clientId === c.id).sort((a, b) => a.date.localeCompare(b.date)), backs = (box.backs || []).filter((p) => p.clientId === c.id), paid = pays.reduce((a, p) => a + p.amount, 0) - backs.reduce((a, p) => a + p.amount, 0);
     const fixed = (box.fixed || {})[c.id], self = bill ? (fixed !== undefined ? fixed : bill.selfPay) : 0, cut = bill ? (paid > 0 ? Math.min(bill.fromPay || 0, Math.max(0, self - paid)) : bill.fromPay || 0) : 0;   // 통장으로 받은 돈만큼은 급여에서 공제하지 않은 것으로 본다
     const due = bill ? Math.max(0, self - cut) : 0, left = Math.max(0, due - paid), rc = ((box.receipts || {})[c.id] || {}).no || '';
-    return `<div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 본인부담금</h3>
+    return `<div class="vm-r vm-top">${LTC.ui.monthNav('cp')}</div><div class="dgrid"><section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 본인부담금</h3>
       ${due || paid ? `<dl class="dl2"><div><dt>청구액</dt><dd>${won(due)}</dd></div>${cut ? `<div><dt>급여에서 공제</dt><dd>${won(cut)}</dd></div>` : ''}<div><dt>입금액</dt><dd>${won(paid)}</dd></div>
         <div><dt>미납액</dt><dd${left ? ' class="neg"' : ''}>${won(left)}</dd></div><div><dt>현금영수증 승인번호</dt><dd>${esc(rc) || (paid ? '<span class="neg">없음</span>' : '–')}</dd></div></dl>` : '<p class="hint">이달에 청구할 본인부담금이 없습니다.</p>'}
       <p class="hint">입금과 승인번호는 <a href="${LTC.ui.link('copay')}">본인부담금</a>에서 넣고 고칩니다.</p></section>
-      <section class="dcard"><h3>입금 내역</h3>${pays.length || backs.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
+      <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 입금 내역</h3>${pays.length || backs.length ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">입금일</th><th scope="col">입금자명</th><th scope="col" class="r">입금액</th></tr></thead>
         <tbody>${pays.map((p) => `<tr><th scope="row" class="nw">${esc(p.date)}</th><td>${esc(p.name || '')}</td><td class="r">${won(p.amount)}</td></tr>`).concat(backs.map((b) => `<tr><th scope="row" class="nw">${esc(b.date)}</th><td>${b.how === '비급여' ? '비급여 이용' : b.how === '환불' ? '돌려줌' : b.amount > 0 ? '다른 달로 넘김' : '다른 달에서 넘어옴'}</td><td class="r">${won(-b.amount)}</td></tr>`)).join('')}</tbody></table>` : '<p class="hint">이달 입금 내역이 없습니다.</p>'}</section></div>`;
   }
   // 인정번호: 전체가 있으면 전체, 없으면 끝 네 자리
@@ -180,7 +180,7 @@
   function baseCards(c, m, st) {
     const u = useOf(c.id, m);
     return `${termCard(c, 'copay')}${termCard(c, 'grade')}${dealCard(c)}<div class="dgrid"><div>${routineCard(c, m, true)}
-        <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용</h3>
+        <section class="dcard"><h3>이용 내역</h3><div class="vm-r">${LTC.ui.monthNav('us')}</div>
           ${u.used.length || u.stays.length ? `<dl class="dl2">${u.used.map((g) => `<div><dt>${esc(svcLabel(g.service))} · ${esc(nameOfStaff(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${u.stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(u.stays, (x) => x.rev.total))}</dd></div>` : ''}
             <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.cap > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.cap / u.limit)}${u.cap > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
           <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section></div>

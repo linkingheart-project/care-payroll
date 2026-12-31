@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.50.1'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.50.2'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -293,9 +293,13 @@
       : '<span>입력한 실적 없음</span>'}`;
   }
 
+  /* 화면 안에 두는 달 고르기: ‹ › 로 넘기거나, 가운데를 누르면 달력이 열린다. key: 다시 그려도 누르던 자리를 잃지 않게 붙이는 이름 */
+  const monthNav = (key) => `<div class="month" role="group" aria-label="조회할 달"><button type="button" data-month="-1" data-key="${key}-prev" aria-label="이전 달"${ym <= FIRST_MONTH ? ' disabled' : ''}>‹</button><label title="누르면 달력에서 고릅니다"><span class="sr">조회할 달 고르기</span><input type="month" data-ympick data-key="${key}-ym" value="${ym}" min="${FIRST_MONTH}" max="2099-12" required><span aria-hidden="true">${monthLabel(ym)}</span></label><button type="button" data-month="1" data-key="${key}-next" aria-label="다음 달">›</button></div>`;
+  /* 지난달 방문을 아직 불러오지 않았을 때 보일 말 → 준비됐으면 '' */
+  const monthWait = (m) => { const w = LTC.arch ? LTC.arch.need(m) : ''; return w ? `<p class="hint${w === 'bad' ? ' err' : ''}" role="status">${w === 'bad' ? '이 달 방문을 불러오지 못했습니다. 로그인했는지 확인하세요.' : '이 달 방문을 불러오는 중입니다…'}</p>` : ''; };
   function changeMonth(next) {
     if (!/^\d{4}-\d{2}$/.test(next) || next < FIRST_MONTH) return;
-    ym = next;
+    ym = next; if (LTC.notesUI && LTC.notesUI.year) LTC.notesUI.year(ym.slice(0, 4)); // 함께 보이는 기록 표도 그해로
     store.setMonth(ym);
     if (location.search.includes('m=')) {
       const u = new URL(location.href);
@@ -978,7 +982,7 @@
     const b = e.target.closest('[data-month]');
     if (b) changeMonth(store.shiftMonth(ym, Number(b.dataset.month)));
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'month-input') changeMonth(e.target.value); if (e.target.name === 'ui-year') { const t = today(); changeMonth(t.slice(0, 4) === e.target.value ? t.slice(0, 7) : `${e.target.value}-12`); } });
+  document.addEventListener('change', (e) => { if (e.target.id === 'month-input' || e.target.matches('[data-ympick]')) changeMonth(e.target.value); if (e.target.name === 'ui-year') { const t = today(); changeMonth(t.slice(0, 4) === e.target.value ? t.slice(0, 7) : `${e.target.value}-12`); } });
   // 다른 창이 한꺼번에 넣은 기록을 큰 저장소에서 다시 읽었다. 글자를 넣는 중이면 끝난 뒤에 그린다
   document.addEventListener('ltc-big', () => { const go = () => { if (LTC.ui.typing && LTC.ui.typing()) { setTimeout(go, 3000); return; } renderRail(); render(); }; go(); });
   // 다른 창에서 고친 내용을 덮어쓰지 않도록 다시 읽는다
@@ -1043,7 +1047,7 @@
     payTo, certNo, certText,
     pages: PAGES,
     me, noPay: () => !level(5), canOpen, mayMonth, level, lvl, gate, menuOf: (id) => PAGES.findIndex((g) => g.items.some((x) => Array.isArray(x) && (x[0] === id || (x[3] || []).includes(id)))),
-    sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, cal, chip, pcal, tut,
+    sortHead, onSort, goTo, goList, listWidth, longest, dateText, has, renderNow, typing, mode, modeBox, monthNav, monthWait, cal, chip, pcal, tut,
     $, $$, esc, won, pct, monthLabel, link, start, render, renderRail, band, legend, PARTS, select, lazySelect, number, finder, openFix, pickBox, pickAll, pickDel, pickEdit, picked, clearPicks, dropzone, payText, payNote, contractName, periodText, bar, icon, kpis, help, upLog, ask, eventLog, toast, download, backup, pageOf, csv, empty, groupWarnings, unready, warningsHtml, notices, oldInsNotice, bandOf,
     get ym() { return ym; },
     goMonth: changeMonth,

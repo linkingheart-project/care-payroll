@@ -57,7 +57,7 @@
       const types = Object.keys(N.TYPES).filter((k) => N.whoOf(k) === who && N.TYPES[k].tab === key && !hid(k)), label = (tabsOf(who).find(([k]) => k === key) || ['', key])[1];
       if (!types.length) return '';
       const list = recsOf(who).filter((r) => r.clientId === p.id && types.includes(r.type)).sort((a, b) => b.date.localeCompare(a.date));
-      const yNow = String(new Date().getFullYear()), years = Array.from(new Set(list.map((r) => r.date.slice(0, 4)).concat(yNow))).sort().reverse(), yOn = years.includes(yearOn) || yearOn === 'all' ? yearOn : yNow;
+      const yNow = String(new Date().getFullYear()), years = Array.from(new Set(list.map((r) => r.date.slice(0, 4)).concat(yNow, /^\d{4}$/.test(yearOn) ? yearOn : []))).sort().reverse(), yOn = years.includes(yearOn) || yearOn === 'all' ? yearOn : yNow;
       /* 케어포식 현황표: 주기마다 썼는지 한눈에. 칸을 누르면 그 기록이 열리고, 미작성 칸을 누르면 새로 쓴다 */
       const EV = { half: ['반기 1회', 2], year: ['연 1회', 1], month: ['월 1회', 12] }, at = `data-nwho="${who}" data-npid="${p.id}"`, now = today();
       const gridOf = (y) => {
@@ -359,5 +359,5 @@
   }
 
   { const old = N.OLD_EDU, list = store.data.snotes; if (LTC.ui.level(1) > 1 && Array.isArray(list) && list.some((r) => r.type === 'edu' && (old[r.kind] || !N.TYPES.edu.kinds.includes(r.kind)))) { list.forEach((r) => { if (r.type !== 'edu') return; if (old[r.kind]) r.kind = old[r.kind]; else if (!N.TYPES.edu.kinds.includes(r.kind)) { r.text = [r.kind, r.text].filter(Boolean).join(' · '); r.kind = '그 밖'; } }); store.save(); } }
-  LTC.notesUI = { dayIn, paper, card, click, open, recsOf, attach, download };
+  LTC.notesUI = { dayIn, paper, card, click, open, recsOf, attach, download, year: (y) => { yearOn = y; } };
 })();

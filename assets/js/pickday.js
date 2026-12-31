@@ -9,7 +9,7 @@
   const isMonth = () => el.type === 'month', lim = () => ({ lo: el.min || (isMonth() ? '1950-01' : '1900-01-01'), hi: el.max || (isMonth() ? '2099-12' : '2099-12-31') }), yLo = () => +lim().lo.slice(0, 4), yHi = () => +lim().hi.slice(0, 4), fits = (v) => v >= lim().lo && v <= lim().hi;
   const group = (y) => { const base = Math.max(yLo(), 2022); s.from = y >= base ? base + Math.floor((y - base) / 12) * 12 : Math.floor(y / 12) * 12; };
   /* 위의 작업 월에서는 마감한 달과 자료가 있는 달을 보인다 */
-  const stateOf = (ym) => { if (el.id !== 'month-input' || !LTC.store) return ''; const m = (LTC.store.data.months || {})[ym]; return !m ? '' : m.closed ? '마감' : (m.visits || []).length || (m.plans || []).length || m.cv ? '자료 있음' : ''; };
+  const stateOf = (ym) => { if (!(el.id === 'month-input' || el.matches('[data-ympick], [data-rmpick]')) || !LTC.store) return ''; const m = (LTC.store.data.months || {})[ym]; return !m ? '' : m.closed ? '마감' : (m.visits || []).length || (m.plans || []).length || m.cv ? '자료 있음' : ''; };
 
   const B = (act, text, o) => `<button type="button" class="pk-btn${(o || {}).cls ? ` ${o.cls}` : ''}" data-a="${act}"${(o || {}).off ? ' disabled' : ''}${(o || {}).say ? ` aria-label="${o.say}"` : ''}>${text}</button>`;
   function years() {

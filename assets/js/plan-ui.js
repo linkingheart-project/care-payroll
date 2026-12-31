@@ -20,9 +20,10 @@
   }
   /* 한 분의 한 달 달력. 방문을 누르면 급여기록 창, +를 누르면 일정 넣기 */
   function card(c, ym) {
+    const nav = LTC.ui.monthNav('pc'), wait = LTC.ui.monthWait(ym); if (wait) return `<section class="dcard"><h3>방문 일정</h3><div class="vm-r">${nav}</div>${wait}</section>`;
     const l = ((store.data.months[ym] || {}).plans || []).filter((p) => p.clientId === c.id).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))), t = today(), bad = {}; P.run({ ...store.data, clients: [store.data.clients.find((x) => x.id === c.id)] }, ym, t).forEach((x) => x.ids.forEach((id) => { if (!bad[id]) bad[id] = x; }));
     const st = (p) => (bad[p.id] && bad[p.id].lv === 'over' ? 'over' : !p.done && p.date < t ? 'soon' : bad[p.id] ? 'todo' : p.done ? 'done' : ''), tip = (p) => [[p.staffId, p.staffId2].map(staffName).filter(Boolean).join(', ') || '직원 미정', p.done ? '기록함' : p.date < t ? '기록 없음' : '예정', bad[p.id] ? P.RULES[bad[p.id].rule][0] : ''].filter(Boolean).join(', ');
-    return `<section class="dcard"><h3>${LTC.ui.monthLabel(ym)} 일정</h3>${limitLine(c.id, ym)}${cal(ym, (d) => ({ in: l.filter((p) => p.date === d).map((p) => chip(st(p), `${esc(p.from || p.time || '미정')} ${esc([p.staffId, p.staffId2].map(staffName).filter(Boolean).join(', ') || '직원 미정')}`, `data-pplan="${p.id}"`, tip(p))).join('') + `<button type="button" class="cv-add" data-pnew="${c.id}|${d}" aria-label="${Number(d.slice(8))}일 일정 넣기">+</button>` }), { mini: true })}
+    return `<section class="dcard"><h3>방문 일정</h3><div class="vm-r">${nav}${limitLine(c.id, ym)}</div>${cal(ym, (d) => ({ in: l.filter((p) => p.date === d).map((p) => chip(st(p), `${esc(p.from || p.time || '미정')} ${esc([p.staffId, p.staffId2].map(staffName).filter(Boolean).join(', ') || '직원 미정')}`, `data-pplan="${p.id}"`, tip(p))).join('') + `<button type="button" class="cv-add" data-pnew="${c.id}|${d}" aria-label="${Number(d.slice(8))}일 일정 넣기">+</button>` }), { mini: true })}
       <p class="hint">초록은 기록함, 진한 노랑은 기록 없음, 빨강은 청구가 막히는 방문, 연한 노랑은 확인할 방문입니다. 누르면 급여기록이 열립니다.</p></section>`;
   }
 
