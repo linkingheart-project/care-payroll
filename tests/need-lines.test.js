@@ -9,11 +9,11 @@ const med = { on: [1], text: { 1: '고혈압(햇살내과의원, 월 1회)' }, l
 
 test('한 줄에 한 문장이고, 다른 평가지에서 본 것을 함께 적는다', () => {
   const w = N.write(F, { docs: { fall, sore, med } }), l = sec(w, 3).split('\n'); assert.ok(l.length >= 4 && l.length <= 8); l.forEach((t) => assert.match(t, /[음함됨임]$/)); assert.ok(l.some((t) => /낙상위험도 평가\(2026\.12\.01\) 결과 17점으로 낙상 위험이 높은 상태임/.test(t)));
-  w.rows.forEach((r) => { const a = only(r.value).split('\n'); assert.equal(new Set(a).size, a.length, '같은 줄이 두 번'); assert.ok(a.length <= 9); a.forEach((t) => assert.ok(!/해야 함|필요가 있음/.test(t), `돌봄 요령: ${t}`)); if (r.id !== 's8') assert.match(a[a.length - 1], /판단됨$/); assert.ok(!/undefined|null|NaN|\.\./.test(r.value)); }); assert.match(sec(w, 1), /투약 서류\(2026\.11\.03\) 확인 결과 고혈압과 혈전 예방 관련 약 1가지를 복용하고 있음/); assert.match(full(w, 1), /^호흡·순환기계: 고혈압\n판단근거: [\s\S]+\n\n투약중인 약품\n노바스크 5mg \/ 혈압을 낮춤 \/ 어지러움, 두통, 부종 가능함$/); assert.ok(w.rows.find((r) => r.id === 's3').why.some((t) => t === '함께 본 낙상위험도: 2026.12.01'));
+  w.rows.forEach((r) => { const a = only(r.value).split('\n'); assert.equal(new Set(a).size, a.length, '같은 줄이 두 번'); assert.ok(a.length <= 9); a.forEach((t) => assert.ok(!/해야 함|필요가 있음/.test(t), `돌봄 요령: ${t}`)); if (r.id !== 's8') assert.match(a[a.length - 1], /판단됨$/); assert.ok(!/undefined|null|NaN|\.\./.test(r.value)); }); assert.match(sec(w, 1), /투약 서류\(2026\.11\.03\) 확인 결과 고혈압과 혈전 예방 관련 약 1가지를 복용하고 있음/); assert.ok(!/판단근거:|^호흡|키\/체중/.test(full(w, 1)), '체크한 것을 옮겨 적지 않는다'); assert.match(full(w, 1), /[\s\S]+\n\n투약중인 약품\n노바스크 5mg \/ 혈압을 낮춤 \/ 어지러움, 두통, 부종 가능함$/); assert.ok(w.rows.find((r) => r.id === 's3').why.some((t) => t === '함께 본 낙상위험도: 2026.12.01'));
 });
 test('체크한 것이 없는 구역은 다른 평가지가 있어도 만들지 않는다', () => { const w = N.write({ [k(2, /몸 씻/)]: 2 }, { docs: { fall, sore, med } }); assert.equal(sec(w, 3), ''); assert.equal(sec(w, 7), ''); });
-test('투약 서류가 없으면 약 이름을 확인하지 못했다고 적는다. 아직 모르면 적지 않는다', () => {
-  const v = { [k(1, /복약/)]: [1] }; assert.match(sec(N.write(v, { docs: { med: false } }), 1), /약 이름과 효능은 확인하지 못함/); assert.ok(!/확인하지 못함/.test(sec(N.write(v, { docs: { med: null } }), 1)));
+test('투약 서류가 없으면 평가지 글에 못 봤다는 말을 남기지 않고 복용하는 것만 적는다', () => {
+  const v = { [k(1, /복약/)]: [1] }; [false, null].forEach((med) => { const s = sec(N.write(v, { docs: { med } }), 1); assert.ok(!/확인하지 못|투약 서류|사유, 병원명/.test(s)); assert.match(s, /정기적으로 약을 복용하고 있음/); });
 });
 test('근거로 체크: 비어 있는 칸만, 서류에 적힌 것만', () => {
   const e = L.evidence({}, { med, sore, fall, cog: null, duty: null }), of = (s, re) => e.find((q) => q.key === k(s, re)); assert.deepEqual(of(1, /복약/).value, [1]); assert.equal(L.valuesOf(e)[`${k(1, /복약/)}:1`], '고혈압(햇살내과의원, 월 1회)'); assert.match(of(1, /순환/).say, /^고혈압/); assert.deepEqual(of(1, /영양상태/).value, [1]);
