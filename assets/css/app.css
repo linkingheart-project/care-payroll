@@ -2734,3 +2734,6 @@ table.bd.v2 thead th .sort:has(.th-src) > span:last-child { position: absolute; 
 
 /* 이름이 같은 분 고르기(수급자-보호자) */
 select.who-sel { display: block; width: auto !important; min-width: 150px !important; max-width: 220px; height: 34px; min-height: 34px; margin: 5px auto 0; padding: 4px 28px 4px 10px; font-size: 15px; font-weight: 500; } select.who-sel.blank { background-color: #fbeeec; border-color: #d3a199; }
+
+/* 옮겨 적은 동의서의 기관 도장 */
+.ag-org > span { display: inline-block; white-space: nowrap; } .ag-org > .fm-seal { margin-right: 44px; } .ag-org .fm-seal img { width: 58px; max-width: none; } .ag-org > .fm-seal img { left: auto; right: -30px; transform: translate(0, -50%); }

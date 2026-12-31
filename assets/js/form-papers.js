@@ -141,6 +141,8 @@
     const a = d && d.ag; if (!a) return; const day = el.querySelector('.fm-day .fm-e'), top = el.querySelector('.fm-top .fm-e'), rows = el.querySelectorAll('.fm-sign p'); if (day) day.textContent = kor(a.signed) || '    년    월    일'; if (top) top.textContent = a.officer || '';
     [a.sgC, a.sgG].forEach((s, i) => { if (rows[i] && /^[ML\d ]{4,9000}$/.test(s || '')) rows[i].insertAdjacentHTML('beforeend', `<svg class="fm-ink" viewBox="0 0 300 100"><path d="${s}"/></svg>`); });
     const G = LTC.signs, data = (LTC.store || {}).data, on = G && data && G.old(d, data) ? G.docParts(d, data).map(([, who, id], i) => { const h = G.by(data, who, id, G.docDay(d)); if (h && rows[i]) rows[i].insertAdjacentHTML('beforeend', h); return h; }).filter(Boolean).length : 0;
+    /* 이미 받아 옮겨 적은 동의서: 기관 이름과 대표자, 기관 도장·대표자 도장 */
+    if (d.held && a.signed && data) { const o = data.org || {}, I = (src) => (src ? `<img src="${esc(src)}" alt="">` : ''), box = el.querySelector('.fm-sign'); if (box) box.insertAdjacentHTML('afterend', `<p class="fm-org ag-org"><span class="fm-seal">${esc(o.name || '')}${I(o.stamp)}</span> <span class="ag-own">대표자 ${esc(o.owner || '')} <b class="fm-seal">(인)${I(o.ownerSeal)}</b></span></p>`); }
     if (!on && a.paper && !a.sgC && !a.sgG && rows[0]) rows[0].insertAdjacentHTML('beforeend', ' <small>종이에 서명 받음</small>');
   }
   /* 저장한 종이를 그대로 되살린 글. 체크와 고쳐 쓴 글까지 옮긴다. 새 양식(snap)만 */

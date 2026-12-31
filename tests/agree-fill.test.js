@@ -21,3 +21,10 @@ test('가족요양: 확인한 날은 계약일, 90분 사유는 65세 이상 배
 test('인정번호가 같으면 이름 뒤에 등급이 붙어 있어도 같은 분', () => {
   const I = LTC.clientImport, l = [{ id: '1', name: '가람', no: 'L1234567890' }, { id: '2', name: '나래', no: '' }]; assert.strictEqual(I.findClient(l, { name: '가람 (5등급)', no: 'L1234567890' }).id, '1'); assert.strictEqual(I.findClient(l, { name: '나래(3등급)', no: '' }).id, '2'); assert.strictEqual(I.findClient(l, { name: '가람', no: 'L0000000001' }), undefined); assert.strictEqual(I.bare('가람 (5등급)'), '가람'); assert.strictEqual(I.bare('가람(B)'), '가람(B)');
 });
+test('서명받은 개인정보 동의서 옮겨 적기: 계약일·입사일, 꼭 필요한 항목만, 한 번만', () => {
+  const id = (n) => Date.parse('2026-12-20').toString(36) + n, f = { f: 'client/x.png' }, d = data(); d.notes = []; d.org.owner = '대표'; d.org.sgAt = Date.parse('2026-12-31');
+  d.clients = [{ id: id('a'), name: '가람', guardian: '나래', guardianRel: '자녀', sgn: { g: f }, flow: { contract: { date: '2025-03-02' } } }, { id: id('b'), name: '다온', flow: { contract: { date: '2025-04-01' } } }, { id: id('c'), name: '라온', sgn: { c: f }, flow: {} }, { id: 'new1', name: '마루', sgn: { c: f }, flow: { contract: { date: '2025-05-01' } } }]; d.staff = [{ id: id('s'), name: '바다', join: '2024-01-02', sgn: { s: f } }];
+  assert.strictEqual(LTC.agreeFill(d), 3); const [a, b, s] = d.formDocs; assert.deepStrictEqual([a.on, a.ag.told, a.ag.signed, a.ag.guardian, a.ag.officer, b.ag.told, b.ag.signed, s.fid, s.on, s.ag.signed], [[0, 2], '2025-03-02', '2025-03-02', '나래', '대표', '2025-04-01', undefined, 's-agree', [0, 2, 4], '2024-01-02']);
+  assert.ok(LTC.signs.old(a, d)); assert.ok(!LTC.signs.old(b, d)); assert.ok(!LTC.signs.old({ id: 'x', fid: 'c-agree', ag: { signed: '2027-01-02' } }, d)); assert.strictEqual(LTC.agreeFill(d), 0); assert.strictEqual(LTC.signs.lacks(d).filter((x) => x.name === '다온').length, 1);
+  d.clients[1].sgn = { c: f }; assert.strictEqual(LTC.agreeFill(d), 1); assert.strictEqual(b.ag.signed, '2025-04-01'); d.formDocs = [a]; assert.strictEqual(LTC.agreeFill(d), 0, '지운 것은 다시 만들지 않는다');
+});

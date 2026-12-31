@@ -59,7 +59,7 @@
   const FORM = /^(c-standard|c-agree|s-agree|s-locate)$/;
   const sgAt = (data) => Number((data.org || {}).sgAt) || 0;   // 보관함에 서명을 처음 넣은 시각. 그 전에 올라온 서류를 옮겨 온 것으로 본다
   function old(r, data) {
-    if (!r || !r.id || !sgAt(data)) return false; const a = r.ag; if (a && !a.signed && !a.paper) return false; if (r.pact && !r.pact.signed) return false; if (r.fid && !FORM.test(r.fid)) return false; return moved(r) || (born(r.id) > 0 && born(r.id) <= sgAt(data));
+    if (!r || !r.id || !sgAt(data)) return false; const a = r.ag; if (a && !a.signed && !a.paper) return false; if (r.pact && !r.pact.signed) return false; if (r.fid && !FORM.test(r.fid)) return false; return !!r.held || moved(r) || (born(r.id) > 0 && born(r.id) <= sgAt(data));
   }
   /* 방문: 한 일을 적은 기록지만. 보관함을 만든 뒤에 새로 쓴 것(rec.nw)과 청구 시각으로 채운 것(af)은 뺀다 */
   const visit = (p, data) => !!(p && p.done && p.rec && !p.rec.nw && !p.af && sgAt(data) && Date.parse(`${p.date}T00:00:00+09:00`) <= sgAt(data));
@@ -92,7 +92,7 @@
       out.push({ who: who === 'staff' ? '직원' : guard ? '보호자' : '수급자', id, name, doc, date, lack: k, of }); };
     (data.notes || []).concat(data.snotes || []).forEach((r) => { if (!old(r, data)) return; const T = N.TYPES[r.type] || {}, of = nm(T.who === 'staff' ? data.staff : data.clients, r.clientId); if (r.ag && r.ag.sg) { parts(r, data).filter((p) => p[1] === 'staff').forEach((p) => want(T.label || r.type, r.date, of, p)); return; } parts(r, data).forEach((p) => want(T.label || r.type, r.date, of, p)); });
     (data.meetings || []).forEach((m) => { if (!old(m, data)) return; (m.staffIds || []).forEach((id) => { if (!((m.say || []).find((x) => x.staffId === id) || {}).sg) want('회의록 서명 목록', m.date, m.topic || '', ['참석자', 'staff', id]); }); });
-    (data.formDocs || []).forEach((d) => { if (!old(d, data)) return; docParts(d, data).forEach((p) => want(d.title || (d.fid === 'c-standard' ? '표준약관(이용계약서)' : '동의서'), docDay(d), nm(p[1] === 'staff' ? data.staff : data.clients, d.pid), p)); });
+    (data.formDocs || []).forEach((d) => { if (!d.held && !old(d, data)) return; docParts(d, data).forEach((p) => want(d.title || (d.fid === 'c-standard' ? '표준약관(이용계약서)' : '동의서'), docDay(d), nm(p[1] === 'staff' ? data.staff : data.clients, d.pid), p)); });
     Object.keys(data.months || {}).sort().forEach((ym) => (data.months[ym].plans || []).forEach((p) => { if (!visit(p, data)) return; const sg = (p.rec || {}).sg || {}, doc = `급여제공기록지(${p.service === 'bath' ? '방문목욕' : '방문요양'})`, of = nm(data.clients, p.clientId); if (!sg.w) want(doc, p.date, of, ['장기요양요원', 'staff', p.staffId]); if (p.staffId2 && !sg.w2) want(doc, p.date, of, ['장기요양요원', 'staff', p.staffId2]); if (!sg.c) want(doc, p.date, of, ['수급자 또는 보호자', 'near', p.clientId]); }));
     return out;
   }

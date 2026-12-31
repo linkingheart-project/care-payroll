@@ -4,7 +4,22 @@
    1부 드린 날·집에 둔 날은 그 뒤 첫 가정방문일(업무수행일지, 방문상담, 공단에 전송한 사회복지사 방문). 아직 방문하지 않았으면 비워 두고, 방문이 들어오면 채운다. 서명방법은 앱 서명. 들은 분은 보호자, 없으면 본인 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {}, iso = (v) => { const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(String(v || '')); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+  /* 서명받은 개인정보 동의서를 옮겨 적는다: 옮겨 온 분마다 한 장, 날짜는 수급자는 계약일, 직원은 입사일. 꼭 필요한 항목만 동의로 두고 고르는 항목은 비워 둔다.
+     held: 이미 받은 동의서라는 표시(보관한 서명과 도장을 붙인다). 서명이 하나도 없으면 서명한 날을 비워 두고, 서명이 들어오면 채운다. 지운 분은 다시 만들지 않는다(agf) */
+  function consents(data) {
+    const S = LTC.signs, at = Number((data.org || {}).sgAt) || 0; if (!S || !at) return 0; const boss = (data.org || {}).owner || '', have = new Map(), isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || ''); let n = 0; (data.formDocs || []).forEach((d) => { if (/^[cs]-agree$/.test(d.fid)) have.set(`${d.fid}|${d.pid}`, have.has(`${d.fid}|${d.pid}`) ? null : d); });
+    const born = (id) => { const t = parseInt(String(id || '').slice(0, 8), 36); return t > 1.5e12 && t <= at; }, each = (C) => (p) => {
+      const fid = C ? 'c-agree' : 's-agree', k = `${fid}|${p.id}`, day = C ? ((p.flow || {}).contract || {}).date : p.join, ink = isDay(day) && (C ? S.ofClient(p, 'c', day) || S.ofClient(p, 'g', day) : S.ofStaff(p));
+      if (have.has(k)) { const d = have.get(k); if (d && d.held && (d.ag || {}).fill && !d.ag.signed && ink) { d.ag.signed = d.ag.told; d.ag.app = true; n += 1; } return; }
+      if (p.agf || !String(p.name || '').trim() || !born(p.id) || !isDay(day) || Date.parse(day) > at) return;
+      const ag = { told: day, heard: true, how: '대면', name: p.name, heardBy: (C && p.guardian) || p.name, officer: boss, fill: 1 }; if (C && p.guardian) { ag.guardian = p.guardian; if (p.guardianRel) ag.rel = p.guardianRel; } if (ink) { ag.signed = day; ag.app = true; }
+      (data.formDocs = data.formDocs || []).push({ id: `ag-${p.id}`, fid, pid: p.id, at: `${day} 00:00`, on: C ? [0, 2] : [0, 2, 4], held: 1, ag }); p.agf = 1; n += 1; };
+    (data.clients || []).forEach(each(true)); (data.staff || []).forEach(each(false)); return n;
+  }
   function run(data) {
+    let n0 = 0; try { n0 = consents(data); } catch (e) { /* 동의서를 못 채워도 나머지는 채운다 */ } return n0 + plans(data);
+  }
+  function plans(data) {
     const A = LTC.agree, S = LTC.signs, K = LTC.formKit, SP = K && K.SPECS.plan; if (!A || !S) return 0; let n = 0, visits = null; const today = new Date().toLocaleDateString('sv'); const C = new Map((data.clients || []).map((c) => [c.id, c]));
     const wrote = {}; (data.notes || []).forEach((r) => { if (r.type === 'plan') wrote[r.staffId] = (wrote[r.staffId] || 0) + 1; }); const boss = (data.staff || []).filter((s) => s.job === 'director' && !s.leave).sort((a, b) => (wrote[b.id] || 0) - (wrote[a.id] || 0))[0] || {};
     const caller = (day, r) => (boss.id && !(boss.join && boss.join > day) ? boss.id : r.staffId);   // 시설장이 입사하기 전 서류는 쓴 사람
