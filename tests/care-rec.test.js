@@ -56,3 +56,11 @@ test('가족요양 기록지는 드리지 않아도 된다. 섞인 주는 드린
   const d = D([v({ date: '2026-10-06', rec: {}, service: 'family', code: '60' }), v({ date: '2026-10-07', rec: {}, service: 'bath' }), v({ date: '2026-10-13', rec: {}, service: 'family', code: '60' }), v({ date: '2026-10-14', rec: {}, staffId: 't' })]);
   assert.deepEqual(R.toGive(d, '2026-10', '2026-10-30').map((x) => x.free), [true, false]); assert.deepEqual(L.precheck.all(d, '2026-10', '2026-10-30').filter((x) => x.rule === 'give').flatMap((x) => x.dates), ['2026-10-13', '2026-10-14']);
 });
+test('빈 기록지: 그달 이용하는 분의 급여·요양보호사마다 한 줄, 일정이 없으면 앞의 달에서', () => {
+  const d = D([v({}), v({ date: '2026-10-07' }), v({ date: '2026-10-08', staffId: 't' }), v({ date: '2026-10-09', service: 'bath', staffId2: 't' }), v({ date: '2026-10-09', service: 'nurse' })]);
+  d.clients.push({ id: 'e', name: '끝난분', flow: { end: { date: '2026-09-30' } } }, { id: 'n', name: '새로운분', flow: { contract: { date: '2026-10-20' } } }, { id: 'o', name: '오래전분', flow: { contract: { date: '2025-01-01' } } });
+  const ids = (ym) => R.blanks(d, ym).map((r) => r.id); assert.deepEqual(ids('2026-10'), ['c|care|s', 'c|care|t', 'c|bath|s+t', 'n|care|']); assert.deepEqual(ids('2026-11').slice(0, 3), ['c|care|s', 'c|care|t', 'c|bath|s+t']); assert.equal(ids('2027-03').length, 0);
+  d.staff[1].leave = '2026-10-31'; assert.deepEqual(ids('2026-11').slice(0, 2), ['c|care|s', 'c|bath|s']);
+  const h = L.papers.careBlank(d.clients[0], '2026-11', d, ['s']); assert.equal((h.match(/윤새봄/g) || []).length, 7); assert.ok(h.includes('강보리') && h.includes('( 2026 )년') && !h.includes('☑') && !/n3 on|class="sg[vi]"/.test(h)); assert.equal((h.match(/<tr class="sd">/g) || []).length, 7);
+  const b = L.papers.bathBlank(d.clients[0], '2026-11', d, ['s', 't']); assert.equal((b.match(/한도담/g) || []).length, 3); assert.equal((b.match(/✓/g) || []).length, 0); assert.equal((L.papers.bathSheets(d.clients[0], '2026-11', D([]), true).join('').match(/윤새봄/g) || []).length, 0);
+});

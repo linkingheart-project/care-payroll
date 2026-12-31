@@ -60,6 +60,21 @@
   }
   /* 태그를 올린 달에 태그도 기록지도 없는 방문 */
   const noSheet = (data, ym) => { const l = ((data.months || {})[ym] || {}).plans || []; return l.some((p) => p.rf) ? l.filter((p) => p.done && !p.rf && p.service !== 'nurse' && !has(p)) : []; };
-  LTC.careRec = { itemOf, plansOf, planOn, withPlan, DID, STATE, HOW, ITEMS, BATH, HAND, gaveOf, of, has, noteOf, before, sum, clean, toGive, byHand, noSheet, weekOf, plus, blank };
+  /* 수급자 댁에 둘 빈 기록지: 그달 이용하는 분의 급여와 요양보호사마다 한 줄 → [{ id, clientId, b, who: [직원] }]
+     그달 일정이 없으면 청구한 방문, 그것도 없으면 앞의 석 달에서 가장 가까운 달을 본다. 처음 오신 분은 요양보호사 이름을 비워 둔다 */
+  function blanks(data, ym) {
+    const first = `${ym}-01`, last = plus(`${plus(first, 31).slice(0, 7)}-01`, -1), back = [ym]; while (back.length < 4) back.push(plus(`${back[back.length - 1]}-01`, -1).slice(0, 7));
+    const box = (s) => (s === 'bath' ? 'bath' : 'care'), group = (l) => { const o = {}; (l || []).forEach((x) => { if (x.service !== 'nurse') (o[x.clientId] = o[x.clientId] || []).push(x); }); return o; }, by = back.map((k) => { const m = (data.months || {})[k] || {}; return [group(m.plans), group(m.visits)]; }), staff = {}, out = [];
+    (data.staff || []).forEach((s) => { staff[s.id] = s; });
+    (data.clients || []).forEach((c) => {
+      const w = c.flow || {}, end = (w.end || {}).date || c.leave || '', start = (w.service || {}).date || '', h = LTC.clientFlow ? LTC.clientFlow.holdOn(c, last) : null; if (!c.name || (end && end < first) || (start && start > last) || (h && h.from <= first)) return;
+      const hit = by.map(([p, v]) => p[c.id] || v[c.id]).find(Boolean), rows = {}, add = (b, who) => { const id = `${c.id}|${b}|${who.join('+')}`; rows[id] = { id, clientId: c.id, b, who }; };
+      if (hit) hit.forEach((x) => add(box(x.service), [x.staffId, x.staffId2].filter((s) => s && staff[s] && !(staff[s].leave && staff[s].leave < first)).sort()));
+      else { const r = (c.routine || []).filter((x) => x.service && x.service !== 'nurse'); if (r.length) r.forEach((x) => add(box(x.service), [])); else if ((start || (w.contract || {}).date || '') >= `${back[1]}-01`) add('care', []); }
+      const l = Object.values(rows); l.filter((r) => r.who.length || !l.some((x) => x.b === r.b && x.who.length)).forEach((r) => out.push(r));   // 이름 빈 줄은 다른 줄이 없을 때만
+    });
+    return out;
+  }
+  LTC.careRec = { blanks, itemOf, plansOf, planOn, withPlan, DID, STATE, HOW, ITEMS, BATH, HAND, gaveOf, of, has, noteOf, before, sum, clean, toGive, byHand, noSheet, weekOf, plus, blank };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
