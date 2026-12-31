@@ -11,13 +11,13 @@ test('체크하지 않은 구역은 글을 만들지 않고 없음으로 쓰지�
   const w = N.write(F, {}); assert.equal(sec(w, 4), undefined); assert.equal(sec(w, 7), undefined); assert.ok(w.ask.some((t) => /만들지 않은 글: 간호관리, 거주환경, 희망하는 서비스/.test(t))); assert.ok(!/행동증상/.test(sec(w, 5))); assert.ok(w.ask.some((t) => /행동증상/.test(t))); assert.deepEqual(N.write({}, {}).rows, []);
 });
 test('도움 수준을 묶어 한 문장으로 쓰고 조사를 맞춘다', () => {
-  assert.match(sec(N.write(F, {}), 2), /^세수는 스스로 할 수 있으나 화장실 이용은 지시나 준비 도움, 몸 씻기는 전적인 도움이 필요함\./); assert.match(sec(N.write(F, {}), 3), /^지팡이를 사용하여 스스로 보행할 수 있음\./); assert.match(sec(N.write(F, {}), 5), /^단기 기억력 저하가 있음\./);
+  assert.match(sec(N.write(F, {}), 2), /^관찰 결과 세수는 스스로 할 수 있으나 화장실 이용은 지시나 준비 도움, 몸 씻기는 전적인 도움이 필요한 것으로 확인됨\n/); assert.match(sec(N.write(F, {}), 3), /^관찰 결과 지팡이를 사용하여 스스로 보행할 수 있는 것으로 확인됨\n/); assert.match(sec(N.write(F, {}), 5), /^면담 결과 단기 기억력 저하가 있는 것으로 확인됨\n/);
 });
 test('같은 것을 체크하면 언제나 같은 글이고, 구역마다 맺는말이 다르다', () => {
-  const a = N.write(F, { grade: '3등급' }), b = N.write(JSON.parse(JSON.stringify(F)), { grade: '3등급' }); assert.deepEqual(a, b); const ends = a.rows.map((r) => r.value.split('\n').pop()); assert.equal(new Set(ends).size, ends.length); assert.match(sec(a, 9), /^장기요양 3등급이며 고혈압을 앓고 있음\./);
+  const a = N.write(F, { grade: '3등급' }), b = N.write(JSON.parse(JSON.stringify(F)), { grade: '3등급' }); assert.deepEqual(a, b); const ends = a.rows.map((r) => r.value.split('\n').pop()); assert.equal(new Set(ends).size, ends.length); assert.match(sec(a, 9), /^본 수급자는 3등급으로 고혈압을 앓고 있는 상태임\n/);
 });
 test('면담에서 들은 말과 본 것은 말한 사람을 밝혀 넣는다', () => {
-  const w = N.write(F, { memo: { 3: { client: '계단에서 무릎이 아파요' }, 6: { keeper: '주말마다 가요' } } }); assert.match(sec(w, 3), /면담 중 수급자가 계단에서 무릎이 아프다고 진술함\./); assert.match(sec(w, 6), /보호자 상담 결과/); assert.ok(w.rows.find((r) => r.id === 's3').why.some((t) => /수급자가 한 말/.test(t)));
+  const w = N.write(F, { memo: { 3: { client: '계단에서 무릎이 아파요' }, 6: { keeper: '주말마다 가요' } } }); assert.match(sec(w, 3), /면담 중 수급자가 계단에서 무릎이 아프다고 진술함(\n|$)/); assert.match(sec(w, 6), /보호자 상담 결과/); assert.ok(w.rows.find((r) => r.id === 's3').why.some((t) => /수급자가 한 말/.test(t)));
 });
 test('지난 욕구사정과 견주어 달라진 도움은 종합의견에 한 번만 쓴다', () => {
   const w = N.write(F, { last: Object.assign({}, F, { [k(2, /화장실/)]: 0 }) }); assert.match(sec(w, 9), /지난 욕구사정에 비해 화장실 이용에 필요한 도움이 늘었음/); assert.ok(!/지난 욕구사정/.test(w.rows.slice(0, -1).map((r) => r.value).join())); assert.ok(!/지난 욕구사정/.test(sec(N.write(F, { last: F }), 9)));

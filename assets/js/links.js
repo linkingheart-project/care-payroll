@@ -76,6 +76,7 @@
     [/^\/formDocs\/#$/, (h) => ['저장한 서식', String(h.rec.at || '').slice(0, 10), h.rec.title || h.rec.name || '', STAY]],
     [/^\/budget\//, (h) => ['예산서의 직원 인건비', h.keys.find((k) => /^\d{4}/.test(k)) || '', '', STAY]],
     [/^\/clients\/#\/routine/, (h, c) => ['수급자 기본 이용 일정', '', `${c.nm(((c.data.clients || [])[h.keys[1]] || {}).id)}의 담당`, STAY]],
+    [/^\/clients\/#\/asks\//, (h, c) => { const a = (((c.data.clients || [])[h.keys[1]] || {}).asks || [])[h.keys[3]] || {}; return ['보호자 질문지', a.made || '', '받은 답은 지워지지 않습니다. 다시 넣을 수 있습니다', STAY]; }],
     [/^\/clients\/#/, (h, c) => ['다른 수급자 정보', '', c.nm(((c.data.clients || [])[h.keys[1]] || {}).id), STAY]],
     [/^\/staff\/#/, (h, c) => ['다른 직원 정보', '', c.nm(((c.data.staff || [])[h.keys[1]] || {}).id), STAY]],
     [/^\/weekly\/#$/, (h) => ['상태변화기록', h.rec.week, cut(h.rec.text), STAY]],
