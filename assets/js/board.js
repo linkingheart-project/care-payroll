@@ -44,6 +44,7 @@
   function stageOf(c, data, today) {
     const f = c.flow || {}, at = (k) => (f[k] || {}).date || '';
     if (at('end')) return LTC.notes && LTC.notes.closing(c, (data || {}).notes).left.length ? '종결 중' : '종결'; // 종결 서류를 쓰기 시작했고 아직 남은 서류가 있으면 종결 중
+    if (LTC.clientFlow && LTC.clientFlow.holdOn && LTC.clientFlow.holdOn(c, today || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10))) return '보류';
     if ((at('service') && !(today && at('service') > today)) || Object.keys((data && data.months) || {}).some((m) => ((data.months[m] || {}).visits || []).some((v) => v.clientId === c.id))) return '이용 중';
     return at('contract') ? '시작 준비' : at('consult') ? '초기상담' : '이용 중';
   }
@@ -69,8 +70,9 @@
       const left = F.daysTo(F.endOfCert(c), today); if (left !== null && left <= F.RENEW_DAYS) add('start', '갱신', left < 0 ? '인정 유효기간 갱신' : '인정 유효기간 갱신 신청', c.certTo, { tab: 'info' });
       const names = D.BASE.client.slice(0, 4).map(([n]) => n); D.rows(c, 'client', today, D.link(c, 'client', data)).list.filter((x) => names.includes(x.name) && x.state !== 'ok').forEach((x) => { if (x.name === names[0] && c.certTo) return; const short = x.name.replace('장기요양급여 ', '').replace('표준장기요양', '');
         if (x.state === 'miss') add('start', '넣기', `${short} 넣기`, '', { tab: 'start' }); else if (x.state === 'sign') add('start', '서명', `${short} 서명 받기`, '', { tab: 'start', u: 'soon' }); else add('start', '갱신', `${short} 새로 받기`, x.doc.until, { tab: 'start' }); });
-      if (stage === '이용 중' || stage === '시작 준비') {
-        const using = stage === '이용 중', H = halves(year).filter((h) => h[0] <= today && !(start && start > h[1]));
+      const held = stage === '보류'; // 보류한 동안에는 그 기간을 뺀 남은 일만
+      if (stage === '이용 중' || held || stage === '시작 준비') {
+        const using = stage === '이용 중' || held, H = halves(year).filter((h) => h[0] <= today && !(start && start > h[1]));
         [['fall', '낙상위험도'], ['sore', '욕창위험도'], ['cog', '인지기능']].concat(using ? [['review', '결과평가']] : []).forEach(([t, label]) => H.forEach((h) => { if (N.freeOf(c, t, h[0], h[1])) return; if (!has(t, h[0], h[1])) add('assess', '쓰기', `${h[2]} ${label} 쓰기`, using ? h[1] : '', rec(t)); }));
         if (!has('need', `${year}-01-01`, `${year}-12-31`) && !N.freeOf(c, 'need', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', '욕구사정 쓰기', using ? `${year}-12-31` : '', rec('need'));
         // 계획은 급여 종류마다 한 장: 방문목욕은 정한 요일이 있거나 전에 계획을 쓴 분만
@@ -79,12 +81,12 @@
           if (!of.some((r) => r.date >= `${year}-01-01` && r.date <= `${year}-12-31`)) { if (!N.freeOf(c, 'plan', `${year}-01-01`, `${year}-12-31`)) add('assess', '쓰기', `${nm} 쓰기`, using ? `${year}-12-31` : '', rec('plan', k)); return; } if (!p.told) add('assess', LTC.agree.next(p), `${nm} ${{ 설명: '설명하고 서명 받기', 서명: '서명 받기' }[LTC.agree.next(p)] || LTC.agree.next(p)}`, '', { n: Object.assign(rec('plan').n, { id: p.id }) }); else if (!p.sent) add('assess', '통보', `${nm} 공단에 통보하기`, '', { n: Object.assign(rec('plan').n, { id: p.id }) }); });
       }
       if (stage === '시작 준비') { if (!notes.some((r) => r.type === 'assign' && r.date >= at('contract'))) add('staff', '정하기', '담당 요양보호사 배정하고 인계하기', '', rec('assign', '처음 배정')); else if (!at('service')) add('staff', '정하기', '첫 방문일 정하기', '', { tab: 'staff', stage: 'service' }); }
-      if (stage === '이용 중') {
+      if (stage === '이용 중' || held) {
         N.moved(c, data, today).forEach((m) => { const s = (data.staff || []).find((x) => x.id === m.to); if (s) add('staff', '인계', `${s.name}에게 인계한 기록 쓰기`, '', Object.assign(rec('assign', '직원 변경'), { u: 'soon' })); });
         const talk = N.talkAfter(c, notes, today); if (talk) add('case', '상담', '직원변경 상담 쓰기', talk.by, rec('consult', '직원변경 상담'));
-        const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id), late = plans.filter((p) => !p.done && p.date < today);
+        const plans = (((data.months || {})[ym] || {}).plans || []).filter((p) => p.clientId === c.id), late = plans.filter((p) => !p.done && p.date < today && !F.holdOn(c, p.date));
         if (late.length) add('record', '쓰기', `기록 없는 방문 ${late.length}건 쓰기`, late.map((p) => p.date).sort()[0], { tab: 'record' });
-        if (!has('duty', `${ym}-01`, lastDay(ym))) add('record', '쓰기', `${Number(ym.slice(5))}월 업무수행일지 쓰기`, lastDay(ym), rec('duty'));
+        if (!has('duty', `${ym}-01`, lastDay(ym)) && !N.freeOf(c, 'duty', `${ym}-01`, lastDay(ym))) add('record', '쓰기', `${Number(ym.slice(5))}월 업무수행일지 쓰기`, lastDay(ym), rec('duty'));
         if (opts.weekly && LTC.weekly) { const W = LTC.weekly;
           for (let w = W.weekOf(`${ym}-01`); w <= today; w = W.shift(w, 1)) { if (!W.targets([c], w).length) continue; const r = W.find(opts.weekly, c.id, w), sun = new Date(Date.parse(w + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10); if (W.statusOf(r) === 'none') add('record', '쓰기', `${W.label(w)} 상태변화 쓰기`, sun, { week: w }); else if ((r.written || '') > out.record.last) out.record.last = r.written; } }
         const did = plans.filter((p) => p.done).map((p) => p.date).sort().pop() || ''; if (did > out.record.last) out.record.last = did;

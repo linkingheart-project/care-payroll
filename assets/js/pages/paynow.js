@@ -36,7 +36,7 @@
   /* 이달 급여 현황: 직원마다 지급, 공제, 실수령액, 명세서와 이체까지 한 줄로 */
   const f = { q: '', todo: '', job: '', form: '' }, { box, find, hit, line } = K.filters(f), { cell, click } = K;
   const slipOf = (r) => { if (r.p.ledger) return cell('none', '–'); const x = r.slip, res = x && x.res && x.res.g === x.group ? x.res.s : ''; return !x || !x.group ? (x && x.state === 'sent' ? cell('done', '보냄') : cell('todo', '안 보냄')) : res === 'fail' ? cell('soon', '전달 실패') : cell('done', res === 'ok' ? '전달됨' : '보냄'); };
-  const outOf = (r) => (r.net <= 0 || r.p.ledger ? cell('none', '–') : r.outState === 'done' ? cell('done', K.dayText(r.out.date)) : r.outState === 'diff' ? cell('soon', '금액 바뀜', `${won(num(r.out.amount))} 보냄`) : !(r.p.staff.bank && r.p.staff.account) ? cell('soon', '계좌 없음') : cell('todo', '이체 전'));
+  const outOf = (r) => (r.net <= 0 || r.p.ledger ? cell('none', '–') : r.outState === 'done' ? cell('done', K.dayText(r.out.date)) : r.outState === 'diff' ? cell('soon', '금액 바뀜', `${won(num(r.out.amount))} 보냄`) : !(LTC.ui.payTo(r.p.staff).bank && LTC.ui.payTo(r.p.staff).account) ? cell('soon', '계좌 없음') : cell('todo', '이체 전'));
   const busy = (r) => !r.p.ledger && (r.noPay || (r.net > 0 && r.outState !== 'done') || !r.slip);
   function overview() {
     const m = LTC.ui.month(), all = V.payRows(m), n = LTC.ui.groupWarnings(m.warnings).length, bad = m.warnings.some((w) => w.level === 'error'), paid = all.filter((r) => r.gross);
@@ -52,7 +52,7 @@
   function openOut(id) {
     const ym = LTC.ui.ym, all = V.payRows(LTC.ui.month()).filter((r) => r.net > 0), one = id && all.find((r) => r.id === id), todo = one ? [one] : all.filter((r) => r.outState !== 'done'), old = one && one.out;
     if (!todo.length) { toast('모두 적었습니다.'); return; }
-    const none = todo.filter((r) => !(r.p.staff.bank && r.p.staff.account)).length;
+    const none = todo.filter((r) => !(LTC.ui.payTo(r.p.staff).bank && LTC.ui.payTo(r.p.staff).account)).length;
     K.win(`${one ? `${one.name} ` : ''}${monthLabel(ym)} 급여 이체`, `<dl class="cp-sum"><div><dt>직원</dt><dd>${todo.length}명</dd></div><div class="todo"><dt>실수령액</dt><dd>${won(LTC.sum(todo, (r) => r.net))}</dd></div></dl>
       <div class="grid"><label class="f"><span>보낸 날 <b class="req">*</b></span><input type="date" name="date" value="${LTC.ui.esc((old || {}).date || K.today())}"></label></div>
       ${none ? `<p class="hint">은행이나 계좌번호가 없는 직원이 ${none}명 있습니다. 직원 정보에서 넣어야 이체 파일에 들어갑니다.</p>` : ''}<p class="hint">실제 이체는 은행에서 합니다. 여기에는 보낸 날만 적습니다.</p>

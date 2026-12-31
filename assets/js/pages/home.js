@@ -32,7 +32,7 @@
   }
   function home() {
     loadWeekly(); const D = store.data, t = K.today(), ym = t.slice(0, 7);
-    const F = LTC.clientFlow, using = D.clients.filter((c) => String(c.name || '').trim() && B.stageOf(c, D) !== '초기상담' && !F.ended(c)).length, working = D.staff.filter((s) => !s.leave || s.leave >= t).length;
+    const F = LTC.clientFlow, using = D.clients.filter((c) => String(c.name || '').trim() && !['초기상담', '보류'].includes(B.stageOf(c, D)) && !F.ended(c)).length, working = D.staff.filter((s) => !s.leave || s.leave >= t).length;
     const plans = (((D.months || {})[ym] || {}).plans || []).filter((p) => p.date === t).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')), done = plans.filter((p) => p.done).length;
     const trips = ((D.trips || {}).plans || []).filter((p) => p.month === ym).map((p) => ({ p, l: T.dayVisits(p, t) })).filter((x) => x.l.length), nTrip = trips.reduce((a, x) => a + x.l.length, 0);
     const give = [...new Set([LTC.careRec.plus(`${ym}-01`, -1).slice(0, 7), ym].flatMap((m) => LTC.careRec.toGive(D, m, t).filter((x) => !x.gave).map((x) => `${x.clientId}|${m}`)))], giveJob = give.length ? [{ page: 'schedule?v=give', u: 'soon', name: '손으로 쓴 제공기록지 전달', left: '', names: [...new Set(give.map((x) => (D.clients.find((c) => c.id === x.split('|')[0]) || {}).name || ''))] }] : [];

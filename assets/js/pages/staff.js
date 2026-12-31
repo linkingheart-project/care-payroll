@@ -587,9 +587,9 @@
         .map((x) => ({ nontax: x.querySelector('[data-tax]').value === 'free', name: x.querySelector('[data-n]').value.trim(), amount: num(x.querySelector('[data-a]').value) }))
         .filter((f) => f.amount);
       if (noPay) { const mine = LTC.roles.view({ staff: [next] }, LTC.ui.me().perm).staff[0]; next = Object.assign({}, person.id ? person : { contracts: [] }, mine); } else next = LTC.withContract(next, terms);
-      const at = store.data.staff.findIndex((x) => x.id === next.id);
+      const at = store.data.staff.findIndex((x) => x.id === next.id), moved = at >= 0 && LTC.clientFlow ? LTC.clientFlow.telMove(store.data, next, store.data.staff[at].slipPhone) : 0;
       if (at >= 0) store.data.staff[at] = next; else { store.data.staff.push(next); filt = 'all'; } sel = next.id;
-      store.save(); dlg.close(); render(); toast('저장했습니다.');
+      store.save(); dlg.close(); render(); toast(moved ? `저장했습니다. 보호자 연락처 ${moved}곳도 같은 번호로 바꿨습니다.` : '저장했습니다.');
     });
     dlg.classList.remove('big');
     dlg.showModal();
@@ -639,7 +639,7 @@
         ['4대보험', (x) => insText(x.staff)],
       ],
       commit: (add, fix, d) => {
-        fix.forEach((x) => { store.data.staff = store.data.staff.map((s) => (s.id === x.old ? rules.merge(s, x, store.id, ym, d.from, d.to) : s)); });
+        fix.forEach((x) => { store.data.staff = store.data.staff.map((s) => { if (s.id !== x.old) return s; const n = rules.merge(s, x, store.id, ym, d.from, d.to); LTC.clientFlow.telMove(store.data, n, s.slipPhone); return n; }); });
         store.data.staff = store.data.staff.concat(add.map((x) => rules.create(x, store.id, d.from, d.to)));
         store.save(); render();
         return [add.length && `직원 ${add.length}명을 추가했습니다.`, fix.length && `${fix.length}명을 고쳤습니다.`].filter(Boolean).join(' ');

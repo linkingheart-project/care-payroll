@@ -23,7 +23,7 @@ test('급여 점검: 실수령액이 합계와 다르면 잡고, 직원마다 �
   const x = good(); x.net -= 5000; const l = A.row(x, '2026-03'), p = A.people(l.concat(A.row(x, '2026-04'))); assert.equal(l.find((r) => r.item === '실수령액').diff, 5000); assert.equal(p.length, 1); assert.deepEqual([p[0].from, p[0].to], ['2026-03', '2026-04']);
 });
 test('급여 점검: 방문 일정에서 공휴일과 밤 시간, 가족요양 시간을 센다', () => {
-  const e = A.extra([{ staffId: 'a', service: 'care', code: '120', date: '2026-01-01', from: '21:00' }, { staffId: 'a', service: 'family', code: '60', date: '2026-01-02', from: '09:00' }, { staffId: 'a', service: 'care', code: '60', date: '2026-01-05', from: '09:00', done: false }], (d) => d === '2026-01-01'); assert.deepEqual(e.a, { off: 2, night: 1, kin: 1 });
+  const e = A.extra([{ staffId: 'a', service: 'care', code: '120', date: '2026-01-01', from: '21:00' }, { staffId: 'a', service: 'family', code: '60', date: '2026-01-02', from: '09:00' }, { staffId: 'a', service: 'care', code: '60', date: '2026-01-05', from: '09:00', done: false }], (d) => d === '2026-01-01'); assert.deepEqual([e.a.off, e.a.night, e.a.kin], [2, 1, 1]); assert.deepEqual([[...e.a.offOn], [...e.a.svc], [...e.a.nightOn]], [['2026-01-01'], ['일반 방문요양'], ['2026-01-01']]);
 });
 
 /* 까닭 고르기 */
@@ -46,8 +46,9 @@ test('급여 점검: 가족요양은 휴일·야간수당 점검에 나오지 �
   const v = (clientId, staffId, service) => ({ clientId, staffId, service, code: '60', count: 20 }), p = (clientId, staffId, o) => Object.assign({ clientId, staffId, service: 'care', code: '60', date: '2026-01-01', from: '05:00' }, o);
   const d = { months: { '2025-12': { visits: [v('c4', 'mix', 'family')] }, '2026-01': { visits: [v('c1', 'fam', 'family'), v('c2', 'mix', 'family'), v('c3', 'mix', 'care')] } } };
   const e = A.extra([p('c1', 'fam'), p('c9', 'fam'), p('c2', 'mix'), p('c3', 'mix'), p('c4', 'mix')], (x) => x === '2026-01-01', A.kinOf(d, '2026-01'));
-  assert.deepEqual(e.fam, { off: 0, night: 0, kin: 2 }); assert.deepEqual(e.mix, { off: 1, night: 1, kin: 2 });
-  assert.ok(!of(good(), '2026-03', e.fam).some((r) => /가산수당/.test(r[0]))); assert.ok(has(of(good(), '2026-03', e.mix), '휴일 가산수당')); assert.ok(has(of(good(), '2026-03', e.mix), '야간 가산수당'));
+  assert.deepEqual(e.fam, { off: 0, night: 0, kin: 2 }); assert.deepEqual([e.mix.off, e.mix.night, e.mix.kin], [0, 1, 2], '그날 가족요양도 했으면 일반 요양의 휴일 시간도 빼고, 다른 날이면 센다');
+  const e2 = A.extra([p('c2', 'mix', { date: '2026-01-02' }), p('c3', 'mix')], (x) => x === '2026-01-01', A.kinOf(d, '2026-01')); assert.equal(e2.mix.off, 1);
+  assert.ok(!of(good(), '2026-03', e.fam).some((r) => /가산수당/.test(r[0]))); assert.ok(!of(good(), '2026-03', e.mix).some((r) => r[0] === '휴일 가산수당')); assert.ok(has(of(good(), '2026-03', e2.mix), '휴일 가산수당')); assert.ok(has(of(good(), '2026-03', e.mix), '야간 가산수당'));
 });
 test('급여 점검: 가족관계가 적힌 일정, 일반 요양과 섞인 짝, 청구가 없는 달도 가족요양을 가려낸다', () => {
   const v = (clientId, staffId, service, code) => ({ clientId, staffId, service, code, count: 20 }), p = (clientId, staffId, o) => Object.assign({ clientId, staffId, service: 'care', code: '60', date: '2026-01-02', from: '05:00' }, o);
@@ -59,4 +60,7 @@ test('급여 점검: 가족목욕은 두 사람 모두 휴일·야간 시간에�
   const d = { months: { '2026-01': { visits: [v('c1', 'fam', 'family')] } } }, k = A.kinOf(d, '2026-01'), h = (x) => x === '2026-01-01';
   assert.deepEqual(A.extra([b('c1'), b('c2', { kin: '자녀' })], h, k), { fam: { off: 0, night: 0, kin: 0 }, mate: { off: 0, night: 0, kin: 0 } });
   const e = A.extra([b('c3', { staffId: 'x' })], h, k); assert.deepEqual([e.x.off, e.mate.off], [1, 1]);
+});
+test('급여 점검: 휴일 가산 까닭에 날짜와 급여 종류가 나온다', () => {
+  const r = A.row(good(), '2026-03', { off: 5, offOn: new Set(['2026-03-02', '2026-03-01']), svc: new Set(['일반 방문요양']) }).find((x) => x.item === '휴일 가산수당'); assert.match(r.why, /^3월 1일, 2일에 일반 방문요양 5시간 일했습니다\(공휴일\)\. 가족요양·가족목욕은 뺀 시간입니다\./);
 });

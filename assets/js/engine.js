@@ -63,7 +63,7 @@
   const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
   // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
   const ANNUAL_RATE = 15 / 260.4;
-  const RULES = 4;            // 계산 방식 번호. 마감할 때 함께 저장한다
+  const RULES = 5;            // 계산 방식 번호. 마감할 때 함께 저장한다
 
   const num = (v) => {
     const n = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v);
@@ -501,6 +501,9 @@
     let eiPay = 0, eiOther = false; // 가족요양·방문목욕으로 번 돈과, 다른 서비스도 했는지
     // 가족인 요양보호사에게는 중증 가산금이 없다. 가족요양을 하는 수급자에게 간 목욕도 같다
     const kin = new Set(ctx.rules >= 3 ? visits.filter(({ v }) => v.service === 'family').map(({ v }) => v.clientId) : []);
+    // 그날 가족요양도 한 날의 일요일·공휴일 방문은 휴일 가산수당 대상이 아니다. 청구자료에서 센 수(holFam)가 없으면 방문 일정의 날짜로 센다
+    const plans = (ctx.month && ctx.month.plans) || [], mine = (p) => p.staffId === person.id || p.staffId2 === person.id, famDays = new Set(ctx.rules < 5 ? [] : plans.filter((p) => p.done !== false && mine(p) && (p.service === 'family' || (p.service === 'care' && p.kin))).map((p) => p.date));
+    const famHoliday = (v, sun) => { if (ctx.rules < 5) return 0; const second = v.staffId2 === person.id, n = num(sun ? (second ? v.sunFam2 : v.sunFam) : second ? v.holFam2 : v.holFam); return n || !famDays.size || !num(sun ? v.sunday : v.holiday) ? n : plans.filter((p) => p.done !== false && mine(p) && p.clientId === v.clientId && p.service === v.service && (v.service === 'bath' || String(p.code) === String(v.code)) && famDays.has(p.date) && (sun ? !(LTC.HOLIDAYS || {})[p.date] && new Date(`${p.date}T00:00:00Z`).getUTCDay() === 0 : (LTC.HOLIDAYS || {})[p.date])).length; };
     visits.forEach(({ v, rev, self }) => {
       const count = num(v.count);
       const h = hoursOfVisit(v);
@@ -533,8 +536,8 @@
       }
       // 가족요양과 가족요양을 하는 직원이 간 그 수급자의 목욕(가족목욕)은 휴일·야간 가산수당 대상이 아니다
       const off = v.service === 'family' || (v.service === 'bath' && visits.some((x) => x.v.service === 'family' && x.v.clientId === v.clientId)) ? 0 : each;
-      part.sunday += off * (org.sundayPremium !== false ? num(v.sunday) : 0);
-      part.holiday += off * num(v.holiday);
+      part.sunday += off * (org.sundayPremium !== false ? Math.max(0, num(v.sunday) - famHoliday(v, true)) : 0);
+      part.holiday += off * Math.max(0, num(v.holiday) - famHoliday(v));
       part.night += off * num(v.night);
     });
     const ownParts = Object.values(own);

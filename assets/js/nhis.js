@@ -133,7 +133,7 @@
         const birth = day(get(r, '생년월일'));
         const [from, to] = kind === 'workers' ? period(get(r, '근무기간')) : [day(get(r, '근무시작일자')), day(get(r, '근무종료일자'))];
         // 다시 입사한 사람은 줄이 여럿이다. 근무 기간을 모두 모으고, 전화번호는 있는 쪽 것을 남긴다
-        push(`${name}|${birth}`, { name, birth, job: (LTC.staffImport && LTC.staffImport.parseJob(get(r, kind === 'workers' ? '보유자격증' : '직종').replace(/^\d+\./, '').replace(/\d급$/, ''))) || '', terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: LTC.phone ? LTC.phone(get(r, '휴대폰번호')) : '', sex: get(r, '성별'), lic: kind === 'workers' ? get(r, '보유자격증').replace(/^\d+\./, '') : '', merge: (a, b) => Object.assign({}, a, { sex: a.sex || b.sex, lic: b.lic || a.lic, terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
+        push(`${name}|${birth}`, { name, birth, job: (LTC.staffImport && LTC.staffImport.parseJob(get(r, kind === 'workers' ? '보유자격증' : '직종').replace(/^\d+\./, '').replace(/\d급$/, ''))) || '', terms: from ? [{ join: from, leave: to && (!today || to < today) ? to : '' }] : [], phone: ((v) => (/^010\d{8}$/.test(v.replace(/\D/g, '')) ? v.replace(/\D/g, '') : LTC.phone ? LTC.phone(v) : v))(String(get(r, '휴대폰번호') || '')), sex: get(r, '성별'), lic: kind === 'workers' ? get(r, '보유자격증').replace(/^\d+\./, '') : '', merge: (a, b) => Object.assign({}, a, { sex: a.sex || b.sex, lic: b.lic || a.lic, terms: a.terms.concat(b.terms), phone: a.phone || b.phone }) });
       }
     });
     const list = [...by.values()];
@@ -291,7 +291,8 @@
         staffAdd += 1; return;
       }
       if (x.state !== 'fill') return;
-      x.keys.forEach((k) => { if (k === 'birthDay') return; x.old[k] = x.want[k]; });
+      const tel0 = x.old.slipPhone; x.keys.forEach((k) => { if (k === 'birthDay') return; x.old[k] = x.want[k]; });
+      if (LTC.clientFlow && LTC.clientFlow.telMove) LTC.clientFlow.telMove(data, x.old, tel0);
       if (x.rec.birth && (x.keys.includes('birth') || x.keys.includes('birthDay'))) x.old.birthDay = Number(x.rec.birth.slice(8, 10));
       if (x.past.length) x.old.past = (x.old.past || []).concat(x.past).sort((a, b) => (a.join < b.join ? -1 : 1));
       staff += 1;

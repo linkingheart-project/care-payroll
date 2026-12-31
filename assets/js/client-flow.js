@@ -58,6 +58,22 @@
     return t.some((x) => x.level === 'err') ? 'err' : t.some((x) => x.level === 'warn') ? 'warn' : 'ok';
   }
 
+  /* 보류: 장기입원이나 수급자(보호자) 요청으로 급여를 잠시 멈춘 동안. flow.hold {date 보류일, why, memo}는 지금, flow.holds [{from, to 재개일, why, memo}]는 지난 것. 재개일부터는 보류가 아니다 */
+  const HOLD_WHY = ['장기입원', '수급자(보호자) 요청'];
+  const holdsOf = (c) => { const f = (c || {}).flow || {}; return (Array.isArray(f.holds) ? f.holds : []).concat(f.hold && isDate(f.hold.date) ? [{ from: f.hold.date, to: '', why: f.hold.why || '', memo: f.hold.memo || '' }] : []); };
+  const holdOn = (c, day) => holdsOf(c).find((h) => h.from <= day && !(h.to && h.to <= day)) || null;
+  const holdAll = (c, a, z) => holdsOf(c).some((h) => h.from <= a && !(h.to && h.to <= z));   // 기간 내내 보류
+  const holdPart = (c, a, z) => holdsOf(c).some((h) => h.from <= z && !(h.to && h.to <= a));   // 기간에 보류한 날이 있음
+  const resume = (flow, date) => { const f = Object.assign({}, flow), h = f.hold; delete f.hold; f.holds = (f.holds || []).concat({ from: h.date, to: date, why: h.why, memo: h.memo || '' }); return f; };
+  /* 넣으려는 보류가 맞는가 → 안내 글 또는 ''. i: 고치는 지난 보류의 차례, 지금 보류면 -1 */
+  function holdBad(c, i, x) {
+    const f = c.flow || {}, s = doneAt(c, 'service') || doneAt(c, 'contract'), rest = (f.holds || []).filter((h, k) => k !== i).concat(i >= 0 && f.hold ? [{ from: f.hold.date, to: '' }] : []);
+    if (s && x.from < s) return '보류일이 급여 시작일보다 빠릅니다.';
+    if (x.to && x.to <= x.from) return '재개일은 보류일보다 뒤여야 합니다.';
+    if (rest.some((h) => (!x.to || h.from < x.to) && (!h.to || h.to > x.from))) return '다른 보류 기간과 겹칩니다.';
+    return '';
+  }
+
   /* 다시 이용 시작(재입소): 지난 이용 기간과 그때의 단계 기록을 past에 남기고, 새 계약일부터 단계를 다시 밟는다 */
   function reopen(c, date) {
     const flow = c.flow || {}, from = doneAt(c, 'service') || doneAt(c, 'contract') || doneAt(c, 'consult');
@@ -180,10 +196,17 @@
       read(m.visits, (v) => Number(v.count) || 0.1); seen.forEach((id) => need.delete(id)); read(m.plans, () => 1); seen.forEach((id) => need.delete(id)); });
     let n = 0;
     open.forEach((c) => { const x = last[c.id] || {}, id = Object.keys(x).sort((a, b) => x[b] - x[a] || (a === c.guardianBy ? -1 : b === c.guardianBy ? 1 : 0))[0], s = by[id]; if (!s || !String(s.name || '').trim()) return;
-      const was = by[c.guardianBy], old = was && c.guardianTel && c.guardianTel === (was.slipPhone || was.phone || ''), tel = s.slipPhone || s.phone || '', set = {};
+      const dg = (v) => String(v || '').replace(/\D/g, ''), was = by[c.guardianBy], old = was && c.guardianTel && dg(c.guardianTel) === dg(was.slipPhone || was.phone), raw = s.slipPhone || s.phone || '', tel = LTC.phone ? LTC.phone(raw) : raw, set = {};
       if (c.guardianBy !== id && c.guardianBy && old) c.guardianTel = '';
       if (c.guardian !== s.name) set.guardian = s.name; if (c.guardianBy !== id) set.guardianBy = id; if (tel && !c.guardianTel) set.guardianTel = tel; if (!c.guardianRel && FAM_REL.includes((c.fam || {}).rel)) set.guardianRel = c.fam.rel;
       if (Object.keys(set).length) { Object.assign(c, set); n += 1; } });
+    return n;
+  }
+  /* 직원의 전화번호가 바뀌면, 그 직원이 보호자인 수급자의 보호자 연락처도 함께 바꾼다. 전에 같은 번호였던 것만 → 바뀐 수 */
+  function telMove(data, s, was) {
+    const d = (v) => String(v || '').replace(/\D/g, ''), a = d(was), b = d(s.slipPhone); let n = 0; if (!a || !b || a === b) return 0;
+    const put = (o, k) => { if (d(o[k]) !== a) return; o[k] = LTC.phone ? LTC.phone(b) : b; n += 1; };
+    (data.clients || []).forEach((c) => { if (c.guardianBy === s.id || (c.guardian && c.guardian === s.name)) put(c, 'guardianTel'); (c.contacts || []).forEach((x) => { if (x.name && x.name === s.name) put(x, 'tel'); }); });
     return n;
   }
   /* 연락처: 본인, 보호자, 더 적어 둔 분(contacts). call은 방문 약속 때 연락할 분 */
@@ -207,7 +230,7 @@
     return (c) => {
       if (!c) return false; if (seen.has(c.id)) return true; if (c.no && !(c.flow && Object.keys(c.flow).length) && real.has(c.no)) return false;
       if ((Array.isArray(c.past) ? c.past : []).some((p) => isDate(p.from) && p.from <= b && !(isDate(p.to) && p.to < a))) return true;
-      const e = doneAt(c, 'end'); if (e && e < a) return false;
+      const e = doneAt(c, 'end'); if (e && e < a) return false; if (holdAll(c, a, b)) return false;
       const s = beginOf(c) || firstOf(c.id); if (s) return s <= b || (now && !!ahead);
       return now && !doneAt(c, 'consult');   // 상담만 한 분은 아직 이용 전이다
     };
@@ -215,6 +238,6 @@
   const startsAfter = (c, ym) => { const s = beginOf(c); return s && s > `${ym}-31` ? s : ''; };
   /* 그달에 일한 직원인가 */
   const workedIn = (s, ym) => (!s.leave || s.leave.slice(0, 7) >= ym) && (!s.join || s.join.slice(0, 7) <= ym);
-  LTC.clientFlow = { usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
+  LTC.clientFlow = { HOLD_WHY, holdsOf, holdOn, holdAll, holdPart, resume, holdBad, usedIn, startsAfter, workedIn, keepTo, fromIntake, endOfCert, contactsOf, relOf, famFill, guardFill, telMove, famDays, GUARD_REL, staffInfo, logTerms, copayKindOf, scanCopay, TERM, svcInfo, FAM_WHY, FAM_CHECK, FAM_REL, STAGES, RENEW_DAYS, daysTo, states, todos, status, ended, reopen, track, TRACK };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

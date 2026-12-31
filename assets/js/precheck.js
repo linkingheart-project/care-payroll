@@ -10,7 +10,7 @@
     extra: ['밤·일요일·공휴일 방문', '그 시간에 방문해야 하는 사유', '제20조 제3항'], wash: ['한 명이 몸 씻기', '수치심 때문에 한 명이 한 사유', '제26조 제2항'], bath: ['7일 안에 목욕 두 번 이상', '변실금·요실금 등 피할 수 없는 사유', '제26조 제3항'],
   };
   const RULES = {
-    grade: ['등급에 없는 급여', 'over', '제2조 제3항'], g5: ['5등급 방문요양', 'over', '제17조 제7항'], term: ['인정 유효기간 밖', 'over', '법 제19조'], gone: ['이용이 끝난 뒤 방문', 'over', ''], many: ['하루 3회 넘음', 'over', '제19조 제1항'], gap: ['방문 간격 2시간 미만', 'soon', '제19조 제1항'],
+    grade: ['등급에 없는 급여', 'over', '제2조 제3항'], g5: ['5등급 방문요양', 'over', '제17조 제7항'], term: ['인정 유효기간 밖', 'over', '법 제19조'], gone: ['종결·보류한 동안의 방문', 'over', ''], many: ['하루 3회 넘음', 'over', '제19조 제1항'], gap: ['방문 간격 2시간 미만', 'soon', '제19조 제1항'],
     longday: ['긴 방문과 같은 날 다른 방문', 'over', '제19조 제2항·제5항'], longn: ['긴 방문 날 수 넘음', 'over', '제19조 제4항'], both: ['같은 시간 두 급여', 'over', '제14조'], cog1: ['인지활동형 하루 1회 넘음', 'over', '제17조 제5항'], cogm: ['인지활동형 특이사항 없음', 'todo', ''], cogt: ['인지활동형 시간', 'soon', '제17조 제5항·제19조 제13항'],
     fam1: ['가족요양 하루 1회 넘음', 'over', '제23조 제5항'], fam20: ['가족요양 월 20일 넘음', 'over', '제23조 제5항'], famother: ['가족요양과 같은 날 방문요양', 'over', '제23조 제5항'], fam160: ['가족요양보호사 다른 근무 160시간', 'over', '제23조 제3항'], famt: ['가족요양 시간 모자람', 'soon', '제23조 제4항'],
     solo: ['목욕 한 명', 'over', '제26조 제2항'], batht: ['목욕 시간 모자람', 'soon', '제26조 제1항'], staff: ['요양보호사 시간 겹침', 'over', '제15조 제2항'], stafft: ['근무하지 않는 직원', 'over', ''], limit: ['월 한도액 넘음', 'soon', '제13조 제6항'], why: ['기록지에 사유 없음', 'todo', ''],
@@ -83,6 +83,7 @@
       if (g === '5') { const bad = l.filter((p) => (p.service === 'care' || p.service === 'family') && !mark(p)); if (bad.length) add('g5', id, bad, dayBox.has(id) ? '주야간보호를 8시간 이상 이용한 날만 앞뒤로 2시간까지 됩니다. 그날 이용했는지 보세요.' : '5등급은 인지활동형 방문요양만 됩니다. 인지활동형이면 방문을 열어 표시하세요.', dayBox.has(id) || bad.some((p) => p.service === 'family') ? { lv: 'soon' } : null); }
       if (cert) add('term', id, l.filter((p) => p.date > cert), `인정 유효기간이 ${Number(cert.slice(5, 7))}월 ${Number(cert.slice(8))}일에 끝납니다. 갱신한 인정서를 넣으세요.`);
       if (end) add('gone', id, l.filter((p) => p.date > end), `${Number(end.slice(5, 7))}월 ${Number(end.slice(8))}일에 이용이 끝난 분입니다.`);
+      { const H = LTC.clientFlow, on = H && H.holdOn ? l.filter((p) => H.holdOn(c, p.date)) : []; if (on.length) add('gone', id, on, `보류 중인 날의 방문입니다(${H.holdOn(c, on[0].date).why}).`); }
       // 겹치지 않는 방문만 횟수로 센다
       const turns = (d) => { const o = []; care(d).forEach((p) => { const s = span(p), q = s && o.find((x) => x.s && s.a < x.s.b && x.s.a < s.b); if (q) q.l.push(p); else o.push({ s, l: [p] }); }); return o; };
       add('many', id, pick((d) => (turns(d).length > 3 ? care(d) : [])), '방문요양은 하루 3회까지 청구합니다.');

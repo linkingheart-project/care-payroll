@@ -151,7 +151,7 @@
     if (e.target.id === 'bank') {
       // 이체 현황: 누구에게 얼마를 보내는지, 계좌가 빠진 직원이 있는지 먼저 보여 준다
       const paid = sorted(m.pays.filter((p) => p.net > 0).filter((p) => !svc || servicesOf(p).includes(svc)));
-      const ok = (p) => p.staff.bank && p.staff.account, ready = paid.filter(ok), missing = paid.length - ready.length;
+      const ok = (p) => LTC.ui.payTo(p.staff).bank && LTC.ui.payTo(p.staff).account, ready = paid.filter(ok), missing = paid.length - ready.length;
       const bankName = (c) => (LTC.BANKS.find((x) => x[0] === c) || [])[1] || '';
       const edit = (sid) => { const u = link('staff'); return `${u}${u.includes('?') ? '&' : '?'}edit=${encodeURIComponent(sid)}`; };
       let dlg = app.querySelector('#bankdlg');
@@ -161,7 +161,7 @@
         <p class="hint">은행 대량이체 양식으로 만듭니다. 50명마다 파일 하나로 나누고, 실제 이체는 은행 사이트에서 하세요.${svc ? ` 지금 고른 서비스(${LTC.SERVICES[svc].label}) 직원만 들어갑니다.` : ''}</p>
         ${LTC.ui.kpis([['이체 대상 직원', `${ready.length}명`, `실수령액이 있는 직원 ${paid.length}명`], ['총 이체 예정액', LTC.ui.won(sum(ready, (p) => p.net)), '', 'plum'], ['계좌 확인 필요', `${missing}명`, missing ? '은행이나 계좌번호가 없어 파일에서 빠집니다' : '', missing ? 'bad' : '']])}
         ${paid.length ? `<div class="scroll"><table data-sort-keep><thead><tr><th scope="col">성명</th><th scope="col">직종</th><th scope="col">은행</th><th scope="col">계좌번호</th><th scope="col" class="r">이체 금액</th><th scope="col">상태</th></tr></thead>
-          <tbody>${paid.map((p) => `<tr${ok(p) ? '' : ' class="bad"'}><th scope="row" class="nw">${esc(p.staff.name)}</th><td class="c nw">${job(p.staff)}</td><td class="c nw">${esc(bankName(p.staff.bank)) || '<span class="neg">미입력</span>'}</td><td class="c nw">${esc(p.staff.account || '') || '<span class="neg">미입력</span>'}</td><td class="r">${fmt(p.net)}</td>
+          <tbody>${paid.map((p) => `<tr${ok(p) ? '' : ' class="bad"'}><th scope="row" class="nw">${esc(p.staff.name)}</th><td class="c nw">${job(p.staff)}</td><td class="c nw">${esc(bankName(LTC.ui.payTo(p.staff).bank)) || '<span class="neg">미입력</span>'}</td><td class="c nw">${esc(LTC.ui.payTo(p.staff).account || '') || '<span class="neg">미입력</span>'}</td><td class="r">${fmt(p.net)}</td>
             <td class="c nw">${ok(p) ? '<span class="pill ok">이체 준비</span>' : `<a class="pill err" href="${edit(p.staff.id)}">계좌 입력</a>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">이달에 지급할 급여가 없습니다.</p>'}</div>
         <div class="foot"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" id="bank-go"${ready.length ? '' : ' disabled'}>이체파일 내려받기 (${ready.length}명)</button></div></div>`;
       dlg.showModal(); return;
@@ -170,13 +170,13 @@
       app.querySelector('#bankdlg').close();
       // 은행 대량이체 양식. 실수령액이 있는 직원을 50명씩 한 파일로 만든다
       const paid = sorted(m.pays.filter((p) => p.net > 0).filter((p) => !svc || servicesOf(p).includes(svc)));
-      const ready = paid.filter((p) => p.staff.bank && p.staff.account), missing = paid.length - ready.length;
+      const ready = paid.filter((p) => LTC.ui.payTo(p.staff).bank && LTC.ui.payTo(p.staff).account), missing = paid.length - ready.length;
       if (!ready.length) { toast(paid.length ? '은행과 계좌번호가 등록된 직원이 없습니다. 직원 화면에서 넣어 주세요.' : '이달에 지급할 급여가 없습니다.'); return; }
       const yymm = m.ym.slice(2, 4) + m.ym.slice(5, 7), org = m.ctx.org.name || '';
       const files = Math.ceil(ready.length / 50);
       for (let i = 0; i < files; i += 1) {
         const rows = [['은행코드/은행명', '입금계좌번호', '이체금액', '입금통장표시내용', '출금통장표시내용', '이체메모']]
-          .concat(ready.slice(i * 50, i * 50 + 50).map((p) => [p.staff.bank, p.staff.account, p.net, org, yymm + p.staff.name.replace(/\s/g, ''), '']));
+          .concat(ready.slice(i * 50, i * 50 + 50).map((p) => [LTC.ui.payTo(p.staff).bank, LTC.ui.payTo(p.staff).account, p.net, org, yymm + p.staff.name.replace(/\s/g, ''), '']));
         const bytes = LTC.xls(rows, [4551, 4266, 3015, 5034, 4380, 3015]);
         setTimeout(() => LTC.ui.download(`급여이체_${yymm}${files > 1 ? `_${i + 1}` : ''}.xls`, bytes, 'application/vnd.ms-excel'), i * 400);
       }

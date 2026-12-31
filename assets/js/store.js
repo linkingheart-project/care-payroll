@@ -20,6 +20,8 @@
     // 설정의 대표자 이름과 같은 직원은 대표자로 표시한다(직원 창에서 풀 수 있다)
     const boss = String(d.org.owner || '').replace(/\s/g, '');
     if (boss) d.staff.forEach((s) => { if (s && String(s.name || '').replace(/\s/g, '') === boss && !(s.ins && typeof s.ins.owner === 'boolean')) s.ins = Object.assign({}, s.ins, { owner: true }); });
+    // 휴대전화는 숫자만 담는다(보일 때만 줄표). 공단 자료에서 줄표째 들어온 번호가 명세서·계약서 발송에서 '미등록'으로 나왔다
+    d.staff.forEach((s) => { if (!s) return; const v = String(s.slipPhone || s.phone || ''), n = v.replace(/\D/g, '').replace(/^82(?=10)/, '0'); if (/^010\d{8}$/.test(n)) { if (s.slipPhone !== n) s.slipPhone = n; if (s.phone) delete s.phone; } });
     d.version = 2;
     const OLD = '표준장기요양이용계획서', NEW = '개인별장기요양이용계획서'; // 서류 이름이 바뀌었다: 적어 둔 서류와 '해당 없음' 표시를 함께 옮긴다
     d.clients.forEach((c) => { if (!c) return; if (Array.isArray(c.docs)) c.docs.forEach((x) => { if (x && x.name === OLD) x.name = NEW; }); if (Array.isArray(c.docsSkip) && c.docsSkip.includes(OLD)) c.docsSkip = c.docsSkip.filter((x) => x !== OLD && x !== NEW).concat(NEW); });

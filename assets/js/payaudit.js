@@ -7,6 +7,7 @@
   const WEEK15 = 65.18, TOL = 20;   // 주 15시간을 한 달로 바꾼 시간, 단수 처리로 생기는 차이
   const LAW = { min: '최저임금법 제6조', juhyu: '근로기준법 제55조', annual: '근로기준법 제60조', extra: '근로기준법 제56조', ei: '고용보험법 제10조, 보험료징수법 제16조', hi: '국민건강보험법 제76조', ltc: '노인장기요양보험법 제9조', np: '국민연금법 제88조', tax: '소득세법 제134조', ltax: '지방세법 제103조의13', free: '소득세법 시행령 제12조·제17조의2', long: '장기요양급여 제공기준 고시(장기근속 장려금)', sum: '근로기준법 제43조', severe: '장기요양급여 제공기준 고시(중증 수급자 가산)' };
 
+  const daysOf = (s) => { const l = Array.from(s || []).sort(); let m = ''; return l.slice(0, 5).map((d) => { const a = String(Number(d.slice(5, 7))), t = `${a === m ? '' : `${a}월 `}${Number(d.slice(8))}일`; m = a; return t; }).join(', ') + (l.length > 5 ? ` 등 ${l.length}일` : ''); }, svcOf = (s) => (s && s.size ? `${Array.from(s).join('·')} ` : '');
   /* 옮겨 온 급여대장 한 줄. o: {family 공제대상가족 수, off 공휴일에 일한 시간, night 밤 10시~아침 6시에 일한 시간, kin 가족요양 시간} */
   function row(x, ym, o) {
     const r = LTC.ratesFor(ym, (o || {}).rates), q = o || {}, out = [], pay = x.pay || {}, ded = x.ded || {}, org = x.org || {}, some = (l, re) => Object.entries(l).reduce((a, [k, v]) => a + (re.test(k) ? n0(v) : 0), 0);
@@ -21,8 +22,8 @@
     if (month && !boss && base > 0) { const least = r.minWage * 209, have = c + juhyu; if (least - have > 100) put('최저임금', 'under', false, have, least, `주 40시간 한 달 209시간으로 보면 최저 월급은 ${won(least)}입니다. 달 중간에 들어오거나 근무시간이 짧으면 맞을 수 있습니다.`, 'min'); }
     // 2) 휴일·야간 가산
     if (!month && h > 0) { const rate = c / h, over = some(pay, /시간외|휴일|야간|연장/);
-      if (q.off > 0 && h >= WEEK15) { const want = q.off * rate * 0.5; if (want - over > 100) put('휴일 가산수당', 'under', false, over, want, `공휴일에 ${hrs(q.off)} 일했습니다. 직원이 5명 이상이면 절반을 더 줍니다. 다른 날 쉬게 하기로 서면으로 정했으면 맞습니다.`, 'extra'); }
-      if (q.night > 0) { const want = q.night * rate * 0.5; if (want - over > 100) put('야간 가산수당', 'under', false, over, want, `밤 10시부터 아침 6시 사이에 ${hrs(q.night)} 일했습니다. 직원이 5명 이상이면 절반을 더 줍니다.`, 'extra'); } }
+      if (q.off > 0 && h >= WEEK15) { const want = q.off * rate * 0.5; if (want - over > 100) put('휴일 가산수당', 'under', false, over, want, `${daysOf(q.offOn) || '공휴일'}에 ${svcOf(q.svc)}${hrs(q.off)} 일했습니다${q.offOn ? '(공휴일)' : ''}. 가족요양·가족목욕은 뺀 시간입니다. 직원이 5명 이상이면 절반을 더 줍니다. 다른 날 쉬게 하기로 서면으로 정했으면 맞습니다.`, 'extra'); }
+      if (q.night > 0) { const want = q.night * rate * 0.5; if (want - over > 100) put('야간 가산수당', 'under', false, over, want, `${q.nightOn ? `${daysOf(q.nightOn)} ` : ''}밤 10시부터 아침 6시 사이에 ${svcOf(q.nsvc)}${hrs(q.night)} 일했습니다. 가족요양·가족목욕은 뺀 시간입니다. 직원이 5명 이상이면 절반을 더 줍니다.`, 'extra'); } }
     // 3) 고용보험
     const ei = n0(ded['고용보험']), eiWant = Math.floor(tax0 * r.ei / 1000) * 10, old65 = x.b && x.j ? idx(x.j) - idx(x.b) >= 780 : null;
     if (ei) { if (Math.abs(ei - eiWant) > TOL) put('고용보험료', ei > eiWant ? 'under' : 'over', true, ei, eiWant, `과세 급여 ${won(tax0)}의 ${r.ei}%는 ${won(eiWant)}인데 ${won(ei)}을 뗐습니다.`, 'ei'); }
@@ -66,7 +67,9 @@
   }
   /* 방문 일정에서 직원마다 공휴일·밤에 일한 시간과 가족요양 시간. 가족요양과 가족목욕은 휴일·야간 시간에 넣지 않는다 */
   function extra(plans, holi, kin) {
-    const out = {}; (plans || []).forEach((p) => { if (p.done === false) return; const m = p.service === 'bath' ? 60 : n0(p.code), at = /^(\d{1,2}):(\d{2})/.exec(p.from || p.time || ''); [p.staffId, p.staffId2].filter(Boolean).forEach((id) => { const o = out[id] = out[id] || { off: 0, night: 0, kin: 0 }; if (kin ? kin(p, id) : p.service === 'family') { if (p.service !== 'bath') o.kin += m / 60; return; } if (holi && holi(p.date)) o.off += m / 60; if (at && m) { const a = at[1] * 60 + Number(at[2]), b = a + m, lap = (s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s)); o.night += (lap(0, 360) + lap(1320, 1800)) / 60; } }); }); return out;
+    // 그날 가족요양도 한 직원은 그날 일반 방문의 공휴일 시간도 세지 않는다
+    const isFam = (p, id) => (kin ? kin(p, id) : p.service === 'family'), famDay = new Set(); (plans || []).forEach((p) => { if (p.done !== false && p.service !== 'bath') [p.staffId, p.staffId2].filter(Boolean).forEach((id) => { if (isFam(p, id)) famDay.add(`${id}|${p.date}`); }); });
+    const out = {}; (plans || []).forEach((p) => { if (p.done === false) return; const m = p.service === 'bath' ? 60 : n0(p.code), at = /^(\d{1,2}):(\d{2})/.exec(p.from || p.time || ''); [p.staffId, p.staffId2].filter(Boolean).forEach((id) => { const o = out[id] = out[id] || { off: 0, night: 0, kin: 0 }; if (isFam(p, id)) { if (p.service !== 'bath') o.kin += m / 60; return; } if (holi && holi(p.date) && !famDay.has(`${id}|${p.date}`)) { o.off += m / 60; (o.offOn = o.offOn || new Set()).add(p.date); (o.svc = o.svc || new Set()).add(p.service === 'bath' ? '방문목욕' : '일반 방문요양'); } if (at && m) { const a = at[1] * 60 + Number(at[2]), b = a + m, lap = (s, e) => Math.max(0, Math.min(b, e) - Math.max(a, s)); { const g = (lap(0, 360) + lap(1320, 1800)) / 60; o.night += g; if (g) { (o.nightOn = o.nightOn || new Set()).add(p.date); (o.nsvc = o.nsvc || new Set()).add(p.service === 'bath' ? '방문목욕' : '일반 방문요양'); } } } }); }); return out;
   }
 
   /* 이 프로그램에서 계산하거나 마감한 달. 마감한 달은 지금 고시·계산 방식으로 다시 셈해 견준다 */

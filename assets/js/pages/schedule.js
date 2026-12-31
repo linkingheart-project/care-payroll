@@ -191,7 +191,7 @@
     if (!src.length) { toast(`${LTC.ui.monthLabel(prev)}에 넣어 둔 일정이 없습니다.`); return; }
     if (plans.length && !(await LTC.ui.ask(`${LTC.ui.monthLabel(ym)}에 이미 일정 ${plans.length}건이 있습니다. 지난달 일정을 더 넣을까요? 있던 일정은 그대로 둡니다.`))) return;
     const alive = new Map(store.data.clients.map((c) => [c.id, endOf(c)])), gone = new Set(store.data.staff.filter((s) => s.leave && s.leave < `${ym}-01`).map((s) => s.id));
-    const next = S.copyMonth(src.filter((p) => alive.has(p.clientId)), ym, store.id).filter((p) => !alive.get(p.clientId) || p.date <= alive.get(p.clientId));
+    const next = S.copyMonth(src.filter((p) => alive.has(p.clientId)), ym, store.id).filter((p) => (!alive.get(p.clientId) || p.date <= alive.get(p.clientId)) && !LTC.clientFlow.holdOn(store.data.clients.find((c) => c.id === p.clientId), p.date));
     next.forEach((p) => { if (gone.has(p.staffId)) p.staffId = ''; if (gone.has(p.staffId2)) p.staffId2 = ''; }); const n = freeRest(next); next.forEach((p) => plans.push(p));
     store.save(); render(); toast(`지난달 일정 ${next.length}건을 같은 주·같은 요일로 넣었습니다.${n ? ` 휴직 중인 직원의 ${n}건은 담당을 비웠습니다.` : ''}`);
   }
@@ -200,7 +200,7 @@
   async function fillAll() {
     const ym = LTC.ui.ym, plans = plansOf(ym), have = store.data.clients.filter((c) => (c.routine || []).length); let add = [];
     if (!have.length) { toast('기본 이용 일정을 정한 수급자가 없습니다. 수급자 정보의 ‘배정·일정’에서 먼저 정하세요.'); return; }
-    have.forEach((c) => { const end = endOf(c), from = (((c.flow || {}).service || {}).date) || ''; add = add.concat(S.fromRoutine(c.routine, c.id, ym, plans, store.id).filter((p) => (!end || p.date <= end) && (!from || p.date >= from))); });
+    have.forEach((c) => { const end = endOf(c), from = (((c.flow || {}).service || {}).date) || ''; add = add.concat(S.fromRoutine(c.routine, c.id, ym, plans, store.id).filter((p) => (!end || p.date <= end) && (!from || p.date >= from) && !LTC.clientFlow.holdOn(c, p.date))); });
     if (!add.length) { toast('넣을 일정이 없습니다. 이미 모두 들어 있습니다.'); return; }
     if (!(await LTC.ui.ask(`${LTC.ui.monthLabel(ym)}에 수급자 ${new Set(add.map((p) => p.clientId)).size}명의 일정 ${add.length}건을 넣을까요? 이미 있는 일정은 그대로 둡니다.`))) return;
     const n = freeRest(add); add.forEach((p) => plans.push(p)); store.save(); render(); toast(`일정 ${add.length}건을 넣었습니다.${n ? ` 휴직 중인 직원의 ${n}건은 담당을 비웠습니다.` : ''}`);

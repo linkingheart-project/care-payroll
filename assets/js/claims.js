@@ -129,6 +129,8 @@
       if (v && rejected) v.lost.severe += r.price; else if (v) v.severe += r.price; else if (!rejected) miss(r.label + ', 짝이 되는 방문 없음');
     });
 
+    // 그날 가족요양도 한 직원은 다른 방문의 휴일(일요일·공휴일) 가산수당 대상이 아니다. 직원마다 그런 방문 수를 함께 센다
+    const famDay = new Set(visits.filter((v) => v.kind.service === 'family' && !v.rejected).flatMap((v) => v.workers.filter(Boolean).map((w) => `${w}|${v.r.date}`)));
     const groups = {};
     visits.forEach((v) => {
       const workers = v.workers.filter(Boolean).sort();
@@ -139,6 +141,7 @@
       };
       g.count += 1;
       if (v.kind.extra) g[v.kind.extra] += 1;
+      if (['holiday', 'sunday'].includes(v.kind.extra) && v.kind.service !== 'family') (v.kind.extra === 'holiday' ? ['holFam', 'holFam2'] : ['sunFam', 'sunFam2']).forEach((k, i) => { if (workers[i] && famDay.has(`${workers[i]}|${v.r.date}`)) g[k] = (g[k] || 0) + 1; });
       g.amount += v.amount;
       g.severe += v.severe;
       g.lost.amount += v.lost.amount;
@@ -218,6 +221,7 @@
         id: newId(), src: 'claim', clientId: client.id, staffId: staffId(v.worker), service: v.service, code: v.code,
         count: v.count, sunday: v.sunday, holiday: v.holiday, night: v.night, amount: v.amount, severe: v.severe,
       };
+      ['holFam', 'holFam2', 'sunFam', 'sunFam2'].forEach((k) => { if (v[k]) row[k] = v[k]; });
       if (v.service === 'bath') row.staffId2 = staffId(v.worker2);
       if (v.hours !== null) row.hours = v.hours;
       if (v.rejected) row.rejected = true;

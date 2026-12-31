@@ -30,7 +30,8 @@
   const lack = (p) => LACK.filter(([k]) => !p[k]).map(([, l]) => l);
   /* 상태: 서명까지 받았으면 done, 아니면 wait */
   const signed = (p) => !!(p && p.signed);
+  const fresh = (p, c) => (signed(p) ? p : Object.assign({}, p, { who: Object.assign({}, p.who, pick(c, WHO)) }));
   LTC.dayAfter = LTC.dayAfter || ((d) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); });
-  LTC.pact = { FID, NAME, SVC, SAID, HOW, list, now, clean, draft, lack, signed, signOf, svcText: (p) => SVC.filter(([k]) => (p.svc || []).includes(k)).map(([, l]) => l).join(', ') };
+  LTC.pact = { fresh, FID, NAME, SVC, SAID, HOW, list, now, clean, draft, lack, signed, signOf, svcText: (p) => SVC.filter(([k]) => (p.svc || []).includes(k)).map(([, l]) => l).join(', ') };
   if (typeof module !== 'undefined' && module.exports) module.exports = LTC;
 })(typeof window !== 'undefined' ? window : globalThis);

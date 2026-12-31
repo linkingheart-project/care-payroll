@@ -9,7 +9,7 @@
   const table = (rows, cls) => `<table data-nosort data-nonum class="${cls || 'k2'}"><tbody>${rows.join('')}</tbody></table>`, heads = (l, rows, cls) => `<table data-nosort data-nonum class="${cls || 'kn'}"><thead><tr>${l.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
   const day = (t) => `<p class="fm-day"><span class="fm-e">${t || kor(now())}</span></p>`, sign = (l, row) => `<div class="fm-sign${row ? ' row' : ''}">${l.map((s) => `<p>${s}</p>`).join('')}</div>`, S = (k, v) => `${k} ${E(v, 110)} (서명)`;
   const doc = (title, org, right, body, law) => `<section id="fm-paper" class="fm-doc"><h1>${title}</h1><p class="fm-top"><span>${esc(org.name || '')}</span><span>${right || ''}</span></p>${body}<p class="fm-law no-print">근거: ${law}</p></section>`;
-  const gradeOf = (p) => (p ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : ''), jobOf = (s) => (s ? ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || '').split(' · ')[0] : ''), telOf = (s) => (s ? s.slipPhone || s.phone || '' : '');
+  const gradeOf = (p) => (p ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : ''), jobOf = (s) => (s ? ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || '').split(' · ')[0] : ''), telOf = (s) => (s ? (LTC.phone || String)(s.slipPhone || s.phone || '') : '');
   const officer = `개인정보 보호책임자: ${E('', 90)}`;
 
   function agreeClient(p, org) {

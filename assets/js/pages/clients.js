@@ -19,7 +19,7 @@
   const B = LTC.board, copay = B.copayer(store.data);
   // 탭마다 이어진 세부 메뉴. 모두 숨긴 계정에는 그 탭도 보이지 않는다
   const SHOW = { start: ['intake', 'board?g=c-docs'], assess: ['board?g=c-assess', 'board?g=c-plan'], staff: ['board?g=c-case', 'schedule?v=client'], record: ['board?g=c-visit', 'weekly'], case: ['board?g=c-consult', 'board?g=c-case', 'board?g=c-review'], pay: ['copay', 'board?g=c-copay', 'billing?v=notice'], end: ['board?g=c-end'] };
-  const TABS = [['base', '기본정보', ''], ['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '종결', 'close']].filter(([k]) => !SHOW[k] || SHOW[k].some((id) => LTC.ui.canOpen(id)));
+  const TABS = [['base', '기본정보', ''], ['start', '초기상담·계약', 'consult'], ['assess', '기초평가·계획', 'assess'], ['staff', '배정·일정', 'schedule'], ['record', '급여제공기록', 'record'], ['case', '상담·사례관리', 'case'], ['pay', '본인부담금', 'copay'], ['end', '상태변동', 'close']].filter(([k]) => !SHOW[k] || SHOW[k].some((id) => LTC.ui.canOpen(id)));
   const STEPS = ['초기상담', '시작 준비', '이용 중', '종결'], OLD = { sum: 'base', info: 'base', deal: 'start', docs: 'start', plan: 'assess', sched: 'record' }; // OLD: 전에 쓰던 탭 이름
   const tabOf = (k) => OLD[k] || (TABS.some(([x]) => x === k) ? k : 'base');
   let view = 'list', sel = '', filt = 'on', tab = 'base', picking = false, fresh = '', draft = null; // picking: 여러 명 골라 지우기, fresh: 방금 더한 빈 줄, draft: 아직 저장하지 않은 새 수급자 { c, from: 초기상담 번호 }
@@ -173,8 +173,8 @@
     const rv = LTC.notesUI.recsOf('client').filter((r) => r.clientId === c.id && r.type === 'review').sort((a, b) => b.date.localeCompare(a.date))[0];
     const K = LTC.notes.closing(c, LTC.notesUI.recsOf('client'));
     return `<section class="dcard"><h3>종결</h3><dl class="dl2"><div><dt>종결한 날</dt><dd>${esc(e.date || '') || '–'}</dd></div><div><dt>종결 사유</dt><dd>${esc(K.why || e.memo || '') || '–'}</dd></div><div><dt>남은 본인부담금</dt><dd${owe ? ' class="neg"' : ''}>${owe ? won(owe) : '없음'}</dd></div><div><dt>마지막 결과평가</dt><dd>${rv ? esc(rv.date) : '–'}</dd></div>${F.keepTo(c) ? `<div><dt>서류 보존</dt><dd>${esc(F.keepTo(c))}까지${F.keepTo(c) < today() ? ` <a href="${LTC.ui.link('office?v=priv')}">파기 기록하기</a>` : ' <span class="hint">급여가 끝난 날부터 5년</span>'}</dd></div>` : ''}</dl>
-      <div class="actions no-print" style="margin-top:12px"><button type="button" class="btn small${on ? '' : ' main'}" data-stage="end">${K.close ? '종결 내용 고치기' : on ? '종결 신청·안내 쓰기' : '종결 처리'}</button>${on && !K.close ? '<button type="button" class="btn small" data-stage="endday">종결한 날 고치기</button>' : ''}${on ? `<button type="button" class="btn small${K.left.length ? '' : ' main'}" data-reopen="${c.id}">다시 이용 시작</button>` : ''}</div></section>
-      ${on || K.close ? LTC.notesUI.card(c, 'client', ['close']) : ''}
+      <div class="actions no-print" style="margin-top:12px"><button type="button" class="btn small${on ? '' : ' main'}" data-stage="${on || K.close ? 'end' : 'state'}">${K.close ? '종결 내용 고치기' : on ? '종결 신청·안내 쓰기' : '상태변동'}</button>${on && !K.close ? '<button type="button" class="btn small" data-stage="endday">종결한 날 고치기</button>' : ''}${on ? `<button type="button" class="btn small${K.left.length ? '' : ' main'}" data-reopen="${c.id}">다시 이용 시작</button>` : ''}</div></section>
+      ${LTC.stateUI.card(c)}${on || K.close ? LTC.notesUI.card(c, 'client', ['close']) : ''}
       ${(c.past || []).length ? `<section class="dcard"><h3>이전 이용</h3><table class="flowlog" data-sort-keep><thead><tr><th scope="col">시작</th><th scope="col">종결</th></tr></thead><tbody>${c.past.map((p) => `<tr><td>${esc(p.from || '–')}</td><td>${esc(p.to || '–')}</td></tr>`).join('')}</tbody></table></section>` : ''}`;
   }
   function baseCards(c, m, st) {
@@ -231,6 +231,7 @@
     const st = withRecs(c, F.states(c, t)), info = svcOfClient(c), fam = famOf(c, info), fw = famWarn(c, info), w = work[c.id], flow = c.flow || {};
     const kv = (k, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v || '–'}</dd></div>`, chg = (k) => ` <button type="button" class="btn small no-print" data-term="${k}|-1">변경</button>`, need = (s) => `<span class="neg">${s}</span>`;
     const first = w.all[0], age = ageOf(c.birth, t), cert = c.certFrom || c.certTo ? `<span class="hint">(${esc(c.certFrom || '?')} ~ ${esc(c.certTo || '?')})</span>` : '';
+    const out = F.ended(c) ? ['해지일', flow.end.date] : flow.hold ? ['보류일', flow.hold.date] : null;   // 급여 시작일 바로 밑에 나온다
     const body = tab === 'start' ? stageCard('상담·계약', st, ['consult', 'contract', 'renew']) + LTC.docsUI.card(c, 'client') + LTC.notesUI.card(c, 'client', ['guide'])
       : tab === 'assess' ? LTC.notesUI.card(c, 'client', ['assess'])
       : tab === 'staff' ? LTC.planUI.card(c, m.ym) + routineCard(c, m) + `<section class="dcard"><h3>담당 요양보호사</h3>${info ? `<table class="flowlog" data-sort-keep><thead><tr><th scope="col">급여</th><th scope="col">요양보호사</th></tr></thead><tbody>${info.items.map((g) => `<tr><th scope="row">${esc(svcLabel(g.service))}</th><td>${g.staffIds.map((id) => esc(nameOfStaff(id))).join(', ')}</td></tr>`).join('')}</tbody></table>` : ''}<p class="hint">담당은 올린 청구내역에서 저절로 채워집니다.</p></section>` + LTC.notesUI.card(c, 'client', ['assign'])
@@ -240,12 +241,12 @@
       : tab === 'end' ? endCard(c) : baseCards(c, m, st);
     return `<section class="pv-id" aria-label="${esc(c.name || '')} 기본정보"><div class="pv-who st">${LTC.signsUI ? LTC.signsUI.clientTop(c) : ''}<div class="nm"><h2>${esc(c.name || '이름 없는 수급자')}</h2><p>${esc(c.grade ? labelOf(gradeList, c.grade) : '') || '등급 없음'} ${COPAY[c.copay] ? `<span title="본인부담률">${COPAY[c.copay].home}%</span>` : '부담률 없음'}</p></div><dl class="dt"><div><dt>입소일</dt><dd>${esc((flow.service || {}).date || (flow.contract || {}).date || '-')}</dd></div><div><dt>퇴소일</dt><dd>${esc((flow.end || {}).date || '-')}</dd></div></dl>${LTC.signsUI ? LTC.signsUI.clientEnd(c) : ''}</div>
         <header class="pv-bar">
-        <ol class="pv-steps" aria-label="진행 상태">${STEPS.map((x) => (x === '종결' && w.stage === '종결 중' ? w.stage : x)).map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>
+        <ol class="pv-steps" aria-label="진행 상태">${(w.stage === '보류' ? STEPS.slice(0, 3).concat('보류', STEPS[3]) : STEPS).map((x) => (x === '종결' && w.stage === '종결 중' ? w.stage : x)).map((s) => `<li${s === w.stage ? ' class="on" aria-current="step"' : ''}>${s}</li>`).join('')}</ol>
         ${first ? `<button type="button" class="pv-chip ${first.u} no-print" data-todo="0">${B.tagOf(first, t)} · ${esc(first.text)}</button>` : ''}
-        <div class="actions no-print"><button type="button" class="btn small" data-ctab="info">기본정보 고치기</button><button type="button" class="btn small" data-sheet="${c.id}">인쇄</button>${LTC.ui.tut()}${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : '<button type="button" class="btn small" data-stage="end">종결 처리</button>'}</div></header>
+        <div class="actions no-print"><button type="button" class="btn small" data-ctab="info">기본정보 고치기</button><button type="button" class="btn small" data-sheet="${c.id}">인쇄</button>${LTC.ui.tut()}${F.ended(c) ? `<button type="button" class="btn small" data-reopen="${c.id}">다시 이용 시작</button>` : '<button type="button" class="btn small" data-stage="state">상태변동</button>'}</div></header>
       <dl class="pinfo pv-info">${kv('생년월일', c.birth ? `${esc(c.birth)}${age !== '' ? ` (${[`${age}세`, c.sex].filter(Boolean).map(esc).join(', ')})` : c.sex ? ` (${esc(c.sex)})` : ''}` : esc(c.sex || ''))}${kv('인정등급', `${esc(c.grade ? labelOf(gradeList, c.grade) : '') || need('넣어 주세요')} ${cert}${chg('grade')}`, 'w2')}
         ${kv('인정번호', esc(c.no || (c.tail ? `끝 ${c.tail}` : '')))}${kv('본인부담', `${COPAY[c.copay] ? kindText(c.copay) + esc(COPAY[c.copay].label) : need('넣어 주세요')}${chg('copay')}`)}${kv('급여 시작일', esc((flow.service || {}).date || (flow.contract || {}).date || ''))}
-        ${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', esc(c.guardianTel || ''), c.guardianBy ? '<span class="hint">가족요양 요양보호사</span>' : ''].filter(Boolean).join(' ') + (c.contacts || []).map((x) => `<br>${esc([x.name, x.rel && `(${x.rel})`, x.tel].filter(Boolean).join(' '))}`).join('') : '', 'w2')}
+        ${kv('연락처', esc(c.tel || ''))}${kv('보호자', c.guardian || c.guardianTel ? [esc(c.guardian || ''), c.guardianRel ? `(${esc(c.guardianRel)})` : '', c.guardianTel ? `<span class="nw">${esc(c.guardianTel)}</span>` : '', c.guardianBy ? '<span class="hint">가족요양 요양보호사</span>' : ''].filter(Boolean).join(' ') + (c.contacts || []).map((x) => `<br>${esc([x.name, x.rel && `(${x.rel})`, x.tel].filter(Boolean).join(' '))}`).join('') : '', out ? '' : 'w2')}${out ? kv(out[0], esc(out[1]), 'out') : ''}
         ${kv('급여 종류', svcText(c, info).map(esc).join(', ') || '<span class="hint">청구내역을 올리면 채워집니다</span>')}${kv('요양보호사', `${staffText(info) || '–'}${fam && fam.rel ? ` · ${esc(fam.rel)}` : ''}${fw ? ` <button type="button" class="link err" data-ctab="info">${esc(fw)}</button>` : ''}`, 'w2')}
         ${kv('주소', esc(c.addr || ''), 'wide')}${c.sick ? kv('주요 질환', esc(c.sick), 'wide') : ''}${moreText(c) ? kv('그 밖의 정보', moreText(c), 'wide') : ''}${c.memo ? kv('메모', esc(c.memo), 'wide') : ''}${LTC.ui.goList('서비스', [['schedule?v=client', '이달 일정'], ['board?g=c-visit', '급여제공기록'], ['weekly', '상태변화기록'], ['board?g=c-duty', '업무수행일지'], ['board?g=c-consult', '방문상담'], ['schedule?v=give', '기록지 드리기']], c.id)}</dl></section>
       <nav class="wtabs no-print" aria-label="업무">${TABS.map(([k, label, hue]) => { const l = (w.by[k] || { list: [] }).list; return `<button type="button" class="wtab${hue ? ` d-${hue}` : ''}" data-ctab="${k}" aria-pressed="${tab === k}">${label}${l.length ? `<span class="tcnt ${l[0].u}">${l.length}</span>` : ''}</button>`; }).join('')}</nav>
@@ -304,12 +305,12 @@
   function listView(m, list) {
     const t = today(), opts = { today: t, copay };
     work = {}; list.forEach((c) => { work[c.id] = B.workOf(c, store.data, opts); });
-    const FILT = [['on', '이용·준비 중', (c) => work[c.id].stage !== '종결'], ['todo', '할 일 있음', (c) => work[c.id].all.length > 0], ['초기상담', '초기상담'], ['시작 준비', '시작 준비'], ['이용 중', '이용 중'], ['종결 중', '종결 중'], ['end', '종결', (c) => work[c.id].stage === '종결'], ['all', '전체', () => true]].map(([k, l, fn]) => [k, l, fn || ((c) => work[c.id].stage === k)]);
+    const FILT = [['on', '이용·준비 중', (c) => work[c.id].stage !== '종결'], ['todo', '할 일 있음', (c) => work[c.id].all.length > 0], ['초기상담', '초기상담'], ['시작 준비', '시작 준비'], ['이용 중', '이용 중'], ['보류', '보류'], ['종결 중', '종결 중'], ['end', '종결', (c) => work[c.id].stage === '종결'], ['all', '전체', () => true]].map(([k, l, fn]) => [k, l, fn || ((c) => work[c.id].stage === k)]);
     const n = {}; FILT.forEach(([k, , fn]) => { n[k] = list.filter(fn).length; });
     if (filt !== 'all' && !n[filt]) filt = n.on ? 'on' : 'all';
     const svcHit = (c) => { const i = svcF ? svcOfClient(c) : null; return !svcF || (i ? i.items : []).some((g) => g.service === svcF) || (svcF === 'family' && !!(c.fam || {}).type); };
     const shown = list.filter(svcHit).filter(FILT.find(([k]) => k === filt)[2]).sort((a, b) => a.name.localeCompare(b.name, 'ko')), keyBy = {};
-    if (ord.k !== 'name') shown.forEach((c) => { const s = kindsOf(c).map(([k]) => MARK.findIndex((x) => x[0] === k)); keyBy[c.id] = ord.k === 'rate' ? (COPAY[c.copay] ? String(COPAY[c.copay].home).padStart(2, '0') : '힣') : ord.k === 'grade' ? String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '') || '힣' : ord.k === 'svc' ? s.join('') || '9' : String(['초기상담', '시작 준비', '이용 중', '종결 중', '종결'].indexOf(work[c.id].stage)); });
+    if (ord.k !== 'name') shown.forEach((c) => { const s = kindsOf(c).map(([k]) => MARK.findIndex((x) => x[0] === k)); keyBy[c.id] = ord.k === 'rate' ? (COPAY[c.copay] ? String(COPAY[c.copay].home).padStart(2, '0') : '힣') : ord.k === 'grade' ? String(labelOf(gradeList, c.grade)).replace('등급 확인 필요', '') || '힣' : ord.k === 'svc' ? s.join('') || '9' : String(['초기상담', '시작 준비', '이용 중', '보류', '종결 중', '종결'].indexOf(work[c.id].stage)); });
     const gone = (c) => (work[c.id].stage === '종결' ? 1 : 0); // 종결한 분은 늘 뒤에
     shown.sort((a, b) => (a.name ? 1 : 0) - (b.name ? 1 : 0) || gone(a) - gone(b) || ord.d * (ord.k === 'name' ? a.name.localeCompare(b.name, 'ko') : keyBy[a.id].localeCompare(keyBy[b.id], 'ko', { numeric: false })));
     if (!shown.some((c) => c.id === sel)) sel = shown.length ? shown[0].id : '';
@@ -404,10 +405,11 @@
   });
   app.addEventListener('click', (e) => {
     if (LTC.docsUI.click(e) || LTC.notesUI.click(e)) return;
-    const b = e.target.closest('[data-sel], [data-cfilt], [data-ctab], [data-cview], [data-stage], [data-todo], #pv-pick');
+    const b = e.target.closest('[data-sel], [data-cfilt], [data-ctab], [data-cview], [data-stage], [data-todo], [data-hold], #pv-pick');
     if (!b) return;
     if (b.dataset.todo) { doTodo((work[sel] || { all: [] }).all[Number(b.dataset.todo)]); return; }
     if (picking && b.dataset.sel && b.closest('.cl-list')) { const x = b.closest('li').querySelector('input[data-pick]'); if (x) x.click(); return; } // 고르는 중에는 줄을 누르면 체크된다
+    if (b.dataset.hold !== undefined) { LTC.stateUI.edit(sel, Number(b.dataset.hold)); return; }
     if (b.id === 'pv-pick') { picking = !picking; if (!picking) LTC.ui.clearPicks('clients'); }
     else if (b.dataset.sel) sel = b.dataset.sel;
     else if (b.dataset.cfilt) filt = b.dataset.cfilt;
@@ -415,6 +417,7 @@
     else if (b.dataset.ctab) tab = tabOf(b.dataset.ctab);
     else if (b.dataset.cview) view = b.dataset.cview;
     else if (b.dataset.stage === 'end') { const c = store.data.clients.find((x) => x.id === sel), K = LTC.notes.closing(c, LTC.notesUI.recsOf('client')); LTC.notesUI.open('client', sel, 'close', K.close ? K.close.id : ''); return; }
+    else if (b.dataset.stage === 'state') { LTC.stateUI.open(sel); return; }
     else if (b.dataset.stage === 'endday') { openStage(sel, 'end'); return; }
     else { const sid = b.dataset.stage, rs = stageRecs(sel, sid);
       if (STAGE_REC[sid]) LTC.notesUI.open('client', sel, rs.length ? '' : STAGE_REC[sid][0], rs.length ? rs[0].id : ''); else if (sid === 'contract') LTC.pactUI.open(sel); else if (sid === 'renew') { const c = store.data.clients.find((x) => x.id === sel), l = T.list(c, 'grade'), i = l.indexOf(T.nowOf(l, today())); openTerm(c, 'grade', i); } else openStage(sel, sid);

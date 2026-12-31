@@ -347,6 +347,7 @@
   const FIRST = ['need', 'fall', 'sore', 'cog', 'plan'], AFTER = ['consult', 'review', 'act', 'guide'];
   function freeOf(c, type, a, z) {
     const s = startOf(c), e = endOf(c), first = FIRST.includes(type);
+    if (LTC.clientFlow && LTC.clientFlow.holdAll && (first || type === 'duty' || AFTER.includes(type)) && !(inP(e, a, z) && type === 'duty') && LTC.clientFlow.holdAll(c, a, z)) return '보류 중';
     if (!first && !AFTER.includes(type)) return '';
     if (inP(e, a, z) && !(first && inP(s, a, z))) return `종료한 ${span(a, z)}`;
     if (type === 'review' && inP(s, a, z) && (a >= '2026' || a.slice(5, 7) === '01' || s.slice(5, 7) === '12')) return '급여개시한 반기';
@@ -354,7 +355,7 @@
     return '';
   }
   // 업무수행일지: 달 중간에 끝나 방문하지 못했으면 방문불가 사유를 적은 일지로 갈음한다(고시 제57조제3항, 별지 제24호 작성요령)
-  const lastDuty = (c, a, z) => inP(endOf(c), a, z);
+  const lastDuty = (c, a, z) => inP(endOf(c), a, z) || !!(LTC.clientFlow && LTC.clientFlow.holdPart && LTC.clientFlow.holdPart(c, a, z));
   // 급여개시한 반기나 그다음 반기에 끝난 분은 결과평가를 할 반기가 없다
   const noReview = (c) => { const s = startOf(c), e = endOf(c), h = (d) => Number(d.slice(0, 4)) * 2 + (d.slice(5, 7) > '06' ? 1 : 0); return !!s && !!e && e >= '2026' && h(e) - h(s) <= 1; };
   const outStaff = (s, a, z) => (s.join && s.join > z ? '입사 전' : s.leave && s.leave < a ? '퇴사 후' : '');

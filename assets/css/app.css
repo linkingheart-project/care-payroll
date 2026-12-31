@@ -2704,3 +2704,12 @@ form.rd .sg-way .rd-off { display: inline-flex !important; } .nt-cell.na { color
 /* 급여개시·종료 때 안 써도 되는 칸 */
 .nt-cell.add.free { color: #445064; border: 1px dashed #c3cddb; background: #f7f9fc; } .nt-cell.free b { font-weight: 600; font-size: 14px; word-break: keep-all; white-space: normal !important; } .nt-cell.free small { font-size: 12.5px; word-break: keep-all; } .nt-cell.no small { font-size: 12px; font-weight: 500; word-break: keep-all; }
 #app .nt-cell.free { padding: 3px 0; } #app .nt-cell.free b, #app .nt-cell.free small { white-space: nowrap !important; } #app .nt-cell.free small { font-size: 12px; letter-spacing: -.3px; } #app table.nt-gm .nt-cell.free b { font-size: 12.5px; letter-spacing: -.6px; }
+
+/* 상태변동 창 */
+body dialog#dlg:has(form.win.st-win) { width: min(560px, calc(100vw - 20px)) !important; max-width: none !important; }
+.st-box { border: 1px solid #c9d5e6; border-radius: 8px; overflow: hidden; } .st-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); } .st-row + .st-row { border-top: 1px solid #dbe4f0; } .st-row[hidden] { display: none; }
+.st-row > b { padding: 10px 12px; background: #eef3fa; font-weight: 600; } .st-row > div { padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; } .st-row textarea { width: 100%; } .st-row input[type=date] { width: 170px; } .st-row .check { white-space: nowrap; }
+.st-cut { margin-top: 12px; } .st-cut[hidden] { display: none; } .st-say { margin: 12px 0 0; color: #445064; }
+
+/* 휴대폰: 해지일·보류일을 급여 시작일 바로 밑에 */
+@media (max-width: 760px) { #app .pv .pv-info:has(> .out) > div:nth-child(n+6) { order: 2; } #app .pv .pv-info > div.out:nth-child(n) { order: 1; } }

@@ -68,11 +68,11 @@
 
   function paper(f, p) {
     const org = store.data.org || {}, grade = p && who === 'client' ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '';
-    const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 수급자명: esc(p.name), 성별: '', 등급: esc(gradeOf(p)), 생년월일: esc(p.birth || ''), 기관명: esc(org.name || ''), 신청자: esc(p.name), 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(p.slipPhone || p.phone || ''), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
+    const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 수급자명: esc(p.name), 성별: '', 등급: esc(gradeOf(p)), 생년월일: esc(p.birth || ''), 기관명: esc(org.name || ''), 신청자: esc(p.name), 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(LTC.phone(p.slipPhone || p.phone || '')), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
     if (f.html) return f.html(p, org, store.data, year, (docs().find((d) => d.id === doc) || {}).pact);
     const info = f.own ? f.own.map((k) => row(k, OWN[k] || '')).join('') : !p ? '' : who === 'client'
       ? row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('장기요양인정번호 · 등급', [esc(p.no || ''), esc(grade)].filter(Boolean).join(' · ')) + row('주소', esc(p.addr || '')) + row('연락처', esc(p.tel || '')) + row('보호자 (관계) · 연락처', [esc(p.guardian || ''), p.guardianRel && `(${esc(p.guardianRel)})`, esc(p.guardianTel || '')].filter(Boolean).join(' '))
-      : row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('직종', esc((LTC.JOBS.find((j) => j.id === p.job) || {}).label || '')) + row('입사일', esc(p.join || '')) + row('주소', esc(p.address || '')) + row('연락처', esc(p.slipPhone || p.phone || ''));
+      : row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('직종', esc((LTC.JOBS.find((j) => j.id === p.job) || {}).label || '')) + row('입사일', esc(p.join || '')) + row('주소', esc(p.address || '')) + row('연락처', esc(LTC.phone(p.slipPhone || p.phone || '')));
     return `<section id="fm-paper"><h1>${esc(f.title)}</h1><table><tbody>${info}</tbody></table>
       ${(f.lines || []).length ? `<ul class="fm-lines">${f.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${(f.blank || []).length ? `<table class="fm-blank"><tbody>${f.blank.map((k, i) => `<tr${(f.tall || []).includes(i) ? ' class="fm-tall"' : ''}><th scope="row">${esc(k)}</th><td></td></tr>`).join('')}</tbody></table>` : ''}
@@ -95,7 +95,7 @@
       const sn = store.data.snotes || [], list = staff.filter((s) => !(s.join && s.join > `${y}-12-31`) && !(s.leave && s.leave < `${y}-01-01`)).sort((a, b) => (a.join || '9').localeCompare(b.join || '9') || a.name.localeCompare(b.name, 'ko'));
       const head = ['연번', '성명', '생년', '직종', '자격증', '입사일', '퇴사일', '연락처', `건강검진 (${y}년)`, '비고'];
       const rows = list.map((s, i) => { const mine = sn.filter((r) => r.clientId === s.id), cert = mine.filter((r) => r.type === 'cert').map((r) => r.kind).join(', '), hl = mine.filter((r) => r.type === 'health' && r.date.slice(0, 4) === y).map((r) => r.date).sort().pop() || '';
-        return [i + 1, s.name, s.birth || '', ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || '').split(' · ')[0], cert, s.join || '', s.leave || '', s.slipPhone || s.phone || '', hl, s.leave ? '퇴사' : '']; });
+        return [i + 1, s.name, s.birth || '', ((LTC.JOBS.find((j) => j.id === s.job) || {}).label || '').split(' · ')[0], cert, s.join || '', s.leave || '', LTC.phone(s.slipPhone || s.phone || ''), hl, s.leave ? '퇴사' : '']; });
       return `<section id="fm-paper" class="fm-list"><h1>${esc(f.title)}</h1><p class="fm-sub">${esc(org.name || '')} · ${y}년 · ${rows.length}명</p>
         <table data-sort-keep><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((v) => `<td>${esc(String(v))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}">${y}년에 근무한 직원이 없습니다.</td></tr>`}</tbody></table>
         <p class="fm-note">${y}년에 근무한 직원을 입사일 순서로 적었습니다. 자격증과 건강검진은 직원 기록에 적은 내용입니다.</p></section>`;
