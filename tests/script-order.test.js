@@ -1,6 +1,6 @@
 /* 화면 파일은 모두 boot.js의 data-next 안에 있어야 한다. 밖에 따로 적으면 다시 열 때 공통 파일보다 먼저 실행되어 화면이 멈춘다 */
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && !['offline.html', 'view.html'].includes(f));
+const ROOT = path.join(__dirname, '..'), pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && !['offline.html', 'view.html', 'sign.html'].includes(f));
 test('boot.js 뒤에 따로 적은 파일이 없다', () => {
   assert.ok(pages.length > 40);
   pages.forEach((f) => { const s = fs.readFileSync(path.join(ROOT, f), 'utf8'), i = s.indexOf('assets/js/boot.js'); if (i < 0) return assert.ok(!/assets\/js\/ui\.js/.test(s), `${f}: ui.js를 boot 없이 연다`); assert.ok(!s.slice(i + 5).includes('<script'), `${f}: boot.js 뒤에 <script>가 있다`); });

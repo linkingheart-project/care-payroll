@@ -1,0 +1,34 @@
+/* 알림톡으로 받은 서류에 서명하는 화면(sign.html). 휴대폰에서 한 손으로 쓴다: 글자 17px, 누르는 곳 52px 이상 */
+@media screen {
+  body.sg-body { display: block; background: #f1f4f8; font: 400 17px/1.5 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; color: #1f2733; }
+  #sg { outline: 0; }
+  .s-shell { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; background: #fff; display: flex; flex-direction: column; }
+  .s-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #dfe4ec; font-size: 18px; font-weight: 700; }
+  .s-top b { color: #1c62c4; white-space: nowrap; }
+  .s-main { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 20px 16px 24px; }
+  .s-main > *, .s-card > *, .s-main h1, .s-main h2 { margin: 0; min-width: 0; }
+  .s-org { font-weight: 700; color: #1c62c4; }
+  .s-main h1 { font-size: 24px; line-height: 1.35; font-weight: 700; outline: 0; } .s-main h2 { font-size: 20px; line-height: 1.35; font-weight: 700; color: inherit; }
+  .s-sub { color: #445064; }
+  .s-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; }
+  .s-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 8px 14px; border: 1px solid #b4bfce; border-radius: 8px; background: #fff; color: #1f2733; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .s-btn.main { background: #1c62c4; border-color: #1c62c4; color: #fff; } .s-btn:disabled { background: #e6eaf1; border-color: #d0d7e2; color: #5b6678; cursor: default; }
+  .s-btn:focus-visible, .s-row:focus-visible, .s-main input:focus-visible { outline: 3px solid #8fb6ea; outline-offset: 2px; }
+  .s-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .s-bar { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #dfe4ec; } .s-bar.one { grid-template-columns: 1fr; }
+  .s-birth { width: 100%; height: 64px; padding: 0 12px; border: 2px solid #b4bfce; border-radius: 8px; background: #fff; color: #1f2733; font: inherit; font-size: 28px; font-weight: 700; letter-spacing: .24em; text-align: center; }
+  .s-in { width: 100%; height: 52px; padding: 0 12px; border: 1px solid #b4bfce; border-radius: 8px; background: #fff; font: inherit; }
+  .s-lab { display: block; font-weight: 700; } .s-lab input { margin-top: 6px; font-weight: 400; }
+  .s-msg { padding: 14px 16px; border-radius: 8px; font-weight: 600; } .s-msg:empty { display: none; } .s-msg.bad { background: #fbeeec; color: #9c241d; } .s-msg.warn { background: #fbf7e9; color: #403100; } .s-msg.ok { background: #e4efe7; color: #1c5232; }
+  .s-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 68px; padding: 12px 16px; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 18px; font-weight: 700; text-align: left; cursor: pointer; }
+  .s-tag { flex: none; padding: 4px 10px; border-radius: 6px; font-size: 16px; font-weight: 700; background: #fbf7e9; color: #403100; } .s-tag.ok { background: #e4efe7; color: #1c5232; } .s-tag.must { background: #e4edfa; color: #174a8c; } .s-tag.may { background: #eef1f5; color: #445064; }
+  .s-lines { display: grid; gap: 10px; } .s-lines div + div { padding-top: 10px; border-top: 1px solid #dfe4ec; } .s-lines dt { color: #445064; font-weight: 400; } .s-lines dd { margin: 0; font-size: 18px; font-weight: 700; white-space: pre-line; }
+  .s-frame { position: relative; display: block; width: 100%; aspect-ratio: 210 / 297; padding: 0; overflow: hidden; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; cursor: zoom-in; } .s-frame .s-paper { pointer-events: none; }
+  .s-paper { width: 794px; background: #fff; text-align: left; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; } .s-paper .pp { width: 794px; padding: 40px 44px; } .s-paper #fm-paper { display: block; max-width: none; margin: 0; border: 0; overflow: visible; } .s-paper .std-pg { margin: 0 0 14px; } .s-paper .no-print { display: none !important; } .s-paper .pp + .pp { border-top: 10px solid #e9edf3; }
+  .s-view { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #e9edf3; } .s-view > header { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #dfe4ec; } .s-view > div { flex: 1; overflow: auto; padding: 10px; }
+  .s-heard { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 14px; border: 1px solid #dfe4ec; border-radius: 8px; font-size: 18px; font-weight: 700; cursor: pointer; } .s-heard input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #1c62c4; }
+  .s-pad { position: relative; height: 180px; border: 2px solid #b4bfce; border-radius: 8px; background: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; } .s-pad.off { background: #eef1f5; cursor: default; } .s-pad svg { position: absolute; inset: 0; width: 100%; height: 100%; } .s-pad span { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px; color: #5b6678; text-align: center; pointer-events: none; }
+  .s-pad path, .s-ink path { fill: none; stroke: #16283a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .s-ink { display: block; width: 100%; height: 76px; border: 1px solid #dfe4ec; border-radius: 6px; background: #fafbfc; } .s-ink path { stroke-width: 2.4; }
+  .s-ask { display: grid; gap: 10px; padding: 14px; border: 1px solid #dfe4ec; border-radius: 8px; } .s-ask.need { border-color: #d3a199; background: #fbeeec; } .s-ask > p { margin: 0; color: #445064; } .s-ask > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 18px; font-weight: 700; }
+  .s-pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 4px 8px; border: 1px solid #b4bfce; border-radius: 8px; background: #fff; font-weight: 700; cursor: pointer; } .s-pick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #1c62c4; } .s-pick.y { background: #e4efe7; border-color: #a9c9b3; color: #1c5232; } .s-pick.n { background: #fbeeec; border-color: #d3a199; color: #9c241d; }
+}
+@media (max-width: 379px) { .s-pick { font-size: 16px; } }

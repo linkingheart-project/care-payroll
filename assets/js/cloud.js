@@ -461,6 +461,7 @@
     async team(p) { const t = await bossOnly(), r = await rpc('team', { p: p || {} }, t); if (!r.ok) throw Error(message(r)); return r.body; },
     async member(p) { const t = await bossOnly(), r = await call('/functions/v1/care-payroll-member', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async trial(p) { const t = await bossOnly(), r = await call('/functions/v1/care-trial', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
+    async sign(p) { const t = await bossOnly(), r = await call('/functions/v1/care-sign', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async password(pw) {
       if (pw.length < 4) return '비밀번호를 4자 이상 넣어 주세요.'; if (LTC.roles) pw = LTC.roles.pwOf(s.email, pw);
       const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
