@@ -53,7 +53,7 @@ test('통합 현황: 기초평가는 반기마다, 상담일지는 달마다, �
   const c = B.build('c-consult', d, opts()).rows[0].cells;
   assert.deepEqual([c[0].t, c[2].t, c[2].s, c[12].t], ['미작성', '26.03.20', '외 1건', '1건']);
   const g = B.build('c-guide', d, opts()).rows[0].cells;
-  assert.deepEqual(g.map((x) => x.t), ['26.01.05', '미작성']);
+  assert.deepEqual(g.map((x) => x.t), ['26.01.05', '미작성', '안내 전']);
   // 엑셀로 다시 올려도 같은 기록은 넣지 않고, 새 기록은 수급자 전 과정 날짜를 맞춘다
   const cl = [{ id: 'c1', name: '강보리', no: 'L0000001234' }];
   const again = N.merge(list, N.rowsOf(list, cl, []), cl, [], id);
@@ -213,7 +213,7 @@ test('급여제공계획·결과평가·사례관리·종결 표', () => {
   const N = globalThis.LTC.notes, d = Object.assign({}, data, { notes: N.put([], { clientId: 'c1', type: 'plan', date: '2026-12-05', kind: '방문요양', staffId: 's1', told: '2026-12-06', sent: '엉뚱' }, () => 'n1').list, meetings: [{ id: 'm1', kind: 'case', clientId: 'c1', date: '2026-05-14', by: 's1', staffIds: [], apply: '일정을 바꿈' }] });
   assert.deepEqual([d.notes[0].told, d.notes[0].sent], ['2026-12-06', undefined]);               // 날짜가 아닌 값은 버린다
   const p = B.build('c-plan', d, opts()), at = (l) => p.rows[0].cells[p.cols.findIndex((c) => c.label === l)];
-  assert.deepEqual([at('계획서 (방문요양)').k, at('설명·서명').t, at('공단 통보').t], ['ok', '26.12.06', '통보']);
+  assert.deepEqual([at('계획서 (방문요양)').k, at('설명').t, at('서명').t, at('요양보호사 숙지').t, at('공단 통보').t], ['ok', '26.12.06', '26.12.06', '확인 전', '통보']);
   assert.equal(at('계획서 (방문목욕)').k, 'na');                                               // 방문목욕을 쓰지 않는 분
   assert.deepEqual(B.build('c-review', d, opts()).rows[0].cells.map((c) => c.k), ['na', 'miss', 'na', 'warn']); // 상반기에 급여를 시작한 분은 하반기부터
   assert.deepEqual(B.build('c-case', d, opts()).rows[0].cells.slice(3).map((c) => c.t), ['26.05.14', '반영함', '미작성']);

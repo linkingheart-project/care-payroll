@@ -25,7 +25,7 @@
   const MAYBE = /기타|불가|미제공|있음$|그 밖|그밖|비고|메모|해당 시|선택|\(방문목욕\)|인지활동형|실수|인지자극활동|일상생활 함께|인지행동변화|원문/;
   // 위 줄과 같아 비워 둔 칸: 같은 줄의 뒤 칸은 적혀 있다
   const ditto = (x) => { const tr = x.closest('tbody tr'); if (!tr || !tr.previousElementSibling) return false; const l = Array.from(tr.querySelectorAll('input:not([type=checkbox]):not([type=radio]), select, textarea')), i = l.indexOf(x); return i >= 0 && l.slice(i + 1).some((y) => !empty(y)); };
-  const maybe = (x) => { const hid = x.closest('[hidden]'); if ((hid && !hid.matches('.fk-sec')) || ditto(x)) return true; const o = x.closest('label, fieldset, .f') || x; return !o.querySelector('.req') && MAYBE.test(names(x)); };
+  const maybe = (x) => { const hid = x.closest('[hidden]'); if ((hid && !hid.matches('.fk-sec')) || x.closest('[data-may]') || ditto(x)) return true; const o = x.closest('label, fieldset, .f') || x; return !o.querySelector('.req') && MAYBE.test(names(x)); };
 
   /* 칸마다 채웠는지 표시한다 */
   function mark(form) {

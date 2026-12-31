@@ -21,7 +21,7 @@
     return sheet(Object.assign({ land: o.heads.length > 8 }, o, { cls: o.roster ? 'pgrid ros' : o.heads.length > 25 ? `pgrid${o.lim ? ' lim' : ''}` : '', body: `<table class="pp-t"><thead><tr>${o.heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${o.rows.map((r) => `<tr>${r.map((c) => td(c)).join('')}</tr>`).join('')}${(o.foot || []).map((r) => `<tr class="sum">${r.map((c) => td(c)).join('')}</tr>`).join('')}</tbody></table>${o.note ? `<p class="pp-note">${esc(o.note)}</p>` : ''}` }));
   }
   /* B. 기록지: rows [[칸 이름, 글, 높이(tall)]], 글이 {html}이면 그대로 */
-  const signs = (l) => (l && l.length ? `<div class="pp-sign">${l.map(([k, name]) => `<p><b>${esc(k)}</b><span>${esc(name || '')}</span><i>(서명 또는 인)</i></p>`).join('')}</div>` : '');
+  const signs = (l) => (l && l.length ? `<div class="pp-sign">${l.map(([k, name, ink]) => `<p><b>${esc(k)}</b><span>${esc(name || '')}</span><i>${ink || '(서명 또는 인)'}</i></p>`).join('')}</div>` : '');
   function record(o) {
     return sheet(Object.assign({}, o, { body: `${o.who || ''}<table class="pp-r"><tbody>${o.rows.map(([k, v, tall]) => (k === '#' ? `<tr class="hd"><th scope="colgroup" colspan="2" class="sec">${esc(v)}</th></tr>` : `<tr${tall ? ' class="tall"' : ''}><th scope="row">${esc(k)}</th><td>${v && v.html !== undefined ? v.html : esc(v)}</td></tr>`)).join('')}</tbody></table>${o.after || ''}${signs(o.sign)}` }));
   }
@@ -58,8 +58,9 @@
     if (T.fields) { const L = N.fieldRows(r, data.staff); (r.type === 'transfer' ? L : L.filter((x) => x[1])).forEach(([k, v, how]) => rows.push([k, v, how === 'area'])); }
     if (SP) rows.push(...formRows(SP, r.form)); if (!r.form && r.areas) Object.keys(r.areas).forEach((k) => { if (r.areas[k]) rows.push([k, r.areas[k]]); });
     if (r.text || !SP) rows.push([(T.textLabel || (r.type === 'consult' ? '상담 내용' : '특이사항')).replace(/ \(.*\)$/, ''), r.text || '', true]); if (T.action) rows.push([T.action, r.action || '', true]);
+    const A = LTC.agree; if (A && r.ag) rows.push(...A.rows(r, (id) => nameOf(data, id)));
     const title = { consult: /변경/.test(r.kind || '') ? '직원변경 상담 일지' : '방문상담 일지', talk: '직원상담 일지', grief: '고충처리 기록지', guide: '안내사항 제공 확인서', edu: '교육 기록지', health: '건강검진 기록', assign: '업무 인계인수 확인서', settle: '종결 정산·서류 확인서', notice: '급여내역 안내 확인서' }[r.type] || (SP ? SP.title : T.label);
-    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', r.to]] : r.type === 'notice' ? [['받은 분', (r.x || {}).to || '']] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
+    return record({ title, left: `작성일: ${dot(r.date)}`, org: (data.org || {}).name, who: staff ? staffLine(p) : clientLine(p), rows, sign: o && o.sign ? [[T.byLabel || '작성자', by]].concat(r.type === 'guide' ? [['받은 분', (r.ag || {}).to || r.to, A ? A.ink(r.ag) : '']] : A && r.ag && ['edu', 'review'].includes(r.type) ? [[r.type === 'edu' ? '교육받은 분' : '설명 들은 분', r.ag.to, A.ink(r.ag)]] : r.type === 'notice' ? [['받은 분', (r.x || {}).to || '']] : r.type === 'talk' ? [['직원', p.name]] : r.type === 'assign' ? [['인계자', nameOf(data, (r.x || {}).from)], ['인수자', nameOf(data, (r.x || {}).to)]] : []) : [] });
   }
   /* 연차 대장과 휴가 사용대장 */
   const jobName = (s) => ((LTC.JOBS || []).find((j) => j.id === (s.job || 'caregiver')) || { label: '' }).label.split(' · ')[0];
@@ -200,7 +201,7 @@
         <tr><th>급여종류</th><th>장기요양<br>필요영역</th><th>장기요양<br>세부목표</th><th>장기요양<br>필요내용</th><th>세부 제공내용</th><th>횟수</th><th>시간</th><th>작성자</th></tr>${mergedRows(body.map((x) => Array.from({ length: 8 }, (_, i) => x[i] || '')), 3, [5, 6], 7)}${`<tr>${'<td></td>'.repeat(8)}</tr>`.repeat(pad)}</tbody></table>
       <table class="op"><tbody><tr><th>종합의견</th><td>${esc(r.action || '')}<p>총괄 확인자 <b>${esc(g(/^총괄 확인자/) || '')}</b></p></td></tr></tbody></table>
       <p class="say">「노인장기요양보험법」 제27조 및 같은 법 시행령 제13조, 같은 법 시행규칙 제21조의2에 따라 수급자의 장기요양급여 제공 계획서 내용을 국민건강보험공단에 통보합니다.</p><p class="day">${String(day).split('-').map(Number).map((n, i) => `${n}${['년', '월', '일'][i]}`).join(' &nbsp; ')}</p>
-      <div class="sgn"><p><span>장기요양기관의 장(대표자)</span><b>${esc(o.owner || '')}</b><i>(서명 또는 인)</i></p><p><span>동의자</span><b>${esc(g(/^성명$/) || c.guardian || '')}</b><i>(서명 또는 인)</i></p></div><p class="to">국민건강보험공단 이사장 <small>귀하</small></p><p class="lw-e">210mm×297mm[백상지 80g/㎡]</p>` });
+      <div class="sgn"><p><span>장기요양기관의 장(대표자)</span><b>${esc(o.owner || '')}</b><i>(서명 또는 인)</i></p><p><span>동의자</span><b>${esc((LTC.agree && r.ag && r.ag.to) || g(/^성명$/) || c.guardian || '')}</b><i>${(LTC.agree && LTC.agree.ink(r.ag)) || '(서명 또는 인)'}</i></p></div><p class="to">국민건강보험공단 이사장 <small>귀하</small></p><p class="lw-e">210mm×297mm[백상지 80g/㎡]</p>` });
   }
 
   /* 법정 서식의 뒤쪽: 작성방법과 유의사항 (원문 그대로) */

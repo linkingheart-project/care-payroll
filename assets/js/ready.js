@@ -40,7 +40,7 @@
     x.need = one('need', Y); x.fall = one('fall', H); x.sore = one('sore', H); x.cog = one('cog', H); x.fall.name = '낙상위험도'; x.sore.name = '욕창위험도'; x.cog.name = '인지기능';
     x.risk = join([x.fall, x.sore, x.cog]); x.make = one('plan', Y);
     { const open = of('plan').filter((r) => !r.told || !r.sent).sort((a, b) => a.date.localeCompare(b.date)), r = open[0], n = r ? Object.assign(at('plan'), { id: r.id }) : null, all = of('plan').length;
-      x.told = r ? { st: 'soon', t: r.told ? '통보' : '서명', s: open.length > 1 ? `${open.length}건` : '', miss: open.length, need: all, n } : all ? { st: 'done', t: '받음', s: '', miss: 0, need: all, n: at('plan') } : none(); }
+      x.told = r ? { st: 'soon', t: r.told ? '통보' : LTC.agree.next(r), s: open.length > 1 ? `${open.length}건` : '', miss: open.length, need: all, n } : all ? { st: 'done', t: '받음', s: '', miss: 0, need: all, n: at('plan') } : none(); }
     x.plan = x.make.miss ? x.make : x.told.miss ? x.told : x.make;
     x.change = one('consult', [], '직원변경 상담');
     { const l = (data.meetings || []).filter((m) => m.kind === 'case' && m.clientId === c.id && m.date.slice(0, 4) === year).sort((a, b) => b.date.localeCompare(a.date)), bad = l.filter((m) => (!m.apply || !m.review)), m = bad[0] || l[0];

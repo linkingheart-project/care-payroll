@@ -1,6 +1,7 @@
 /* 수급자 기록 묶음: 기초평가(낙상·욕창·인지·욕구사정), 상담일지, 안내사항 제공. 화면과 무관한 순수 함수만 둔다 */
 (function (root) {
   const LTC = root.LTC = root.LTC || {};
+  if (typeof module !== 'undefined' && module.exports && !LTC.agree) require('./agree.js');
   const AREAS = ['신체 상태', '질병', '인지 상태', '의사소통', '영양 상태', '가족 및 환경', '주관적 욕구', '자원 이용', '총평'];
   // every: half(반기 1회) · year(연 1회) · month(월 1회) · once(한 번)
   const TYPES = {
@@ -13,7 +14,7 @@
     consult: { label: '상담일지', tab: 'consult', every: 'month', kinds: ['방문상담(요양)', '상담(목욕)', '직원변경 상담'], methods: ['방문', '전화'], to: '상담 대상', action: '조치·급여반영' },
     duty: { label: '업무수행일지', tab: 'duty', every: 'month', kinds: ['방문요양', '방문목욕'], to: '방문 시각 · 급여 제공 직원', action: '조치한 것', dateLabel: '방문한 날', textLabel: '확인한 내용 (급여 제공, 수급자 상태)' },
     due: { label: '미납 관리', tab: 'due', every: 'once', kinds: ['전화', '문자', '방문', '우편', '조정 처리'], to: '상대 (보호자 등)', action: '약속·결과', dateLabel: '관리한 날', textLabel: '내용' },
-    guide: { label: '안내사항 제공', tab: 'guide', every: 'once', kinds: ['수급자 안전관리 자료', '직원인권 보호지침'], to: '받은 사람' },
+    guide: { label: '안내사항 제공', tab: 'guide', every: 'once', kinds: ['수급자 안전관리 자료', '직원인권 보호지침', '급여제공범위 안내'], to: '받은 사람' },
     /* 칸이 여럿인 서류. fields: [이름, 보이는 말, 꼴(staff·select·date·text·area·checks), 고를 것]. 적은 값은 기록.x에 넣는다 */
     assign: { label: '직원 배정·인계', tab: 'assign', every: 'once', kinds: ['처음 배정', '직원 변경'], dateLabel: '인계한 날', byLabel: '배정한 사람', textLabel: '특이사항 (주의할 점)', fields: [
       ['svc', '급여', 'select', ['방문요양', '방문요양 (가족요양)', '방문목욕']], ['why', '바뀐 까닭', 'select', ['교체', '퇴직', '휴직', '인사발령', '휴가·병가', '기타']], ['from', '전 요양보호사', 'staff'], ['to', '맡을 요양보호사', 'staff'], ['start', '첫 급여일', 'date'],
@@ -99,7 +100,8 @@
     { const more = (Array.isArray(r.more) ? r.more : []).filter((x) => x && x.path).map((x) => ({ path: String(x.path), name: t(x.name), size: Number(x.size) || 0 })); if (more.length) { if (!out.file) out.file = more.shift(); if (more.length) out.more = more; } } // 더 붙인 파일
     if (r.form && typeof r.form === 'object' && Object.keys(r.form).length) { try { const s = JSON.stringify(r.form); if (s.length < 60000) out.form = JSON.parse(s); } catch (err) { /* 못 쓰는 값은 버린다 */ } } // 공단 서식에 체크하고 적은 값
     if (r.auto && r.auto.at && Array.isArray(r.auto.why)) out.auto = { at: String(r.auto.at).slice(0, 10), why: r.auto.why.slice(0, 20).map((w) => [t(w[0]).slice(0, 40), t(w[1]).slice(0, 600)]) }; // 자동작성한 날과 칸마다 쓴 근거
-    if (r.type === 'plan') ['told', 'sent'].forEach((k) => { if (isDate(r[k])) out[k] = r[k]; }); // 설명하고 서명 받은 날, 공단에 통보한 날
+    if (r.ag && LTC.agree) { const a = LTC.agree.clean(r.ag, out); if (a) out.ag = a; } // 설명한 것·설명한 날·서명한 날을 따로
+    if (r.type === 'plan') ['told', 'sent'].forEach((k) => { const v = k === 'told' && out.ag ? LTC.agree.doneOn(out.ag) : k === 'told' && r.ag ? '' : r[k]; if (isDate(v)) out[k] = v; }); // 설명하고 서명 받은 날, 공단에 통보한 날
     if ((r.type === 'duty' || r.type === 'consult') && r.link) out.link = String(r.link); // 서로 이어진 업무수행일지와 상담일지
     if (r.round && ROUND.includes(r.type)) out.round = String(r.round); // 기초평가 회차
     if (T.fields) { const x = {}, from = r.x || {}; T.fields.forEach(([k, , how, list]) => { const v = from[k];
