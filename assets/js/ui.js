@@ -30,7 +30,7 @@
       '장부·증명', ['ledger', '대장 조회', ''], ['ledger?v=tax', '의료비공제·납부확인', ''], ['copay?v=calc', '본인부담금 계산', ''], ['ledger?v=year', '연간 현황', '']] },
     { group: '직원 급여', items: [['paynow', '이달 급여 현황', ''],
       '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide', 'guide?v=news']], ['work', '근무·수당', ''],
-      '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
+      '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old', 'pays?v=audit']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
       '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
     { group: '기관 운영', items: [['office', '기관 할 일', '', ['calendar']],
@@ -76,7 +76,7 @@
   const href = (page) => (page === 'index' ? './' : page.includes('?') ? page.replace('?', '.html?') : page + '.html');
   const here = document.body.dataset.page;
   const hereQ = here + ((/[?&](view=table|mode=table|many=1)/.exec(location.search) || [])[1] ? '?' + /[?&](view=table|mode=table|many=1)/.exec(location.search)[1] : ''); // 같은 화면을 다른 모습으로 여는 메뉴
-  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|miss|give|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|info|docs|pre|news))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
+  const VQ = /[?&](v=(?:plan|holi|hand|goods|bath|gift|sent|day|client|staff|home|month|block|log|ask|record|miss|give|check|diff|notice|match|proof|unpaid|calc|tax|year|retire|long|edu|ratio|report|safe|priv|rule|old|deal|audit|info|docs|pre|news))\b/.exec(location.search); // 한 쪽에 여러 화면이 있는 것
   const hereG = here === 'board' ? `board?g=${(/[?&]g=([cs]-[a-z0-9]+)/.exec(location.search) || [])[1] || 'c-home'}` : here + (['schedule', 'trip', 'billing', 'copay', 'ledger', 'pays', 'office', 'attend', 'desk', 'guide'].includes(here) && VQ ? '?' + VQ[1] : '');
   // 지금 보는 화면이 이 메뉴인가. 여러 명을 표로 넣는 화면은 '자료 입력'에 속한다
   const isHere = ([id, , , also]) => (hereQ !== here ? id === 'entry' : id === hereG || (also || []).includes(hereG));
@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.30.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.31.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -239,7 +239,7 @@
     [['trip?v=home', '이달 현황', '이달 방문한 집과 남은 집'], ['trip', '출장 짜기', '하루에 갈 집의 차례와 시각'], ['trip?v=month', '출장 달력', '출장자의 한 달 방문'], ['trip?v=log', '확정 일정표', '확정한 방문을 표로 뽑음'], ['trip?v=block', '방문 불가', '방문을 받을 수 없는 날']],
     [['board?g=c-duty', '업무수행일지', '사회복지사가 급여 중에 방문해 쓰는 일지'], ['board?g=c-consult', '방문상담', '달마다 한 상담']],
     [['office', '할 일', '기관이 해야 할 일과 기한'], ['calendar', '연간 일정', '기한이 있는 일과 메모를 달력으로 봄']],
-    [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장']],
+    [['payroll', '이달 급여대장', '지금 급여계약으로 계산한 급여대장'], ['pays?v=old', '지난 급여대장', '예전 시스템에서 옮겨 온 급여대장'], ['pays?v=audit', '급여 점검', '이미 준 급여에서 덜 준 돈과 더 준 돈을 찾아 봄']],
     [['pays?v=rule', '수당·공제 기준', '수당과 공제를 계산하는 방법'], ['guide', '적용하는 값', '요율·수가와 계산 방법, 근거'], ['guide?v=news', '해마다 달라진 것', '지난해와 달라진 수가·요율과 규칙']],
     [['contracts', '급여계약', '급여 계산에 쓰는 시급·수당·공제'], ['labor', '근로계약서', '직원과 서명하는 문서'], ['pays?v=deal', '지난 근로계약', '지난 급여대장으로 정리한 계약 조건']],
   ];
@@ -260,7 +260,7 @@
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
     const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['access', 'trial-log', 'sign-try', 'family-try', 'index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
-    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
+    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=audit', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
     const picker = none ? '' : byYear ? yearBox() : `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>

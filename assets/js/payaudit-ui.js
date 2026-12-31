@@ -1,0 +1,49 @@
+/* 급여 점검 화면(급여대장 > 급여 점검): 이미 준 급여를 그해 법령으로 다시 견주어 덜 준 돈과 더 준 돈을 보여 준다. 금액은 고치지 않는다.
+   계산은 payaudit.js. 옮겨 온 급여대장이 있는 달은 그것으로, 없는 달은 이 프로그램에서 계산하거나 마감한 급여로 본다 */
+(() => {
+  const LTC = window.LTC;
+  LTC.auditUI = ({ f, line, find, box, hit }) => {
+    const Q = new URLSearchParams(location.search), A = LTC.payaudit, K = LTC.kit, { store, fmt } = LTC, { esc, won, render, empty, link, monthLabel, toast } = LTC.ui, DIR = { under: '미지급', over: '과지급' }, got = {}, miss = new Set(); let busy = null, shown = [], jump = Q.get('v') === 'audit' ? Q.get('id') : ''; if (jump && Q.get('ym')) f.year = Q.get('ym').slice(0, 4);
+    const wages = () => Object.keys((store.data.arch || {}).wage || {}), now = () => LTC.kit.today().slice(0, 7);
+    /* 점검할 달: 급여대장을 옮겨 온 달과, 마감했거나 지난 달 */
+    const months = () => [...new Set(wages().concat(Object.keys(store.data.months || {}).filter((ym) => { const m = store.data.months[ym]; return (m.closed || ym < now()) && ((m.visits || []).length || (m.stays || []).length || Object.keys(m.work || {}).length); })))].sort();
+    const years = () => [...new Set(months().map((m) => m.slice(0, 4)))].reverse(), pick = () => { const ys = years(); if (f.year !== 'all' && !ys.includes(f.year)) f.year = ys[0] || ''; return months().filter((m) => f.year === 'all' || m.startsWith(f.year)); };
+    async function read(ym) {
+      const D = store.data, AR = LTC.arch; if (!wages().includes(ym)) { if (AR.waiting('visits', ym)) await AR.get('visits', ym); got[ym] = A.month(D, ym); return; }
+      const w = await AR.get('wage', ym); if (!w) { miss.add(ym); return; } let plans = (D.months[ym] || {}).plans; if (AR.waiting('visits', ym)) { await AR.get('visits', ym); plans = (D.months[ym] || {}).plans; }
+      const x = A.extra(plans, (d) => !!(LTC.HOLIDAYS || {})[d]), who = new Map(D.staff.map((s) => [s.id, s])); got[ym] = w.flatMap((r) => A.row(r, ym, Object.assign({ rates: D.rateOverrides, family: (who.get(r.id) || {}).family }, x[r.id])));
+    }
+    async function load(l) { busy = { n: 0, all: l.length }; for (const ym of l) { try { await read(ym); } catch (e) { miss.add(ym); } busy.n += 1; const p = document.getElementById('pa-n'); if (p) p.textContent = `${busy.n} / ${busy.all}개월`; } if (LTC.arch.rest) LTC.arch.rest([LTC.ui.ym]); busy = null; render(); }
+    const span = (p) => `${p.from.replace('-', '.')}${p.to === p.from ? '' : ` ~ ${p.to.replace('-', '.')}`}`, CUT = /보험|연금|소득세|주민세/;
+    const pass = (x) => (!f.kind || x.dir === f.kind) && (!f.todo || (f.todo === 'yes') === x.sure) && (!f.job || x.item === f.job) && hit(x.n);
+    function view() {
+      const ms = pick(); if (!ms.length) return empty('점검할 지난 급여가 없습니다.', `<a class="btn main" href="${link('upload')}">급여대장 파일 올리기</a>`);
+      const need = ms.filter((m) => !got[m] && !miss.has(m)), yearBox = box('year', '연도', years().map((y) => [y, `${y}년`]).concat([['all', '전체']]));
+      if (need.length) { if (!busy) load(need); return `${line(yearBox, '')}<div class="pa-wait" role="status"><b>급여를 견주는 중입니다</b><span id="pa-n">${busy.n} / ${busy.all}개월</span></div>`; }
+      const all = ms.flatMap((m) => got[m] || []), l = all.filter(pass), sure = A.total(all.filter((x) => x.sure)), ask = all.length - sure.nu - sure.no, items = [...new Set(all.map((x) => x.item))].sort((a, b) => a.localeCompare(b, 'ko')); shown = A.people(l).sort((a, b) => a.ask - a.list.length - (b.ask - b.list.length) || a.n.localeCompare(b.n, 'ko'));
+      if (jump) { const k = jump; jump = ''; setTimeout(() => open(k), 0); }
+      const lost = ms.filter((m) => miss.has(m)), S = (x, d) => x.list.filter((r) => r.sure && r.dir === d).reduce((a, r) => a + r.diff, 0);
+      const last = ms[ms.length - 1], N = (d, l, v, n) => `<button type="button" class="pa-n ${d}" data-pa="${d}|yes" aria-pressed="${f.kind === d && f.todo === 'yes'}"><span>${l}</span><b>${won(v)}</b><em>${fmt(n)}건</em></button>`;
+      return `<p class="pa-note"><span>여기서는 표시만 합니다. 급여 금액은 바뀌지 않습니다.</span><span>${monthLabel(last)} 급여까지 견줌</span></p>
+        <div class="pa-top"><section class="pa-sure"><h2>계산으로 정해진 것</h2><div>${N('under', '덜 준 돈(미지급)', sure.under, sure.nu)}${N('over', '더 준 돈(과지급)', sure.over, sure.no)}</div></section>
+        <section class="pa-ask"><h2>서류를 봐야 아는 것</h2><div><button type="button" class="pa-n ask" data-pa="|no" aria-pressed="${!f.kind && f.todo === 'no'}"><span>확인할 것</span><b>${fmt(ask)}건</b></button><p>서류를 보기 전에는 금액을 알 수 없어 합계에 넣지 않았습니다.</p></div></section></div>
+        ${lost.length ? `<p class="hint err">${lost.length}개월은 불러오지 못했습니다. 로그인했는지 확인하세요. <button type="button" class="link" id="pa-again">다시 불러오기</button></p>` : ''}
+        ${line(`${yearBox}${box('kind', '구분', [['', '전체'], ['under', '덜 준 돈'], ['over', '더 준 돈']])}${box('todo', '확실함', [['', '전체'], ['yes', '정해진 것'], ['no', '확인할 것']])}${box('job', '항목', [['', '전체']].concat(items.map((x) => [x, x])))}${find('직원')}`, `${shown.length}명, ${fmt(l.length)}건`)}
+        ${K.table(['직원', '기간', '덜 준 돈', '더 준 돈', '확인할 것', '항목', '자세히'], shown.map((p) => { const u = S(p, 'under'), o = S(p, 'over'); return `<tr data-rowgo><th scope="row"><button type="button" class="link" data-paopen="${esc(p.k)}">${esc(p.n)}</button></th><td class="nw">${span(p)}</td><td class="r">${u ? `<b>${won(u)}</b>` : '–'}</td><td class="r">${o ? `<b>${won(o)}</b>` : '–'}</td><td class="r">${p.ask ? `${p.ask}건` : '–'}</td><td class="l pa-i">${p.items.slice(0, 4).map(esc).join(', ')}${p.items.length > 4 ? ` 외 ${p.items.length - 4}` : ''}</td><td><button type="button" class="btn small" data-paopen="${esc(p.k)}" aria-label="${esc(p.n)} 자세히 보기">보기</button></td></tr>`; }), { cls: 'pa-l', foot: `<tr><th scope="row" colspan="2">합계 ${shown.length}명</th><td class="r">${won(shown.reduce((a, p) => a + S(p, 'under'), 0))}</td><td class="r">${won(shown.reduce((a, p) => a + S(p, 'over'), 0))}</td><td class="r">${fmt(shown.reduce((a, p) => a + p.ask, 0))}건</td><td colspan="2"></td></tr>`, none: all.length ? '조건에 맞는 것이 없습니다.' : `${f.year === 'all' ? '' : `${f.year}년 `}급여에서 찾은 것이 없습니다.` })}`;
+    }
+    /* 직원 한 명: 달마다의 까닭 */
+    function open(k) {
+      const i = shown.findIndex((p) => p.k === k), p = shown[i]; if (!p) return; const l = p.list.slice().sort((a, b) => b.sure - a.sure || b.ym.localeCompare(a.ym)), t = A.total(l.filter((x) => x.sure)), ref = (x) => (x.src === 'old' ? 'old' : 'now');
+      const ds = [...new Set(l.map((x) => x.ym))].sort().reverse(), row = (x) => { const m = x.paid || x.want; return `<tr class="pa-r"><th scope="row">${esc(x.item)}</th><td class="t"><span class="pa-w ${x.sure ? x.dir : 'ask'}">${x.sure ? DIR[x.dir] : '확인할 것'}</span></td>${m ? `<td class="r" data-l="${CUT.test(x.item) ? '뗀 돈' : '준 돈'}">${CUT.test(x.item) ? '<i>뗀 돈</i> ' : ''}${won(x.paid)}</td><td class="r" data-l="맞는 금액">${won(x.want)}</td><td class="r" data-l="차이">${x.sure ? `<b>${won(x.diff)} ${x.dir === 'under' ? '덜 줌' : '더 줌'}</b>` : won(x.diff)}</td>` : '<td class="q" colspan="3">서류를 본 뒤 정해짐</td>'}<td class="l w">${esc(x.why)}</td><td class="l g">${esc(x.law)}</td></tr>`; };
+      K.win(`${p.n} 급여 점검`, `<div class="pa-step"><p>덜 준 돈 <b>${won(t.under)}</b></p><p>더 준 돈 <b>${won(t.over)}</b></p><p>확인할 것 <b>${l.filter((x) => !x.sure).length}건</b></p>${shown.length > 1 ? `<span class="nv"><button type="button" class="btn small" data-pago="${i - 1}"${i ? '' : ' disabled'}>이전 직원</button><em>${i + 1} / ${shown.length}명</em><button type="button" class="btn small" data-pago="${i + 1}"${i + 1 < shown.length ? '' : ' disabled'}>다음 직원</button></span>` : ''}</div>
+        <table class="bd v2 pa-d" data-nonum data-nosort><thead><tr>${['항목', '구분', '준 금액', '맞는 금액', '차이', '까닭', '근거 법령'].map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${ds.map((ym) => { const q = l.filter((x) => x.ym === ym); return `<tr class="pa-m"><th scope="rowgroup" colspan="7"><span>${monthLabel(ym)}</span><button type="button" class="btn small" data-pam="${ref(q[0])}|${ym}">그달 급여대장 보기</button></th></tr>${q.map(row).join('')}`; }).join('')}</tbody></table>`, '', (form) => {
+        form.dataset.noread = '1'; form.classList.add('pa-win'); form.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pago) open(shown[Number(b.dataset.pago)].k); else if (b.dataset.pam) { const [src, ym] = b.dataset.pam.split('|'); document.getElementById('dlg').close(); if (src === 'old') LTC.ui.goTo(link(`pays?v=old&ym=${ym}`)); else { LTC.ui.goMonth(ym); LTC.ui.goTo(link('payroll')); } } }); });
+    }
+    /* 지난 급여대장 줄에 다는 표시: 계산으로 정해진 것만. 누르면 그 줄의 까닭이 열린다 */
+    const famOf = (r) => (store.data.staff.find((s) => s.id === r.id) || {}).family, rowOf = (r, ym) => A.row(r, ym, { rates: store.data.rateOverrides, family: famOf(r) });
+    const mark = (r, ym) => { const t = A.total(rowOf(r, ym).filter((x) => x.sure)); return ['under', 'over'].filter((d) => t[d]).map((d) => ` <button type="button" class="pa-w ${d}" data-paone="${ym}|${esc(r.id || `${r.n}|${r.b}`)}">${DIR[d]} ${won(t[d])}</button>`).join(''); };
+    async function one(v) { const i = v.indexOf('|'), ym = v.slice(0, i), k = v.slice(i + 1), r = ((await LTC.arch.get('wage', ym)) || []).find((x) => (x.id || `${x.n}|${x.b}`) === k); if (!r) return; shown = A.people(rowOf(r, ym)); if (shown[0]) open(shown[0].k); }
+    function xlsx() { const l = shown.flatMap((p) => p.list); if (!l.length) { toast('받을 것이 없습니다.'); return; } LTC.ui.download(`급여_점검_${f.year === 'all' ? '전체' : f.year}.xlsx`, LTC.sheet.writeXlsx([['직원', '급여 월', '항목', '구분', '확실함', '준(뗀) 금액', '맞는 금액', '차이', '까닭', '근거']].concat(l.map((x) => [x.n, x.ym, x.item, DIR[x.dir], x.sure ? '정해진 것' : '확인할 것', x.paid, x.want, x.diff, x.why, x.law])), '급여 점검')); }
+    return { view, open, xlsx, mark, one, quick: (v) => { const [k, t] = v.split('|'), same = f.kind === k && f.todo === t; f.kind = same ? '' : k; f.todo = same ? '' : t; render(); }, again: () => { miss.clear(); render(); } };
+  };
+})();

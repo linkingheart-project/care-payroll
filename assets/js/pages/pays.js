@@ -2,7 +2,7 @@
 (() => {
   const LTC = window.LTC, { store, fmt, num, sum } = LTC, K = LTC.kit, V = LTC.payview;
   const { app, bar, esc, won, start, render, renderRail, empty, link, monthLabel, toast, select } = LTC.ui, { cell, click } = K;
-  const VIEW = (/[?&]v=(retire|long|edu|ratio|report|rule|old|deal)\b/.exec(location.search) || [])[1] || 'report';
+  const VIEW = (/[?&]v=(retire|long|edu|ratio|report|rule|old|deal|audit)\b/.exec(location.search) || [])[1] || 'report';
   const f = { q: '', job: '', form: '', todo: '', year: '', kind: '' }, { box, find, hit, line } = K.filters(f);
   const year = () => f.year || LTC.ui.ym.slice(0, 4), years = () => Array.from(new Set(Object.keys(store.data.months).map((m) => m.slice(0, 4)).concat(LTC.ui.ym.slice(0, 4)))).sort().reverse().map((y) => [y, y]);
   const memo = {}, compute = (ym) => (memo[ym] = memo[ym] || LTC.computeMonth(store.data, ym)), fresh = () => Object.keys(memo).forEach((k) => delete memo[k]);
@@ -110,7 +110,7 @@
   }
 
   /* 지난 급여대장: 예전 시스템에서 옮겨 온 급여대장. 달마다 또는 직원마다 본다. 여기 금액은 고치지 않고 그대로 둔다 */
-  const o = { ym: '', who: new URLSearchParams(location.search).get('id') || '', busy: false, all: null };
+  const o = { ym: (/[?&]ym=(\d{4}-\d{2})\b/.exec(location.search) || [])[1] || '', who: new URLSearchParams(location.search).get('id') || '', busy: false, all: null };
   const WG = [['pay', '지급'], ['ded', '공제'], ['org', '기관부담금'], ['svc', '서비스별 급여']], n0 = (v) => (v ? fmt(v) : '–'), hrs = (v) => (v ? String(Math.round(v * 100) / 100) : '–'), labelText = (s) => s.replace('(비과세)', ' (비과세)');
   const oldMonths = () => Object.keys((store.data.arch || {}).wage || {}).sort();
   /* 표에 쓸 칸: 그 자료에 한 번이라도 금액이 있는 항목만 */
@@ -130,7 +130,7 @@
     if (f.by === 'staff') {
       if (!o.all) { if (!o.busy) { o.busy = true; Promise.all(ms.map((m) => A.get('wage', m).then((v) => [m, v]))).then((l) => { o.all = l.filter((x) => x[1]); o.miss = l.length - o.all.length; o.busy = false; render(); }); } return `${line(by, '')}<p class="hint" role="status">급여대장 ${ms.length}개월을 불러오는 중입니다…</p>`; }
       const P = new Map(); o.all.forEach(([m, l]) => l.forEach((r) => { const k = r.id || `${r.n}|${r.b}`, p = P.get(k) || { k, n: r.n, b: r.b, rows: [] }; p.rows.push(Object.assign({ m }, r)); P.set(k, p); })); const list = [...P.values()].sort((a, b) => a.n.localeCompare(b.n, 'ko')), cur = P.get(o.who);
-      if (cur) { const rows = cur.rows.sort((a, b) => a.m.localeCompare(b.m)); shown = { title: `${cur.n} 지난 급여대장`, rows, person: true }; return `${line(`${by}<button type="button" class="btn small" id="wg-back">‹ 직원 목록</button><b>${/\|/.test(cur.k) ? esc(cur.n) : K.staffLink(cur.k, cur.n, 'pay')}</b>${part}`, `${rows.length}개월, 실수령액 ${won(sum(rows, (r) => r.net))}`)}${wageTable(rows, '급여 월', (r) => `<button type="button" class="link nw" data-wmonth="${r.m}">${monthLabel(r.m)}</button>`)}`; }
+      if (cur) { const rows = cur.rows.sort((a, b) => a.m.localeCompare(b.m)); shown = { title: `${cur.n} 지난 급여대장`, rows, person: true }; return `${line(`${by}<button type="button" class="btn small" id="wg-back">‹ 직원 목록</button><b>${/\|/.test(cur.k) ? esc(cur.n) : K.staffLink(cur.k, cur.n, 'pay')}</b>${part}`, `${rows.length}개월, 실수령액 ${won(sum(rows, (r) => r.net))}`)}${wageTable(rows, '급여 월', (r) => `<button type="button" class="link nw" data-wmonth="${r.m}">${monthLabel(r.m)}</button>${audit.mark(r, r.m)}`)}`; }
       const l = list.filter((p) => hit(p.n)), s = (p, k) => sum(p.rows, (r) => r[k]);
       return `${o.miss ? `<p class="hint err">${o.miss}개월은 불러오지 못했습니다. 로그인했는지 확인하세요.</p>` : ''}${line(`${by}${find('직원')}`, `${l.length}명`)}${K.table(['직원', '생년월일', '입사일', '처음 받은 달', '마지막 받은 달', '달 수', '소득합계', '실수령액'], l.map((p) => { const ms2 = p.rows.map((r) => r.m).sort(); return `<tr><th scope="row"><button type="button" class="link" data-wwho="${esc(p.k)}">${esc(p.n)}</button></th><td>${esc(p.b)}</td><td>${esc(p.rows[p.rows.length - 1].j)}</td><td>${ms2[0]}</td><td>${ms2[ms2.length - 1]}</td><td class="r">${p.rows.length}</td><td class="r">${n0(s(p, 'sum'))}</td><td class="r">${n0(s(p, 'net'))}</td></tr>`; }), { hint: '이름을 누르면 그 직원이 달마다 받은 급여가 항목별로 열립니다.' })}`;
     }
@@ -138,17 +138,18 @@
     if (!o.rows || o.rows[0] !== m) { A.get('wage', m).then((v) => { o.rows = [m, v]; render(); }); return `${line(`${by}${pickM}`, '')}<p class="hint" role="status">${monthLabel(m)} 급여대장을 불러오는 중입니다…</p>`; }
     if (!o.rows[1]) return `${line(`${by}${pickM}`, '')}<p class="hint err">이 달 급여대장을 불러오지 못했습니다. 로그인했는지 확인한 뒤 다시 열어 주세요. <button type="button" class="link" id="wg-again">다시 불러오기</button></p>`;
     const rows = o.rows[1].filter((r) => hit(r.n)); shown = { title: `${monthLabel(m)} 지난 급여대장`, rows };
-    return `${line(`${by}${pickM}${find('직원')}${part}`, `${rows.length}명, 실수령액 ${won(sum(rows, (r) => r.net))}`)}${wageTable(rows, '직원', (r) => `<button type="button" class="link nw" data-wwho="${esc(r.id || `${r.n}|${r.b}`)}">${esc(r.n)}</button>`)}<p class="hint">예전 시스템에서 옮겨 온 급여대장을 그대로 둔 것입니다. 이름을 누르면 그 직원이 달마다 받은 급여가 열립니다.</p>`;
+    return `${line(`${by}${pickM}${find('직원')}${part}`, `${rows.length}명, 실수령액 ${won(sum(rows, (r) => r.net))}`)}${wageTable(rows, '직원', (r) => `<button type="button" class="link nw" data-wwho="${esc(r.id || `${r.n}|${r.b}`)}">${esc(r.n)}</button>${audit.mark(r, m)}`)}<p class="hint">예전 시스템에서 옮겨 온 급여대장을 그대로 둔 것입니다. 이름을 누르면 그 직원이 달마다 받은 급여가 열립니다.</p>`;
   }
   function oldXlsx() { if (!shown) { toast('달이나 직원을 고른 뒤 받아 주세요.'); return; } const G = WG.map(([k, , ]) => [k, [...new Set(shown.rows.flatMap((r) => Object.keys(r[k] || {})))]]), T = { ded: '공제 ', org: '기관부담 ', svc: '서비스별 ', pay: '' };
     const h = [shown.person ? '급여 월' : '직원', '생년월일', '입사일', '직책', '급여구분', '근로시간', '근로일수'].concat(G.flatMap(([k, c]) => c.map((x) => T[k] + x).concat(k === 'pay' ? '소득합계' : k === 'ded' ? '공제합계' : [])), '실수령액');
     LTC.ui.download(`${shown.title.replace(/\s/g, '_')}.xlsx`, LTC.sheet.writeXlsx([h].concat(shown.rows.map((r) => [shown.person ? r.m : r.n, r.b, r.j, r.job, r.k, r.h, r.d].concat(G.flatMap(([k, c]) => c.map((x) => (r[k] || {})[x] || 0).concat(k === 'pay' ? r.sum : k === 'ded' ? r.cut : [])), r.net))), '지난 급여대장')); }
 
-  const deals = LTC.dealsUI({ f, line, find, box, hit });
-  const VIEWS = { deal: ['지난 근로계약', () => deals.view(), '<button type="button" class="btn" id="dl-print">인쇄</button><button type="button" class="btn" id="dl-make">급여대장으로 다시 정리</button>'], old: ['지난 급여대장', oldView, '<button type="button" class="btn" id="wg-xlsx">엑셀로 받기</button><button type="button" class="btn" id="wg-print">인쇄</button>'], retire: ['퇴직적립금', retireView, '<button type="button" class="btn" id="pv-print">인쇄</button><button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 비율', ratioView], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
+  const deals = LTC.dealsUI({ f, line, find, box, hit }), audit = LTC.auditUI({ f, line, find, box, hit });
+  const VIEWS = { audit: ['급여 점검', () => audit.view(), '<button type="button" class="btn" id="pa-xlsx">엑셀로 받기</button>'], deal: ['지난 근로계약', () => deals.view(), '<button type="button" class="btn" id="dl-print">인쇄</button><button type="button" class="btn" id="dl-make">급여대장으로 다시 정리</button>'], old: ['지난 급여대장', oldView, '<button type="button" class="btn" id="wg-xlsx">엑셀로 받기</button><button type="button" class="btn" id="wg-print">인쇄</button>'], retire: ['퇴직적립금', retireView, '<button type="button" class="btn" id="pv-print">인쇄</button><button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 비율', ratioView], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
   start(() => { fresh(); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act || '')}${view()}${K.DIALOG}`; });
   const openRec = (id) => { const y = year(), r = V.eduRows(store.data, y, () => true).find((x) => x.id === id); LTC.notesUI.open('staff', id, 'edu', r && r.rec ? r.rec.id : '', { kind: '보수교육' }); };
   app.addEventListener('change', (e) => { if (e.target.name === 'wg-ym') { o.ym = e.target.value; render(); } });
   K.clicks({ deal: deals.open, stat: (v) => { f.kind = v; render(); }, wmonth: (m) => { f.by = 'month'; o.ym = m; f.q = ''; render(); }, wwho: (k) => { f.by = 'staff'; o.who = k; f.q = ''; render(); } }, { 'dl-make': deals.make, 'dl-print': deals.print, 'wg-back': () => { o.who = ''; render(); }, 'wg-again': () => { o.rows = null; render(); }, 'wg-xlsx': oldXlsx, 'wg-print': () => LTC.print.table({ title: shown ? shown.title : '지난 급여대장', left: '' }) });
+  K.clicks({ paopen: audit.open, pa: audit.quick, paone: audit.one }, { 'pa-xlsx': audit.xlsx, 'pa-again': audit.again });
   K.clicks({ mark: openMark, edupay: openEduPay, edurec: openRec, go: (v) => { LTC.ui.goTo(link(v)); } }, { 'pv-all': () => openMark(''), 'pv-print': () => { const ym = LTC.ui.ym, rows = V.payRows(compute(ym)).filter((r) => r.save && hit(r.name) && (!f.job || r.job === f.job) && (!f.form || r.form === f.form)).map((r) => Object.assign({ join: r.p.staff.join }, r)); LTC.print.open({ title: '퇴직적립금 인쇄', jobs: () => (rows.length ? [() => LTC.papers.retireBook(rows, ym, store.data)] : []), none: () => `${monthLabel(ym)}에 적립할 금액이 없습니다.` }); } });
 })();
