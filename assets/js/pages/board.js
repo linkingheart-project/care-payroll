@@ -27,10 +27,18 @@
     dlg.addEventListener('close', () => { dlg.querySelector('iframe').src = 'about:blank'; refresh(true); }, { once: true });
     dlg.showModal();
   }
+  /* 진행 단계 칸: 날짜가 아니라 그 단계의 서류를 연다 */
+  const REC = { consult: ['consult'], assess: ['need', 'fall', 'sore', 'cog'], plan: ['plan'], visit: ['duty'], review: ['review'] };
+  function openStage(pid, id) {
+    if (id === 'contract') { LTC.pactUI.open(pid); return true; } if (!REC[id]) return false;
+    const l = (store.data.notes || []).filter((r) => r.clientId === pid && REC[id].includes(r.type)).sort((a, b) => b.date.localeCompare(a.date))[0]; LTC.notesUI.open('client', pid, l ? l.type : REC[id][0], l ? l.id : ''); return true;
+  }
   function openCell(td) {
     const d = td.dataset;
     if (d.note) { const [who, pid, type, id, kind] = d.note.split('|'); LTC.notesUI.open(who, pid, type, id, { kind }); return; }
     if (d.act) { openGrant(d.go); return; }
+    if (d.doc) { const C = gid[0] === 'c'; LTC.docsUI.view(personOf(d.go), C ? 'client' : 'staff', d.doc, ''); return; }   // 서류 칸: 그 서류를 바로 본다
+    if (d.stage && gid === 'c-flow' && openStage(d.go, d.stage)) return;
     if (d.page) { LTC.ui.goTo(link(d.page)); return; }
     if (d.mo) { LTC.careRecUI.month(d.mo, d.go); return; }
     const [page, q] = d.week !== undefined && d.week ? ['weekly', ''] : d.tab ? [gid[0] === 'c' ? 'clients' : 'staff', `tab=${d.tab}`] : FRAME[gid] || ['clients', ''];
@@ -92,7 +100,7 @@
   const short = (t) => (BYYEAR.includes(gid) && gid !== 'c-end' ? String(t).replace(new RegExp(`^${yearNow().slice(2)}\\.(\\d\\d\\.\\d\\d)$`), '$1') : t);
   const td = (c, r) => {
     const st = stateOf(c), click = c.n || c.tab || c.page || c.act || FRAME[gid], text = c.m || (st === 'over' || st === 'soon' || st === 'todo' ? SHORT[c.t] || c.t : short(c.t)), sub = c.s2 !== undefined ? c.s2 : c.s;
-    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}${c.mo ? ` data-mo="${c.mo}"` : ''}`}`;
+    const at = !click ? '' : ` tabindex="0" role="button"${c.n ? ` data-note="${esc([c.n.who, c.n.pid, c.n.type, c.n.id, c.n.kind].join('|'))}"` : c.page ? ` data-page="${c.page}"` : ` data-go="${r.id}"${c.act ? ` data-act="${c.act}"` : ''}${c.doc ? ` data-doc="${esc(c.doc)}"` : ''}${c.stage ? ` data-stage="${c.stage}"` : ''}${c.tab ? ` data-tab="${c.tab}"` : ''}${c.week ? ` data-week="${c.week}"` : ''}${c.mo ? ` data-mo="${c.mo}"` : ''}`}`;
     return `<td class="bd-${c.k}${click ? ' bd-click' : ''}"${at}><span class="cb ${st || 'none'}"><span>${esc(text)}</span>${c.b ? `<em>${esc(c.b)}</em>` : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></td>`;
   };
   const pickBox = (name, label, list) => `<label class="fsel${f[name] ? ' on' : ''}"><span>${label}</span>${select(list, f[name], { name: `f-${name}` })}</label>`;

@@ -15,19 +15,19 @@
   const NA = (t) => cell(t || '–', 'na');
 
   function flowCells(states, endId) {
-    return states.map((s) => (s.date ? cell(md(s.date), s.state === 'due' ? 'warn' : 'ok', s.state === 'due' ? '다시 할 때' : '')
-      : s.id === endId ? NA() : s.state === 'due' ? cell('할 때 됨', 'warn') : cell(s.state === 'now' ? '할 차례' : '미기록', 'miss')));
+    return states.map((s) => Object.assign(s.date ? cell(md(s.date), s.state === 'due' ? 'warn' : 'ok', s.state === 'due' ? '다시 할 때' : '')
+      : s.id === endId ? NA() : s.state === 'due' ? cell('할 때 됨', 'warn') : cell(s.state === 'now' ? '할 차례' : '미기록', 'miss'), { stage: s.id }));
   }
   function docCells(person, type, today, data) {
     const D = LTC.docs, r = D.rows(person, type, today, D.link(person, type, data)), base = D.BASE[type].map(([name]) => name);
-    const cells = base.map((name) => {
+    const cells = base.map((name) => Object.assign(cellOf(name), { doc: name })), extra = r.list.filter((d) => d.doc && !base.includes(d.name)).length;
+    function cellOf(name) {
       if (r.skipped.includes(name)) return NA('해당 없음');
       const x = r.list.find((d) => d.name === name);
       if (!x || x.state === 'miss') return cell('없음', 'miss');
       const when = md(x.doc.date) || '갖춤';
       return x.state === 'over' ? cell('기한 지남', 'err', x.doc.until) : x.state === 'soon' ? cell(when, 'warn', `기한 ${x.doc.until}`) : x.state === 'sign' ? cell(when, 'warn', '서명 대기') : cell(when, 'ok');
-    });
-    const extra = r.list.filter((d) => d.doc && !base.includes(d.name)).length;
+    }
     return cells.concat(extra ? cell(`${extra}건`, 'ok') : NA());
   }
   /* 급한 정도: over(지남) · soon(7일 안) · todo(그 뒤). by = 그때까지 해야 하는 날 */

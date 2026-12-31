@@ -23,7 +23,7 @@
   // 수급자 서류는 일하는 순서대로 놓는다: 인정서·이용계획서·복지용구 급여확인서(늘 이 차례) → 그 밖에 받은 문서 → 계약 → 평가 → 기록
   const place = (name, kind) => { const i = BASE.client.findIndex(([n]) => n === name), k = i >= 0 ? BASE.client[i][1] : name === EQUIP ? 'in' : kind, n = KINDS.client.findIndex(([x]) => x === k); return (n < 0 ? KINDS.client.length : n) * 100 + (name === EQUIP ? 2 : i > 1 ? i + 1 : i >= 0 ? i : 50); };
   function rows(person, type, today, auto) {
-    const docs = Array.isArray(person.docs) ? person.docs : [], skip = Array.isArray(person.docsSkip) ? person.docsSkip : [];
+    const over = (auto || []).filter((a) => a.over).map((a) => a.name), docs = (Array.isArray(person.docs) ? person.docs : []).filter((d) => !over.includes(d.name)), skip = Array.isArray(person.docsSkip) ? person.docsSkip : [];
     // 대장에 적지 않았어도 프로그램의 다른 기록으로 확인되는 서류는 갖춘 것으로 본다(auto)
     const linked = (auto || []).filter((a) => !skip.includes(a.name) && !docs.some((d) => d.name === a.name));
     const have = docs.concat(linked).map((d) => ({ doc: d, name: d.name, kind: d.kind, state: statusOf(d, today) }));
@@ -55,7 +55,7 @@
   const skip = (person, name, on) => { const s = (person.docsSkip || []).filter((x) => x !== name); person.docsSkip = on ? s.concat(name) : s; };
 
   /* 다른 기록에서 찾은 서류: 인정서(인정 유효기간), 욕구사정 기록, 저장한 동의서 서식, 서명한 근로계약서, 자격증·건강검진 기록 */
-  function link(person, type, data) {
+  function link(person, type, data, today) {
     const out = [], kindOf = (name) => (BASE[type].find(([n]) => n === name) || ['', ''])[1], add = (name, date, where, more) => out.push(Object.assign({ auto: true, name, kind: kindOf(name), date: isDate(date) ? date : '', until: '', sign: '', where, memo: '' }, more));
     const last = (list) => list.map((r) => r.date).filter(isDate).sort().pop();
     const form = (...fids) => last(((data && data.formDocs) || []).filter((d) => fids.includes(d.fid) && d.pid === person.id).map((d) => ({ date: String(d.at).slice(0, 10) })));
@@ -64,6 +64,7 @@
       const need = last(((data && data.notes) || []).filter((r) => r.clientId === person.id && r.type === 'need')); if (need) add('욕구사정 평가서', need, '수급자 기록 (욕구사정)');
       if (((data && data.equip) || []).some((r) => r.clientId === person.id)) out.need = [[EQUIP, 'in']];   // 복지용구를 쓰는 분만 챙긴다
       const f = form('c-agree', 'c-privacy'); if (f) add('개인정보 수집·이용 동의서', f, '서식 모음에 저장한 서식');
+      { const d = LTC.pact && LTC.pact.now(data, person.id, today || new Date().toLocaleDateString('sv')); if (d) add('장기요양급여 이용계약서', d.pact.date, '이용계약서', { until: d.pact.to || '', sign: d.pact.signed ? 'done' : 'wait', over: true }); }   // 계약서를 썼으면 날짜만 적어 둔 줄 대신 계약서를 보인다
     } else {
       const signed = ((data && data.org && data.org.laborSigned) || {}), ys = Object.keys(signed).filter((y) => signed[y] && signed[y][person.id]).sort(), y = ys.pop();
       if (y) add('근로계약서', String(signed[y][person.id].at || '').slice(0, 10), `${y}년 근로계약서 (서명 완료)`, { sign: 'done' });

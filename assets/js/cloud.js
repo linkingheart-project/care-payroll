@@ -384,7 +384,7 @@
 
   // ok: 이 컴퓨터에 남은 다른 계정의 자료를 지워도 되는지 물어본 뒤
   async function signIn(name, password, ok) {
-    const email = LTC.roles ? LTC.roles.mailOf(name) : name;
+    const email = LTC.roles ? LTC.roles.mailOf(name) : name; if (LTC.roles) password = LTC.roles.pwOf(email, password);
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok || !r.body || !r.body.access_token) return message(r);
     const uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', {}, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
@@ -400,6 +400,7 @@
     return '';
   }
   async function signUp(email, password) {
+    if (password.length < 8) return '비밀번호를 8자 이상 넣어 주세요.';
     const r = await call('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok) return message(r);
     if (r.body && r.body.access_token) { s = {}; keep(r.body, email); await firstSync(); return ''; }
@@ -461,6 +462,7 @@
     async member(p) { const t = await bossOnly(), r = await call('/functions/v1/care-payroll-member', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async trial(p) { const t = await bossOnly(), r = await call('/functions/v1/care-trial', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async password(pw) {
+      if (pw.length < 4) return '비밀번호를 4자 이상 넣어 주세요.'; if (LTC.roles) pw = LTC.roles.pwOf(s.email, pw);
       const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
       const r = await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw }) }, t); if (!r.ok) return /same|different/i.test((r.body && r.body.msg) || '') ? '지금 비밀번호와 다른 것으로 넣어 주세요.' : message(r);
       if (s.member) { await rpc('me', { p_done: true }, t); s.member = Object.assign({}, s.member, { fresh: false }); write(); } return '';

@@ -145,7 +145,7 @@
     if (st.auto === 'leave') { openRetire([sid]); return; }
     const rec = (s.flow || {})[stage] || {}, dlg = document.getElementById('dlg');
     dlg.classList.remove('big');
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} · ${st.label}</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} · ${st.label}</h2>
       <p class="hint">${st.hint}을 적습니다.</p>
       <label class="f">한 날<input type="date" name="date" value="${esc(rec.date || '')}" max="2099-12-31"></label>
       <label class="f" style="margin-top:14px">메모<textarea name="memo" rows="3">${esc(rec.memo || '')}</textarea></label></div>
@@ -239,9 +239,9 @@
     if (!people.length) { toast('재입사 처리할 직원을 먼저 고르세요.'); return; }
     const pad = (n) => String(n).padStart(2, '0'), d = new Date(), today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const names = people.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'ko'));
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${people.length === 1 ? esc(people[0].name) : `${people.length}명`} 재입사</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${people.length === 1 ? esc(people[0].name) : `${people.length}명`} 재입사</h2>
       <p class="hint"${people.length === 1 ? ' hidden' : ''}>${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
-      <label class="f" style="max-width:240px">재입사일<input type="date" name="join" value="${today}" required></label>
+      <label class="f">재입사일<input type="date" name="join" value="${today}" required></label>
       <ul class="plain" style="margin-top:14px"><li>지난 근무 기간(입사일~퇴사일)은 ‘이전 근무’로 남고, 그때의 급여와 실적도 그대로입니다.</li><li>재입사한 달의 4대보험 신고서에 취득 신고가 나옵니다.</li><li>장기근속 장려금(공단)은 재입사일부터 다시 셉니다.</li><li>근속수당(센터)은 이전 근무 기간까지 더해 1년을 따집니다.</li><li>급여계약은 재입사일에 맞춰 급여계약에서 다시 확인하세요.</li></ul></div>
       <div class="foot"><button type="submit" class="btn main">재입사</button><button type="button" class="btn" id="cancel">닫기</button></div></form>`;
     const form = $('form', dlg);
@@ -268,7 +268,7 @@
   function openPause(id, at) {
     const V = LTC.leave, s = store.data.staff.find((x) => x.id === id), dlg = $('#dlg'), t = today(); if (!s) return; if (s.leave && at === undefined && !V.pausesOf(s).length) { toast('퇴사한 직원입니다.'); return; }
     const all = V.pausesOf(s), now = V.pauseOn(s, t), old = at === undefined ? now : all[at] || null, back = !!old && old === now && !old.to, p = old || { from: t, to: '', why: '', memo: '' }, monthly = Object.values(LTC.termsAt(s, LTC.ui.ym)).some((c) => c.payType === 'monthly' && num(c.monthly));
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} ${old ? '휴직 고치기' : '휴직 처리'}</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(s.name)} ${old ? '휴직 고치기' : '휴직 처리'}</h2>
       ${all.length ? `<table class="bd v2 ps-l" data-nosort><thead><tr><th scope="col">휴직 기간</th><th scope="col">까닭</th><th scope="col">메모</th></tr></thead><tbody>${all.map((x, i) => `<tr${x === old ? ' class="on"' : ''}><td><button type="button" class="link" data-pi="${i}">${md(x.from)} ~ ${x.to ? md(x.to) : '복직일 미정'}</button></td><td>${esc(x.why)}</td><td class="l">${esc(x.memo || '') || '–'}</td></tr>`).join('')}</tbody></table>${old ? '<p><button type="button" class="btn small" data-pi="new">새 휴직 넣기</button></p>' : ''}` : ''}
       <div class="grid"><label class="f"><span>휴직 시작 <b class="req">*</b></span><input type="date" name="from" value="${esc(p.from)}" max="2099-12-31"></label><label class="f">복직하는 날<input type="date" name="back" value="${p.to ? V.dayAfter(p.to, 1) : ''}" max="2099-12-31"></label>
       <label class="f"><span>까닭 <b class="req">*</b></span>${select([['', '고르기']].concat(V.PAUSE_WHY.map((w) => [w, w])), p.why, { name: 'why' })}</label></div><label class="f">메모<textarea name="memo" rows="2">${esc(p.memo || '')}</textarea></label>
@@ -300,9 +300,9 @@
     // 지난달을 보고 있으면 그달 마지막 날, 아니면 오늘
     const first = ym < today.slice(0, 7) ? `${ym}-${pad(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate())}` : today;
     const names = people.map((s) => s.name).sort((a, b) => a.localeCompare(b, 'ko'));
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${people.length === 1 ? esc(people[0].name) : `${people.length}명`} 퇴사 처리</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${people.length === 1 ? esc(people[0].name) : `${people.length}명`} 퇴사 처리</h2>
       <p class="hint"${people.length === 1 ? ' hidden' : ''}>${esc(names.slice(0, 12).join(', '))}${names.length > 12 ? ` 외 ${names.length - 12}명` : ''}</p>
-      <label class="f" style="max-width:240px">퇴사일 (마지막으로 일한 날)<input type="date" name="leave" value="${first}" required></label>
+      <label class="f">퇴사일 (마지막으로 일한 날)<input type="date" name="leave" value="${first}" required></label>
       <ul class="plain" style="margin-top:14px"><li>직원 정보, 지난 급여, 방문 실적은 지우지 않습니다.</li><li>퇴사한 달은 퇴사일까지 계산하고, 그다음 달부터는 급여 계산에서 빠집니다.</li><li>퇴사한 달의 4대보험 신고서에 상실 신고가 나옵니다.</li><li>‘퇴사’ 목록에서 언제든 다시 볼 수 있고, 퇴사 취소도 할 수 있습니다.</li></ul></div>
       <div class="foot"><button type="submit" class="btn main">퇴사 처리</button><button type="button" class="btn" id="cancel">닫기</button></div></form>`;
     const form = $('form', dlg);
@@ -472,28 +472,31 @@
     const field = (name, label, type) => `<label class="f">${label}<input type="${type || 'text'}" name="${name}" value="${esc(s[name] || '')}"></label>`;
     const n = (name, label, hint) => `<label class="f">${label}${number(s[name], { name })}${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
     const chk = (name, on, label, hint) => `<label class="k"><input type="checkbox" name="${name}"${on ? ' checked' : ''}><span>${label}${hint ? `<span class="hint">${hint}</span>` : ''}</span></label>`;
-    dlg.innerHTML = `<form method="dialog" class="win" novalidate>
+    dlg.innerHTML = `<form method="dialog" class="win" id="sinfo" novalidate>
       <div class="body"><h2 id="dlg-title">${id ? esc(s.name) + ' 기본정보' : '직원 추가'}</h2>
-        <div class="grid">
+        <h3>직원</h3>
+        <div class="grid g3">
           ${field('name', '이름')}
           <label class="f">직종${select(JOBS.map((j) => [j.id, j.label]), s.job, { name: 'job' })}</label>
-          <label class="f">담당 급여 유형${select(Object.entries(SERVICES).filter(([k]) => k !== 'family').map(([k, v]) => [k, v.label]), s.unit, { name: 'unit' })}</label>
+          <label class="f">급여 유형${select(Object.entries(SERVICES).filter(([k]) => k !== 'family').map(([k, v]) => [k, v.label]), s.unit, { name: 'unit' })}</label>
           ${field('join', '입사일', 'date')}
           ${field('leave', '퇴사일', 'date')}
-          <label class="f">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"><span class="hint">국민연금과 고용보험 나이 확인용</span></label>
+          <label class="f">성별${select([['', '고르기'], ['여', '여'], ['남', '남']], s.sex || '', { name: 'sex' })}</label>
+          <label class="f" title="국민연금·고용보험 나이 확인과 명세서 열람에 씁니다">태어난 달<input type="month" name="birth" value="${esc(s.birth || '')}"></label>
+          <label class="f">생일(일)<input type="number" min="1" max="31" name="birthDay" value="${esc(s.birthDay || '')}"></label>
+          <label class="f" title="급여명세서를 받는 번호">휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(LTC.phone(s.slipPhone))}"></label>
+          ${field('tel2', '다른 전화', 'tel')}${field('mail', '이메일')}
+          <label class="f full">주소<input type="text" name="address" autocomplete="off" value="${esc(s.address || '')}"></label>
         </div>
+        <h3>자격증</h3>
+        <div class="grid g3">${field('lic', '자격증')}${field('licNo', '자격증 번호')}${field('licDate', '발급일', 'date')}</div>
+        <h3>4대보험 취득·상실</h3>
+        <div class="grid">${[['np', '국민연금'], ['hi', '건강보험'], ['ei', '고용보험'], ['wc', '산재보험']].map(([k, l]) => [0, 1].map((i) => `<label class="f">${l} ${i ? '상실' : '취득'}<input type="date" name="at-${k}${i}" value="${esc(((s.insAt || {})[k] || [])[i] || '')}" max="2099-12-31"></label>`).join('')).join('')}</div>
         <h3>급여 받는 계좌</h3>
-        <div class="grid">
-          <label class="f">생일(일)<input type="number" min="1" max="31" name="birthDay" value="${esc(s.birthDay || '')}"><span class="hint">태어난 달과 함께 명세서 열람에 사용합니다.</span></label>
-          <label class="f">명세서 수신 휴대전화<input name="slipPhone" type="tel" placeholder="010-0000-0000" value="${esc(LTC.phone(s.slipPhone))}"></label>
-          <label class="f">은행<select name="bank"><option value="">고르기</option>${['은행', '증권', '그 밖'].map((k) => `<optgroup label="${k}">${LTC.BANKS.filter((b) => b[2] === k).map((b) => `<option value="${b[0]}"${b[0] === s.bank ? ' selected' : ''}>${esc(b[1])} (${b[0]})</option>`).join('')}</optgroup>`).join('')}</select></label>
-          <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}"><span class="hint">숫자만. 급여이체 파일에 씁니다.</span></label>
-        </div>
-        <label class="f" style="display:block;margin-top:14px">주소<input type="text" name="address" autocomplete="off" value="${esc(s.address || '')}" style="width:100%"><span class="hint">근로계약서의 근로자 주소에 적습니다.</span></label>
-        <h3>그 밖의 정보</h3>
-        <div class="grid"><label class="f">성별${select([['', '고르기'], ['여', '여'], ['남', '남']], s.sex || '', { name: 'sex' })}</label>${field('tel2', '다른 전화', 'tel')}${field('mail', '이메일')}${field('lic', '자격증')}${field('licNo', '자격증 번호')}${field('licDate', '자격증 발급일', 'date')}
-          ${[['np', '국민연금'], ['hi', '건강보험'], ['ei', '고용보험'], ['wc', '산재보험']].map(([k, l]) => [0, 1].map((i) => `<label class="f">${l} ${i ? '상실일' : '취득일'}<input type="date" name="at-${k}${i}" value="${esc(((s.insAt || {})[k] || [])[i] || '')}" max="2099-12-31"></label>`).join('')).join('')}</div>
-        <label class="f" style="display:block;margin-top:14px">메모<textarea name="memo" rows="2" style="width:100%">${esc(s.memo || '')}</textarea></label>
+        <div class="grid"><label class="f">은행<select name="bank"><option value="">고르기</option>${['은행', '증권', '그 밖'].map((k) => `<optgroup label="${k}">${LTC.BANKS.filter((b) => b[2] === k).map((b) => `<option value="${b[0]}"${b[0] === s.bank ? ' selected' : ''}>${esc(b[1])} (${b[0]})</option>`).join('')}</optgroup>`).join('')}</select></label>
+          <label class="f">계좌번호<input type="text" inputmode="numeric" autocomplete="off" name="account" value="${esc(s.account || '')}" placeholder="숫자만"></label></div>
+        <h3>메모</h3>
+        <div class="grid"><label class="f full">메모<textarea name="memo" rows="2">${esc(s.memo || '')}</textarea></label></div>
         <h3>급여 조건${id ? ' (기본 계약)' : ''}</h3>
         ${id ? `<p class="hint">${own.length ? `${own.map((c) => `${esc(contractName(c))} ${payText(c)}`).join(', ')} 계약이 따로 있습니다. 여기 금액은 그 밖의 근무에 씁니다. ` : ''}${ended ? `${periodText(found)} 계약이 끝났습니다. 저장하면 아래 기간으로 새 계약이 됩니다.` : `여기서 고치면 이 계약을 쓴 지난달 급여도 바뀝니다(마감한 달 제외). 몇 월부터 바꾸려면 <a href="${link('contracts')}">급여계약</a>에서 새 시작 달로 추가하세요.`}</p>` : ''}
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(base)}</div>
@@ -522,13 +525,13 @@
 
     const form = $('form', dlg), noPay = LTC.ui.noPay();
     // 급여를 볼 수 없는 계정에는 계좌와 급여 조건 칸을 보이지 않는다. 저장할 때도 그 칸은 건드리지 않는다
-    if (noPay) { const hs = Array.from(form.querySelectorAll('.body > h3')), from = hs.find((h) => h.textContent.startsWith('급여 조건')); hs[0].textContent = '생일과 연락처'; ['bank', 'account'].forEach((k) => { form.elements.namedItem(k).closest('label').hidden = true; }); const cut = document.createElement('div'); cut.hidden = true; let x = from, y; while (x) { y = x.nextElementSibling; cut.append(x); x = y; } form.append(cut); }
+    if (noPay) { const hs = Array.from(form.querySelectorAll('.body > h3')), from = hs.find((h) => h.textContent.startsWith('급여 조건'));  const cut = document.createElement('div'), bank = hs.find((h) => h.textContent.startsWith('급여 받는 계좌')); cut.hidden = true; cut.append(bank.nextElementSibling, bank); let x = from, y; while (x) { y = x.nextElementSibling; cut.append(x); x = y; } form.append(cut); }
     /* 묶음이 많은 창은 왼쪽에 묶음 이름 목록을 두고 한 묶음씩 보여 준다 */
-    setTimeout(() => { const body = $('.body', dlg); if (!body || body.classList.contains('secnav')) return; const secs = Array.from(body.querySelectorAll(':scope > section.dcard'));
-      if (secs.length > 3) { const nav = document.createElement('div'); nav.className = 'fk-nav sec-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '묶음');
-        nav.innerHTML = secs.map((x, i) => `<button type="button" class="btn small" data-sec="${i}">${esc(((x.querySelector(':scope > h3') || {}).textContent || '기본 정보').replace(/\s*\(.*$/, ''))}</button>`).join('') + '<button type="button" class="btn small" data-sec="all">전체 보기</button>';
+    setTimeout(() => { const body = $('.body', dlg); if (!body || body.classList.contains('secnav')) return; const secs = Array.from(body.querySelectorAll(':scope > section.dcard')), cut = secs.findIndex((x) => /^급여 조건/.test((x.querySelector(':scope > h3') || {}).textContent || '')), tabs = cut > 0 ? [secs.slice(0, cut)].concat(secs.slice(cut).map((x) => [x])) : [];   // 기본정보는 한 화면에 다 보이고, 급여 조건부터는 묶음마다
+      if (tabs.length) { const nav = document.createElement('div'); nav.className = 'fk-nav sec-nav no-print'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', '묶음');
+        nav.innerHTML = tabs.map((l, i) => `<button type="button" class="btn small" data-sec="${i}">${i ? esc(((l[0].querySelector(':scope > h3') || {}).textContent || '').replace(/\s*\(.*$/, '')) : '기본정보'}</button>`).join('') + '<button type="button" class="btn small" data-sec="all">전체 보기</button>';
         body.classList.add('secnav'); secs[0].before(nav);
-        const show = (i) => { secs.forEach((x, j) => { x.hidden = i !== 'all' && j !== Number(i); }); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.sec === String(i)))); };
+        const show = (i) => { tabs.forEach((l, j) => l.forEach((x) => { x.hidden = i !== 'all' && j !== Number(i); })); nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.sec === String(i)))); };
         show(0); nav.addEventListener('click', (e) => { const x = e.target.closest('[data-sec]'); if (x) show(x.dataset.sec); }); } }, 0);
     const el = (name) => form.elements.namedItem(name);
     const current = { c: Object.assign({}, base) };

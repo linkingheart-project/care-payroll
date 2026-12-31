@@ -16,6 +16,18 @@ test('화면이 쓰는 자료 묶음은 모두 규칙에 있다', () => {
   ['org', 'staff', 'clients', 'months', 'arch', 'loadError', 'weekly', 'overrides'].forEach((k) => seen.delete(k)); assert.deepEqual([...seen].filter((k) => !R.RULES.keys[k]), []);
 });
 test('아이디와 묶음 이름', () => {
-  assert.equal(R.mailOf('Hong01'), 'hong01@staff.linkingheart.kr'); assert.equal(R.mailOf('a@b.kr'), 'a@b.kr'); assert.equal(R.idOf('hong01@staff.linkingheart.kr'), 'hong01'); assert.ok(R.idOk('hong01') && !R.idOk('1ab') && !R.idOk('홍길동') && !R.idOk('abc'));
+  assert.equal(R.mailOf('Hong01'), 'hong01@staff.linkingheart.kr'); assert.equal(R.mailOf('a@b.kr'), 'a@b.kr'); assert.equal(R.idOf('hong01@staff.linkingheart.kr'), 'hong01'); assert.ok(R.idOk('hong01') && !R.idOk('1ab') && !R.idOk('abc'));
   assert.equal(R.setName(R.SETS[1][1]), '사회복지사'); assert.equal(R.setName({ client: 2 }), '직접 정함'); assert.deepEqual(R.clean({ client: 7, staff: -2, bad: 1 }).client, 2);
+});
+
+test('직원 아이디는 한글 3자부터, 비밀번호는 4자부터 된다', () => {
+  for (const id of ['홍길동', '가가가', '힣힣힣힣힣힣', '홍길동01', '가나다abc']) {
+    assert.ok(R.idOk(id), id); const m = R.mailOf(id);
+    assert.match(m, /^[a-z][a-z0-9]{3,18}@staff\.linkingheart\.kr$/, m); assert.ok(m.length <= 40); assert.equal(R.idOf(m), id);
+  }
+  assert.equal(R.mailOf('홍길동'.normalize('NFD')), R.mailOf('홍길동')); assert.notEqual(R.mailOf('홍길동'), R.mailOf('홍길둥'));
+  for (const id of ['홍길', '가나다라마바사', '홍 길동', 'abc', 'zqabcd', '1홍길동']) assert.ok(!R.idOk(id), id);
+  assert.equal(R.idOf('zqa@staff.linkingheart.kr'), 'zqa'); assert.equal(R.idOf('a@b.kr'), 'a@b.kr');
+  const m = R.mailOf('hong01'); assert.ok(R.pwOf(m, '1234').length >= 8 && R.pwOf(m, '1234').startsWith('1234')); assert.notEqual(R.pwOf(m, '1234'), R.pwOf(m, '1235'));
+  assert.equal(R.pwOf(m, '12345678'), '12345678'); assert.equal(R.pwOf(m, '123'), '123'); assert.equal(R.pwOf('a@b.kr', '1234'), '1234');
 });

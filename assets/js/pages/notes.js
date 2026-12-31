@@ -35,7 +35,7 @@
   function openMany() {
     const T = N.TYPES.edu, dlg = document.getElementById('dlg'), list = store.data.staff.filter((s) => !s.leave).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     dlg.classList.add('big');
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">교육 일괄 작성</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">교육 일괄 작성</h2>
       <div class="grid2"><label class="f">교육한 날<input type="date" name="date" value="${today()}" max="${today()}"></label><label class="f">구분${select(T.kinds.map((k) => [k, k]), T.kinds[0], { name: 'kind' })}</label><label class="f">교육 시간·기관<input type="text" name="to" placeholder="예: 2시간, 자체 교육"></label><label class="f">작성자${select([['', '고르기']].concat(list.map((s) => [s.id, s.name])), '', { name: 'staffId' })}</label></div>
       <label class="f" style="margin-top:14px">교육 내용<textarea name="text" rows="3"></textarea></label>
       <fieldset class="rt-row"><legend>받은 직원</legend><label class="check"><input type="checkbox" id="nt-every"> 모두 고르기</label><div class="nt-people">${list.map((s) => `<label class="check"><input type="checkbox" name="who" value="${s.id}"> ${esc(s.name)}</label>`).join('')}</div></fieldset></div>

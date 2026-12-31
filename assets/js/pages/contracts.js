@@ -205,8 +205,8 @@
     const fold = only && hasPay(current.c);
     const period = Object.assign({}, termNow());
     const chosen = new Set(), dlg = $('#dlg');
-    const terms = `<label class="f" style="max-width:420px;margin-bottom:16px">급여 틀 이름<input type="text" name="name" value="${esc(current.c.name)}"><span class="hint">비우면 ‘가족요양 60분’처럼 자동으로 붙입니다.</span></label><div id="terms"></div>`;
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${fold ? `${esc(t.name)} 적용할 직원` : t ? '급여 틀 고치기' : '급여 틀 추가'}</h2>
+    const terms = `<label class="f">급여 틀 이름<input type="text" name="name" value="${esc(current.c.name)}"><span class="hint">비우면 ‘가족요양 60분’처럼 자동으로 붙입니다.</span></label><div id="terms"></div>`;
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${fold ? `${esc(t.name)} 적용할 직원` : t ? '급여 틀 고치기' : '급여 틀 추가'}</h2>
       ${fold ? `<details class="fold"><summary>${payText(t)}, ${esc(payNote(t))} <span class="link">금액 고치기</span></summary>${terms}</details>` : terms}
       <div data-list>${fold ? '' : '<h3>적용할 직원</h3><p class="hint">고르지 않고 저장하면 급여 틀만 저장합니다. 이미 적용한 계약의 금액은 직원을 다시 골라야 바뀝니다.</p>'}
         <div class="grid">${LTC.form.periodFields(period)}
@@ -322,7 +322,7 @@
 
     function edit(c, isNew) {
       const current = { c: Object.assign(blank(), c) };
-      dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 계약 ${isNew ? '추가' : '고치기'}</h2>
+      dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 계약 ${isNew ? '추가' : '고치기'}</h2>
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(current.c)}</div>
         <div id="terms"></div>
         <h3>공제 항목<span class="sub">계약이 여러 개여도 직원 한 명에 하나만 씁니다.</span></h3>${LTC.form.insuranceFields(staff())}</div>
@@ -342,7 +342,7 @@
     }
 
     function deductions() {
-      dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 공제 항목</h2>${LTC.form.insuranceFields(staff())}</div>
+      dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 공제 항목</h2>${LTC.form.insuranceFields(staff())}</div>
         <div class="foot"><button type="button" class="btn" id="back">뒤로</button><button type="submit" class="btn main">저장</button></div></form>`;
       const form = $('form', dlg);
       $('#back', form).addEventListener('click', list);

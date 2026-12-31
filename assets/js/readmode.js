@@ -31,7 +31,7 @@
   function mark(form) {
     const all = ctls(form), groups = new Map(), boxes = Array.from(form.querySelectorAll('fieldset, section, .chips, [role=radiogroup], td')); form.querySelectorAll('.rd-no').forEach((x) => { if (!x.matches('.rd-on, .rd-on *')) x.classList.remove('rd-no'); });
     all.forEach((x) => { if (x.closest('.rd-on')) return;
-      if (pick(x)) { const lab = x.closest('label') || x.parentElement; lab.classList.toggle('rd-off', !x.checked); const k = `${x.name || x.id}|${boxes.indexOf(x.closest('fieldset, section, .chips, [role=radiogroup], td'))}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); return; }
+      if (pick(x)) { const lab = x.closest('label') || x.parentElement; lab.classList.toggle('rd-off', !x.checked); const k = x.type === 'radio' && x.name ? x.name : `${x.name || x.id}|${boxes.indexOf(x.closest('fieldset, section, .chips, [role=radiogroup], td'))}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); return; }
       if (x.type === 'file') { x.classList.add('rd-h'); return; }
       if (x.placeholder !== undefined && x.dataset.rdPh === undefined) { x.dataset.rdPh = x.placeholder || ''; x.placeholder = '안 씀'; }
       if (empty(x) && !x.disabled && !maybe(x)) x.classList.add('rd-no'); if (x.tagName === 'TEXTAREA' && x.offsetParent) { x.style.height = 'auto'; x.style.height = `${x.scrollHeight + 2}px`; } });
@@ -65,7 +65,7 @@
     body.querySelectorAll('button').forEach((b) => { if (b.closest('h2') || b.matches('.dlg-back') || /닫기/.test(`${b.getAttribute('aria-label') || ''}${b.title}`)) return; if (!STAY.test(b.textContent) && !b.closest('.vmode, .fk-nav, .nt-flow, summary, thead') && !b.matches('[data-wgo], [data-ndl], #p-rec, .sort')) b.classList.add('rd-h'); if (/빼기|다시 쓰기/.test(b.textContent)) b.classList.add('rd-h'); });
     foot.insertAdjacentHTML('afterbegin', '<button type="button" class="btn main" data-rd-edit>수정</button>');
     let html = ''; if (form.paper) { try { html = form.paper() || ''; } catch (e) { html = ''; } }
-    const top = `${fresh ? '<p class="rd-new">아직 쓰지 않았습니다. 수정을 누르면 쓸 수 있습니다.</p>' : ''}<div class="rd-top">${html ? '<span class="vmode" role="group" aria-label="보는 방식"><button type="button" data-rd-view="paper" aria-pressed="true">서식</button><button type="button" data-rd-view="form" aria-pressed="false">적은 내용</button></span>' : ''}<div class="rd-lack"></div></div>${html ? `<div class="rd-paper ppw-body" tabindex="0" role="region" aria-label="서식">${html}</div>` : ''}`;
+    const top = `${fresh ? '<p class="rd-new">아직 쓰지 않았습니다. 수정을 누르면 쓸 수 있습니다.</p>' : ''}<div class="rd-top">${html ? '<span class="vmode" role="group" aria-label="보는 방식"><button type="button" data-rd-view="paper" aria-pressed="true">' + (form.dataset.paperName || '서식') + '</button><button type="button" data-rd-view="form" aria-pressed="false">적은 내용</button></span>' : ''}<div class="rd-lack"></div></div>${html ? `<div class="rd-paper ppw-body" tabindex="0" role="region" aria-label="서식">${html}</div>` : ''}`;
     if (h2 && h2.parentElement === body) h2.insertAdjacentHTML('afterend', top); else body.insertAdjacentHTML('afterbegin', top);
     if (html) { form.classList.add('rd-p'); form.querySelectorAll('.rd-paper .pp th + td').forEach((x) => { if (!tidy(x.textContent) && !x.querySelector('img, svg') && !MAYBE.test(tidy(x.previousElementSibling.textContent))) x.classList.add('pp-no'); }); }
     strip(form); if (html) fit(form); const b = form.querySelector('[data-rd-edit]'); if (b) b.focus({ preventScroll: true });

@@ -4,17 +4,7 @@
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'], dayText = (d) => `${Number(d.slice(5, 7))}.${d.slice(8)} (${DAYS[S.weekday(d)]})`, nameOf = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '';
   const min = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }, len = (a, b) => { const x = min(a), y = min(b); return x === null || y === null ? 0 : (y - x + 1440) % 1440; };
   const WHO = ['본인', '배우자', '자녀', '며느리·사위', '손자녀', '형제·자매', '그 밖의 보호자'];
-  const pad = (k, title, d) => `<div class="sg-one"><b>${title}</b><div class="sg-pad" data-sg="${k}" role="img" aria-label="${title} 서명 칸"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="${R.clean(d)}"/></svg><span class="sg-hint"${R.clean(d) ? ' hidden' : ''}>여기에 서명</span></div><button type="button" class="link" data-sgx="${k}">다시 쓰기</button></div>`;
-  /* 손가락·펜·마우스로 그은 획을 짧은 글로 남긴다 */
-  function pads(form) {
-    form.querySelectorAll('.sg-pad').forEach((el) => { const path = el.querySelector('path'), hint = el.querySelector('.sg-hint'); let on = false, last = null;
-      const at = (e) => { const b = el.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 300), Math.round((e.clientY - b.top) / b.height * 100)].map((v, i) => Math.max(0, Math.min(i ? 100 : 300, v))); };
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); on = true; try { el.setPointerCapture(e.pointerId); } catch (x) { /* 못 잡아도 그린다 */ } last = at(e); hint.hidden = true; path.setAttribute('d', `${path.getAttribute('d')}M${last.join(' ')}L${last.join(' ')}`); });
-      el.addEventListener('pointermove', (e) => { if (!on) return; const p = at(e); if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 3) return; last = p; const d = path.getAttribute('d'); if (d.length < 8800) path.setAttribute('d', `${d}L${p.join(' ')}`); });
-      ['pointerup', 'pointercancel'].forEach((n) => el.addEventListener(n, () => { on = false; }));
-    });
-  }
-  const signOf = (form, k) => { const el = form.querySelector(`[data-sg="${k}"] path`); return el ? R.clean(el.getAttribute('d')) : ''; };
+  const { pad, pads, signOf } = LTC.signPad;
   const checks = (name, list, on, idx) => `<div class="chips">${list.map((t, i) => `<label class="check"><input type="checkbox" name="${name}" value="${idx ? i + idx - 1 : t}"${on.includes(idx ? i + idx - 1 : t) ? ' checked' : ''}> ${t}</label>`).join('')}</div>`;
   const mins = (k, v) => `<label class="rcm">${k === '신체활동' || k === '가사 및 일상생활' ? '제공시간' : k}<input type="number" min="0" max="1440" step="5" inputmode="numeric" name="m-${R.DID.indexOf(k)}" value="${v.did[k] || ''}"><span>분</span></label>`;
 

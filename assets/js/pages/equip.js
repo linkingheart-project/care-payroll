@@ -56,7 +56,7 @@
     const kinds = (itemId) => { const m = Q.itemOf(itemId).mode; return m === 'both' ? [['buy', '구입'], ['rent', '대여']] : [[m, Q.MODE[m]]]; };
     dlg.classList.remove('big');
     const kindBox = (itemId, kind) => `<label class="f">구분${select(kinds(itemId), kind, { name: 'kind' })}</label>`;
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name)} · 복지용구 ${old ? '고치기' : '계약 넣기'}</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(c.name)} · 복지용구 ${old ? '고치기' : '계약 넣기'}</h2>
       <div class="grid2"><label class="f">품목${select(Q.ITEMS.map((it) => [it.id, it.name]), r.itemId, { name: 'itemId' })}</label><span id="kind-box">${kindBox(r.itemId, r.kind)}</span></div>
       <p class="hint" id="item-note"></p><p class="notice error" id="item-no" role="alert" hidden></p>
       <div class="grid2"><label class="f">제품명<input type="text" name="product" value="${esc(r.product || '')}"></label><label class="f">제품코드(바코드)<input type="text" name="code" value="${esc(r.code || '')}"></label></div>

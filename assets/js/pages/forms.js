@@ -69,7 +69,7 @@
   function paper(f, p) {
     const org = store.data.org || {}, grade = p && who === 'client' ? (LTC.GRADES.find((g) => g.id === p.grade) || {}).label || '' : '';
     const job = p ? (LTC.JOBS.find((j) => j.id === p.job) || {}).label || '' : '', OWN = p ? { 수급자명: esc(p.name), 성별: '', 등급: esc(gradeOf(p)), 생년월일: esc(p.birth || ''), 기관명: esc(org.name || ''), 신청자: esc(p.name), 부서: '', 소속: esc(org.name || ''), 직위: esc(job), 성명: esc(p.name), 주소: esc(p.address || ''), 전화: esc(p.slipPhone || p.phone || ''), 입사년월일: esc(p.join || ''), 근속기간: '' } : {};
-    if (f.html) return f.html(p, org, store.data, year);
+    if (f.html) return f.html(p, org, store.data, year, (docs().find((d) => d.id === doc) || {}).pact);
     const info = f.own ? f.own.map((k) => row(k, OWN[k] || '')).join('') : !p ? '' : who === 'client'
       ? row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('장기요양인정번호 · 등급', [esc(p.no || ''), esc(grade)].filter(Boolean).join(' · ')) + row('주소', esc(p.addr || '')) + row('연락처', esc(p.tel || '')) + row('보호자 (관계) · 연락처', [esc(p.guardian || ''), p.guardianRel && `(${esc(p.guardianRel)})`, esc(p.guardianTel || '')].filter(Boolean).join(' '))
       : row('성명', esc(p.name)) + row('생년월일', esc(p.birth || '')) + row('직종', esc((LTC.JOBS.find((j) => j.id === p.job) || {}).label || '')) + row('입사일', esc(p.join || '')) + row('주소', esc(p.address || '')) + row('연락처', esc(p.slipPhone || p.phone || ''));
@@ -123,7 +123,7 @@
     const snap = (FORMS.find((x) => x.id === fid) || {}).snap; paper.querySelectorAll(snap ? 'td:not(.fx), .fm-e' : 'td, .fm-in, .fm-say, .fm-sign p, .fm-sign2 p').forEach((el) => { if (el.classList.contains('fm-t') || el.querySelector('table, .fm-b')) return; el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true'); });
     cells().forEach((el) => { el.dataset.init = el.innerText.replace(/\u00a0/g, ' '); });
     const saved = keep || (store.data.formDocs || []).find((d) => d.id === doc); keep = null;
-    if (!saved) paper.querySelectorAll('[data-on]').forEach((t) => flip(t, true));
+    if (!saved || (saved.pact && !saved.on)) paper.querySelectorAll('[data-on]').forEach((t) => flip(t, true));
     if (saved) { const m = marks(), c = cells(); (saved.on || []).forEach((i) => m[i] && flip(m[i], true)); Object.keys(saved.text || {}).forEach((i) => { if (c[i]) c[i].innerText = saved.text[i]; }); return; }
     const r = fid === 'c-duty' && pid ? duties().find((x) => x.id === fromId()) : null;   // 수급자 기록의 업무수행일지를 법정 서식 칸으로 옮긴다
     if (r) { const put = (k, v) => { const el = paper.querySelector(`[data-k="${k}"]`); if (el && v) el.innerText = v; }, [y, m, d] = r.date.split('-'), by = (store.data.staff.find((s) => s.id === r.staffId) || {}).name || '';

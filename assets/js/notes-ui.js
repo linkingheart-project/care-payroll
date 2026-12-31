@@ -86,14 +86,10 @@
     if (extra) rec.more = (rec.more || []).concat({ path, name, size: blob.size }); else rec.file = { path, name, size: blob.size };
     return true;
   }
-  async function download(file) {
-    const blob = await FS().get(file.path);
-    if (!blob) { toast('파일을 불러오지 못했습니다. 설정에서 로그인 상태를 확인하세요.'); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name || 'file'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  }
+  const download = (file) => LTC.docView.download(file), look = (r, title) => LTC.docView.files([r.file].concat(r.more || []), title);   // 붙인 파일은 내려받지 않고 그 자리에서 보인다
   function click(e) {
     const fb = e.target.closest('[data-nfile]');
-    if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) { if (r.more) [r.file].concat(r.more).forEach((x, i) => setTimeout(() => download(x), i * 400)); else download(r.file); } return true; }
+    if (fb) { const r = recsOf(fb.dataset.nwho).find((x) => x.id === fb.dataset.nfile); if (r && r.file) look(r, `${N.TYPES[r.type].label} ${r.date.replace(/-/g, '.')} 붙인 파일`); return true; }
     const rb = e.target.closest('[data-nround]'); if (rb) { openRound(rb.dataset.npid, rb.dataset.ny || (yearOn === 'all' ? '' : yearOn), rb.dataset.nround); return true; }
     const b = e.target.closest('[data-nnew],[data-nedit]');
     if (!b) return false;
@@ -205,7 +201,7 @@
     /* 상담일지로 넘길 내용: 6. 상담 내용이 먼저이고, 비어 있으면 종합의견·확인한 내용 */
     const duty = who === 'client' && ty === 'duty', talkOf = (x) => { const fm = x.form || {}, v = (re) => (SP ? String(fm[K.keyOf(SP, re)] || '').trim() : ''); return { text: v(/^상담 내용$/) || v(/기타 및 종합의견/) || x.text || '', action: [x.action, v(/^급여제공 관련 유의사항/)].filter(Boolean).join('\n') }; };
     dlg.classList.toggle('big', !!T.areas || !!SP);
-    const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*,.zip" multiple>${r.file ? `<span class="nt-files">${[r.file].concat(r.more || []).map((x, i) => `<span class="nt-f1"><button type="button" class="link" data-ndl="${i}" title="내려받기">${esc(x.name)}</button><button type="button" class="link nt-rm" data-nrm="${i}" title="저장하면 이 파일을 뺍니다">빼기</button></span>`).join('')}</span>` : ''}</label>`;
+    const fileIn = FS().on, fileBox = `<label class="f nt-file">붙일 파일 <span class="hint">PDF·사진, 20MB까지</span><input type="file" name="nfile" accept=".pdf,image/*,.zip" multiple>${r.file ? `<span class="nt-files">${[r.file].concat(r.more || []).map((x, i) => `<span class="nt-f1"><button type="button" class="link" data-ndl="${i}" title="보기">${esc(x.name)}</button><button type="button" class="link nt-rm" data-nrm="${i}" title="저장하면 이 파일을 뺍니다">빼기</button></span>`).join('')}</span>` : ''}</label>`;
     const headN = 2 + (T.kinds ? 1 : 0) + (T.methods ? 1 : 0) + (T.to ? 1 : 0) + (T.results && !T.score ? 1 : 0) + (T.score ? 2 : 0) + (SP && SP.inline ? K.rowsOf(SP).length : 0) + xShort.length;
     dlg.innerHTML = `<form method="dialog" class="nt-form nt-${ty}" novalidate><div class="body"><h2 id="dlg-title">${esc((pool().find((x) => x.id === sel) || {}).name || '')} ${esc(T.label)} ${old ? '고치기' : '쓰기'}</h2>
       <div class="nt-head"><div class="grid2"><label class="f">${T.dateLabel || (ty === 'guide' ? '제공한 날' : ty === 'consult' ? '상담한 날' : '평가한 날')}<input type="date" name="date" value="${esc(r.date)}"${T.ahead ? '' : ` max="${today()}"`}></label><label class="f">${T.byLabel || (ty === 'guide' ? '제공한 직원' : '작성자')}${select(people, r.staffId || '', { name: 'staffId' })}</label></div>
@@ -275,7 +271,7 @@
       const go = e.target.closest('[data-nlink]');
       if (go) { if (dirty) { toast('쓰던 내용을 먼저 저장해 주세요.'); return; } dlg.close(); open(who, sel, go.dataset.ntype || '', go.dataset.nlink, go.dataset.nkind ? { kind: go.dataset.nkind } : undefined); return; }
       if (SP && K.click(e)) return;
-      if (e.target.dataset.ndl) { const x = [old.file].concat(old.more || [])[Number(e.target.dataset.ndl)]; if (x) download(x); return; }
+      if (e.target.dataset.ndl) { const x = [old.file].concat(old.more || [])[Number(e.target.dataset.ndl)]; if (x) LTC.docView.files([x]); return; }
       if (e.target.dataset.nrm) { const on = e.target.parentNode.classList.toggle('rm'); e.target.textContent = on ? '되돌리기' : '빼기'; return; }
       if (e.target.id === 'nt-cancel') dlg.close();
       if (e.target.id === 'nt-del') { dlg.close(); if (!(await LTC.links.ask({ title: `${old.date} ${T.label} 기록을 지울까요?`, sections: LTC.links.note(store.data, old, who) }))) return; store.data[KEY] = recs().filter((x) => x.id !== old.id); if (ty === 'close') { const c0 = pool().find((x) => x.id === sel); if (c0 && ((c0.flow || {}).end || {}).rec === old.id) { c0.flow = Object.assign({}, c0.flow); delete c0.flow.end; } } store.save(); [old.file].concat(old.more || []).filter(Boolean).forEach((x) => { if (!recs().some((y) => [y.file].concat(y.more || []).some((z) => z && z.path === x.path))) FS().remove(x.path); }); /* 여러 기록이 함께 쓰는 원본 파일은 남긴다 */ render(); toast('기록을 지웠습니다.'); }

@@ -94,7 +94,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.12.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.13.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -841,10 +841,12 @@
       seen = true; card.appendChild(x);
     });
   }
+  /* 칸 이름 뒤의 별표를 이름과 한 덩어리로 묶는다. 따로 두면 표 모양 칸에서 별표가 줄을 차지한다 */
+  function stars(dlg) { dlg.querySelectorAll('.f > .req').forEach((r) => { const p = r.parentElement, s = document.createElement('span'); s.className = 'f-n'; p.insertBefore(s, p.firstChild); while (s.nextSibling && s.nextSibling !== r) s.append(s.nextSibling); s.append(r); }); }
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
-    dress(this);
-    if (!this.dressed) { this.dressed = true; new MutationObserver(() => dress(this)).observe(this, { childList: true }); }
+    dress(this); stars(this); setTimeout(() => stars(this), 0);
+    if (!this.dressed) { this.dressed = true; new MutationObserver(() => { dress(this); setTimeout(() => stars(this), 0); }).observe(this, { childList: true }); }
     return showModal.call(this);
   };
 

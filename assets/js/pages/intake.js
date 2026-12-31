@@ -24,7 +24,7 @@
     const old = list().find((r) => r.id === id), r = old || { date: today(), state: 'talk', want: WANTS[0] }, dlg = document.getElementById('dlg');
     const people = [['', '고르기']].concat(store.data.staff.filter((s) => !s.leave || s.id === r.staffId).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((s) => [s.id, s.name]));
     const inp = (name, label, ph) => `<label class="f">${label}<input type="text" name="${name}" value="${esc(r[name] || '')}"${ph ? ` placeholder="${ph}"` : ''}></label>`;
-    dlg.innerHTML = `<form method="dialog" novalidate><div class="body"><h2 id="dlg-title">상담 ${old ? '고치기' : '쓰기'}</h2>
+    dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">상담 ${old ? '고치기' : '쓰기'}</h2>
       <div class="grid2"><label class="f">상담한 날<input type="date" name="date" value="${esc(r.date)}" max="${today()}"></label><label class="f">상담자${select(people, r.staffId || '', { name: 'staffId' })}</label>
         ${inp('name', '어르신 성명')}<label class="f">등급${select([['', '아직 모름 · 신청 중']].concat(LTC.GRADES.map((g) => [g.id, g.label])), r.grade || '', { name: 'grade' })}</label>
         ${inp('guardian', '상담 대상 (보호자 등)')}<label class="f">어르신과의 관계<select name="guardianRel"><option value="">고르기</option>${LTC.clientFlow.GUARD_REL.concat(r.guardianRel && !LTC.clientFlow.GUARD_REL.includes(r.guardianRel) ? [r.guardianRel] : []).map((x) => `<option${x === (LTC.clientFlow.relOf(r.guardianRel) || r.guardianRel) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>

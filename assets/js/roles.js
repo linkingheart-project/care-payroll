@@ -62,10 +62,19 @@
   ];
   const clean = (perm) => Object.fromEntries(MENUS.map(([k]) => [k, Math.min(2, Math.max(0, Math.floor(Number((perm || {})[k]) || 0)))]));
   const setName = (perm) => { const p = JSON.stringify(clean(perm)); return (SETS.find(([, x]) => JSON.stringify(clean(x)) === p) || ['직접 정함'])[0]; };
-  // 직원 아이디: 영문 소문자로 시작, 영문·숫자 4~20자. 로그인할 때는 뒤에 붙는 주소를 프로그램이 채운다
-  const HOST = '@staff.linkingheart.kr', idOk = (t) => /^[a-z][a-z0-9]{3,19}$/.test(t || '');
-  const mailOf = (t) => { const v = String(t || '').trim(); return v.includes('@') ? v : v.toLowerCase() + HOST; }, idOf = (mail) => String(mail || '').replace(HOST, '');
+  /* 직원 아이디: 영문은 소문자로 시작해 영문·숫자 4~20자, 한글은 한글로 시작해 한글·영문·숫자 3~6자.
+     로그인 주소에는 영문·숫자만 쓸 수 있어, 한글 아이디는 'zq'로 시작하는 영문·숫자로 바꿔 보내고 화면에는 한글로 되돌려 보인다 */
+  const HOST = '@staff.linkingheart.kr', KO = 'zq', AN = '0123456789abcdefghijklmnopqrstuvwxyz', BASE = 11172n + 37n;
+  const ID_RULE = '아이디는 한글 3~6자(뒤에 영문·숫자를 섞어도 됨) 또는 영문 소문자로 시작하는 영문·숫자 4~20자입니다.';
+  const tidyId = (t) => String(t || '').normalize('NFC').trim().toLowerCase();
+  const koOk = (t) => /^[가-힣][가-힣a-z0-9]{2,5}$/.test(t), idOk = (t) => koOk(t || '') || (/^[a-z][a-z0-9]{3,19}$/.test(t || '') && !t.startsWith(KO));
+  const pack = (t) => { let n = 0n; for (const c of t) { const a = AN.indexOf(c); n = n * BASE + BigInt(a < 0 ? c.charCodeAt(0) - 0xac00 + 37 : a + 1); } return KO + n.toString(36); };
+  const unpack = (t) => { let n = 0n, out = ''; for (const c of t.slice(KO.length)) n = n * 36n + BigInt(parseInt(c, 36)); while (n) { const v = Number(n % BASE); out = (v > 36 ? String.fromCharCode(v - 37 + 0xac00) : AN[v - 1] || '') + out; n /= BASE; } return out; };
+  const mailOf = (t) => { const v = String(t || '').trim(); if (v.includes('@')) return v; const id = tidyId(v); return (koOk(id) ? pack(id) : id) + HOST; };
+  const idOf = (mail) => { const v = String(mail || '').replace(HOST, ''); if (!String(mail || '').endsWith(HOST) || !/^zq[a-z0-9]{3,}$/.test(v)) return v; const k = unpack(v); return koOk(k) ? k : v; };
+  // 직원 비밀번호는 4자부터 된다. 로그인 서버는 짧은 것을 받지 않아 8자보다 짧으면 정해진 글자를 뒤에 붙여 보낸다. 대표 계정은 그대로 보낸다
+  const PW_MIN = 4, pwOf = (mail, pw) => (String(mail || '').endsWith(HOST) && pw.length >= PW_MIN && pw.length < 8 ? `${pw}-${mail.slice(0, -HOST.length)}Mie1!` : pw);
 
-  LTC.roles = { MENUS, LEVELS, RULES, SETS, can, sees, view, clean, setName, idOk, mailOf, idOf };
+  LTC.roles = { MENUS, LEVELS, RULES, SETS, can, sees, view, clean, setName, ID_RULE, PW_MIN, tidyId, idOk, mailOf, idOf, pwOf };
   if (typeof module !== 'undefined') module.exports = LTC.roles;
 })(typeof window !== 'undefined' ? window : globalThis);

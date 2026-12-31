@@ -1,0 +1,16 @@
+/* 화면에 서명 받는 칸. 손가락·펜·마우스로 그은 획을 짧은 글로 남긴다. 제공기록지, 계약서, 급여제공계획이 함께 쓴다 */
+(() => {
+  const LTC = window.LTC, clean = (d) => (/^[ML\d ]{4,9000}$/.test(d || '') ? d : '');
+  const pad = (k, title, d) => `<div class="sg-one"><b>${title}</b><div class="sg-pad" data-sg="${k}" role="img" aria-label="${title} 서명 칸"><svg viewBox="0 0 300 100" preserveAspectRatio="none"><path d="${clean(d)}"/></svg><span class="sg-hint"${clean(d) ? ' hidden' : ''}>여기에 서명</span></div><button type="button" class="link" data-sgx="${k}">다시 쓰기</button></div>`;
+  /* done(k): 한 획을 긋거나 지울 때 부른다 */
+  function pads(form, done) {
+    form.querySelectorAll('.sg-pad').forEach((el) => { const path = el.querySelector('path'), hint = el.querySelector('.sg-hint'); let on = false, last = null;
+      const at = (e) => { const b = el.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 300), Math.round((e.clientY - b.top) / b.height * 100)].map((v, i) => Math.max(0, Math.min(i ? 100 : 300, v))); };
+      el.addEventListener('pointerdown', (e) => { if (el.classList.contains('off')) return; e.preventDefault(); on = true; try { el.setPointerCapture(e.pointerId); } catch (x) { /* 못 잡아도 그린다 */ } last = at(e); hint.hidden = true; path.setAttribute('d', `${path.getAttribute('d')}M${last.join(' ')}L${last.join(' ')}`); });
+      el.addEventListener('pointermove', (e) => { if (!on) return; const p = at(e); if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) < 3) return; last = p; const d = path.getAttribute('d'); if (d.length < 8800) path.setAttribute('d', `${d}L${p.join(' ')}`); });
+      ['pointerup', 'pointercancel'].forEach((n) => el.addEventListener(n, () => { if (on && done) done(el.dataset.sg); on = false; }));
+    });
+  }
+  const signOf = (form, k) => { const el = form.querySelector(`[data-sg="${k}"] path`); return el ? clean(el.getAttribute('d')) : ''; };
+  LTC.signPad = { pad, pads, signOf, clean };
+})();

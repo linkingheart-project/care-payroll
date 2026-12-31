@@ -15,7 +15,7 @@
       return `<h2 id="cloud">내 계정</h2>
       <p><strong>${esc(c.member.name)}</strong> (${esc(LTC.roles.idOf(c.email))}) 계정으로 로그인했습니다. 고칠 때마다 서버에 저장합니다.</p>${note}${c.error ? `<p class="notice error">${esc(c.error)}</p>` : ''}
       ${c.member.fresh ? '<p class="notice">처음 받은 비밀번호를 나만 아는 것으로 바꿔 주세요.</p>' : ''}
-      <form id="cloud-pwform" class="cloudform"><label class="f"><span>새 비밀번호</span><input type="password" id="cloud-new" autocomplete="new-password" required minlength="8"></label><label class="f"><span>새 비밀번호 한 번 더</span><input type="password" id="cloud-new2" autocomplete="new-password" required minlength="8"></label>
+      <form id="cloud-pwform" class="cloudform"><p class="hint">4자 이상이면 됩니다. 영문·숫자·기호를 섞지 않아도 됩니다.</p><label class="f"><span>새 비밀번호</span><input type="password" id="cloud-new" autocomplete="new-password" required minlength="4"></label><label class="f"><span>새 비밀번호 한 번 더</span><input type="password" id="cloud-new2" autocomplete="new-password" required minlength="4"></label>
       <div class="actions"><button type="submit" class="btn main">비밀번호 바꾸기</button><button type="button" class="btn" id="cloud-out">로그아웃</button></div></form>
       <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l]) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td></tr>`).join('')}</tbody></table>
       <p class="hint">다른 메뉴가 필요하면 기관 대표에게 말씀해 주세요. 로그아웃하면 이 컴퓨터에 받아 둔 자료가 지워집니다.</p>`;
@@ -25,9 +25,9 @@
       <p>로그인하면 자료를 서버에도 저장합니다. 다른 컴퓨터나 휴대폰에서 같은 계정으로 로그인하면 이어서 쓸 수 있습니다. 자료는 로그인한 본인만 볼 수 있습니다.</p>
       ${c.expired ? '<p class="notice error">서버 로그인이 끝났습니다. 다시 로그인하세요. 자료는 이 기기에 그대로 있습니다.</p>' : ''}${note}
       <form id="cloud-form" class="cloudform"><label class="f"><span>아이디 또는 이메일</span><input type="text" id="cloud-email" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(LTC.roles.idOf(c.email))}"></label>
-      <label class="f"><span>비밀번호</span><input type="password" id="cloud-pw" autocomplete="current-password" required minlength="8"></label>
+      <label class="f"><span>비밀번호</span><input type="password" id="cloud-pw" autocomplete="current-password" required minlength="4"></label>
       <div class="actions"><button type="submit" class="btn main" id="cloud-in">로그인</button></div></form>
-      <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 비밀번호는 다른 곳에서 쓰지 않는 것으로 8자 이상 넣으세요.</p>`;
+      <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 비밀번호는 다른 곳에서 쓰지 않는 것으로 넣으세요. 직원 계정은 4자 이상, 대표 계정은 8자 이상입니다.</p>`;
     }
     const pending = c.pending ? `<p class="notice error">서버에 있는 자료와 이 기기의 자료가 서로 다릅니다. 어느 쪽을 쓸지 고르세요. 고르기 전에는 서버에 저장하지 않습니다. 걱정되면 먼저 아래에서 백업 파일을 받아 두세요.</p>
       <div class="actions"><button type="button" class="btn main" id="cloud-pull">서버 자료 불러오기</button><button type="button" class="btn" id="cloud-push">이 기기 자료를 서버에 올리기</button></div>` : '';

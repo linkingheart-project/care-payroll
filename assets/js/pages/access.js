@@ -31,11 +31,12 @@
     const old = user ? team.members.find((m) => m.user === user) : null, perm = R.clean(old ? old.perm : R.SETS[1][1]), used = new Set(team.members.filter((m) => m.user !== user).map((m) => m.staff));
     const people = store.data.staff.filter((s) => (!s.leave || s.leave > K.today()) && !used.has(s.id) || (old && old.staff === s.id)).sort(K.byName);
     K.win(old ? `${old.name} 권한` : '직원 계정 만들기', `<div class="grid2">${F('직원', select([['', '고르기']].concat(people.map((s) => [s.id, s.name])), old ? old.staff : '', { name: 'staff' }), 1)}
-      ${old ? F('아이디', `<input type="text" value="${esc(R.idOf(old.login))}" readonly>`) : F('아이디', '<input type="text" name="login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20">', 1)}</div>${old ? '' : '<p class="hint">아이디는 영문 소문자로 시작해 영문·숫자 4~20자입니다. 나중에 바꿀 수 없습니다.</p>'}
+      ${old ? F('아이디', `<input type="text" value="${esc(R.idOf(old.login))}" readonly>`) : F('아이디', '<input type="text" name="login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20">', 1)}</div>${old ? '' : `<p class="hint">${R.ID_RULE} 나중에 바꿀 수 없습니다.</p>`}
       <h3>권한 묶음</h3><div class="ac-sets">${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span></div>
       <h3>메뉴마다 정하기</h3>${permRows(perm)}
       <p class="hint">계좌·급여계약·급여대장·예산·결산은 ‘직원 급여’를 볼 수 있을 때만 보입니다. ‘일정’이나 ‘급여청구’만 열어도 이름·등급처럼 꼭 필요한 것은 함께 보입니다.</p>
-      ${old ? `<h3>계정</h3><div class="ac-sets"><button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다.</p>'}`, K.SAVE, (form, el, dlg) => {
+      ${old ? `<h3>계정</h3><div class="ac-sets"><button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
+      if (!old) form.dataset.noread = '1'; // 새 계정은 바로 쓰는 창
       const now = () => R.clean(Object.fromEntries(R.MENUS.map(([k]) => [k, (form.querySelector(`[name="p-${k}"]:checked`) || {}).value]))), tell = () => { form.querySelector('#ac-name').textContent = R.setName(now()); };
       form.addEventListener('change', tell);
       const act = async (job, text) => { const b = form.querySelector('[type=submit]'); if (b.disabled) return; b.disabled = true; try { await job(); if (text) { dlg.close(); render(); toast(text); } } catch (e) { b.disabled = false; toast(e.message || '저장하지 못했습니다.'); } };
@@ -49,7 +50,7 @@
         const s = store.data.staff.find((x) => x.id === el('staff').value), p = now(); if (!s) { toast('직원을 골라 주세요.'); el('staff').focus(); return; }
         if (!Object.values(p).some(Boolean)) { toast('메뉴를 하나 이상 열어 주세요.'); return; }
         if (old) { act(async () => { team = await LTC.cloud.team({ op: 'set', user, name: s.name, staff: s.id, perm: p }); }, '저장했습니다. 그 직원 화면에는 1분 안에 바뀝니다.'); return; }
-        const id = el('login').value.trim().toLowerCase(); if (!R.idOk(id)) { toast('아이디는 영문 소문자로 시작해 영문·숫자 4~20자로 넣어 주세요.'); el('login').focus(); return; }
+        const id = R.tidyId(el('login').value); if (!R.idOk(id)) { toast(R.ID_RULE); el('login').focus(); return; }
         act(async () => { const r = await LTC.cloud.member({ op: 'create', login: R.mailOf(id), name: s.name, staff: s.id, perm: p }); await after(dlg); showPw(s.name, id, r.password); });
       });
     });
