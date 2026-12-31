@@ -117,6 +117,31 @@
     const b = new Set(units(theirs)), up = new Set(); b.forEach((u) => { const a = u.split('/'); for (let i = 1; i < a.length; i += 1) up.add(a.slice(0, i).join('/')); });
     return units(mine).filter((u) => { const a = u.split('/'); return up.has(u) || a.some((x, i) => b.has(a.slice(0, i + 1).join('/'))); }).length;
   }
-  LTC.sync = { hash, digest, diff, piece, advance, merge, units, clash, text, clean };
+  /* 다른 기기에서 이미 지운 것은 지운 대로 둔다. 이 기기에서 (화면이 저절로 채운 것까지) 고쳤다고 되살리면 지운 사람·기록이 다시 나온다 → 뺀 수 */
+  function giveWay(mine, theirs) {
+    let n = 0; if (!mine || !theirs) return n;
+    Object.keys(mine.lists).forEach((k) => { const t = theirs.lists[k], m = mine.lists[k]; if (!t || !t.del.length) return; const gone = new Set(t.del), left = m.set.filter((x) => !gone.has(x.id)); n += m.set.length - left.length; m.set = left; if (m.order) m.order = m.order.filter((id) => !gone.has(id)); if (!m.set.length && !m.del.length && !m.order) delete mine.lists[k]; });
+    return n;
+  }
+  const none = (p) => !p || !(p.drop.length || ['keys', 'maps', 'deep', 'lists'].some((k) => Object.keys(p[k]).length));
+  /* 합친 수급자: 남긴 분의 was에 없앤 등록 번호가 적혀 있다. 예전 자료를 가진 기기가 그 등록이나 기록을 다시 올려도 남긴 분에게 모으고, 똑같은 기록은 하나만 둔다.
+     from: 합친 표시가 더 있을 수 있는 자료(서버의 것) → 고친 수 */
+  function fold(data, from) {
+    const cs = Array.isArray(data.clients) ? data.clients : [], to = new Map(); let n = 0;
+    ((from && Array.isArray(from.clients)) ? from.clients : []).forEach((c) => { const o = Array.isArray(c.was) && c.was.length && cs.find((x) => x.id === c.id); if (o && text(o.was) !== text(c.was)) { o.was = c.was.slice(); n += 1; } });
+    cs.forEach((c) => (Array.isArray(c.was) ? c.was : []).forEach((id) => { if (id && id !== c.id) to.set(id, c.id); })); if (!to.size) return n;
+    const bare = (x) => { const o = Object.assign({}, x); delete o.id; delete o.file; if (o.type) { delete o.at; delete o.staffId; delete o.ag; } return text(o); };
+    const turn = (v) => {
+      if (typeof v === 'string') { if (to.has(v)) { n += 1; return to.get(v); } return v; }
+      if (Array.isArray(v)) { const was = n; let hit = null; const out = v.map((x) => { const b = n, y = turn(x); if (n !== b && isMap(y) && typeof y.id === 'string') (hit = hit || new Set()).add(y); return y; }); if (n === was) return v; if (!hit) return out; const have = new Set(out.filter((x) => !hit.has(x)).map((x) => bare(x))); return out.filter((x) => !hit.has(x) || !have.has(bare(x))); }
+      if (isMap(v)) { const was = n, o = {}; Object.keys(v).forEach((k) => { if (k === 'id' && typeof v[k] === 'string' && v[k].startsWith('ag-') && to.has(v[k].slice(3))) { n += 1; put(o, k, `ag-${to.get(v[k].slice(3))}`); } else if (to.has(k)) { n += 1; if (!has(v, to.get(k))) put(o, to.get(k), turn(v[k])); } else put(o, k, turn(v[k])); }); return n === was ? v : o; }
+      return v;
+    };
+    if (cs.some((c) => to.has(c.id))) { data.clients = cs.filter((c) => !to.has(c.id)); n += 1; }
+    Object.keys(data).forEach((k) => { if (k !== 'clients') data[k] = turn(data[k]); });
+    if (Array.isArray(data.formDocs)) { const seen = new Set(), l = data.formDocs.filter((x) => { if (!x || !x.id) return true; if (seen.has(x.id)) return false; seen.add(x.id); return true; }); if (l.length !== data.formDocs.length) data.formDocs = l; }
+    return n;
+  }
+  LTC.sync = { hash, giveWay, none, fold, digest, diff, piece, advance, merge, units, clash, text, clean };
   if (typeof module !== 'undefined') module.exports = LTC.sync;
 })(typeof window !== 'undefined' ? window : globalThis);

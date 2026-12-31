@@ -35,3 +35,16 @@ test('큰 묶음은 나눠 보내도 한 번에 보낸 것과 같다', () => {
   let base = S.digest(was), srv = was, p = S.diff(base, now), n = 0, part; while ((part = S.piece(p, 3000))) { n += 1; assert.ok(JSON.stringify(part).length < 3200); srv = S.merge(srv, part); base = S.advance(base, part); assert.deepEqual(base, S.digest(srv)); p = S.diff(base, now); }
   assert.ok(n > 5); assert.deepEqual(S.merge(srv, p), now); assert.equal(S.piece({ v: 1, keys: { x: 'z'.repeat(9000) }, drop: [], lists: {}, maps: {}, deep: {} }, 3000), null);
 });
+test('다른 기기에서 지운 것은 이 기기에서 고쳤어도 되살아나지 않는다', () => {
+  const a = base(), h = S.digest(a), one = copy(a), two = copy(a); one.staff[0].n = 5; one.staff[1].n = 6; two.staff.splice(0, 1);
+  const p = S.diff(h, one), q = S.diff(h, two); assert.equal(S.giveWay(p, q), 1); assert.deepEqual(S.merge(two, p).staff, [{ id: 'b', n: 6 }, { id: 'c', n: 3 }]);
+  const only = copy(a); only.staff[0].n = 5; const r = S.diff(h, only); assert.equal(S.giveWay(r, q), 1); assert.equal(S.none(r), true); assert.equal(S.giveWay(null, q), 0);
+});
+test('합친 수급자의 옛 등록이 다시 올라와도 남긴 분에게 모은다', () => {
+  const d = { clients: [{ id: 'new', name: '가나다', was: ['old'] }, { id: 'old', name: '가나다' }, { id: 'z' }], notes: [{ id: 'n1', type: 'duty', clientId: 'new', date: '1', text: 't', staffId: 's' }, { id: 'n2', type: 'duty', clientId: 'old', date: '1', text: 't', file: { path: 'p' } }, { id: 'n3', type: 'plan', clientId: 'old', date: '2' }, { id: 'n4', clientId: 'z' }],
+    formDocs: [{ id: 'ag-new', pid: 'new' }, { id: 'ag-old', pid: 'old' }], months: { '2026-12': { visits: [{ id: 'v1', clientId: 'new', staffId: 'a', date: '3' }, { id: 'v2', clientId: 'old', staffId: 'b', date: '3' }, { id: 'v3', clientId: 'old', staffId: 'a', date: '3' }], copay: { fixed: { new: 1, old: 2 } } } } };
+  assert.ok(S.fold(d) > 0); assert.deepEqual(d.clients.map((c) => c.id), ['new', 'z']); assert.deepEqual(d.notes.map((n) => n.id + n.clientId), ['n1new', 'n3new', 'n4z']);
+  assert.deepEqual(d.formDocs, [{ id: 'ag-new', pid: 'new' }]); assert.deepEqual(d.months['2026-12'].visits.map((v) => v.id), ['v1', 'v2']); assert.deepEqual(d.months['2026-12'].copay.fixed, { new: 1 });
+  assert.ok(!JSON.stringify(Object.assign({}, d, { clients: [] })).includes('old')); assert.equal(S.fold(d), 0);
+  const stale = { clients: [{ id: 'new' }, { id: 'old' }], notes: [] }; assert.ok(S.fold(stale, d) > 0); assert.deepEqual(stale.clients, [{ id: 'new', was: ['old'] }]); assert.equal(S.fold({ clients: [{ id: 'q' }] }), 0);
+});

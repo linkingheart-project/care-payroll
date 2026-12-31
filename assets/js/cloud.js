@@ -143,9 +143,10 @@
     return mem && mem.at === at && mem.h ? mem.h : null;
   }
   // 이 기기의 자료를 바꾼다. 브라우저에 담지 못하면 바꾸지 않은 것으로 본다
+  let folded = 0; // 합친 수급자를 다시 모은 수. 있으면 서버에도 올린다
   function swap(data) {
-    const old = store.data; let ok = false; quiet = true;
-    try { ok = store.replaceAll(S.clean(data)) !== false; if (!ok) store.replaceAll(old); } finally { quiet = false; }
+    const old = store.data, next = S.clean(data); let ok = false; quiet = true; folded = s.member ? 0 : S.fold(next);
+    try { ok = store.replaceAll(next) !== false; if (!ok) store.replaceAll(old); } finally { quiet = false; }
     if (!ok) { lastError = '이 컴퓨터의 브라우저 저장 공간이 가득 차 서버 자료를 불러오지 못했습니다.'; changed(); }
     return ok;
   }
@@ -153,7 +154,7 @@
     if (!swap(found.data)) { full = found.updated_at; return false; }
     full = '';
     keepBase(found.updated_at, found.data); lastError = '';
-    s.at = found.updated_at; s.dirty = false; s.pending = false; delete s.stale; if (s.member) { s.member = Object.assign({}, s.member); delete s.member.moved; } write();
+    s.at = found.updated_at; s.dirty = folded > 0; if (folded) s.changedAt = Date.now(); s.pending = false; delete s.stale; if (s.member) { s.member = Object.assign({}, s.member); delete s.member.moved; } write();
     redraw();
     return true;
   }
@@ -227,8 +228,9 @@
     const base = baseOf(s.at);
     if (!got.row || !base) return settle();
     if (editing()) return fail('다른 기기에서 저장한 것이 있습니다. 열어 둔 창을 닫으면 합쳐서 올립니다.');
-    const mine = S.diff(base, plain()), theirs = S.diff(base, norm(got.row.data)), n = S.clash(mine, theirs);
+    let mine = S.diff(base, plain()); const theirs = S.diff(base, norm(got.row.data)), kept = S.giveWay(mine, theirs); if (S.none(mine)) mine = null; const n = S.clash(mine, theirs);
     let data = mine ? S.merge(got.row.data, mine) : got.row.data;
+    if (kept && !n && !s.member) { const was = s.changedAt; if (!await keepBackup('local', plain(), new Date(s.changedAt || Date.now()).toISOString())) { s.pending = true; write(); return false; } if (s.changedAt !== was || editing()) return fail('다른 기기에서 저장한 것이 있습니다. 고치던 것이 끝나면 합쳐서 올립니다.'); }
     if (n) {
       const late = (s.changedAt || 0) > (Date.parse(got.row.updated_at) || 0);
       if (!late && theirs) data = S.merge(data, theirs);
@@ -236,10 +238,10 @@
       if (s.changedAt !== was || editing()) return fail('다른 기기에서 저장한 것이 있습니다. 고치던 것이 끝나면 합쳐서 올립니다.'); // 사본을 두는 사이에 고친 것이 있으면 다음에 다시 합친다
     }
     if (!swap(data)) return false;
-    keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; s.dirty = !!mine; write();
+    keepBase(got.row.updated_at, got.row.data); s.at = got.row.updated_at; const more = !!mine || folded > 0; s.dirty = more; write();
     if (LTC.ui) { LTC.ui.renderRail(); LTC.ui.render(); }
-    say(n ? `다른 기기에서 고친 것과 합쳤습니다. 같은 것을 고친 ${n}곳은 더 나중에 고친 쪽으로 맞췄${s.member ? '습니다' : '고, 다른 쪽은 설정·백업에서 되살릴 수 있습니다'}.` : '다른 기기에서 저장한 것과 합쳤습니다.');
-    if (!mine) return true;
+    say(n ? `다른 기기에서 고친 것과 합쳤습니다. 같은 것을 고친 ${n}곳은 더 나중에 고친 쪽으로 맞췄${s.member ? '습니다' : '고, 다른 쪽은 설정·백업에서 되살릴 수 있습니다'}.` : `다른 기기에서 저장한 것과 합쳤습니다.${kept ? ` 그쪽에서 지운 ${kept}건은 지운 대로 두었습니다.` : ''}`);
+    if (!more) return true;
     if (turns >= 3) return fail('다른 기기에서 함께 저장하고 있습니다. 1분마다 다시 올립니다.');
     turns += 1; try { return await push(); } finally { turns -= 1; }
   }
@@ -293,6 +295,7 @@
     const mine = hasData(store.data) && (s.changedAt ? s.changedAt > serverAt : !!(s.dirty || s.pending));
     if (mine) {
       if (!await keepBackup('server', found.data, found.updated_at)) { s.pending = true; write(); return false; }
+      const own = S.clean(plain()); if (S.fold(own, found.data) && !swap(own)) return false; // 합친 수급자가 예전 자료 때문에 다시 둘이 되지 않게
       s.pending = false; s.at = found.updated_at; write();
       const ok = await push(true);
       if (ok) say('다른 기기에서 저장한 자료가 있었습니다. 더 나중에 고친 이 기기 자료로 맞췄습니다. 덮인 자료는 설정·백업에서 되살릴 수 있습니다.');

@@ -73,6 +73,12 @@ const both = async () => { const sv = server(DATA()), a = pc(sv), b = pc(sv); aw
 
 [false, true].forEach((mode) => {
 const test = (name, job) => T(`${name}${mode ? ' (기록을 나눠 담은 서버)' : ''}`, () => { NEW = mode; return job(); });
+test('합친 수급자: 예전 자료를 가진 기기가 저절로 채운 것을 올려도 다시 둘이 되지 않는다', async () => {
+  const [sv, a, b] = await both(); a.edit((d) => { d.clients.push({ id: 'keep1', name: '가나다' }, { id: 'twin1', name: '가나다' }); d.notes.push({ id: 'tn1', type: 'plan', clientId: 'twin1', date: '2026-04-22' }); }); await a.sync(); await b.sync();
+  a.edit((d) => { d.clients = d.clients.filter((c) => c.id !== 'twin1'); d.clients.find((c) => c.id === 'keep1').was = ['twin1']; d.notes.find((n) => n.id === 'tn1').clientId = 'keep1'; }); await a.sync(); await wait(30);
+  b.edit((d) => { d.clients.find((c) => c.id === 'twin1').agf = 1; const n = d.notes.find((x) => x.id === 'tn1'); n.ag = 1; d.notes.push({ id: 'tn2', type: 'duty', clientId: 'twin1', date: '2026-05-01' }); }); await b.sync(); await b.sync(); await a.sync();
+  const D = sv.row.data; assert.equal(D.clients.filter((c) => c.name === '가나다').length, 1); assert.ok(!JSON.stringify(D.notes).includes('twin1')); assert.equal(D.notes.find((n) => n.id === 'tn2').clientId, 'keep1'); assert.equal(b.st().dirty, false);
+});
 test('고친 한 건만 올라가고, 다른 컴퓨터에 보인다', async () => {
   const [sv, a, b] = await both(); a.edit((d) => { d.notes[3].text = '고침'; }); assert.equal(a.st().dirty, true); await a.sync();
   assert.equal(a.st().dirty, false); assert.ok(sv.sizes.at(-1) < 5000, String(sv.sizes)); assert.equal(sv.row.data.notes[3].text, '고침'); assert.equal(sv.row.data.notes.length, 400);
