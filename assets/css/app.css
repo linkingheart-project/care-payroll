@@ -2364,3 +2364,5 @@ body.member[data-page="settings"] #app input[type=password] { display: block; ma
 body #app > .scroll > table.bd.v2.lk.ac1 > thead th, body #app > .scroll > table.bd.v2.lk.ac1 > tbody td, body #app > .scroll > table.bd.v2.lk.ac1 > tbody td.bd-click { padding-left: 6px; padding-right: 6px; min-width: 0; }
 @media (max-width: 760px) { #app table.bd.ac1 { min-width: 980px; } }
 body.member [data-pick-del="staff"], body.member [data-pick-del="clients"], body.member[data-page="staff"] #remove, body.member[data-page="clients"] [data-del], body.member #d-del { display: none !important; }
+/* 열두 달·교육 칸은 좁아서 날짜가 두 줄로 갈라지지 않게 칸 안 여백을 줄인다 */
+#app table.nt-gm td, #app table.edu-g td { padding: 4px; } #app table.nt-gm .nt-cell.ok b, #app table.edu-g .nt-cell.ok b { white-space: nowrap; } #app table.edu-g .edu-h .nt-cell { padding-left: 2px; padding-right: 2px; }

@@ -6,10 +6,10 @@
   const LTC = root.LTC = root.LTC || {}, G = LTC.gather, K = LTC.formKit;
   /* ---------- 글자 다루기 ---------- */
   const code = (c) => c.charCodeAt(0) - 0xac00, isK = (c) => !!c && code(c) >= 0 && code(c) < 11172, jong = (c) => (isK(c) ? code(c) % 28 : -1), withJong = (c, j) => String.fromCharCode(0xac00 + code(c) - (code(c) % 28) + j);   // 받침: 4 ㄴ, 8 ㄹ, 16 ㅁ, 17 ㅂ, 20 ㅆ
-  const josa = (w, pair) => { const c = String(w).replace(/[)\]'"\s]+$/, '').slice(-1), [a, b] = pair.split('/'); return w + (jong(c) > 0 ? (a === '으로' && jong(c) === 8 ? b : a) : b); };
+  const josa = (w, pair) => { const c = String(w).replace(/([가-힣])\([^()]*\)$/, '$1').replace(/[)\]'"\s]+$/, '').slice(-1), [a, b] = pair.split('/'); return w + (jong(c) > 0 ? (a === '으로' && jong(c) === 8 ? b : a) : b); };
   const ADJ = /(아프|크|나쁘|바쁘|예쁘|기쁘|슬프|고프|좋|많|적|같|괜찮|싫|낮|높|좁|넓|길|짧|힘들|가늘|어렵|무겁|가볍|덥|춥|맵|쉽|귀찮|편하|불편하|건강하|피곤하|심하|약하|강하|양호하|불안하|답답하|원활하|부족하|필요하|가능하|시리|저리|느리|빠르|이)$/;
   // '~하다' 가운데 상태를 나타내는 말. 여기 없으면 동작으로 본다
-  const CALM = /(우울|깨끗|편안|불편|편|조용|불안|답답|심심|원활|양호|불량|건강|피곤|심|약|강|부족|필요|가능|불가|불가능|충분|비슷|동일|따뜻|시원|지저분|위험|안전|무기력|허약|예민|민감|활발|온순|명료|흐릿|희미|뚜렷|정확|부정확|온전|궁금|섭섭|서운|뻐근|뻣뻣|축축|건조|창백|왕성|저조|적절|부적절|나른|멍|갑갑|쓸쓸|허전|행복|친절|복잡|한산|얼얼|욱신욱신|느긋|차분|산만|초조|귀중|중요|튼튼|빈번|잦|청결|불결|미흡|곤란|미약|둔|착|급|독|선명|완고|(.)\2|딱딱|말랑|통통|홀쭉|뚱뚱|날씬|야윈|푸석|꾸준|여전|이상|유사|같)하$/;
+  const CALM = /(우울|깨끗|편안|불편|편|조용|불안|답답|심심|원활|양호|불량|건강|피곤|심|약|강|부족|필요|가능|불가|불가능|충분|비슷|동일|따뜻|시원|지저분|위험|안전|무기력|허약|예민|민감|활발|온순|명료|흐릿|희미|뚜렷|정확|부정확|온전|궁금|섭섭|서운|뻐근|시큰|저릿|묵직|몽롱|시무룩|뻣뻣|축축|건조|창백|왕성|저조|적절|부적절|나른|멍|갑갑|쓸쓸|허전|행복|친절|복잡|한산|얼얼|욱신욱신|느긋|차분|산만|초조|귀중|중요|튼튼|빈번|잦|청결|불결|미흡|곤란|미약|둔|착|급|독|선명|완고|(.)\2|딱딱|말랑|통통|홀쭉|뚱뚱|날씬|야윈|푸석|꾸준|여전|이상|유사|같)하$/;
   const LIKE = (b) => { if (/하$/.test(b)) return CALM.test(b) || ADJ.test(b); const e = b.slice(-1); if (jong(e) === 17) return !/(돕|눕|굽|줍|집|잡|입|씹|꼽|뽑|접|업|뵙)$/.test(b); return ADJ.test(b) || /(밝|맑|젊|얇|굵|붉|작|깊|얕|가쁘|슬기롭|뿌옇|빨갛|하얗|노랗|까맣|퍼렇|그렇|흐리|어지럽)$/.test(b); };
   const cut = (t) => String(t || '').trim().replace(/[.!~\s]+$/, '');
   /* 적은 말의 끝을 '~다' 꼴로 되돌린다. 모르는 꼴이면 null */
@@ -39,8 +39,10 @@
   const cuts = (t) => String(t || '').split(/\n|(?<=[가-힣)])[.!]\s*/).map(cut).filter(Boolean);
   /* 들은 말: '수급자에 따르면 ~고 함'. 끝맺음을 바꿀 수 없으면 말한 그대로 따옴표에 넣는다 */
   function heard(who, t) {
-    let told = false; return cuts(t).map((s) => { let m; if ((m = /^(.*[가-힣]) ?(주세요|주십시오|주면 좋겠어요|주셨으면 좋겠어요)$/.exec(s))) return `${josa(who, '은/는')} ${m[1]} 달라고 함.`; if (/[?？]$/.test(s)) return `${josa(who, '이/가')} "${s}"라고 물음.`; const p = plain(s); if (p) { const first = !told; told = true; return `${first ? `${who}에 따르면 ` : ''}${p}고 함.`; } told = false; return `${josa(who, '이/가')} "${s}"${jong(s.slice(-1)) > 0 ? '이라고' : '라고'} 말함.`; }).join(' ');
+    let told = false; return cuts(t).map((s) => { let m; if ((m = /^(.*[가-힣]) ?(주세요|주십시오|주면 좋겠어요|주셨으면 좋겠어요)$/.exec(s))) return `${josa(who, '은/는')} ${m[1]} 달라고 함.`; if (/[?？]$/.test(s) || ASK(s)) return `${josa(who, '이/가')} "${s.replace(/[?？]$/, '')}?"라고 물음.`; const p = plain(s); if (p) { const first = !told; told = true; return `${first ? `${who}에 따르면 ` : ''}${p}고 함.`; } told = false; return `${josa(who, '이/가')} "${s}"${jong(s.slice(-1)) > 0 ? '이라고' : '라고'} 말함.`; }).join(' ');
   }
+  // 물음표 없이 적은 물음: 오시나요, 다듬어 주시나요, 옮길까요. '겁이 나요, 열나요'는 물음이 아니다
+  const ASK = (s) => /까요$|[가-힣](는|은|인|던)가요$/.test(s) || (/[가-힣]나요$/.test(s) && !/(열|신|화|끝|만|어|벗|겁|빛|각|증|장|떠|혼|살아|긋)나요$/.test(s));
   const seen = (t) => cuts(t).map(tidy).join(' ');
   /* ---------- 항목 ---------- */
   const SP = () => K.SPECS.duty, row = (re, sec) => K.rowsOf(SP()).find((r) => r.type !== 'h' && r.secNo === sec && re.test(r.label));
