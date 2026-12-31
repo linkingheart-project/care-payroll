@@ -35,7 +35,7 @@
     const visits = m.visits.filter((x) => x.v.clientId === cid), stays = m.stays.filter((x) => x.s.clientId === cid);
     const by = {};
     visits.forEach((x) => { const k = `${x.v.service}|${x.v.staffId || ''}`; const g = by[k] = by[k] || { service: x.v.service, staffId: x.v.staffId, count: 0, total: 0 }; g.count += x.rev.count; g.total += x.rev.total; });
-    return { used: Object.values(by), stays, total: LTC.sum(visits, (x) => x.rev.total) + LTC.sum(stays, (x) => x.rev.total), limit: m.rates.limit[c.grade] || 0 };
+    return { used: Object.values(by), stays, total: LTC.sum(visits, (x) => x.rev.total) + LTC.sum(stays, (x) => x.rev.total), cap: LTC.sum(visits, (x) => x.rev.benefit) + LTC.sum(stays.filter((x) => !LTC.SERVICES[x.s.service].facility), (x) => x.rev.benefit), limit: m.rates.limit[c.grade] || 0 };
   }
   const nameOfStaff = (id) => (store.data.staff.find((s) => s.id === id) || {}).name || '담당 없음';
   const svcLabel = (k) => (LTC.SERVICES[k] || {}).label || k;
@@ -181,7 +181,7 @@
     return `${termCard(c, 'copay')}${termCard(c, 'grade')}${dealCard(c)}<div class="dgrid"><div>${routineCard(c, m, true)}
         <section class="dcard"><h3>${LTC.ui.monthLabel(m.ym)} 이용</h3>
           ${u.used.length || u.stays.length ? `<dl class="dl2">${u.used.map((g) => `<div><dt>${esc(svcLabel(g.service))} · ${esc(nameOfStaff(g.staffId))}</dt><dd>${LTC.fmt(g.count)}회, ${won(g.total)}</dd></div>`).join('')}${u.stays.length ? `<div><dt>입소·주야간 이용</dt><dd>${won(LTC.sum(u.stays, (x) => x.rev.total))}</dd></div>` : ''}
-            <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.total > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.total / u.limit)}${u.total > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
+            <div><dt>이달 급여비용 합계</dt><dd>${won(u.total)}</dd></div>${u.limit ? `<div><dt>월 한도액 ${won(u.limit)} 대비</dt><dd${u.cap > u.limit ? ' class="neg"' : ''}>${LTC.ui.pct(u.cap / u.limit)}${u.cap > u.limit ? ' (한도 초과)' : ''}</dd></div>` : ''}</dl>` : '<p class="hint">이달에 넣은 서비스 실적이 없습니다.</p>'}
           <p class="hint">실적은 <a href="${LTC.ui.link('services')}">서비스 실적</a>에서 넣고 고칩니다.</p></section></div>
       ${stageCard('진행 단계', st, st.map((x) => x.id))}</div>`;
   }
@@ -189,8 +189,8 @@
   const T = LTC.terms, kindText = (k) => (COPAY[k] ? `${LTC.terms.RATE[k] === undefined ? '' : `${LTC.terms.RATE[k]}% `}` : ''), gradeText = (g) => esc(labelOf(gradeList, g)), srcText = (s) => `<td class="l">${s ? esc(s) : '<span class="hint">적어 둔 값</span>'}</td>`;
   /* 이력 표: 화면과 등록 창이 같은 표를 쓴다. on: 창에서 지금 고치는 줄 */
   function termTable(c, k, on) {
-    const l = T.list(c, k), now = T.nowOf(l, today()), rows = l.map((t, i) => [t, i]).reverse(), tag = (t) => (t === now ? ' <span class="pill ok">지금</span>' : t.from > today() ? ' <span class="pill warn">예정</span>' : ''), act = (i) => `<td class="nw no-print"><button type="button" class="link" data-term="${k}|${i}">고치기</button> <button type="button" class="link" data-tdel="${k}|${i}">지우기</button></td>`;
-    const head = (a) => `<thead><tr>${a.map((x) => `<th scope="col">${x}</th>`).join('')}<th scope="col" class="no-print"><span class="sr">고치기·지우기</span></th></tr></thead>`;
+    const l = T.list(c, k), now = T.nowOf(l, today()), rows = l.map((t, i) => [t, i]).reverse(), tag = (t) => (t === now ? ' <span class="pill ok">지금</span>' : t.from > today() ? ' <span class="pill warn">예정</span>' : ''), act = (i) => `<td class="nw no-print"><button type="button" class="btn small" data-term="${k}|${i}">수정</button></td>`;
+    const head = (a) => `<thead><tr>${a.map((x) => `<th scope="col">${x}</th>`).join('')}<th scope="col" class="no-print"><span class="sr">수정</span></th></tr></thead>`;
     return `${!l.length ? '<p class="hint">등록된 이력이 없습니다. 인정서나 공단 자료를 올리면 저절로 채워집니다.</p>' : k === 'copay'
       ? `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['적용 시작일', '끝난 날', '부담률', '자격 구분', '근거'])}<tbody>${rows.map(([t, i]) => `<tr${i === on ? ' class="on"' : ''}><th scope="row" class="nw">${esc(t.from || '처음부터')}</th><td class="nw">${t.to ? esc(t.to) : '계속'}</td><td class="nw"><b>${kindText(t.kind)}</b>${tag(t)}</td><td>${esc(t.note || (COPAY[t.kind] || {}).label || '')}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`
       : `<div class="scroll"><table class="flowlog" data-sort-keep>${head(['유효기간', '등급', '인정번호', '근거'])}<tbody>${rows.map(([t, i]) => `<tr${i === on ? ' class="on"' : ''}><th scope="row" class="nw">${esc(t.from || '?')} ~ ${esc(t.to || '')}${t.full && t.full !== t.to ? `<br><span class="hint">원래 ${esc(t.full)}까지</span>` : ''}</th><td class="nw"><b>${gradeText(t.grade)}</b>${tag(t)}</td><td class="nw">${esc(LTC.ui.certText(t.no || c.no, t.seq, snOf(c, t)))}</td>${srcText(t.src)}${act(i)}</tr>`).join('')}</tbody></table></div>`}`;
@@ -214,11 +214,11 @@
       : `${at('from', '유효기간 시작', t.from)}${at('to', '유효기간 끝', t.full || t.to)}<label class="f">등급${select(gradeList, t.grade || '', { name: 'grade' })}</label>${LTC.ui.certNo({ no: t.no || c.no, issueNo: t.seq, seqNo: snOf(c, t) }, { cls: 'full' })}`}</div>
       <p class="hint" style="margin-top:12px">${k === 'copay' ? '끝난 날은 다음에 바뀐 날의 전날로 저절로 정해집니다. 바뀐 날부터 본인부담금이 새 부담률로 계산됩니다.' : '갱신한 인정서는 미리 등록해 두세요. 시작하는 날부터 저절로 새 등급과 유효기간으로 바뀝니다.'}</p>
       <section class="tm-list"><h3>${termTitle(k)}${i >= 0 ? ` <button type="button" class="btn small" data-term="${k}|-1">새로 등록</button>` : ''}</h3>${termTable(c, k, i)}</section></div>
-      <div class="foot"><button type="submit" class="btn main">저장</button><button type="button" class="btn" id="tm-x">닫기</button></div></form>`;
+      <div class="foot">${i >= 0 ? `<button type="button" class="btn danger" data-tdel="${k}|${i}">삭제</button>` : ''}<button type="submit" class="btn main">저장</button><button type="button" class="btn" id="tm-x">닫기</button></div></form>`;
     const form = dlg.querySelector('form'), v = (n) => form.elements.namedItem(n).value.trim(), I = LTC.clientImport; form.querySelector('#tm-x').onclick = () => dlg.close();
     form.addEventListener('submit', (e) => { e.preventDefault(); const need = k === 'copay' ? (!v('kind') && '부담률') : (!v('grade') && '등급'); if (!v('from') && !(i >= 0 && !t.from)) { toast('시작하는 날을 넣어 주세요.'); return; } if (need) { toast(`${need}을 골라 주세요.`); return; }
       if (k === 'grade' && v('no') && !I.noOf(v('no'))) { toast('인정번호는 L과 숫자 10자리로 넣어 주세요.'); return; } if (k === 'grade' && ['issueNo', 'seqNo'].some((n) => v(n) && !I.three(v(n)))) { toast('발행번호와 시퀀스 번호는 숫자 세 자리로 넣어 주세요.'); return; }
-      if (k === 'grade' && v('to') && v('to') < v('from')) { toast('유효기간의 끝이 시작보다 빠릅니다.'); return; } if (T.list(c, k).some((x, j) => j !== i && x.from === v('from'))) { toast('같은 날 시작하는 이력이 이미 있습니다. 그 줄을 고쳐 주세요.'); return; }
+      if (k === 'grade' && v('to') && v('to') < v('from')) { toast('유효기간의 끝이 시작보다 빠릅니다.'); return; } if (T.list(c, k).some((x, j) => j !== i && x.from === v('from'))) { toast('같은 날 시작하는 이력이 이미 있습니다. 그 줄의 ‘수정’을 눌러 고쳐 주세요.'); return; }
       const next = k === 'copay' ? { from: v('from'), to: '', kind: v('kind'), note: v('note') } : { from: v('from'), to: v('to'), grade: v('grade'), no: I.noOf(v('no')), seq: I.three(v('issueNo')), sn: I.three(v('seqNo')) }; T.edit(c, k, i, Object.assign(next, { src: '직접 등록' }), today()); store.save(); dlg.close(); render(); toast('이력을 저장했습니다.'); });
     if (back) form.dataset.noread = '1'; dlg.showModal();
   }
@@ -374,8 +374,8 @@
   app.addEventListener('click', async (e) => {
     const o = e.target.closest('[data-term]'), b = e.target.closest('[data-tdel]'), c = store.data.clients.find((x) => x.id === sel); if (!c || !(o || b)) return;
     const inWin = !!e.target.closest('dialog'), [k, i0] = (o ? o.dataset.term : b.dataset.tdel).split('|'), i = Number(i0); if (o) { openTerm(c, k, i); return; } const t = T.list(c, k)[i]; if (!t) return;
-    if (!(await LTC.links.ask({ title: `${t.from || '처음'}부터의 ${k === 'copay' ? '본인부담률' : '인정등급'} 이력을 지울까요?`, sections: LTC.links.months(store.data, c.id, t.from, '남은 이력으로 다시 계산하는 달') }))) return;
-    const j = T.list(c, k).findIndex((x) => x.from === t.from); if (j < 0) return; T.edit(c, k, j, null, today()); store.save(); LTC.ui.renderNow(); toast('이력을 지웠습니다.'); if (inWin) openTerm(c, k, -1, true); // 창 안의 표에서 지웠으면 그 창으로 돌아간다
+    if (!(await LTC.links.ask({ verb: '삭제', title: `${t.from || '처음'}부터의 ${k === 'copay' ? '본인부담률' : '인정등급'} 이력을 삭제할까요?`, sections: LTC.links.months(store.data, c.id, t.from, '남은 이력으로 다시 계산하는 달') }))) return;
+    const j = T.list(c, k).findIndex((x) => x.from === t.from); if (j < 0) return; T.edit(c, k, j, null, today()); store.save(); LTC.ui.renderNow(); toast('이력을 삭제했습니다.'); if (inWin) openTerm(c, k, -1, true); // 창 안의 표에서 지웠으면 그 창으로 돌아간다
   });
   app.addEventListener('submit', (e) => {
     if (e.target.id !== 'cinfo') return;

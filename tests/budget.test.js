@@ -245,3 +245,8 @@ test('새해로 넘기기: 마지막 추경을 옮기되 이월금·추경 사�
   b.lines.o136[0].price = 1; assert.equal(d.budget['2026:care'].extras[0].lines.o136[0].price, 100);
   assert.equal(JSON.stringify(d.budget['2026:care']), JSON.stringify(JSON.parse(before)['2026:care'])); assert.equal(B.nextPlan({ budget: {} }, '2027', 'care'), null);
 });
+
+test('2027년 확정 고시(제2026-310호): 인건비 지출비율과 산재보험료율을 고시 기준으로 쓴다', () => {
+  const r = L.ratesFor('2027-03'), Y = L.YEARS[2027]; assert.deepEqual([r.laborRatio.care, r.laborRatio.bath, r.laborRatio.nurse, r.laborRatio.day, r.laborRatio.short, r.laborRatio.home, r.laborRatio.group], [87.2, 49.9, 60.6, 48.8, 59.1, 64.7, 65.4]);
+  assert.deepEqual([Y.gosi, Y.wc, r.limit[1], r.care[180], r.bath.in], [true, 0.66, 2891400, 59190, 92140]); assert.ok(!Y.pending.some((p) => ['wc', 'laborRatio'].includes(p.key)));
+});

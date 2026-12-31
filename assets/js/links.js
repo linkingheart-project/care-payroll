@@ -59,7 +59,7 @@
     [/^\/trips\/asks\/#$/, (h) => ['출장 일정 수정요청', h.rec.day || String(h.rec.at || '').slice(0, 10), cut([h.rec.why, h.rec.want, h.rec.memo].filter(Boolean).join(' · ')), STAY]],
     [/^\/intakes\/#$/, (h) => ['입소 상담', h.rec.date, h.rec.name || '', STAY]],
     [/^\/meetings\/#$/, (h) => [h.by === 'staffIds' || h.by === 'by' ? '참석·작성한 회의' : '사례관리 회의', h.rec.date, cut(h.rec.topic || h.rec.text), STAY]],
-    [/^\/equip\/#$/, (h) => ['복지용구', h.rec.date, `${h.rec.product || ''} ${h.rec.kind === 'rent' ? '대여' : '구입'} ${won(h.rec.amount)}`, STAY]],
+    [/^\/equip\/#$/, (h) => h.rec.kind === 'fix' ? ['복지용구 수리', h.rec.date, cut(h.rec.what), STAY] : ['복지용구', h.rec.date, `${h.rec.product || ''} ${h.rec.kind === 'rent' ? '대여' : '구입'} ${won(h.rec.amount)}`, STAY]],
     [/^\/respites\/#$/, (h, c) => ['가족휴가', h.rec.date, `${h.rec.kind === 'short' ? `단기보호 ${h.rec.days || 0}일` : '종일 방문요양'}${c.who === 'staff' ? ` · ${c.nm(h.rec.clientId)}` : ''}`, STAY]],
     [/^\/hands\/#$/, (h) => ['업무 인계', h.rec.date, cut(h.rec.text || h.rec.why), STAY]],
     [/^\/posts\/#$/, (h) => ['공지·자료실 글', h.rec.date, cut(h.rec.title), STAY]],

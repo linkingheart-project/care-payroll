@@ -11,10 +11,10 @@
     const r = D.insurance(d), b = D.pensionBounds(d)[1], open = D.openYear(d.year);
     return `<div class="bw-2">${fld('고용보험 사업주 부담률', sel('employment', [`기본 · ${D.rates(d).employment || 1.15}%`, '150명 미만 · 1.15%', '우선지원 150명 이상 · 1.35%', '기타 150~999명 · 1.55%', '1,000명 이상 등 · 1.75%'], [null, 1.15, 1.35, 1.55, 1.75], d.employment == null ? null : d.employment))}
       ${fld('산재보험 고지 요율', num('accident', r[4], { unit: '%', max: 50 }))}
-      ${open ? `${fld('하반기 국민연금 하한액', num('pensionMin', b[0], { unit: '원', max: 99999999 }), { path: 'pensionMin' })}${fld('하반기 국민연금 상한액', num('pensionMax', b[1], { unit: '원', max: 99999999 }), { path: 'pensionMax' })}${d.type === 7 ? '' : fld('인건비 지출비율 참고 기준', num('ratioOverride', D.threshold(d), { unit: '%', max: 100 }), { path: 'ratioOverride' })}` : ''}</div>
-      ${open ? `<p class="bw-mut">${LAST}</p>` : ''}<p class="bw-mut">산재보험 기본값은 보건 및 사회복지사업 요율에 출퇴근재해를 더한 것입니다. 우리 기관 고지서와 다르면 고지서대로 고치세요.</p>${btn('ratereset', '연도별 기본값 복원', 'link')}`;
+      ${open ? `${fld('하반기 국민연금 하한액', num('pensionMin', b[0], { unit: '원', max: 99999999 }), { path: 'pensionMin' })}${fld('하반기 국민연금 상한액', num('pensionMax', b[1], { unit: '원', max: 99999999 }), { path: 'pensionMax' })}${d.type === 7 || !D.ratioOpen(d.year) ? '' : fld('인건비 지출비율 참고 기준', num('ratioOverride', D.threshold(d), { unit: '%', max: 100 }), { path: 'ratioOverride' })}` : ''}</div>
+      ${open ? `<p class="bw-mut">${last(d.year)}</p>` : ''}<p class="bw-mut">산재보험 기본값은 보건 및 사회복지사업 요율에 출퇴근재해를 더한 것입니다. 우리 기관 고지서와 다르면 고지서대로 고치세요.</p>${btn('ratereset', '연도별 기본값 복원', 'link')}`;
   }
-  const LAST = '고용보험은 확정된 1.25%(실업급여 1.0% + 고용안정·직업능력개발 0.25%)입니다. 산재보험 0.66%는 2026년 12월 31일 고시 예정인 고시안과 같습니다. 인건비 지출비율과 하반기 국민연금 상·하한은 아직 정해지지 않아 올해 값을 참고로 씁니다.';
+  const LAST = '고용보험은 확정된 1.25%(실업급여 1.0% + 고용안정·직업능력개발 0.25%)입니다. 산재보험 0.66%와 인건비 지출비율은 2026년 12월 31일 확정 고시된 값입니다. 하반기 국민연금 상·하한은 해마다 7월에 바뀌므로 지금 값을 참고로 씁니다.', last = (y) => (D.ratioOpen(y) ? `${y}년 고시가 아직 나오지 않아 앞 해의 값을 참고로 씁니다.` : LAST);
 
   function role(d, p, q) {
     const own = p.customRole || !D.ROLES.includes(p.role), main = D.MAIN[d.type], op = (n) => `<option value="${esc(JSON.stringify(n))}"${!own && n === p.role ? ' selected' : ''}>${esc(n)}</option>`;
@@ -105,5 +105,5 @@
     adel: (a) => { const i = here(); put(i, { allowance: 0, allowances: D.extras(E.d.staff[i]).filter((_, k) => k !== Number(a)) }); W.redo(); },
     ratereset: () => { Object.assign(E.d, { accident: null, employment: null, pensionMin: null, pensionMax: null, ratioOverride: null }); W.redo(); },
   });
-  Object.assign(W, { rateForm, LAST, period, payLabel });
+  Object.assign(W, { rateForm, last, period, payLabel });
 })();

@@ -311,9 +311,9 @@
       const at = LTC.form.insuredText(LTC.ui.month().pays.find((p) => p.staff.id === id));
       const state = (c) => (now.some((x) => x.id === c.id) ? LTC.isEnded(c, LTC.ui.ym) ? '<span class="neg">기간이 끝나 이어 쓰는 중</span>' : '<strong>지금 쓰는 계약</strong>' : c.from && c.from > LTC.ui.ym ? '앞으로 쓸 계약' : '지난 계약');
       dlg.innerHTML = `<div class="sheet"><div class="body"><h2 id="dlg-title">${esc(s.name)} 급여계약</h2>
-        ${rows.length ? `<div class="scroll"><table class="ct-t"><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">계약 기간</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">고치기와 지우기</span></th></tr></thead>
+        ${rows.length ? `<div class="scroll"><table class="ct-t"><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">계약 기간</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">수정</span></th></tr></thead>
         <tbody>${rows.map((c) => `<tr><th scope="row">${esc(contractName(c))}<span class="sub">${esc(payNote(c))}</span></th><td class="r">${payText(c)}</td><td class="nw">${periodText(c)}</td><td class="nw">${state(c)}</td>
-          <td class="r nw"><button type="button" class="link" data-c-edit="${c.id}">고치기</button> <button type="button" class="link del" data-c-del="${c.id}">지우기</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 급여 틀을 고르거나 직접 추가하세요.</p>'}
+          <td class="r nw"><button type="button" class="btn small" data-c-edit="${c.id}">수정</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 급여 틀을 고르거나 직접 추가하세요.</p>'}
         <p class="hint" style="margin-top:14px">금액이 바뀌면 고치지 말고 새 시작 달로 추가하세요. 고치면 그 계약을 쓴 지난달 급여도 함께 바뀝니다(마감한 달 제외).</p>
         <h3>공제 항목</h3><p>${esc(LTC.form.insText(s))}${at ? `<span class="sub">${esc(at)}</span>` : ''}</p><button type="button" class="btn small" data-ins>공제 항목 고치기</button></div>
         <div class="foot"><div class="left">${select([['', '급여 틀로 추가']].concat(templates().map((t) => [t.id, `${t.name}, ${payText(t)}`])), '', { id: 'c-template', 'aria-label': '급여 틀로 추가' })}</div>
@@ -322,11 +322,11 @@
 
     function edit(c, isNew) {
       const current = { c: Object.assign(blank(), c) };
-      dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 계약 ${isNew ? '추가' : '고치기'}</h2>
+      dlg.innerHTML = `<form method="dialog" class="win" novalidate><div class="body"><h2 id="dlg-title">${esc(staff().name)} 계약 ${isNew ? '추가' : '수정'}</h2>
         <div class="grid" style="margin-bottom:16px">${LTC.form.periodFields(current.c)}</div>
         <div id="terms"></div>
         <h3>공제 항목<span class="sub">계약이 여러 개여도 직원 한 명에 하나만 씁니다.</span></h3>${LTC.form.insuranceFields(staff())}</div>
-        <div class="foot"><button type="button" class="btn" id="back">뒤로</button><button type="submit" class="btn main">저장</button></div></form>`;
+        <div class="foot">${isNew ? '' : `<button type="button" class="btn danger" data-c-del="${c.id}">삭제</button>`}<button type="button" class="btn" id="back">뒤로</button><button type="submit" class="btn main">저장</button></div></form>`;
       const form = $('form', dlg);
       wire(form, current, { clients: clientsOf(id, current.c.clientId) });
       $('#back', form).addEventListener('click', list);
@@ -368,7 +368,7 @@
       }
       if (b.dataset.cDel) {
         const c = LTC.contractsOf(staff()).find((x) => x.id === b.dataset.cDel);
-        if (!await LTC.links.ask({ title: `${contractName(c)} ${payText(c)} 계약을 지울까요?`, sections: LTC.links.contract(store.data, staff(), c), note: '마감하지 않은 달은 이 계약 없이 다시 계산합니다.' })) return;
+        if (!await LTC.links.ask({ verb: '삭제', title: `${contractName(c)} ${payText(c)} 계약을 삭제할까요?`, sections: LTC.links.contract(store.data, staff(), c), note: '마감하지 않은 달은 이 계약 없이 다시 계산합니다.' })) return;
         const next = LTC.withContract(staff(), c);
         next.contracts = next.contracts.filter((x) => x.id !== c.id);
         put(next); list(); render2();

@@ -8,7 +8,7 @@ test('저장한 종이는 칸 순서로 되살리므로, 사람에 따라 칸 �
 test('표준약관: 계약 연도의 한도액·수가·가산율과 당사자, 요일·시간이 들어간다', () => {
   const a = by('c-standard').html(c, org, D(), 2027), b = by('c-standard').html(c, org, D(), 2026); assert.equal(F.yearOf(c), 2027);
   ['2,891,400 원', '59,190 원', '83,070 원', '66,840 원', '>60%<', '(2027.01.01)', '강보리', '2028년 6월 30일', '예시대표'].forEach((t) => assert.ok(a.includes(t), t)); ['2,512,900 원', '57,020 원', '(2026.01.01)'].forEach((t) => assert.ok(b.includes(t), t)); assert.ok(!b.includes('>60%<'));
-  assert.equal(count(a, 'data-on'), 3); assert.ok(a.includes('오전') && a.includes('오후') && a.includes('11:00\n~ 13:00')); assert.ok(a.includes('확정 고시') && !b.includes('확정 고시'));
+  assert.equal(count(a, 'data-on'), 3); assert.ok(a.includes('오전') && a.includes('오후') && a.includes('11:00\n~ 13:00')); assert.ok(!a.includes('확정 고시') && !b.includes('확정 고시')); { const Y = L.YEARS[2027]; Y.gosi = false; try { assert.ok(by('c-standard').html(c, org, D(), 2027).includes('확정 고시')); } finally { Y.gosi = true; } } // 고시가 나오지 않은 해에만 확인하라고 알린다
 });
 test('약관 쪽 그림에는 글자 정보와 센터 정보가 남아 있지 않다', () => { for (let i = 1; i <= 8; i += 1) { const t = fs.readFileSync(path.join(__dirname, `../assets/forms/std-${i}.svg`), 'utf8'); assert.ok(!/data-text|<text/.test(t) && t.startsWith('<svg'), String(i)); } });
 test('연차 촉진: 사용 기한 여섯 달 전부터 열흘을 1차 촉구 기한으로 적는다', () => { const x = F.leaveBox(Object.assign({}, s, { base: { payType: 'monthly' } }), D()); assert.match(x.call, /^\d{4}\. 8\. 1\. ~ \d{4}\. 8\. 10\.$/); assert.equal(x.kind, '1년 이상'); });

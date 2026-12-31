@@ -122,7 +122,7 @@
 
   /* 수급자 한 명의 복지용구 현황과 확인할 일 */
   function summary(records, client, today, limit) {
-    const paper = certOf(client, today), win = windowOf(client.certFrom, today, (paper || {}).limits), list = records.filter((r) => r.clientId === client.id && isDate(r.date) && itemOf(r.itemId));
+    const paper = certOf(client, today), win = windowOf(client.certFrom, today, (paper || {}).limits), list = records.filter((r) => r.clientId === client.id && r.kind !== 'fix' && isDate(r.date) && itemOf(r.itemId));
     const used = list.reduce((a, r) => a + costIn(r, win), 0), max = Number(limit) || YEAR_LIMIT, warns = [];
     if (used > max) warns.push({ level: 'err', text: `연 한도액을 ${(used - max).toLocaleString('ko-KR')}원 넘었습니다` });
     const groups = {};

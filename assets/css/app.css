@@ -2583,3 +2583,5 @@ body.solo #dv-dlg .dv { max-height: 100vh; height: 100vh; }
   .bg-need, .nt-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; } .nt-gap { padding: 8px 12px; border: 1px solid #d8c48d; border-radius: 8px; background: #fbf7e9; color: #403100; } .fm-no { margin: 0 0 6px; font-size: 13px; } .fm-no span { display: inline-block; min-width: 110px; border-bottom: 1px solid #999; }
   .edu-g .nt-cell.add { border: 1px solid #c9d5e6; background: #fff; color: #174a8c; } .edu-h > :only-child { grid-column: 1 / -1; } .nt-gap { margin: 0 0 10px; }
   @media (max-width: 760px) { .edu-g th small { white-space: normal; } #app table.edu-g .nt-cell.ok small { white-space: normal; } }
+
+@media screen and (max-width: 760px) { .tm-list .flowlog, .tm-list .flowlog table { table-layout: auto; } .tm-list .flowlog th:nth-last-child(2), .tm-list .flowlog td:nth-last-child(2) { display: none; } .tm-list .flowlog th, .tm-list .flowlog td { padding-left: 6px; padding-right: 6px; } }

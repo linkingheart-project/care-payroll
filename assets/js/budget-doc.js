@@ -43,11 +43,11 @@
   /* 연도를 고르지 않은 채 올해로 시작했던 새 본예산을 예산을 짤 해로 옮긴다 */
   const lateYear = (d, today) => !d.kind && !d.yearSet && d.year < budgetYear(today) && (!!d.auto || empty(d)) && !d.priorYear;
   // 하반기 국민연금 상·하한은 아직 정해지지 않은 해에는 예산서에서 직접 고칠 수 있다
-  const openYear = (y) => !PAST[y] && y > 2026;
+  const openYear = (y) => !PAST[y] && y > 2026, ratioOpen = (y) => openYear(y) && !(LTC.YEARS[y] || {}).gosi; // 인건비 지출비율까지 고시되지 않은 해
   const pensionBounds = (d) => { const [a, b] = rates(d).bounds; return openYear(d.year) ? [a, [d.pensionMin == null ? b[0] : d.pensionMin, d.pensionMax == null ? b[1] : d.pensionMax]] : [a, b]; };
   const INS = ['국민연금', '건강보험', '장기요양보험', '고용보험', '산재보험'];
   const insurance = (d) => { const a = rates(d); return [a.pension, a.health, Number((a.care / (a.health * 2) * 100).toFixed(2)), d.employment == null ? a.employment || 1.15 : d.employment, d.accident == null ? a.accident : d.accident]; };
-  const threshold = (d) => (d.type === 7 ? 0 : openYear(d.year) && d.ratioOverride != null ? d.ratioOverride : rates(d).ratio[d.type] || 0);
+  const threshold = (d) => (d.type === 7 ? 0 : ratioOpen(d.year) && d.ratioOverride != null ? d.ratioOverride : rates(d).ratio[d.type] || 0);
   function options(y, t) {
     const n = y < 2025 ? '2.3' : '2.1';
     return [[30, 60, 90, 120, 150, 180, 210, 240].map((m) => `${m}분 이상`).concat('가족요양 60분', '가족요양 90분'), ['차량 이용 · 차량 내 목욕', '차량 이용 · 가정 내 목욕', '차량 미이용'], ['3시간 이상 6시간 미만', '6시간 이상 8시간 미만', '8시간 이상 10시간 미만', '10시간 이상 13시간 이하', '13시간 초과'], ['15분 이상 30분 미만', '30분 이상 60분 미만', '60분 이상'], ['단기보호 1일'], y >= 2027 ? ['노인요양시설 1일 기본수가'] : [`입소자 ${n}명당 1명 이상`, `입소자 ${n}명당 1명 미만`], ['공동생활가정 1일'], ['구입', '월 대여']][t];
@@ -200,7 +200,7 @@
     say(d.cost.some((r) => r.cat === '예비비'), '예비비가 미리 알 수 없는 지출이나 예산을 넘는 지출에 대비하는 금액인지 확인하세요.');
     c.groups.forEach((g, i) => { if (g.fix) return; const lg = limitGrade(t, g.grade); say(t < 5 && monthUse(g) > limits[lg], `${i + 1}번 그룹의 1인 월평균 이용액이 ${joined(t) ? `${GRADES[lg]} ` : ''}기본 한도 ${won(limits[lg])}을 넘습니다. 추가 한도와 비급여인지 확인하세요.`); say(t === 0 && g.tier === 9, '가족요양 90분은 고시 제23조의 예외 요건을 확인하세요.'); say(t === 0 && [6, 7].includes(g.tier) && g.grade >= 2, '3~5등급의 장시간 방문요양은 고시 제19조의 산정 조건을 확인하세요.'); });
     out.push(...c.wageWarnings);
-    say(c.threshold && c.ratio < c.threshold, `예상 직접 인건비 비율이 ${openYear(d.year) ? '참고 기준' : '고시 기준'} ${c.threshold}%보다 낮습니다. 직접비 대상 직종과 가산금을 확인하세요.`);
+    say(c.threshold && c.ratio < c.threshold, `예상 직접 인건비 비율이 ${ratioOpen(d.year) ? '참고 기준' : '고시 기준'} ${c.threshold}%보다 낮습니다. 직접비 대상 직종과 가산금을 확인하세요.`);
     say(c.balance, `${c.balance > 0 ? '세입이 세출보다' : '세출이 세입보다'} ${won(Math.abs(c.balance))} 많습니다. 내기 전에 예산을 맞추세요.`); return Array.from(new Set(out));
   }
 
@@ -259,7 +259,7 @@
     const out = [], push = (name, state, text, step, path) => out.push({ name, state, text, step, path }), rule = regimeOf(d), okCode = /^\d{11}$/.test(d.code), b = c.balance;
     push('기관기호와 적용 규칙', okCode ? 'ok' : 'check', okCode ? B.RULES[rule || 1].name : '출력하기 전에 기관기호 11자리를 입력해 주세요.', 0, 'code');
     push('세입·세출 균형', b ? 'warn' : 'ok', b ? `${b > 0 ? '세입이' : '세출이'} ${won(Math.abs(b))} 많습니다. ${b > 0 ? '빠진 지출이나 많이 잡은 수입을 확인하세요.' : '빠진 수입과 두 번 넣은 지출을 확인하세요.'}` : '차액 0원', b < 0 ? 1 : 3);
-    const gap = laborGap(c); if (d.type !== 7) push('인건비 지출비율', !gap ? 'check' : gap.shortage ? 'warn' : 'ok', gap ? `현재 ${c.ratio.toFixed(1)}% · ${openYear(d.year) ? '참고' : '기준'} ${c.threshold}%${gap.shortage ? ` · 직접 인건비 ${won(gap.shortage)} 부족` : ' 충족'}` : '셈할 급여비용이 없습니다.', 2);
+    const gap = laborGap(c); if (d.type !== 7) push('인건비 지출비율', !gap ? 'check' : gap.shortage ? 'warn' : 'ok', gap ? `현재 ${c.ratio.toFixed(1)}% · ${ratioOpen(d.year) ? '참고' : '기준'} ${c.threshold}%${gap.shortage ? ` · 직접 인건비 ${won(gap.shortage)} 부족` : ' 충족'}` : '셈할 급여비용이 없습니다.', 2);
     const low = c.staff.findIndex((p) => p.wageWarning), dim = c.staff.findIndex((p) => p.basis === '일급' && !p.dayHours && !p.fix);
     push('최저임금 검토', low >= 0 ? 'warn' : dim >= 0 ? 'check' : 'ok', low >= 0 ? `인력 ${low + 1} · 최저임금보다 낮을 수 있는 것 ${c.wageWarnings.length}건` : dim >= 0 ? '일급을 시간으로 바꾸려면 1일 근무시간을 확인하세요.' : '입력한 근무조건으로는 낮은 것이 없습니다.', 2, low >= 0 ? `staff.${low}.wage` : dim >= 0 ? `staff.${dim}.dayHours` : null);
     const over = c.groups.findIndex((g) => !g.fix && monthUse(g) > rates(d).limits[limitGrade(d.type, g.grade)]); if (d.type < 5) push('등급별 월 한도', over < 0 ? 'ok' : 'check', over < 0 ? '그룹마다 기본 한도 이내 · 여러 급여를 함께 쓰면 따로 확인' : `이용 그룹 ${over + 1} · 추가 한도와 비급여 확인`, 1, over < 0 ? null : `groups.${over}.freq`);
@@ -467,6 +467,6 @@
     d.staff = r.rows; d.autoStaff = { v: 3, type: d.type, year: d.year, text: JSON.stringify(r.rows), months: r.months, low: r.low, none: r.none, min: r.min }; return true;
   }
 
-  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, splitWage, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom, bundle, staffNow, autoStaff, isAutoStaff });
+  Object.assign(D, { groupsNow, autoGroups, isAuto, addMonths, addBase, budgetYear, lateYear, autoAdds, isAutoAdd, addRates, ratioOpen, joined, BANDS, band, gradeName, TYPES, BIZ, GRADES, KINDS, INS, PAYS, UNITS, EXTRA, MAIN, ROLES, MISS, SELF, FUND, YEARS, clone, sum, won, won2, two, uid, stays, lives, visits, openYear, coRates, options, price, rates, insurance, pensionBounds, threshold, account, regimeOf, permitted, label, choices, nameOf, newGroup, newPerson, newLine, blank, familyHours, pickTier, pickPeriod, sameHours, wageParts, splitWage, extras, extraName, needsHours, needsDays, modern, personEdit, roleOf, pay, planned, detailAmount, calculate, issues, laborGap, audit, prevSum, fixes, balancePlan, bonusHint, bonusPlan, titleOf, revise, nextYear, demo, planOf, put, fromPlan, basePlan, empty, groupsFrom, staffFrom, bundle, staffNow, autoStaff, isAutoStaff });
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);
