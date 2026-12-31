@@ -43,6 +43,8 @@
       form.querySelector('[data-prt]').addEventListener('click', () => { dlg.close(); LTC.print.open({ title: '출시노트 인쇄', start: { v }, fields: () => [['v', '판', LTC.RELEASES.map((x) => [x.v, `v${x.v} ${x.title}`])]], jobs: (o) => { const x = LTC.RELEASES.find((y) => y.v === o.v); return x ? [() => P.record({ title: '출시노트', left: `${$d(x.date)} 출시`, org: orgName(), rows: [['판', `v${x.v} ${x.title}`]].concat(relRows(x, (t, l) => [t, l.map((y) => `${y.where}: ${y.text}`).join('\n'), true])) })] : []; } }); });
     });
   }
+  /* 이전·다음: 같은 묶음의 앞뒤 기록 */
+  const stepTo = (form, key, old, open, ok) => { if (!old || !LTC.steps) return; const l = all(key).filter((x) => !ok || ok(x)).sort((a, b) => String(b.date).localeCompare(String(a.date))); form.steps = LTC.steps(l, l.findIndex((x) => x.id === old.id), (x) => String(x.date || '').replace(/-/g, '.'), (x) => open(x.id)); };
   function openPost(id) {
     if (/^rel:/.test(id || '')) { openRelease(id.slice(4)); return; }
     const old = one('posts', id), r = old || { date: K.today(), kind: f.kind || D.KINDS[0], to: 'all', toIds: [], files: [] }, cut = [];
@@ -51,7 +53,7 @@
       ${F('제목', text('title', r.title), 1, 'dk-t')}${F('내용', area('text', r.text, 10), 0, 'dk-t')}<div class="dk-t">${fileBox(r)}</div>
       <div class="grid2 dk-t"><label class="check"><input type="checkbox" name="pin"${r.pin ? ' checked' : ''}> 목록 맨 위에 고정</label>${F('고정 끝나는 날', date('pinTo', r.pinTo))}</div>
       ${K.flow('<span class="hint">처음 쓰는 곳입니다</span>', `${K.go('meetings', '회의록')}${K.go('board?g=s-edu', '교육')}`)}`, DEL(old) + PRT(old) + K.SAVE, (form, el, dlg) => {
-      fileAct(form, r, cut); form.addEventListener('change', (e) => { if (e.target.name === 'to') form.querySelector('#dk-who').hidden = e.target.value !== 'pick'; if (e.target.name === 'pinTo' && e.target.value) el('pin').checked = true; });
+      stepTo(form, 'posts', old, openPost, (x) => !/^rel:/.test(x.id)); fileAct(form, r, cut); form.addEventListener('change', (e) => { if (e.target.name === 'to') form.querySelector('#dk-who').hidden = e.target.value !== 'pick'; if (e.target.name === 'pinTo' && e.target.value) el('pin').checked = true; });
       form.addEventListener('submit', async () => {
         if (!need(el, [['date', '올린 날을 넣어 주세요.'], ['title', '제목을 넣어 주세요.']])) return; const toIds = Array.from(form.querySelectorAll('[name=who]:checked')).map((x) => x.value);
         if (el('to').value === 'pick' && !toIds.length) { toast('볼 직원을 골라 주세요.'); return; } if (busy(form)) return;
@@ -81,6 +83,7 @@
       <h3>남은 일${REQ} <button type="button" class="btn small" id="dk-left">할 일 다시 불러오기</button></h3><textarea name="text" rows="8" aria-label="남은 일">${esc(r.text || '')}</textarea>
       ${F('함께 넘긴 것', area('things', r.things, 2).replace('<textarea', '<textarea placeholder="예: 서류철 3권, 사무실 열쇠"'), 0, 'dk-t')}<div class="grid2 dk-t">${F('받은 확인일', date('ok', r.ok))}</div>
       ${K.flow(`${K.go('board?g=c-home', '수급자 할 일')}${K.go('schedule?v=staff', '요양보호사별 일정')}`, `${K.go('board?g=c-case', '직원변경·사례관리')}${K.go('board?g=s-out', '퇴사 관리')}`)}`, DEL(old) + PRT(old) + K.SAVE, (form, el, dlg) => {
+      stepTo(form, 'hands', old, openHand);
       const on = () => Array.from(form.querySelectorAll('[name=cl]:checked')).map((x) => x.value), fill = () => { text0 = D.leftText(store.data, on(), opts).join('\n'); el('text').value = text0; };
       form.addEventListener('change', (e) => { if (e.target.name === 'from') { const ids = listOf(e.target.value, []).map((c) => c.id); form.querySelector('#dk-cl').innerHTML = boxes(e.target.value, ids); } if ((e.target.name === 'from' || e.target.name === 'cl') && el('text').value === text0) fill(); }); // 직접 고친 글은 그대로 둔다
       form.querySelector('#dk-all').addEventListener('click', () => { const l = Array.from(form.querySelectorAll('[name=cl]')), t = l.some((x) => !x.checked); l.forEach((x) => { x.checked = t; }); if (el('text').value === text0) fill(); });
@@ -135,7 +138,8 @@
       <div class="dk-all">${isNew ? F('목욕한 날', `<input type="date" name="day" max="${K.today()}" value="${day}">`, 1) : ''}${F('소독제품명', '<input type="text" name="same" list="dk-prod" autocomplete="off">')}<button type="button" class="btn" id="dk-same">빈칸에 넣기</button></div>
       <div class="scroll"><table class="dk-clean"><thead><tr><th scope="col">쓰기</th><th scope="col">수급자</th><th scope="col">시각</th><th scope="col">욕조 구분${REQ}</th><th scope="col">소독제품명${REQ}</th><th scope="col">소독한 사람${REQ}</th><th scope="col">이상 여부</th><th scope="col">비고</th></tr></thead><tbody></tbody></table></div>
       <p class="hint">실제로 소독한 것만 저장하세요. 아직 안 한 줄은 앞의 표시를 끄면 됩니다. 욕조를 쓰지 않았으면 ‘욕조 안 씀’을 고르고 비고에 입욕이 어려운 까닭을 적습니다. <button type="button" class="btn small" id="dk-add">줄 더하기</button></p>
-      ${K.flow(K.go('schedule', '월 달력'), `${K.go('desk?v=goods', '비품')}${K.go('eval', '지표별 현황')}`)}`, `${has ? '<button type="button" class="btn danger" data-del>이날 기록 지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
+      ${K.flow(K.go('schedule', '일정 짜기'), `${K.go('desk?v=goods', '비품')}${K.go('eval', '지표별 현황')}`)}`, `${has ? '<button type="button" class="btn danger" data-del>이날 기록 지우기</button>' : ''}${K.SAVE}`, (form, el, dlg) => {
+      if (!isNew && LTC.steps) { const l = [...new Set(all('cleans').map((x) => x.date).filter(Boolean))].sort().reverse(); form.steps = LTC.steps(l, l.indexOf(day), (x) => x.replace(/-/g, '.'), (x) => openClean(x)); }
       const tb = form.querySelector('tbody'), draw = () => { tb.innerHTML = body(); }; let cur = day; draw();
       const read = () => Array.from(tb.querySelectorAll('tr[data-i]')).map((tr) => { const v = (n) => tr.querySelector(`[name=${n}]`), x = list[Number(tr.dataset.i)]; return { x, tr, v, r: { clientId: x.pick ? v('cid').value : x.clientId, time: v('time').value, tub: v('tub').value, product: v('product').value.trim(), by: v('by').value, fix: !!v('fix').value, memo: v('memo').value.trim() }, on: v('on').checked }; });
       form.addEventListener('change', (e) => { if (e.target.name === 'day' && e.target.value) { cur = e.target.value; list = dayOf(cur).list.slice(); draw(); } });
@@ -171,6 +175,7 @@
       <div class="dk-t"><label class="check"><input type="checkbox" name="signed"${r.signed ? ' checked' : ''}> 받은 직원의 서명을 받았습니다</label><small class="hint">저장한 뒤 ‘인쇄’로 서명 칸이 있는 제공대장을 뽑을 수 있습니다.</small></div>
       <div class="dk-t">${fileBox(r).replace('붙일 파일', '영수증·이체내역')}</div>${F('관련자료를 둔 곳 (파일이 없을 때)', text('proof', r.proof, '예: 사무실 2번 서류철'), 0, 'dk-t')}${F('비고', area('memo', r.memo, 2), 0, 'dk-t')}
       ${K.flow(`${K.go('office?v=docs', '운영규정')}${K.go('expenses', '운영비')}`, `${K.go('staff', '직원 정보의 받은 복지')}${K.go('eval', '지표별 현황')}`)}`, DEL(old) + PRT(old) + K.SAVE, (form, el, dlg) => {
+      stepTo(form, 'welfares', old, openGift);
       const boxes = () => Array.from(form.querySelectorAll('[name=who]')), on = () => boxes().filter((x) => x.checked).map((x) => x.value), count = () => { const n = on().length, p = toNum(el('price').value); form.querySelector('#dk-n').textContent = `${n}명${p && n ? `, 모두 ${LTC.fmt(p * n)}원` : ''}`; }; let touched = !!old; count(); fileAct(form, r, cut);
       form.addEventListener('input', count);
       form.addEventListener('change', (e) => { if (e.target.name === 'who') touched = true; if (e.target.name === 'date' && e.target.value) form.querySelector('#dk-who').innerHTML = who(e.target.value, touched ? on() : null); count(); });

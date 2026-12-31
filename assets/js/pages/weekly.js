@@ -88,6 +88,7 @@
       <label class="check wk-okc"><input type="checkbox" name="ok"${old && old.checked ? ' checked' : ''}> <span>읽어 보고 확인했습니다 <span class="hint">저장하면 '확인함'으로 바뀝니다</span></span></label></div>
       <div class="foot">${old ? '<button type="button" class="btn danger" id="wk-del">지우기</button>' : ''}<button type="submit" class="btn main">저장</button>${at0 >= 0 && at0 < list.length - 1 ? '<button type="submit" class="btn" data-wnext>저장하고 다음 분</button>' : ''}<button type="button" class="btn" id="wk-cancel">닫기</button></div></form>`;
     dlg.querySelector('form').paper = () => (old && LTC.papers ? LTC.papers.weeklySheet(c, W.monthRows([old], cid, week.slice(0, 7)), store.data) : '');
+    if (old && LTC.steps) { const l = W.history(all, cid); dlg.querySelector('form').steps = LTC.steps(l, l.indexOf(old), (x) => W.label(x.week), (x) => { week = x.week; LTC.ui.renderNow(); open(cid, list); }); }
     const form = dlg.querySelector('form'), f = (n) => form.elements.namedItem(n), $ = (q) => form.querySelector(q); let dirty = false;
     const now = () => ({ text: f('text').value.trim(), raw: f('raw').value.trim() });
     const look = () => { const r = now(), n = W.count(r.text), l = X.check(r, last), pads = r.text || r.raw ? X.padsFor(r.text) : [], nx = X.nexts(r);
