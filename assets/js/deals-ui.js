@@ -3,10 +3,22 @@
   const LTC = window.LTC, { store, fmt } = LTC, P = LTC.pastDeals, K = LTC.kit, { app, esc, won, render, toast, link, monthLabel, empty } = LTC.ui, { cell, click } = K;
   const UNTIL = '2025-12', NOTE = '급여대장을 바탕으로 정리한 것(서명본 아님)', dot = (d) => String(d || '').replace(/-/g, '.'), hm = (v) => String(Math.round(v * 10) / 10), range = ([a, b], f) => (a === b ? f(a) : `${f(a)}~${f(b)}`);
   const nameOf = (d) => P.SVC[d.svc] || d.svc, payOf = (d) => `${d.unit === 'month' ? '한 달' : '1시간'} ${won(d.rate)}`, partOf = (d) => (d.base ? [['기본시급', d.base], ['주휴', d.juhyu], ['연차', d.annual], ['그 밖', d.rate - d.base - d.juhyu - d.annual > 3 ? d.rate - d.base - d.juhyu - d.annual : 0]].filter((x) => x[1]) : []), itemOf = (d) => Object.entries(d.items || {}).map(([k, v]) => `${k.replace('(비과세)', '')} ${range(v, (n) => won(n))}${v[2] < d.n ? ` (${v[2]}달)` : ''}`);
+  const wagesIn = () => Object.keys((store.data.arch || {}).wage || {}).filter((ym) => ym <= UNTIL).sort();
+  /* 보관한 급여대장과 지난 일정으로 근무자마다 지난 근로계약을 정리해 넣는다. 급여대장을 올린 뒤에도 바로 부른다 → { n, checks, kept, miss } */
+  LTC.dealsMake = async () => {
+    const ms = wagesIn(), A = LTC.arch, wage = {}, hours = {}; let miss = 0; if (!ms.length) return { n: 0, checks: 0, kept: 0, miss: 0 };
+    try { await Promise.all(ms.map(async (ym) => { const v = await A.get('wage', ym); if (v) wage[ym] = v; else miss += 1; }));
+      for (let i = 0; i < ms.length; i += 4) await Promise.all(ms.slice(i, i + 4).map(async (ym) => { if (A.waiting('visits', ym) && !(await A.get('visits', ym))) miss += 1; hours[ym] = P.hoursOf(((store.data.months || {})[ym] || {}).plans); })); A.rest([LTC.ui.ym]); } catch (e) { miss += 1; }
+    if (miss) return { n: 0, checks: 0, kept: 0, miss };
+    const leave = {}; store.data.staff.forEach((s) => { if (s.leave) leave[s.id] = s.leave; }); const r = P.apply(store.data.staff, P.build({ wage, hours, from: '2022-11', until: UNTIL, leave }), store.id); store.data.staff = r.list; r.miss = store.save() === false ? 1 : 0; return r;
+  };
+  const madeText = (r) => `지난 근로계약 ${fmt(r.n)}건을 정리했습니다.${r.checks ? ` 확인할 달 ${fmt(r.checks)}건은 목록에 남겼습니다.` : ''}${r.kept ? ` 확인한 ${fmt(r.kept)}건은 그대로 두었습니다.` : ''}`;
+  LTC.dealsMake.text = madeText; let tried = false;
   LTC.dealsUI = ({ f, line, find, box, hit }) => {
-    let busy = false; const all = () => store.data.staff.flatMap((s) => (s.pastDeals || []).map((d) => ({ s, d }))), marks = () => store.data.staff.flatMap((s) => (s.pastChecks || []).filter((c) => !c.ok).map((c) => ({ s, c }))), wages = () => Object.keys((store.data.arch || {}).wage || {}).filter((ym) => ym <= UNTIL).sort();
+    let busy = false; const all = () => store.data.staff.flatMap((s) => (s.pastDeals || []).map((d) => ({ s, d }))), marks = () => store.data.staff.flatMap((s) => (s.pastChecks || []).filter((c) => !c.ok).map((c) => ({ s, c }))), wages = wagesIn, sees = () => !(LTC.ui.me() && LTC.ui.level(5) < 2);
     function view() {
-      const ds = all(), cs = marks(), ms = wages(); if (busy) return '<p class="mut" role="status">급여대장을 읽어 계약을 정리하는 중입니다…</p>';
+      const ds = all(), cs = marks(), ms = wages(); if (!busy && !tried && !ds.length && !cs.length && ms.length && sees()) { tried = true; setTimeout(make, 0); return '<p class="mut" role="status">급여대장을 읽어 계약을 정리하는 중입니다…</p>'; }
+      if (busy) return '<p class="mut" role="status">급여대장을 읽어 계약을 정리하는 중입니다…</p>';
       if (!ds.length && !cs.length) return ms.length ? empty(`옮겨 온 급여대장 ${ms.length}개월로 근무자마다 근로계약을 정리할 수 있습니다.`, '<button type="button" class="btn main" id="dl-make">급여대장으로 정리하기</button>') : empty('옮겨 온 급여대장이 없습니다.', `<a class="btn main" href="${link('upload')}">급여대장 파일 올리기</a>`);
       const tab = f.kind || 'deal', people = new Set(ds.map((x) => x.s.id)).size, ys = Array.from(new Set(ds.flatMap(({ d }) => { const o = []; for (let y = Number(d.from.slice(0, 4)); y <= Number(d.to.slice(0, 4)); y += 1) o.push(String(y)); return o; }))).sort().reverse(), inY = (a, b) => !f.year || (a.slice(0, 4) <= f.year && b.slice(0, 4) >= f.year);
       const top = `${K.stats([['deal', ds.length, `계약 (${people}명)`, 'payroll'], ['check', cs.length, '확인할 달', 'case']], tab)}`, bars = (extra, n) => line(`${find('직원')}${box('year', '연도', [['', '전체']].concat(ys.map((y) => [y, `${y}년`])))}${extra}`, n);
@@ -19,10 +31,7 @@
     /* 급여대장과 지난 일정을 불러와 다시 정리한다 */
     async function make() {
       const ms = wages(), A = LTC.arch; if (!ms.length || busy) return; if (all().length && !(await LTC.links.ask({ title: '급여대장으로 다시 정리할까요?', sections: [], verb: '다시 정리', note: '확인했거나 고친 계약은 그대로 둡니다. 그 밖의 계약은 새로 정리한 것으로 바뀝니다.' }))) return;
-      busy = true; render(); const wage = {}, hours = {}; let miss = 0;
-      try { await Promise.all(ms.map(async (ym) => { const v = await A.get('wage', ym); if (v) wage[ym] = v; else miss += 1; })); for (const ym of ms) { if (A.waiting('visits', ym) && !(await A.get('visits', ym))) miss += 1; hours[ym] = P.hoursOf((store.data.months[ym] || {}).plans); } A.rest([LTC.ui.ym]); } catch (e) { miss += 1; }
-      busy = false; if (miss) { render(); toast('지난 급여대장이나 일정을 일부 불러오지 못했습니다. 로그인한 뒤 다시 눌러 주세요.'); return; }
-      const leave = {}; store.data.staff.forEach((s) => { if (s.leave) leave[s.id] = s.leave; }); const r = P.apply(store.data.staff, P.build({ wage, hours, from: '2022-11', until: UNTIL, leave }), store.id); store.data.staff = r.list; store.save(); render(); toast(`근로계약 ${fmt(r.n)}건을 정리했습니다.${r.checks ? ` 확인할 달 ${r.checks}건은 목록에 남겼습니다.` : ''}${r.kept ? ` 확인한 ${r.kept}건은 그대로 두었습니다.` : ''}`);
+      busy = true; render(); const r = await LTC.dealsMake(); busy = false; render(); toast(r.miss ? '지난 급여대장이나 일정을 일부 불러오지 못했습니다. 로그인한 뒤 다시 눌러 주세요.' : madeText(r));
     }
     /* 계약 한 건 또는 확인할 달: 달마다의 근거를 보고 고치거나 확인한다 */
     async function open(v) {

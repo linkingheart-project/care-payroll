@@ -66,10 +66,46 @@
       DEDKEY.forEach((k) => { const a = sum(p.deductions, k), b = sum(q.deductions, k); if (seen.has(k) || Math.abs(a - b) <= TOL) return; put(name(k, p.deductions, q.deductions), a > b ? 'under' : 'over', true, a, b, '마감할 때 뗀 금액이 지금 확정된 요율로 다시 계산한 금액과 다릅니다.', KEYLAW[k]); });
     }); return out;
   }
-  const total = (l) => { const s = (dir) => l.filter((x) => x.dir === dir).reduce((a, x) => a + x.diff, 0); return { under: s('under'), over: s('over'), nu: l.filter((x) => x.dir === 'under').length, no: l.filter((x) => x.dir === 'over').length, ask: l.filter((x) => !x.sure).length }; };
+  /* ---------- 까닭 고르기 ----------
+     직원마다 payOk['연월|항목|방향'] = { c 까닭, at 고른 날, m 메모, p 그때의 금액 }. 급여 금액이 그 뒤에 바뀌면 다시 확인할 것으로 돌아온다 */
+  const BAD = ['bad', '잘못된 것이 맞음'], ETC = ['etc', '그 밖의 까닭'], LATER = ['later', '뒤에 정산했음'];
+  const WAYS = {
+    '고용보험료|over|0': [['center', '센터가 대신 냈음'], ['nojoin', '가입하지 않았음'], ['exempt', '가입 대상이 아님'], ['month', '다른 달에 뗐음']],
+    '건강보험료|over|0': [['nojoin', '가입하지 않았음'], ['center', '센터가 대신 냈음'], ['exempt', '가입 대상이 아님'], ['first', '60시간을 처음 넘은 달'], ['month', '다른 달에 뗐음']],
+    '국민연금|over|0': [['nojoin', '가입하지 않았음'], ['center', '센터가 대신 냈음'], ['exempt', '가입 대상이 아님'], ['first', '60시간을 처음 넘은 달'], ['month', '다른 달에 뗐음']],
+    '건강보험료|under|1': [['deal60', '월 60시간 이상으로 계약함'], ['refund', '뒤에 돌려줬음']],
+    '국민연금|under|1': [['deal60', '월 60시간 이상으로 계약함'], ['keepin', '계속 내겠다고 신청함'], ['refund', '뒤에 돌려줬음']],
+    소득세: [['yearend', '연말정산에서 맞춤'], ['family', '공제대상가족이 다름'], LATER],
+    주휴수당: [['short', '정한 근무시간이 주 15시간 미만'], ['inpay', '다른 수당에 들어 있음'], LATER],
+    연차수당: [['used', '연차를 실제로 썼음'], ['short', '정한 근무시간이 주 15시간 미만'], LATER],
+    최저임금: [['part', '달 중간에 들어오거나 나감'], ['less', '근무시간이 짧은 계약'], LATER],
+    '휴일 가산수당': [['swap', '다른 날 쉬게 함'], ['five', '직원이 5명 미만이었음'], ['inpay', '다른 수당에 들어 있음'], LATER],
+    '야간 가산수당': [['five', '직원이 5명 미만이었음'], ['inpay', '다른 수당에 들어 있음'], LATER],
+    '식대 비과세': [['taxed', '넘는 금액은 세금을 냈음'], LATER],
+    '장기근속 장려금': [['noclaim', '공단에 청구하지 않음'], ['cut', '일한 기간이 이어지지 않음'], ['month', '다른 달에 줬음']],
+  };
+  const okKey = (x) => `${x.ym}|${x.item}|${x.dir}`, typeOf = (x) => `${x.item}|${x.dir}|${x.paid ? 1 : 0}|${x.src}|${x.first ? 1 : 0}`;
+  const waysOf = (x) => (x.first ? [LATER, ['asis', '그대로 두기로 함'], ETC] : (WAYS[`${x.item}|${x.dir}|${x.paid ? 1 : 0}`] || WAYS[x.item] || (x.src === 'now' ? [['asis', '맞게 고친 금액'], LATER] : [LATER])).concat([BAD, ETC]));
+  const wayName = (x) => ((waysOf(x).find((w) => w[0] === (x.ans || {}).c) || ETC)[1]);
+  /* 고른 까닭을 얹는다. first: 처음 계산에서 이미 정해진 것, done: 확인이 끝나 합계와 표시에서 빠지는 것, ans: 고른 까닭 */
+  function settle(l, staff) {
+    const by = new Map((staff || []).map((s) => [s.id, s.payOk || {}]));
+    return l.map((x) => { const y = Object.assign({}, x, { first: x.first === undefined ? x.sure : x.first }), a = (by.get(x.id) || {})[okKey(x)]; y.sure = y.first; y.done = false; delete y.ans; if (!a || Math.abs(n0(a.p) - x.paid) > TOL) return y; y.ans = a; if (a.c === 'bad') y.sure = true; else y.done = true; return y; });
+  }
+  /* 고른 까닭을 직원에게 적는다. c가 비면 확인 전으로 돌린다 → 적은 건수 */
+  function answer(staff, l, c, memo, today) {
+    const by = new Map(); l.forEach((x) => { if (x.id) (by.get(x.id) || by.set(x.id, []).get(x.id)).push(x); }); let n = 0;
+    const list = staff.map((s) => { const q = by.get(s.id); if (!q) return s; const ok = Object.assign({}, s.payOk); q.forEach((x) => { n += 1; if (c) ok[okKey(x)] = Object.assign({ c, at: today, p: x.paid }, memo ? { m: memo } : {}); else delete ok[okKey(x)]; }); const t = Object.assign({}, s, { payOk: ok }); if (!Object.keys(ok).length) delete t.payOk; return t; });
+    return { list, n };
+  }
+  /* 같은 까닭을 고를 것끼리 묶기 → [{k, item, x 대표, list, name}] */
+  const CUTS = /보험|연금|소득세/;
+  const nameOf = (x) => (CUTS.test(x.item) && !x.first ? `${x.item} ${x.paid ? '뗀 달' : '안 뗀 달'}` : x.item === '연차수당' || x.item === '장기근속 장려금' ? `${x.item}이 없는 달` : `${x.item} ${x.dir === 'under' ? '덜 준 달' : '더 준 달'}`);
+  function kinds(l) { const m = new Map(); l.forEach((x) => { const k = typeOf(x); if (!m.has(k)) m.set(k, { k, item: x.item, x, name: nameOf(x), list: [] }); m.get(k).list.push(x); }); return [...m.values()].sort((a, b) => b.list.length - a.list.length); }
+  const total = (l0) => { const l = l0.filter((x) => !x.done); const s = (dir) => l.filter((x) => x.dir === dir).reduce((a, x) => a + x.diff, 0); return { under: s('under'), over: s('over'), nu: l.filter((x) => x.dir === 'under').length, no: l.filter((x) => x.dir === 'over').length, ask: l.filter((x) => !x.sure).length, done: l0.length - l.length }; };
   /* 직원마다 묶기 → [{id, n, list, under, over, ask, from, to}] */
   function people(l) { const m = new Map(); l.forEach((x) => { const k = x.id || `${x.n}|${x.b}`; if (!m.has(k)) m.set(k, { k, id: x.id, n: x.n, list: [] }); m.get(k).list.push(x); }); return [...m.values()].map((p) => Object.assign(p, total(p.list), { from: p.list.map((x) => x.ym).sort()[0], to: p.list.map((x) => x.ym).sort().pop(), items: [...new Set(p.list.map((x) => x.item))] })); }
 
-  LTC.payaudit = { row, extra, month, people, total, LAW };
+  LTC.payaudit = { row, extra, month, people, total, LAW, settle, answer, kinds, waysOf, wayName, okKey, typeOf };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

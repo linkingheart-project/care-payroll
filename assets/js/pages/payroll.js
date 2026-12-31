@@ -84,7 +84,7 @@
   const VIEWS = [['sum', '한눈에'], ['item', '항목별']];
   /* 지난 급여 점검에서 계산으로 정해진 것을 이름 옆에 표시한다. 마감했거나 지난 달만 */
   let pa = {};
-  const paRead = (m) => { pa = {}; if (LTC.payaudit && (m.month.closed || m.ym < K.today().slice(0, 7))) LTC.payaudit.month(store.data, m.ym).filter((x) => x.sure).forEach((x) => { const o = pa[x.id] = pa[x.id] || {}; o[x.dir] = (o[x.dir] || 0) + x.diff; }); };
+  const paRead = (m) => { pa = {}; if (LTC.payaudit && (m.month.closed || m.ym < K.today().slice(0, 7))) LTC.payaudit.settle(LTC.payaudit.month(store.data, m.ym), store.data.staff).filter((x) => x.sure && !x.done).forEach((x) => { const o = pa[x.id] = pa[x.id] || {}; o[x.dir] = (o[x.dir] || 0) + x.diff; }); };
   const paMark = (id, ym) => [['under', '미지급'], ['over', '과지급']].filter(([d]) => (pa[id] || {})[d]).map(([d, l]) => ` <a class="pa-w ${d} no-print" href="${link(`pays?v=audit&id=${encodeURIComponent(id)}&ym=${ym}`)}">${l} ${LTC.ui.won(pa[id][d])}</a>`).join('');
 
   function sumView(m, list) {
