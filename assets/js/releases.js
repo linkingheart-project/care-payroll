@@ -3,6 +3,9 @@
 (() => {
   const LTC = (globalThis.LTC = globalThis.LTC || {});
   LTC.RELEASES = [
+    { v: '0.54.6', date: '2027-01-01', build: '2612576', title: '색상표 끝을 부드럽게',
+      add: [],
+      change: ['settings | 색상표 | 오른쪽 끝의 회색이 뚝 끊기지 않고 색이 서서히 빠지며 이어집니다.'], fix: [] },
     { v: '0.54.5', date: '2027-01-01', build: '2612575', title: '밝은 색상표',
       add: ['settings | 맑은 색 묶음 | 하늘·민트·새싹·라벤더·벚꽃·살구를 한 번에 고를 수 있습니다.'],
       change: ['settings | 색상표 | 연한 색부터 선명한 색까지 밝게 고를 수 있습니다. 밝은 색을 고르면 그 위의 글자는 저절로 진해집니다.'], fix: [] },

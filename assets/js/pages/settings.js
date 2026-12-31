@@ -98,16 +98,16 @@
   }
 
   /* 디자인 설정: 색상표 위에서 마우스를 움직이면 이 화면 전체가 그 색으로 바뀌고, 누르면 정해진다. 저장을 눌러야 모든 화면에 쓴다 */
-  const L = LTC.ui.looks, CW = 440, CH = 170, GRAY = 26;
+  const L = LTC.ui.looks, CW = 440, CH = 170, GRAY = 84;
   const THEMES = [['파랑', L.MAIN, L.GROUND, L.BAR], ['하늘', '#6cb4ee', '#f1f7fc', '#8cc4ef'], ['민트', '#5cc9b1', '#f0f9f7', '#86d5c4'], ['새싹', '#8fce6a', '#f4f9f0', '#a9d88c'], ['라벤더', '#a594ec', '#f5f3fd', '#b9acf0'], ['벚꽃', '#f39bb2', '#fdf4f6', '#f4b0c2'], ['살구', '#f8b06a', '#fdf6ef', '#f7c08b'],
     ['바다', '#0f7f9a', '#eff6f8', '#7dbdd0'], ['숲', '#2f8557', '#f1f6f2', '#8cc49f'], ['보라', '#7252c4', '#f5f3fa', '#ae9ade'], ['장미', '#c2456a', '#faf3f5', '#e09ab0'], ['먹', '#51617a', '#f3f4f6', '#a3adbb']];
   const COLORS = [['main', '대표 색', '고른 메뉴, 단추, 표 머리에 쓰는 색입니다. 밝은 색을 고르면 그 위의 글자는 저절로 진해집니다.'], ['bg', '바탕 색', '메뉴와 상자 뒤에 깔리는 색입니다.'], ['bar', '스크롤 색', '마우스를 올렸을 때의 색입니다.']];
   const OPTS = [['round', '모서리', [['sharp', '각지게'], ['', '보통'], ['round', '둥글게']]], ['row', '표 줄 높이', [['', '보통'], ['wide', '넉넉하게']]], ['thick', '스크롤 굵기', [['thin', '가늘게'], ['', '보통'], ['thick', '굵게']]], ['rest', '평소 스크롤', [['', '연하게 보이기'], ['hide', '숨기기']]]];
   const SIZES = [['zoom', '화면 크기', [[0, '자동'], [.9, '90%'], [.95, '95%'], [1, '100%'], [1.05, '105%'], [1.1, '110%']]], ['edge', '둘레 여백', [['narrow', '좁게'], ['', '보통'], ['wide', '넓게']]]];
   let look = null, colorOf = 'main', spots = {};
-  // 가로는 색깔, 세로는 위가 연하고 아래가 진함, 맨 오른쪽 띠는 회색
+  // 가로는 색깔, 세로는 위가 연하고 아래가 진함, 오른쪽 끝으로 갈수록 색이 빠져 회색이 된다
   const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
-  const colorAt = (x, y, kind = colorOf) => { const t = Math.min(1, Math.max(0, y / CH)), H = Math.min(359, Math.max(0, x) / (CW - GRAY) * 360), g = x >= CW - GRAY ? 0 : 1; return kind === 'bg' ? hsl(H, g * .75, .985 - .075 * t) : hsl(H, g * (.9 - .12 * t), .9 - .5 * t); };
+  const colorAt = (x, y, kind = colorOf) => { const t = Math.min(1, Math.max(0, y / CH)), H = Math.min(345, Math.max(0, x) / (CW - GRAY) * 345), f = Math.min(1, Math.max(0, (x - (CW - GRAY)) / (GRAY - 12))), g = (1 + Math.cos(Math.PI * f)) / 2; return kind === 'bg' ? hsl(H, g * .75, .985 - .075 * t) : hsl(H, g * (.9 - .12 * t), .9 - .5 * t); };
   const seg = (list) => list.map(([k, l, o]) => `<div class="dz-row"><span id="dz-${k}">${l}</span><div role="group" aria-labelledby="dz-${k}">${o.map(([v, t]) => `<button type="button" class="btn small" data-dz="${k}|${v}"${k === 'zoom' && v && window.innerWidth < 1240 * v ? ' disabled' : ''}>${t}</button>`).join('')}</div></div>`).join('');
   const designBox = () => `<div class="dz"><div class="dz-set">
       <h2>한 번에 고르기</h2>
