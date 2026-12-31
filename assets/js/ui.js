@@ -32,7 +32,7 @@
       '급여 정하기', ['contracts', '급여계약', '', ['pays?v=deal']], ['pays?v=rule', '수당·공제 기준', '', ['guide', 'guide?v=news']], ['work', '근무·수당', ''],
       '지급과 신고', ['payroll', '급여대장', '', ['pays?v=old', 'pays?v=audit']], ['payslip', '임금명세서', ''], ['pays?v=report', '신고 자료', '', ['report', 'tax']],
       '따로 챙기는 돈', ['pays?v=retire', '퇴직적립금', ''], ['pays?v=long', '장기근속장려금', ''], ['pays?v=edu', '보수교육비', ''],
-      '센터 살림', ['pays?v=ratio', '인건비 비율', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
+      '센터 살림', ['pays?v=ratio', '인건비 지출내역', ''], ['profit', '수익률', '', ['simulator']], ['expenses', '운영비', '']] },
     { group: '기관 운영', items: [['office', '기관 할 일', '', ['calendar']],
       '기관 자료', ['office?v=info', '기관정보·보험', ''], ['office?v=report', '신고·안전·개인정보', '', ['office?v=safe', 'office?v=priv']], ['desk', '공지·자료실', ''], ['forms', '서식 모음', ''], ['desk?v=goods', '비품', ''], ['desk?v=bath', '목욕장비 소독', ''],
       '회의·인계·예산', ['meetings', '회의록', ''], ['desk?v=hand', '업무 인계', ''], ['budget', '예산·결산', ''],
@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.49.2'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.50.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -261,7 +261,7 @@
     // 급여 띠(마감 상태·청구내역 올리기·급여 마감)는 급여와 정산 화면에만 둔다. 달을 쓰지 않는 화면에는 달 고르기도 두지 않는다
     const PAY = ['paynow', 'work', 'payroll', 'payslip', 'contracts', 'labor', 'report', 'tax', 'expenses', 'profit', 'simulator', 'services'], NOMONTH = ['access', 'trial-log', 'sign-try', 'family-try', 'index', 'flow', 'claims', 'labor', 'simulator', 'weekly', 'notes', 'snotes', 'equip', 'forms', 'entry', 'clients', 'staff', 'settings', 'guide', 'nhis', 'carefor', 'ledger', 'office', 'eval', 'meetings', 'budget', 'attend', 'desk'];
     const YEARLY = ['intake', 'contracts'], pay = PAY.includes(here), v = new URLSearchParams(location.search).get('v') || '', byYear = YEARLY.includes(here);
-    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=ratio', 'pays?v=old', 'pays?v=audit', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
+    const none = (NOMONTH.includes(here) && !(here === 'attend' && v === 'plan') && !(here === 'desk' && v === 'bath')) || ['copay?v=match', 'copay?v=proof', 'copay?v=unpaid', 'pays?v=long', 'pays?v=edu', 'pays?v=old', 'pays?v=audit', 'pays?v=deal', 'schedule?v=day', 'trip?v=block', 'roster?v=begin', 'roster?v=end', 'roster?v=grade', 'roster?v=rest'].includes(`${here}?v=${v}`) || (here === 'board' && !document.body.classList.contains('by-month'));
     document.body.classList.toggle('no-pay', !pay);
     const picker = none ? '' : byYear ? yearBox() : `<div class="month" role="group" aria-label="작업 월">
         <button type="button" data-month="-1" data-key="month-prev" aria-label="이전 달">‹</button>

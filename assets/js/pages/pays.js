@@ -1,4 +1,4 @@
-/* 직원 급여의 따로 챙기는 돈과 기준: 퇴직적립금, 장기근속장려금, 보수교육비, 인건비 비율, 신고 자료, 수당·공제 기준 */
+/* 직원 급여의 따로 챙기는 돈과 기준: 퇴직적립금, 장기근속장려금, 보수교육비, 인건비 지출내역, 신고 자료, 수당·공제 기준 */
 (() => {
   const LTC = window.LTC, { store, fmt, num, sum } = LTC, K = LTC.kit, V = LTC.payview;
   const { app, bar, esc, won, start, render, renderRail, empty, link, monthLabel, toast, select } = LTC.ui, { cell, click } = K;
@@ -64,13 +64,8 @@
     });
   }
 
-  /* 인건비 비율 */
-  function ratioView() {
-    const rows = V.ratioRows(store.data, year(), compute, (m) => !LTC.ui.unready(m)), c = (r, v) => (v === null || v === undefined ? '<td class="mut">–</td>' : `<td>${cell(v < r.target ? 'todo' : 'done', v.toFixed(1))}</td>`);
-    return `${line(box('year', '연도', years()), `${rows.length}가지`)}
-      ${K.table(['급여', '그해 기준'].concat(hm([]).slice(1), '한 해'), rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td>${r.target}%</td>${r.cells.map((v) => c(r, v)).join('')}${c(r, r.pct)}</tr>`), { cls: 'pv12', none: `${year()}년에 비율을 낼 실적이 없습니다.`,
-        hint: '급여비용 가운데 요양보호사 등 장기요양요원의 인건비로 쓴 비율(%)입니다. 초록은 기준을 넘긴 달, 노랑은 모자란 달입니다. 공단은 한 해 합계로 봅니다. 급여계약이 덜 된 달은 비워 둡니다.' })}`;
-  }
+  /* 인건비 지출내역: 공단 신고 화면과 같은 순서로 쓴다(payratio-ui.js) */
+  const ratio = VIEW === 'ratio' ? LTC.ratioUI({ compute }) : null;
 
   /* 신고 자료 */
   function reportView() {
@@ -145,7 +140,7 @@
     LTC.ui.download(`${shown.title.replace(/\s/g, '_')}.xlsx`, LTC.sheet.writeXlsx([h].concat(shown.rows.map((r) => [shown.person ? r.m : r.n, r.b, r.j, r.job, r.k, r.h, r.d].concat(G.flatMap(([k, c]) => c.map((x) => (r[k] || {})[x] || 0).concat(k === 'pay' ? r.sum : k === 'ded' ? r.cut : [])), r.net))), '지난 급여대장')); }
 
   const deals = LTC.dealsUI({ f, line, find, box, hit }), audit = LTC.auditUI({ f, line, find, box, hit });
-  const VIEWS = { audit: ['급여 점검', () => audit.view(), '<button type="button" class="btn" id="pa-xlsx">엑셀로 받기</button>'], deal: ['지난 근로계약', () => deals.view(), '<button type="button" class="btn" id="dl-print">인쇄</button><button type="button" class="btn" id="dl-make">급여대장으로 다시 정리</button>'], old: ['지난 급여대장', oldView, '<button type="button" class="btn" id="wg-xlsx">엑셀로 받기</button><button type="button" class="btn" id="wg-print">인쇄</button>'], retire: ['퇴직적립금', retireView, '<button type="button" class="btn" id="pv-print">인쇄</button><button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 비율', ratioView], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
+  const VIEWS = { audit: ['급여 점검', () => audit.view(), '<button type="button" class="btn" id="pa-xlsx">엑셀로 받기</button>'], deal: ['지난 근로계약', () => deals.view(), '<button type="button" class="btn" id="dl-print">인쇄</button><button type="button" class="btn" id="dl-make">급여대장으로 다시 정리</button>'], old: ['지난 급여대장', oldView, '<button type="button" class="btn" id="wg-xlsx">엑셀로 받기</button><button type="button" class="btn" id="wg-print">인쇄</button>'], retire: ['퇴직적립금', retireView, '<button type="button" class="btn" id="pv-print">인쇄</button><button type="button" class="btn main" id="pv-all">한꺼번에 적기</button>'], long: ['장기근속장려금', longView], edu: ['보수교육비', eduView], ratio: ['인건비 지출내역', () => ratio.view()], report: ['신고 자료', reportView], rule: ['수당·공제 기준', ruleView, `<a class="btn" href="${link('guide')}">계산 기준 전체</a>`] };
   start(() => { fresh(); const [title, view, act] = VIEWS[VIEW]; app.innerHTML = `${bar(title, act || '')}${view()}${K.DIALOG}`; });
   const openRec = (id) => { const y = year(), r = V.eduRows(store.data, y, () => true).find((x) => x.id === id); LTC.notesUI.open('staff', id, 'edu', r && r.rec ? r.rec.id : '', { kind: '보수교육' }); };
   app.addEventListener('change', (e) => { if (e.target.name === 'wg-ym') { o.ym = e.target.value; render(); } });
