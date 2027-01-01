@@ -75,20 +75,95 @@
   const drop = (path) => { if (/^(client|staff)\//.test(path || '')) { S.forget(path); FS().remove(path); } };
 
   /* ---------- 자격증에서 증명사진 찾기 ---------- */
-  /* 종이 그림에서 살빛과 짙은 색이 함께 모인 세로 네모(3:4)를 찾는다 → { x, y, w, h, sure }(그림에 견준 비율) */
+  // Pico (Nenad Markus, MIT), github.com/nenadmarkus/pico/blob/master/bench/cascades/facefinder
+  // 모델만 한 번 내려받고 문서 픽셀은 브라우저 안에서 처리한다.
+  let model, loading;
+  function loadModel() {
+    if (!loading) loading = fetch('assets/js/facefinder.bin').then(async response => {
+      if (!response.ok) throw Error();
+      const data = await response.arrayBuffer(), header = new Int32Array(data, 0, 4);
+      if (data.byteLength !== 239632 || header[2] !== 6 || header[3] !== 468) throw Error();
+      model = { offsets: new Int8Array(data), scores: new Float32Array(data) };
+    }).catch(() => { loading = null; }); // 모델이 없으면 직접 자르기만 허용
+    return loading;
+  }
+
+  function scanFaces(gray, W, H, { offsets, scores }) {
+    const hits = [];
+    // 트리마다 분기 63개, 말단 점수 64개, 통과 기준 1개
+    for (let size = 24; size <= Math.min(W, H); size = Math.ceil(size * 1.10)) {
+      const half = Math.ceil(size / 2), step = Math.max(2, Math.floor(size * 0.055));
+      const delta = new Int32Array(256);
+      for (let i = 0; i < 256; i++) delta[i] = ((i - 128) * size) >> 8;
+      for (let y = half; y <= H - half; y += step) {
+        candidate: for (let x = half; x <= W - half; x += step) {
+          const center = y * W + x;
+          let score = 0;
+          for (let t = 4; t < scores.length; t += 128) {
+            let node = 1;
+            while (node < 64) {
+              const j = (t + node - 1) * 4;
+              const a = center + delta[offsets[j] + 128] * W + delta[offsets[j + 1] + 128];
+              const b = center + delta[offsets[j + 2] + 128] * W + delta[offsets[j + 3] + 128];
+              node = node * 2 + (gray[a] <= gray[b] ? 1 : 0);
+            }
+            score += scores[t + node - 1];
+            if (score <= scores[t + 127]) continue candidate;
+          }
+          hits.push({ x, y, size, score: score - scores[scores.length - 1] });
+          if (hits.length > 2000) return null;
+        }
+      }
+    }
+    // 같은 얼굴이 여러 크기와 위치에서 반복 검출된 경우만 채택한다.
+    const groups = [];
+    for (const hit of hits.sort((a, b) => b.score - a.score)) {
+      let g = groups.find(p => Math.hypot(hit.x - p.x, hit.y - p.y) < (hit.size + p.size) * 0.26);
+      if (!g) { g = { ...hit, total: 0, count: 0 }; groups.push(g); }
+      for (const key of ['x', 'y', 'size']) g[key] += (hit[key] - g[key]) / (g.count + 1);
+      g.count++;
+      g.total += hit.score;
+    }
+    const faces = groups.filter(g => g.count >= 3 && g.total >= 18).sort((a, b) => b.total - a.total);
+    if (!faces.length) return null;
+    const { x, y, size, total } = faces[0];
+    const w = Math.min(size * 1.35, W, H * 0.75), h = w * 4 / 3;
+    return {
+      x: Math.max(0, Math.min(W - w, x - w / 2)) / W,
+      y: Math.max(0, Math.min(H - h, y - h * 0.43)) / H,
+      w: w / W, h: h / H, sure: faces.length === 1 && total >= 65
+    };
+  }
+
+  const scanned = new WeakMap();
   function findPhoto(c) {
-    const W = 240, H = Math.round(W * c.height / c.width), s = board(W, H), g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, sum = () => new Float64Array((W + 1) * (H + 1)), A = sum(), B = sum(), D = sum();   // A 채워짐, B 살빛, D 짙음
-    for (let y = 0; y < H; y += 1) { let a = 0, b = 0, k = 0; for (let x = 0; x < W; x += 1) { const i = (y * W + x) * 4, r = d[i], gr = d[i + 1], bl = d[i + 2], mx = Math.max(r, gr, bl), mn = Math.min(r, gr, bl), l = (r * 3 + gr * 6 + bl) / 10; if (l < 205 || mx - mn > 38) a += 1; if (r > 95 && r > gr && gr > bl && r - bl > 18 && r - bl < 130 && r - gr < 75 && l > 80 && l < 235) b += 1; if (l < 85) k += 1; const j = (y + 1) * (W + 1) + x + 1; A[j] = A[j - W - 1] + a; B[j] = B[j - W - 1] + b; D[j] = D[j - W - 1] + k; } }
-    const box = (T, x, y, w, h) => { const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h), x0 = Math.max(0, x), y0 = Math.max(0, y), q = W + 1; return T[y1 * q + x1] - T[y0 * q + x1] - T[y1 * q + x0] + T[y0 * q + x0]; };
-    let best = null; for (let w = 26; w <= 84; w += 3) for (const r of [1.25, 1.33, 1.4]) { const h = Math.round(w * r); for (let y = 0; y + h <= H; y += 2) for (let x = 0; x + w <= W; x += 2) { const n = w * h, skin = box(B, x + w * 0.2 | 0, y + h * 0.18 | 0, w * 0.6 | 0, h * 0.5 | 0) / (w * h * 0.3), dark = box(D, x, y, w, h) / n; if (skin < 0.28 || dark < 0.05 || dark > 0.62) continue; const top = box(D, x + w * 0.2 | 0, y, w * 0.6 | 0, h * 0.35 | 0) / (w * h * 0.21), pad = Math.max(3, w * 0.1 | 0), ring = (box(A, x - pad, y - pad, w + pad * 2, h + pad * 2) - box(A, x, y, w, h)) / ((w + pad * 2) * (h + pad * 2) - n), edge = box(D, x, y, w, 2) + box(D, x, y + h - 2, w, 2), v = skin * 1.2 + Math.min(dark, 0.35) + top * 0.5 - ring * 1.1 - edge / (w * 8) + w / 700; if (!best || v > best.v) best = { v, x, y, w, h, skin, dark, ring }; } }
-    if (!best) return null; return { x: best.x / W, y: best.y / H, w: best.w / W, h: best.h / H, sure: best.v > 0.95 && best.ring < 0.55 };
+    if (!model) return null;
+    if (!scanned.has(c)) {
+      const scale = Math.min(1, 1050 / Math.max(c.width, c.height));
+      const s = board(c.width * scale, c.height * scale), W = s.width, H = s.height;
+      const ctx = s.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(c, 0, 0, W, H);
+      const rgba = ctx.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
+      for (let i = 0; i < gray.length; i++) gray[i] = (rgba[4*i]*3 + rgba[4*i+1]*6 + rgba[4*i+2]) / 10;
+      scanned.set(c, scanFaces(gray, W, H, model));
+    }
+    return scanned.get(c);
   }
   const cut = async (c, r) => { const w = r.w * c.width, h = r.h * c.height, z = Math.min(1.6, 330 / w), o = board(w * z, h * z), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, r.x * c.width, r.y * c.height, w, h, 0, 0, o.width, o.height); return png(o, 'image/jpeg', 0.86); };
   async function keep(s, blob, by, who = 'staff') { const path = `${who}/${s.id}/photo-${Date.now().toString(36)}.jpg`, r = await FS().put(path, blob, 'image/jpeg'); if (!r.ok) return false; const now = one(who, s.id); if (!now) return false; const was = now.photo; now.photo = { path, at: today(), by }; if (store.save() === false) return false; if (was) drop(was.path); return true; }
   const isPic = (n) => /\.(jpe?g|png|webp|bmp|gif|jfif|pdf)$/i.test(n || ''), certs = (id) => { const s = one('staff', id) || {}, l = (store.data.snotes || []).filter((r) => r.clientId === id && r.type === 'cert').sort((a, b) => /요양/.test(b.kind || '') - /요양/.test(a.kind || '')).concat((s.docs || []).filter((x) => /자격증|면허증/.test(x.name || ''))), seen = new Set(); return l.flatMap((r) => [r.file].concat(r.more || [])).filter((f) => f && f.path && isPic(f.name || f.path) && !seen.has(f.path) && seen.add(f.path)); };
-  const pages = async (name, blob, n) => (LTC.fileRead ? LTC.fileRead.view({ name, blob: async () => blob }, 1, n || 2) : []);
+  const pages = async (name, blob, n) => {
+    if (!LTC.fileRead) return [];
+    const [list] = await Promise.all([LTC.fileRead.view({ name, blob: async () => blob }, 1, n || 2), loadModel()]);
+    return list;
+  };
   /* 자격증을 올리면 사진이 없는 직원의 사진을 바로 채운다. 뚜렷하지 않으면 넣지 않는다 */
-  async function fromCert(id, blob, name) { const s = one('staff', id); if (!s || s.photo || !isPic(name) || !FS().on) return false; try { for (const c of await pages(name, blob)) { const r = findPhoto(c); if (r && r.sure) return await keep(s, await cut(c, r), 'cert'); } } catch (e) { /* 직접 넣을 수 있다 */ } return false; }
+  async function fromCert(id, blob, name) { const s = one('staff', id); if (!s || s.photo || !isPic(name) || !FS().on) return false; try { for (const c of await pages(name, blob)) { const r = findPhoto(c); if (r && r.sure) {
+      const photo = await cut(c, r), current = one('staff', id);
+      return !!current && !current.photo && await keep(current, photo, 'cert');
+    } } } catch (e) { /* 직접 넣을 수 있다 */ } return false; }
 
   /* 네모를 옮겨 자르는 창. src: [{name, blob}] */
   async function crop(s, src, by, who) {
