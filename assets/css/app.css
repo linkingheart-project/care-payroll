@@ -2915,3 +2915,6 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 @media (min-width: 1180px) { .dz { grid-template-columns: 545px minmax(0, 560px); } }
 @media (min-width: 761px) and (max-height: 860px) { .sb-map canvas { height: 118px; } .dz h2 { margin: 10px 0 6px; } .dz-row { margin-bottom: 5px; } }
 @media (max-width: 1023px) { .dz-size { display: none; } }
+
+/* 베타테스터 신청 내용: 이름 칸은 한 줄로 */
+.win th.tl-k { width: 130px; white-space: nowrap; }
