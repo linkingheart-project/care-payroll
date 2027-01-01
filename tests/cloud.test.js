@@ -34,6 +34,7 @@ function split(data) {
     sv.calls.push(m); if (sv.slow) await wait(sv.slow);
     if (sv.broken === 'net') throw Error('net');
     if (url.includes('/auth/')) { const b = JSON.parse((o && o.body) || '{}'); if (b.refresh_token && sv.over) return res(400, { msg: 'Invalid Refresh Token' }); const id = /^m@/.test(b.email || '') || b.refresh_token === 'm' ? 'm' : 'u'; return res(200, { access_token: id, refresh_token: id, expires_in: 3600, user: { id } }); }
+    if (url.includes('/functions/v1/care-payroll-member')) { const b = JSON.parse(o.body); (sv.crew = sv.crew || []).push(b); if (b.op === 'pw') { sv.pw = b.pw; return res(200, { ok: true }); } return b.pw === (sv.pw || '1234') ? res(200, { access_token: 'm', refresh_token: 'm', expires_in: 3600, user: { id: 'm' } }) : res(400, { error: '아이디 또는 비밀번호가 맞지 않습니다. 4번 더 틀리면 잠깁니다.' }); }
     if (url.includes('/rpc/')) {   // 직원 계정: 서버의 care_payroll_open·save와 같은 일을 한다
       if (!sv.perm) return res(404, { code: 'PGRST202' });
       const b = JSON.parse(o.body), f = url.split('care_payroll_')[1], mem = o.headers.Authorization === 'Bearer m', box = ['notes', 'snotes'].filter((k) => R.can(sv.perm, R.RULES.keys[k].see, 1)); (sv.rpc = sv.rpc || []).push(f);
@@ -219,4 +220,8 @@ T('직원 로그인이 풀렸다가 같은 사람이 다시 들어오면 못 올
   const cut = async () => { const sv = crew(), w = pc(sv); await enter(w); sv.broken = 1; w.edit((d) => { d.notes[0].text = '못 올림'; }); sv.over = 1; const k = JSON.parse(w.mem.get('ltc-pay.cloud2')); k.exp = 0; k.dirty = true; const w2 = pc(sv, [...w.mem].map(([a, b]) => [a, a === 'ltc-pay.cloud2' ? JSON.stringify(k) : b])); await w2.sync(); assert.equal(w2.st().expired, true); sv.over = 0; sv.broken = 0; return [sv, w2]; };
   { const [sv, w] = await cut(); assert.equal(await enter(w), ''); await w.sync(); assert.equal(sv.row.data.notes[0].text, '못 올림'); assert.equal(sv.row.data.staff[0].account, '계좌'); }
   const [sv, w2] = await cut(), n = sv.n; assert.equal(await w2.LTC.cloud.signIn('a@example.invalid', 'x'), 'replace'); assert.equal(await w2.LTC.cloud.signIn('a@example.invalid', 'x', true), ''); await w2.sync(); assert.equal(sv.row.data.staff[0].account, '계좌'); assert.equal(w2.d().staff[0].account, '계좌'); assert.ok(sv.n - n <= 1); assert.equal(sv.row.data.deposits.length, 1); assert.equal(sv.row.data.notes[0].text.includes('못 올림'), false);
+});
+T('직원 아이디로 로그인하면 비밀번호는 서버 기능이 확인하고, 정한 그대로 보낸다', async () => {
+  const sv = crew(), w = pc(sv), url = []; const f = w.fetch; w.fetch = (u, o) => { url.push(u); return f(u, o); }; assert.match(await w.LTC.cloud.signIn('hong01', '0000'), /4번 더/); assert.equal(w.st().on, false); assert.equal(await w.LTC.cloud.signIn('hong01', '1234'), ''); assert.equal(w.st().member.name, '홍길동');
+  assert.ok(!url.some((u) => u.includes('grant_type=password'))); assert.deepEqual(JSON.parse(JSON.stringify(sv.crew[1])), { op: 'login', login: 'hong01@staff.linkingheart.kr', pw: '1234' }); assert.equal(await w.LTC.cloud.password('12'), '비밀번호를 4자 이상 넣어 주세요.'); assert.equal(await w.LTC.cloud.password('5678'), ''); assert.equal(sv.pw, '5678');
 });

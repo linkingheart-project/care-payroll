@@ -1,13 +1,14 @@
-/* 직원 계정·권한: 대표 계정이 직원마다 아이디를 만들고, 메뉴마다 숨김·읽기·쓰기를 정한다. 자료를 가리고 막는 일은 서버가 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다 */
+/* 직원 계정·권한: 대표 계정이 직원마다 아이디를 만들고, 메뉴마다 숨김·읽기·쓰기를 정한다. 자료를 가리고 막는 일은 서버가 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다. 직원상담·고충처리는 서버도 가린다 */
 (() => {
   const LTC = window.LTC, { store } = LTC, K = LTC.kit, R = LTC.roles;
   const { app, bar, esc, start, render, toast, select, empty } = LTC.ui, { click } = K, p2 = (n) => String(n).padStart(2, '0'), DASH = '<span class="mut">–</span>';
   const f = { q: '', on: '' }, { box, find, hit, line } = K.filters(f);
-  let team = null, error = '', loading = false;
+  let team = null, error = '', loading = false, locks = [];
+  const locked = (u) => locks.find((x) => x.user === u), ACT = { 열람: '자료 열어 봄', 고침: '고침', 접속: '접속', 백업: '백업 파일 받기', 파일: '붙인 파일 열기' };
   const F = (label, html, need, hint) => `<label class="f"><span>${label}${need ? ' <b class="req">*</b>' : ''}</span>${html}${hint ? `<small class="hint">${hint}</small>` : ''}</label>`;
   const when = (iso) => { const d = new Date(iso); return !iso || Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
   const ready = () => { const s = LTC.cloud && LTC.cloud.state; return !!(s && s.on && !s.member && !store.data.sample); };
-  async function load() { if (loading || !ready()) return; loading = true; error = ''; try { team = await LTC.cloud.team({ op: 'list' }); error = ''; } catch (e) { error = e.message || '서버에 닿지 못했습니다.'; } loading = false; if (!document.querySelector('dialog[open]')) render(); }
+  async function load() { if (loading || !ready()) return; loading = true; error = ''; try { team = await LTC.cloud.team({ op: 'list' }); error = ''; if (team.members.length) LTC.cloud.member({ op: 'locks' }).then((r) => { locks = r.locks || []; if (locks.length && !document.querySelector('dialog[open]')) render(); }, () => {}); } catch (e) { error = e.message || '서버에 닿지 못했습니다.'; } loading = false; if (!document.querySelector('dialog[open]')) render(); }
 
   // 고친 묶음의 이름
   const WHAT = { staff: '직원 정보', clients: '수급자 정보', org: '기관 정보', notes: '수급자 기록', snotes: '직원 기록', intakes: '초기상담', formDocs: '서식', meetings: '회의록', bosu: '보수교육', attend: '출퇴근', workSet: '근무시간', workDay: '근무일정', holwork: '유급휴일 근무', leaveSet: '연차', trips: '방문 출장', claimLog: '청구자료', claimRejected: '심사불능 처리', equip: '복지용구', equipLimit: '복지용구 한도', deposits: '입금', hands: '업무 인계', goods: '비품', cleans: '목욕장비 소독', budget: '예산', budgetSched: '예산 일정', office: '기관 서류', selfcheck: '자가진단', evalCheck: '평가 확인', posts: '공지', calendar: '기관 일정', templates: '급여 틀', rateOverrides: '요율', weekly: '상태변화기록', aiMemos: '나눈 메모', respites: '가족휴가', payProof: '현금영수증·입금 확인', upLog: '자료 올린 이력', arch: '보관한 지난 달' };
@@ -20,10 +21,10 @@
     if (!team) return error ? empty(esc(error), '<button type="button" class="btn main" id="ac-again">다시 불러오기</button>') : '<p class="hint">계정을 불러오는 중입니다.</p>';
     const rows = team.members.filter((m) => (!f.on || (f.on === 'on') === m.active) && hit(m.name, R.idOf(m.login))), lower = (perm, k) => GROUPS.find(([g]) => g === k)[1].filter((id) => perm.sub && id in perm.sub && R.subLevel(perm, id, k) < R.most(perm, id, k)).length, cellOf = (perm, k) => { const n = perm[k] || 0, l = lower(perm, k); return n ? `${n === 2 ? '<b>쓰기</b>' : '읽기'}${l ? `<small class="ac-low">${l}개 낮춤</small>` : ''}` : DASH; };
     return `${line(`${find('직원, 아이디')}${box('on', '상태', [['', '전체'], ['on', '쓰는 중'], ['off', '멈춤']])}`, `${rows.length}명`)}
-      ${K.table(['직원', '아이디', '권한 묶음'].concat(R.MENUS.map(([, l]) => l), ['상태', '마지막 사용']), rows.map((m) => `<tr>${click(`acc=${m.user}`, `<b>${esc(m.name)}</b>`)}<td class="nw">${esc(R.idOf(m.login))}</td><td class="nw">${R.setName(m.perm)}</td>${R.MENUS.map(([k]) => click(`acc=${m.user}`, cellOf(m.perm, k))).join('')}<td class="nw">${m.active ? (m.fresh ? '첫 로그인 전' : '쓰는 중') : '<span class="mut">멈춤</span>'}</td><td class="nw">${when(m.last) || DASH}</td></tr>`),
+      ${K.table(['직원', '아이디', '권한 묶음'].concat(R.MENUS.map(([, l]) => l), ['상태', '마지막 사용']), rows.map((m) => `<tr>${click(`acc=${m.user}`, `<b>${esc(m.name)}</b>`)}<td class="nw">${esc(R.idOf(m.login))}</td><td class="nw">${R.setName(m.perm)}</td>${R.MENUS.map(([k]) => click(`acc=${m.user}`, cellOf(m.perm, k))).join('')}<td class="nw">${m.active && locked(m.user) ? '<b class="ac-lock">잠김</b>' : m.active ? (m.fresh ? '첫 로그인 전' : '쓰는 중') : '<span class="mut">멈춤</span>'}</td><td class="nw">${when(m.last) || DASH}</td></tr>`),
       { cls: 'od ac1', none: team.members.length ? '고른 조건에 맞는 계정이 없습니다.' : '아직 만든 직원 계정이 없습니다. ‘직원 계정 만들기’를 누르세요.', hint: '칸을 누르면 권한을 바꿀 수 있습니다. 큰 메뉴를 ‘숨김’으로 두면 그 메뉴의 자료는 그 직원의 컴퓨터로 보내지 않습니다. 직원과 수급자를 지우는 일은 대표 계정에서만 됩니다.' })}
-      <h2 class="ac-h">직원 계정이 자료를 보고 고친 기록</h2>
-      ${K.table(['때', '직원', '한 일', '고친 것'], team.log.map((l) => `<tr><td class="nw">${when(l.at)}</td><td class="nw">${esc(l.name)}</td><td class="nw">${l.act === '열람' ? '자료 열어 봄' : '고침'}</td><td class="l">${esc(whatText(l)) || DASH}</td></tr>`), { cls: 'od ac2', none: '아직 기록이 없습니다.', hint: '가장 최근 200건을 보여 줍니다. 자료 열어 봄은 한 시간에 한 번만 적습니다.' })}`;
+      <h2 class="ac-h">접속하고 자료를 보거나 고친 기록</h2>
+      ${K.table(['때', '쓴 사람', '한 일', '내용'], team.log.map((l) => `<tr><td class="nw">${when(l.at)}</td><td class="nw">${esc(l.name)}</td><td class="nw">${ACT[l.act] || esc(l.act)}</td><td class="l">${esc(l.act === '접속' ? (l.what || [])[0] || '' : l.act === '백업' ? '' : whatText(l)) || DASH}</td></tr>`), { cls: 'od ac2', none: '아직 기록이 없습니다.', hint: '가장 최근 200건을 보여 줍니다. 접속·자료 열어 봄·파일 열기는 같은 것을 한 시간에 한 번만 적습니다.' })}`;
   }
 
   /* 세부 메뉴: 대표 계정에만 있는 화면은 뺀다. 번호는 왼쪽 메뉴와 같다 */
@@ -60,8 +61,8 @@
       <div class="ac-sets"><b>권한 묶음</b>${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span></div>
       <div class="ac-perm"><div id="ac-big"></div><div id="ac-sub"></div><div id="ac-in" aria-live="polite"></div></div>
       <p class="notice" id="ac-with" hidden>‘업무수행일지·상담’이나 ‘상태변화기록’을 열어 두어, 1번 수급자 메뉴를 숨겨도 수급자 자료가 그 직원의 컴퓨터로 함께 갑니다.</p>
-      <p class="hint">큰 메뉴를 숨기면 그 자료를 직원 컴퓨터로 보내지 않습니다. 세부 메뉴만 숨기면 화면에서 가리고 저장을 막지만, 같은 큰 메뉴의 자료는 그 컴퓨터에 함께 갑니다. 꼭 가려야 하는 자료는 큰 메뉴째 숨기세요.</p>
-      ${old ? `<div class="ac-sets"><b>계정</b><button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
+      <p class="hint">큰 메뉴를 숨기면 그 자료를 직원 컴퓨터로 보내지 않습니다. 직원상담과 고충처리는 세부 메뉴만 숨겨도 보내지 않습니다. 그 밖의 세부 메뉴만 숨기면 화면에서 가리고 저장을 막지만, 자료는 그 컴퓨터에 함께 갑니다.</p>
+      ${old ? `<div class="ac-sets"><b>계정</b>${locked(user) ? '<button type="button" class="btn small" data-free>잠김 풀기</button>' : ''}<button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
       form.classList.add('ac-win'); form.dataset.noread = '1'; // 고르는 칸이 곧 지금 권한이라 읽기 화면을 따로 두지 않는다. 저장을 눌러야 바뀐다
       const $ = (id) => form.querySelector(id), now = () => R.build(GROUPS, want), show = () => { $('#ac-in').innerHTML = inside(want, see); form.querySelectorAll('[data-in]').forEach((r) => r.classList.toggle('on', r.dataset.in === see)); };
       const draw = () => { const f = form.contains(document.activeElement) && document.activeElement.name, v = f && document.activeElement.value; $('#ac-big').innerHTML = bigRows(want, big); $('#ac-sub').innerHTML = subRows(want, big); { const p = now(); $('#ac-name').textContent = R.setName(p); $('#ac-with').hidden = p.client <= Math.max(...GROUPS[0][1].map((id) => want[id])); } show(); if (f) { const b = form.querySelector(`[name="${CSS.escape(f)}"][value="${CSS.escape(v)}"]`); if (b) b.focus(); } };
@@ -76,7 +77,8 @@
         if (b.dataset.big) { pickBig(b.dataset.big); draw(); } if (b.dataset.see) { see = b.dataset.see; show(); }
         if (b.dataset.set) { want = fill(R.clean(R.SETS[Number(b.dataset.set)][1])); draw(); }
         if ('on' in b.dataset) act(async () => { team = await LTC.cloud.team({ op: 'set', user, active: !old.active }); }, old.active ? `${old.name} 계정을 멈췄습니다. 1분 안에 그 컴퓨터에서 자료가 지워집니다.` : `${old.name} 계정을 다시 쓸 수 있습니다.`);
-        if ('pw' in b.dataset) act(async () => { const r = await LTC.cloud.member({ op: 'reset', user }); await after(dlg); showPw(old.name, R.idOf(old.login), r.password); });
+        if ('free' in b.dataset) act(async () => { await LTC.cloud.member({ op: 'unlock', user }); locks = locks.filter((x) => x.user !== user); }, `${old.name} 계정의 잠김을 풀었습니다. 바로 로그인할 수 있습니다.`);
+        if ('pw' in b.dataset) act(async () => { const r = await LTC.cloud.member({ op: 'reset', user }); locks = locks.filter((x) => x.user !== user); await after(dlg); showPw(old.name, R.idOf(old.login), r.password); });
       });
       form.addEventListener('submit', () => {
         const s = store.data.staff.find((x) => x.id === el('staff').value), p = now(); if (!s) { toast('직원을 골라 주세요.'); el('staff').focus(); return; }

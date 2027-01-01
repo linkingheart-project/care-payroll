@@ -28,8 +28,7 @@ test('직원 아이디는 한글 3자부터, 비밀번호는 4자부터 된다',
   assert.equal(R.mailOf('홍길동'.normalize('NFD')), R.mailOf('홍길동')); assert.notEqual(R.mailOf('홍길동'), R.mailOf('홍길둥'));
   for (const id of ['홍길', '가나다라마바사', '홍 길동', 'abc', 'zqabcd', '1홍길동']) assert.ok(!R.idOk(id), id);
   assert.equal(R.idOf('zqa@staff.linkingheart.kr'), 'zqa'); assert.equal(R.idOf('a@b.kr'), 'a@b.kr');
-  const m = R.mailOf('hong01'); assert.ok(R.pwOf(m, '1234').length >= 8 && R.pwOf(m, '1234').startsWith('1234')); assert.notEqual(R.pwOf(m, '1234'), R.pwOf(m, '1235'));
-  assert.equal(R.pwOf(m, '12345678'), '12345678'); assert.equal(R.pwOf(m, '123'), '123'); assert.equal(R.pwOf('a@b.kr', '1234'), '1234');
+  assert.ok(R.isStaff(R.mailOf('hong01')) && R.isStaff(R.mailOf('홍길동')) && !R.isStaff('a@b.kr') && !R.isStaff(''));
 });
 
 test('세부 메뉴 권한: 낮춘 것만 남고, 서비스 묶음의 업무수행일지·상태변화기록·급여제공기록은 수급자 권한을 따른다', () => {
@@ -40,4 +39,10 @@ test('세부 메뉴 권한: 낮춘 것만 남고, 서비스 묶음의 업무수�
   assert.equal(R.subLevel(R.build(G, Object.assign({}, want, { payroll: 0 })), 'labor', 'staff'), 0); assert.deepEqual(R.clean(JSON.parse(JSON.stringify(p))), p);
   const only = R.build(G, { 'board?g=c-duty': 1 }); assert.equal(only.client, 1); assert.equal(R.subLevel(only, 'clients', 'client'), 0); assert.equal(R.subLevel(only, 'board?g=c-duty', 'plan'), 1); { const v = R.build(G, { 'board?g=c-visit': 2 }); assert.deepEqual([v.client, v.plan, R.subLevel(v, 'schedule', 'plan'), R.subLevel(v, 'board?g=c-visit', 'plan')], [0, 2, 0, 2]); }
   assert.deepEqual(R.clean({ client: 2, sub: { 'x<y': 0, clients: 2, 'board?g=c-plan': '1' } }).sub, { 'board?g=c-plan': 1 }); assert.equal(R.setName(p), '직접 정함');
+});
+
+test('직원상담·고충처리는 그 메뉴를 볼 수 있을 때만 보낸다', () => {
+  const d = { snotes: [{ id: 1, type: 'talk' }, { id: 2, type: 'grief' }, { id: 3, type: 'edu' }] }, ids = (p) => (R.view(d, p).snotes || []).map((x) => x.id).join();
+  assert.equal(ids({ staff: 2 }), '1,2,3'); assert.equal(ids({ staff: 2, sub: { 'board?g=s-talk': 0 } }), '2,3'); assert.equal(ids({ staff: 1, sub: { 'board?g=s-griev': 0, 'board?g=s-talk': 0 } }), '3'); assert.equal(ids({ staff: 0, eval: 2 }), '3'); assert.equal(ids({}), '');
+  assert.deepEqual(R.hush({ staff: 2, sub: { 'board?g=s-talk': 1 } }, 2), ['talk']); assert.deepEqual(R.hush({ staff: 1 }, 2), ['talk', 'grief']);
 });

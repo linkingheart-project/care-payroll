@@ -2925,3 +2925,4 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 .cloudform input[type=password], .cloudform input[type=email], dialog.ask input[type=password] { border-style: solid; border-width: 1px; background: #fff; min-height: 38px; font: inherit; }
 .cloudform label.k { padding: 2px 0; } .cloudform label.k input, label.k #cloud-stay { width: 18px; flex: 0 0 auto; }
 dialog.ask form.lock .body { display: grid; gap: 12px; } dialog.ask form.lock input { width: 100%; } dialog.ask form.lock .err { color: #a2352b; min-height: 22px; } dialog.ask form.lock .notice { margin: 0; }
+.ac-lock { display: inline-block; padding: 1px 8px; border-radius: calc(6px * var(--rf, 1)); background: #ebc4bd; color: #5a140d; font-weight: 600; }

@@ -38,6 +38,10 @@
   const partOf = (kind, f) => RULES.parts[kind].find((g) => !g.f || g.f.includes(f));
   const sees = (perm, key) => ['staff', 'clients', 'org', 'arch', 'months'].includes(key) || (has(RULES.keys, key) && can(perm, RULES.keys[key].see, 1));
 
+  /* 직원상담과 고충처리 기록은 세부 메뉴까지 본다. 그 메뉴의 권한이 lvl보다 낮으면 가릴 종류로 돌려준다. 서버의 care_payroll_hush와 같다 */
+  const HUSH = { talk: 'board?g=s-talk', grief: 'board?g=s-griev' };
+  const hush = (perm, lvl) => Object.keys(HUSH).filter((k) => subLevel(perm, HUSH[k], 'staff') < lvl);
+
   // 그 직원에게 보이는 자료만 남긴다. 서버의 care_payroll_view와 같은 결과
   function view(data, perm) {
     const pick = (kind, o) => Object.fromEntries(Object.entries(o || {}).filter(([f]) => can(perm, partOf(kind, f).see, 1)));
@@ -49,7 +53,7 @@
       else if (k === 'staff' || k === 'clients') out[k] = (v || []).map((x) => pick(k, x));
       else if (k === 'months') {
         out[k] = Object.fromEntries(Object.entries(v || {}).map(([ym, m]) => [ym, Object.fromEntries(Object.entries(m).filter(([f]) => has(RULES.month, f) && can(perm, RULES.month[f].see, 1)).map(([f, x]) => [f, f === 'snapshot' && x ? people(x) : x]))]));
-      } else if (sees(perm, k)) out[k] = v;
+      } else if (sees(perm, k)) { const h = k === 'snotes' && Array.isArray(v) ? hush(perm, 1) : []; out[k] = h.length ? v.filter((x) => !x || !h.includes(x.type)) : v; }
     });
     return out;
   }
@@ -60,7 +64,7 @@
     ['시설장(센터장)', all(2)],
     ['사회복지사', { client: 2, staff: 2, plan: 2, claim: 1, copay: 1, pay: 0, office: 2, eval: 2 }],
   ];
-  /* 세부 메뉴 권한(perm.sub): 큰 메뉴보다 낮출 때만 적는다. 서버가 자료를 가리는 일은 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다 */
+  /* 세부 메뉴 권한(perm.sub): 큰 메뉴보다 낮출 때만 적는다. 서버가 자료를 가리는 일은 큰 메뉴로 하고, 세부 메뉴는 화면에서 숨기고 막는다. 직원상담과 고충처리는 서버도 세부 메뉴를 보고 가린다 */
   const SUB = /^[a-z]{2,12}(\?[a-z]=[a-z0-9-]{1,14})?$/;
   const DUTY = 'board?g=c-duty', WEEK = 'weekly', VISIT = 'board?g=c-visit', OWN = [DUTY, WEEK, VISIT, 'labor', 'budget'];
   const bigOf = (perm, k) => Math.min(2, Math.max(0, Math.floor(Number((perm || {})[k]) || 0)));
@@ -91,9 +95,9 @@
   const unpack = (t) => { let n = 0n, out = ''; for (const c of t.slice(KO.length)) n = n * 36n + BigInt(parseInt(c, 36)); while (n) { const v = Number(n % BASE); out = (v > 36 ? String.fromCharCode(v - 37 + 0xac00) : AN[v - 1] || '') + out; n /= BASE; } return out; };
   const mailOf = (t) => { const v = String(t || '').trim(); if (v.includes('@')) return v; const id = tidyId(v); return (koOk(id) ? pack(id) : id) + HOST; };
   const idOf = (mail) => { const v = String(mail || '').replace(HOST, ''); if (!String(mail || '').endsWith(HOST) || !/^zq[a-z0-9]{3,}$/.test(v)) return v; const k = unpack(v); return koOk(k) ? k : v; };
-  // 직원 비밀번호는 4자부터 된다. 로그인 서버는 짧은 것을 받지 않아 8자보다 짧으면 정해진 글자를 뒤에 붙여 보낸다. 대표 계정은 그대로 보낸다
-  const PW_MIN = 4, pwOf = (mail, pw) => (String(mail || '').endsWith(HOST) && pw.length >= PW_MIN && pw.length < 8 ? `${pw}-${mail.slice(0, -HOST.length)}Mie1!` : pw);
+  // 직원 비밀번호는 4자부터 된다. 맞는지와 몇 번 틀렸는지는 서버(care-payroll-member)가 본다
+  const PW_MIN = 4, isStaff = (mail) => String(mail || '').endsWith(HOST);
 
-  LTC.roles = { MENUS, LEVELS, RULES, SETS, NOTE, can, sees, view, clean, most, subLevel, build, setName, ID_RULE, PW_MIN, tidyId, idOk, mailOf, idOf, pwOf };
+  LTC.roles = { MENUS, LEVELS, RULES, SETS, NOTE, can, sees, view, clean, most, subLevel, build, setName, ID_RULE, PW_MIN, tidyId, idOk, mailOf, idOf, isStaff, hush };
   if (typeof module !== 'undefined') module.exports = LTC.roles;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -381,16 +381,23 @@
     if (!s.dirty && !emptyTry && !store.data.sample && !hasData(store.data)) { emptyTry = true; await pull(true); return; }
     if (s.dirty) await push(); else if (lastError) { lastError = ''; changed(); }
   }
+  /* 접근 기록: 접속, 백업 파일 받기, 붙인 파일 내려받기를 서버에 남긴다. 같은 것은 한 시간에 한 번만 보낸다. 남기지 못해도 하던 일은 그대로 된다 */
+  const device = () => { const u = (root.navigator && root.navigator.userAgent) || '', o = /Android/.test(u) ? '안드로이드' : /iPhone|iPad/.test(u) ? '아이폰' : /Windows/.test(u) ? '윈도우' : /Mac OS/.test(u) ? '맥' : '그 밖의 기기', b = /Edg\//.test(u) ? '엣지' : /SamsungBrowser/.test(u) ? '삼성 인터넷' : /Whale/.test(u) ? '웨일' : /Chrome|CriOS/.test(u) ? '크롬' : /Firefox/.test(u) ? '파이어폭스' : /Safari/.test(u) ? '사파리' : '그 밖의 브라우저'; return `${o} ${b}`; };
+  const NKEY = 'ltc-pay.cloud.noted';
+  async function jot(act, what) {
+    try { const now = Date.now(), k = `${act}/${what}`, l = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(NKEY)) || {}).filter(([, t]) => now - t < 3600000)); if (l[k] || !s.access || store.data.sample) return; const t = await token(); if (!t) return; l[k] = now; localStorage.setItem(NKEY, JSON.stringify(l)); await rpc('me', { p_act: act, p_what: what }, t); } catch (e) { /* 무시 */ }
+  }
   // 서버에 닿지 못하면 1분을 기다리지 않고 3초, 10초, 30초 뒤에 다시 해 본다(컴퓨터를 막 켠 때)
   let tries = 0; const again = () => { if (!lastError || !s.access) { tries = 0; return; } if (lastError !== DOWN || tries >= 3) return; setTimeout(() => { if (lastError === DOWN && s.access) run(check); }, [3000, 10000, 30000][tries]); tries += 1; };
   const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; step = null; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
 
   // ok: 이 컴퓨터에 남은 다른 계정의 자료를 지워도 되는지 물어본 뒤
+  const CREW = '/functions/v1/care-payroll-member';   // 직원 로그인과 비밀번호는 서버 기능이 확인한다
   async function signIn(name, password, ok, stay) {
-    const email = LTC.roles ? LTC.roles.mailOf(name) : name; if (LTC.roles) password = LTC.roles.pwOf(email, password);
-    const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
-    if (!r.ok || !r.body || !r.body.access_token) return message(r);
-    const uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', {}, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
+    const email = LTC.roles ? LTC.roles.mailOf(name) : name, mine = !!LTC.roles && LTC.roles.isStaff(email);
+    const r = mine ? await call(CREW, { method: 'POST', body: JSON.stringify({ op: 'login', login: email, pw: password }) }) : await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
+    if (!r.ok || !r.body || !r.body.access_token) return mine && r.body && r.body.error ? r.body.error : message(r);
+    const uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', { p_act: '접속', p_what: device() }, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
     if (!me.ok && ![401, 403, 404].includes(me.status)) return message(me);
     if (m && !m.on) return '쓸 수 없게 된 계정입니다. 기관 대표에게 물어보세요.';
     const other = who() !== uid && (m || who());   // 이 컴퓨터에 다른 계정의 자료가 있을 수 있다
@@ -488,7 +495,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && s.access && s.dirty && !s.pending) { clearTimeout(timer); run(() => push()); } });
   setTimeout(() => run(moveBackup), 0);
   if (timed() && num_(AKEY) && Date.now() - num_(AKEY) >= IDLE && Date.now() - num_(EKEY) >= 43200000) setTimeout(() => { going = true; run(leaveIdle).then(() => { going = false; if (s.access) run(check); }); }, 0);
-  else { if (timed()) used(true); if (s.access) setTimeout(() => run(check), 0); }
+  else { if (timed()) used(true); if (s.access) setTimeout(() => run(check).then(() => jot('접속', device())), 0); }
   // 로그아웃해 비운 컴퓨터에서는 어느 화면을 열어도 로그인 화면이 먼저 나온다
   if (!s.access && !s.expired && !s.changedAt && who() && !root.LTC_PRACTICE_ON && !store.data.sample && !hasData(store.data) && !/settings\.html$/.test(root.location.pathname || '')) door('');
   // 화면을 열어 둔 동안에도 알아서 맞춘다: 1분마다, 창으로 돌아올 때, 인터넷이 다시 이어질 때
@@ -516,15 +523,16 @@
   LTC.cloud = {
     // 대표 계정: 직원 계정 보기·권한 바꾸기(team), 계정 만들기·새 비밀번호(member)
     async team(p) { const t = await bossOnly(), r = await rpc('team', { p: p || {} }, t); if (!r.ok) throw Error(message(r)); return r.body; },
-    async member(p) { const t = await bossOnly(), r = await call('/functions/v1/care-payroll-member', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
+    async member(p) { const t = await bossOnly(), r = await call(CREW, { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async trial(p) { const t = await bossOnly(), r = await call('/functions/v1/care-trial', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async sign(p) { const t = await bossOnly(), r = await call('/functions/v1/care-sign', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async family(p) { const t = await bossOnly(), r = await call('/functions/v1/care-family', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },
     async ask(p) { const t = await token(); if (!t) throw Error('로그인한 뒤에 할 수 있습니다.'); const r = await call('/functions/v1/care-ask', { method: 'POST', body: JSON.stringify(p) }, t); if (!r.ok) throw Error((r.body && r.body.error) || message(r)); return r.body; },   // 보호자 질문지: 권한은 서버가 가린다
     async password(pw) {
-      if (pw.length < 4) return '비밀번호를 4자 이상 넣어 주세요.'; if (LTC.roles) pw = LTC.roles.pwOf(s.email, pw);
+      if (pw.length < 4) return '비밀번호를 4자 이상 넣어 주세요.';
       const t = await token(); if (!t) return '다시 로그인한 뒤에 바꿔 주세요.';
-      const r = await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw }) }, t); if (!r.ok) return /same|different/i.test((r.body && r.body.msg) || '') ? '지금 비밀번호와 다른 것으로 넣어 주세요.' : message(r);
+      if (s.member) { const x = await call(CREW, { method: 'POST', body: JSON.stringify({ op: 'pw', pw }) }, t); if (!x.ok) return (x.body && x.body.error) || message(x); }
+      const r = s.member ? { ok: true } : await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pw }) }, t); if (!r.ok) return /same|different/i.test((r.body && r.body.msg) || '') ? '지금 비밀번호와 다른 것으로 넣어 주세요.' : message(r);
       if (s.member) { await rpc('me', { p_done: true }, t); s.member = Object.assign({}, s.member, { fresh: false }); write(); } return '';
     },
     async delivery(payload) {
@@ -544,7 +552,7 @@
       },
       async get(path) {
         const t = await token(); if (!t) return null;
-        try { const res = await fetch(`${BASE}/storage/v1/object/authenticated/care-payroll-files/${s.member ? s.member.owner : s.uid}/${path}`, { headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); return res.ok ? await res.blob() : null; } catch (e) { return null; }
+        try { const res = await fetch(`${BASE}/storage/v1/object/authenticated/care-payroll-files/${s.member ? s.member.owner : s.uid}/${path}`, { headers: { apikey: API_KEY, Authorization: `Bearer ${t}` } }); if (res.ok && !/^(arch|kept)\/|\/(sg|photo)-/.test(path)) jot('파일', path.split('/').slice(0, 2).join('/')); return res.ok ? await res.blob() : null; } catch (e) { return null; }
       },
       async remove(path) {
         const t = await token(); if (!t) return false;
@@ -583,6 +591,7 @@
       if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '지피티에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.'), { status: r.status });
       return r.body;
     },
+    jot,
     signIn: (e, p, ok, stay) => run(() => null).then(() => signIn(e, p, ok, stay)),
     stay(on) { s = Object.assign({}, s, { stay: !!on }); write(); used(true); },   // 로그인 상태 유지
     get came() { try { const r = [sessionStorage.getItem(OUT) || '', sessionStorage.getItem(BACK) || '']; return { why: r[0], back: r[1] }; } catch (e) { return { why: '', back: '' }; } },
