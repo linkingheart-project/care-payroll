@@ -152,6 +152,13 @@
     if (d.on) d.on.forEach((i) => marks[i] && flip(marks[i])); else el.querySelectorAll('[data-on]').forEach(flip); Object.keys(d.text || {}).forEach((i) => { if (cells[i]) cells[i].textContent = d.text[i]; });
     return box.innerHTML;
   }
-  LTC.formPapers = { saved, ink, LIST, yearsOf, yearOf, leaveBox, routineText };
+  /* 휴대폰: 종이가 화면보다 넓으면 폭에 맞춰 줄여 보이고, 단추를 누르면 원래 크기로 본다 */
+  let large = false;
+  function fit(box) {
+    const paper = box && box.querySelector('#fm-paper.fm-std, #fm-paper.fm-doc'); if (!paper || !box.clientWidth) return; const old = box.querySelector('.fm-big'); if (!matchMedia('(max-width: 760px)').matches) { paper.style.removeProperty('zoom'); if (old) old.remove(); return; }
+    const s = getComputedStyle(box), room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), b = old || document.createElement('button'), put = () => { if (large) paper.style.removeProperty('zoom'); else paper.style.setProperty('zoom', String(Math.min(1, room / 640))); b.textContent = large ? '화면에 맞추기' : '크게 보기'; };
+    b.type = 'button'; b.className = 'btn small no-print fm-big'; b.onclick = () => { large = !large; put(); }; if (!old) paper.before(b); put();
+  }
+  LTC.formPapers = { fit, saved, ink, LIST, yearsOf, yearOf, leaveBox, routineText };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

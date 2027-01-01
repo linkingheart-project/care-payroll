@@ -37,7 +37,7 @@
       ${o.paper ? `<div class="dv-paper ppw-body"${view === 'paper' ? '' : ' hidden'}>${o.paper}</div>` : ''}</div>
       <div class="foot">${(o.acts || []).map(([l, , c], i) => `<button type="button" class="btn${c ? ` ${c}` : ''}" data-dvact="${i}">${esc(l)}</button>`).join('')}${o.paper ? '<button type="button" class="btn" data-dv="print">인쇄</button>' : ''}<button type="button" class="btn" data-dv="close">닫기</button></div></div>`;
     document.body.append(dlg);
-    const paper = dlg.querySelector('.dv-paper'), fit = () => { if (!paper || paper.hidden) return; const pp = Array.from(paper.querySelectorAll('.pp')); if (!pp.length) return; paper.style.setProperty('--z', 1); const w = Math.max(...pp.map((x) => x.offsetWidth)); paper.style.setProperty('--z', Math.min(1, (paper.clientWidth - 24) / w).toFixed(3)); };
+    const paper = dlg.querySelector('.dv-paper'), fit = () => { if (!paper || paper.hidden) return; if (LTC.formPapers) LTC.formPapers.fit(paper); const pp = Array.from(paper.querySelectorAll('.pp')); if (!pp.length) return; paper.style.setProperty('--z', 1); const w = Math.max(...pp.map((x) => x.offsetWidth)); paper.style.setProperty('--z', Math.min(1, (paper.clientWidth - 24) / w).toFixed(3)); };
     const size0 = () => fit(); window.addEventListener('resize', size0); dlg.addEventListener('close', () => { on = false; window.removeEventListener('resize', size0); dlg.remove(); });
     dlg.addEventListener('click', (e) => {
       const st = e.target.closest('[data-rd-step]'); if (st) { const d = st.dataset.rdStep; o.steps.go(Number(d)); const n = document.querySelector(`#dv-dlg [data-rd-step="${d}"]:not([disabled])`); if (n) n.focus({ preventScroll: true }); return; }
