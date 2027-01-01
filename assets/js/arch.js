@@ -87,6 +87,6 @@
   /* 백업 파일: 보관한 내용까지 담고, 불러올 때 되돌린다 */
   async function dump() { const out = {}, miss = []; for (const [k, m] of Object.entries(data().arch || {})) for (const ym of Object.keys(m)) { const v = await get(k, ym); if (v) (out[k] = out[k] || {})[ym] = v; else miss.push([k, ym]); } return { out, miss }; }
   async function restore(all, next) { next.arch = next.arch || {}; for (const k of Object.keys(all || {})) for (const ym of Object.keys(all[k])) { const v = all[k][ym], s = JSON.stringify(v), h = print(s), was = (next.arch[k] || {})[ym] || {}; await here.set(`${key(k, ym)}.${h}`, await squeeze(s)); next.arch[k] = next.arch[k] || {}; next.arch[k][ym] = Object.assign({ n: Array.isArray(v) ? v.length : Object.keys(v).length, h, at: was.at || '' }, k === V ? { sum: sumOf(v) } : was.sum ? { sum: was.sum } : {}); } }
-  LTC.arch = { print, at, put, get, need, waiting, failed, peek, lost, again, attach, check, flush, keepVisits, sumOf, own, left, edge, rest, dump, restore, clear: () => { mem.clear(); return here.clear(); } };
+  LTC.arch = { print, at, put, get, need, waiting, failed, peek, lost, again, attach, check, flush, keepVisits, sumOf, own, left, edge, rest, dump, restore, clear: () => { clearTimeout(t); mem.clear(); return here.clear(); } };
   if (typeof module === 'object') module.exports = LTC;
 })(typeof window === 'undefined' ? globalThis : window);

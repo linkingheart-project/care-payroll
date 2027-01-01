@@ -148,6 +148,34 @@ test('올리지 못한 채 로그아웃했다가 다시 로그인해도 이 컴�
 });
 });
 
+/* ---------- 로그아웃 때 자료 지우기 ---------- */
+const AKEY = 'ltc-pay.cloud.act', old = () => String(Date.now() - 3 * 3600000), clean = (w) => w.d().staff.length === 0 && ![...w.mem.values()].some((v) => String(w.LTC.pack.dec(v)).includes('예시 s0'));
+T('대표가 로그아웃하면 서버에 올린 뒤 이 컴퓨터의 자료를 지운다', async () => {
+  NEW = true; const [sv, a] = await both(); a.edit((d) => { d.notes[0].text = '나가기 직전'; }); assert.equal(await a.LTC.cloud.signOut(), 'clean'); assert.equal(sv.row.data.notes[0].text, '나가기 직전'); assert.ok(clean(a)); assert.equal(sv.row.data.staff.length, 60);
+  await login(a); assert.equal(a.d().staff.length, 60); assert.equal(a.d().notes[0].text, '나가기 직전'); assert.equal(a.st().dirty, false); assert.equal(sv.row.data.staff.length, 60);
+});
+T('인터넷이 끊겼거나 서버가 받지 않으면 지우지 않는다', async () => {
+  NEW = true; for (const why of ['net', 500]) { const [sv, a] = await both(); a.edit((d) => { d.org.fax = '못 올림'; }); sv.broken = why; assert.equal(await a.LTC.cloud.signOut(), 'left'); assert.equal(a.d().org.fax, '못 올림'); assert.equal(a.st().on, false); assert.equal(a.st().unsent, true); }
+  const [sv, a] = await both(); sv.broken = 'net'; assert.equal(await a.LTC.cloud.signOut(), 'left'); assert.equal(a.d().staff.length, 60);   // 고친 것이 없어도 확인하지 못하면 둔다
+});
+T('지난 달 실적을 서버에 못 올렸거나 보관 사본을 못 올리면 지우지 않는다', async () => {
+  NEW = true; { const [, a] = await both(); let n = 1; a.LTC.arch = { left: () => (n ? [1] : []), flush: async () => 0, clear: () => {}, attach: () => {}, check: () => {} }; assert.equal(await a.LTC.cloud.signOut(), 'left'); assert.equal(a.d().staff.length, 60); await login(a); a.LTC.arch.flush = async () => { n = 0; return 1; }; let put = ''; a.Blob = Blob; a.LTC.cloud.files.put = async (x) => { put = x; return { ok: true }; }; const had = a.mem.has('ltc-pay.cloud.backup'); assert.equal(await a.LTC.cloud.signOut(), 'clean'); assert.equal(put, had ? 'kept/last' : ''); }
+  const [, a] = await both(); a.Blob = Blob; a.mem.set('ltc-pay.cloud.backup', a.LTC.pack.enc(JSON.stringify({ side: 'local', at: 'x', data: { staff: [{ id: 'q' }] } }))); a.LTC.cloud.files.put = async () => ({ ok: false }); assert.equal(await a.LTC.cloud.signOut(), 'left'); assert.ok(a.mem.has('ltc-pay.cloud.backup')); assert.equal(a.d().staff.length, 60);
+});
+T('두 시간 동안 쓰지 않았으면 올린 뒤 나가고, 로그인 상태 유지를 골랐거나 못 올렸으면 그대로 둔다', async () => {
+  NEW = true; const again = async (stay, f) => { const sv = server(DATA()), a = pc(sv); assert.equal(await a.LTC.cloud.signIn('a@example.invalid', 'x', false, stay), ''); await a.sync(); assert.equal(a.st().stay, stay); a.mem.set(AKEY, old()); if (f) f(sv, a); const b = pc(sv, a.mem); await wait(120); return [sv, b]; };
+  { const [sv, b] = await again(false); assert.equal(b.st().on, false); assert.ok(clean(b)); assert.equal(sv.row.data.staff.length, 60); }
+  { const [, b] = await again(true); assert.equal(b.st().on, true); assert.equal(b.d().staff.length, 60); }
+  { const [, b] = await again(false, (sv) => { sv.broken = 'net'; }); assert.equal(b.st().on, true); assert.equal(b.d().staff.length, 60); }
+  { const [sv, b] = await again(false, (sv_, a) => { a.edit((d) => { d.org.fax = '마지막'; }); a.mem.set(AKEY, old()); }); assert.equal(sv.row.data.org.fax, '마지막'); assert.ok(clean(b)); }
+  { const [, b] = await again(false, (sv, a) => { a.mem.set('ltc-pay.cloud.edit', String(Date.now() - 60000)); }); assert.equal(b.st().on, true, '쓰다 만 글이 있는 창이 있으면 기다린다'); }
+  { const [, b] = await again(false, (sv, a) => { a.mem.set(AKEY, String(Date.now() - 3600000)); }); assert.equal(b.st().on, true); }
+});
+T('로그인이 풀린 채 두 시간이 지나면 자료를 지우되, 이 컴퓨터에만 있는 것이 있으면 두지 않고 남긴다', async () => {
+  NEW = true; const cut = async (f) => { const sv = server(DATA()), a = pc(sv); await login(a); sv.over = 1; const k = JSON.parse(a.mem.get('ltc-pay.cloud2')); k.exp = 0; a.mem.set('ltc-pay.cloud2', JSON.stringify(k)); const b = pc(sv, a.mem); await b.sync(); assert.equal(b.st().expired, true); if (f) f(b); b.mem.set(AKEY, old()); const c = pc(sv, b.mem); await wait(80); return c; };
+  assert.ok(clean(await cut())); assert.equal((await cut((b) => b.edit((d) => { d.org.fax = '새로 고침'; }))).d().org.fax, '새로 고침'); assert.equal((await cut((b) => b.mem.set('ltc-pay.cloud.backup', b.LTC.pack.enc('{"side":"local"}')))).d().staff.length, 60);
+});
+
 T('예전 방식으로 쓰다가 서버가 옮겨져도 고치던 것까지 이어지고, 바뀐 기록만 받는다', async () => {
   NEW = false; const old = server(DATA()), a = pc(old), b = pc(old); await login(a); await login(b); a.edit((d) => { d.notes[5].text = '옮기기 전'; }); await a.sync(); await b.sync(); const at = old.row.updated_at;
   const sv = split(old.row.data); sv.at = at; sv.recs.forEach((r) => { r.at = at; }); a.fetch = b.fetch = sv.fetch; b.edit((d) => { d.notes[6].text = '옮기는 사이 고침'; d.org.tel = '02'; });
@@ -184,7 +212,7 @@ T('고치는 사이에 권한이 바뀌면 올리지 않고 서버 자료로 맞
   const sv = crew(); sv.perm = Object.assign({}, PERM, { staff: 2 }); const w = pc(sv); await enter(w); sv.perm = Object.assign({}, PERM, { staff: 2, pay: 2 }); w.edit((d) => { d.staff[0].name = '바꿈'; }); await w.sync(); await w.sync(); assert.equal(sv.row.data.staff[0].account, '계좌'); assert.equal(sv.last, undefined); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(w.st().dirty, false);
 });
 T('대표 자료가 있던 컴퓨터에서 직원이 로그인하면 먼저 묻고, 나가면 자료를 남기지 않는다', async () => {
-  const sv = crew(), w = pc(sv); await login(w); await w.LTC.cloud.signOut(); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(await enter(w), 'replace'); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(w.st().on, false);
+  const sv = crew(), w = pc(sv); await login(w); sv.broken = 500; w.edit((d) => { d.org.fax = '못 올림'; }); assert.equal(await w.LTC.cloud.signOut(), 'left'); sv.broken = 0; assert.equal(w.d().staff[0].account, '계좌'); assert.equal(await enter(w), 'replace'); assert.equal(w.d().staff[0].account, '계좌'); assert.equal(w.st().on, false);
   assert.equal(await enter(w, true), ''); assert.equal(w.d().staff[0].account, undefined); w.edit((d) => { d.notes[0].text = '나가기 전'; }); await w.LTC.cloud.signOut(); assert.equal(sv.row.data.notes[0].text, '나가기 전'); assert.equal(w.d().staff.length, 0); assert.equal([...w.mem.values()].some((v) => String(w.LTC.pack.dec(v)).includes('나가기 전')), false);
 });
 T('직원 로그인이 풀렸다가 같은 사람이 다시 들어오면 못 올린 것을 마저 올리고, 대표가 들어오면 대표 자료를 덮지 않는다', async () => {

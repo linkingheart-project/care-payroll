@@ -7,6 +7,21 @@
   const cloud = LTC.cloud;
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }); };
   let cloudNote = '';
+  // 저절로 로그아웃해 이 화면으로 온 까닭
+  if (cloud && cloud.came && cloud.came.why === 'idle' && !cloud.state.on) cloudNote = { text: '두 시간 동안 쓰지 않아 자동으로 로그아웃했습니다. 자료는 서버에 그대로 있습니다.' };
+  /* 로그인할 때 고른 것(아이디 기억하기, 로그인 상태 유지)은 이 컴퓨터에만 적는다. 비밀번호는 적지 않고 브라우저의 비밀번호 저장에 맡긴다 */
+  const PREF = 'ltc-pay.cloud.id', pref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } };
+  const keepPref = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { /* 무시 */ } };
+  async function keepLogin(id, pw, mem, stay) {
+    keepPref(mem ? { id, mem: 1, stay: stay ? 1 : 0 } : { stay: stay ? 1 : 0 });
+    try { if (mem && window.PasswordCredential) await navigator.credentials.store(new window.PasswordCredential({ id, password: pw, name: '마음이음' })); else if (!mem && navigator.credentials && navigator.credentials.preventSilentAccess) await navigator.credentials.preventSilentAccess(); } catch (e) { /* 브라우저가 저장하지 않아도 로그인은 된다 */ }
+  }
+  let asked = false;
+  async function fillLogin() {
+    const id = document.getElementById('cloud-email'), pw = document.getElementById('cloud-pw'); if (!id || asked || !pref().mem) return; asked = true;
+    try { const c = window.PasswordCredential && await navigator.credentials.get({ password: true, mediation: 'silent' }), b = document.getElementById('cloud-pw'); if (c && c.password && b && !b.value && document.getElementById('cloud-email').value === c.id) b.value = c.password; } catch (e) { /* 직접 넣으면 된다 */ }
+  }
+  const stayBox = (on) => `<label class="k"><input type="checkbox" id="cloud-stay"${on ? ' checked' : ''}><span>로그인 상태 유지<span class="hint">체크하지 않으면 두 시간 동안 쓰지 않을 때 로그아웃합니다.</span></span></label>`;
   function cloudBox() {
     if (!cloud) return '';
     const c = cloud.state;
@@ -17,6 +32,7 @@
       ${c.member.fresh ? '<p class="notice">처음 받은 비밀번호를 나만 아는 것으로 바꿔 주세요.</p>' : ''}
       <form id="cloud-pwform" class="cloudform"><p class="hint">4자 이상이면 됩니다. 영문·숫자·기호를 섞지 않아도 됩니다.</p><label class="f"><span>새 비밀번호</span><input type="password" id="cloud-new" autocomplete="new-password" required minlength="4"></label><label class="f"><span>새 비밀번호 한 번 더</span><input type="password" id="cloud-new2" autocomplete="new-password" required minlength="4"></label>
       <div class="actions"><button type="submit" class="btn main">비밀번호 바꾸기</button><button type="button" class="btn" id="cloud-out">로그아웃</button></div></form>
+      ${stayBox(c.stay)}
       <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l], i) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td><td class="l">${LTC.ui.pages[i].items.filter((x) => Array.isArray(x) && !['entry', 'carefor', 'access', 'settings'].includes(x[0]) && LTC.ui.lvl(x[0]) < (c.member.perm[k] || 0)).map((x) => `${esc(x[1])}: ${LTC.roles.LEVELS[LTC.ui.lvl(x[0])]}`).join(', ')}</td></tr>`).join('')}</tbody></table>
       <p class="hint">다른 메뉴가 필요하면 기관 대표에게 말씀해 주세요. 로그아웃하면 이 컴퓨터에 받아 둔 자료가 지워집니다.</p>`;
     }
@@ -24,10 +40,12 @@
       return `<h2 id="cloud">서버 저장</h2>
       <p>로그인하면 자료를 서버에도 저장합니다. 다른 컴퓨터나 휴대폰에서 같은 계정으로 로그인하면 이어서 쓸 수 있습니다. 자료는 로그인한 본인만 볼 수 있습니다.</p>
       ${c.expired ? '<p class="notice error">서버 로그인이 끝났습니다. 다시 로그인하세요. 자료는 이 기기에 그대로 있습니다.</p>' : ''}${note}
-      <form id="cloud-form" class="cloudform"><label class="f"><span>아이디 또는 이메일</span><input type="text" id="cloud-email" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(LTC.roles.idOf(c.email))}"></label>
+      <form id="cloud-form" class="cloudform"><label class="f"><span>아이디 또는 이메일</span><input type="text" id="cloud-email" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(pref().id || LTC.roles.idOf(c.email))}"></label>
       <label class="f"><span>비밀번호</span><input type="password" id="cloud-pw" autocomplete="current-password" required minlength="4"></label>
+      <label class="k"><input type="checkbox" id="cloud-mem"${pref().mem ? ' checked' : ''}><span>아이디·비밀번호 기억하기<span class="hint">브라우저가 저장할지 물으면 ‘저장’을 누르세요.</span></span></label>
+      ${stayBox(pref().stay)}
       <div class="actions"><button type="submit" class="btn main" id="cloud-in">로그인</button></div></form>
-      <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 비밀번호는 다른 곳에서 쓰지 않는 것으로 넣으세요. 직원 계정은 4자 이상, 대표 계정은 8자 이상입니다.</p>`;
+      <p class="hint" style="margin-top:10px">서버에는 직원 급여와 수급자 정보가 올라갑니다. 여러 사람이 쓰는 컴퓨터에서는 두 칸 모두 체크하지 마세요. 직원 계정은 4자 이상, 대표 계정은 8자 이상입니다.</p>`;
     }
     const pending = c.pending ? `<p class="notice error">서버에 있는 자료와 이 기기의 자료가 서로 다릅니다. 어느 쪽을 쓸지 고르세요. 고르기 전에는 서버에 저장하지 않습니다. 걱정되면 먼저 아래에서 백업 파일을 받아 두세요.</p>
       <div class="actions"><button type="button" class="btn main" id="cloud-pull">서버 자료 불러오기</button><button type="button" class="btn" id="cloud-push">이 기기 자료를 서버에 올리기</button></div>` : '';
@@ -38,7 +56,7 @@
       : `<p>${c.at ? `서버에 마지막으로 저장한 때: <strong>${esc(when(c.at))}</strong>` : '아직 서버에 저장한 자료가 없습니다.'}${c.dirty ? ' · 올리지 못한 변경이 있습니다.' : ''}${store.data.sample ? ' · 예시 자료는 서버에 올리지 않습니다.' : ''}</p>`;
     return `<h2 id="cloud">서버 저장</h2>
       <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에 저장하고, 다른 기기에서 고친 것은 1분 안에 알아서 불러옵니다.</p>${note}${pending}${kept}${status}
-      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>${aiBox()}`;
+      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>${stayBox(c.stay)}<p class="hint">로그아웃하면 서버에 다 올라간 것을 확인한 뒤 이 컴퓨터에 받아 둔 자료를 지웁니다.</p>${aiBox()}`;
   }
   /* 자동작성의 지피티 연결: 동의서 문구를 확인한 날과 이번 달 쓴 횟수 */
   let ai = null;
@@ -243,16 +261,16 @@
       <section data-part="data"${part === 'data' ? '' : ' hidden'}>
       <h2 id="data">자료 백업</h2>
       <p>${cloud && cloud.state.on ? '서버에 저장하고 있어도 급여를 마감할 때마다 백업 파일을 받아 두면 안전합니다.' : '로그인하지 않으면 입력한 자료는 이 브라우저에만 있습니다. 브라우저 기록을 지우거나 컴퓨터를 바꾸면 사라지니 급여를 마감할 때마다 백업 파일을 받아 두세요.'}</p>
-      <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>
+      <div class="actions"><button type="button" class="btn main" id="backup">백업 파일 받기</button><button type="button" class="btn" id="restore">백업 파일 불러오기</button><input type="file" id="file" accept=".mieum,.json,application/json" hidden>
       <button type="button" class="btn danger" id="wipe">모든 자료 지우기</button></div>
       <div class="no-print"><h3>최근 저장 및 백업 이력</h3>
       ${LTC.ui.eventLog().length ? `<div class="scroll"><table class="narrow" data-sort-keep><thead><tr><th scope="col">일시</th><th scope="col">작업</th><th scope="col">그때 자료</th></tr></thead>
         <tbody>${LTC.ui.eventLog().slice(0, 10).map((x) => `<tr><td class="nw">${esc(when(x.at))}</td><td class="c nw">${esc(x.kind)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">아직 기록이 없습니다. 이제부터 서버에 저장하거나 백업 파일을 받으면 여기에 적힙니다.</p>'}
       <p class="hint">이력은 이 기기에서 한 일만, 최근 것부터 10건 보여 줍니다.</p></div>
-      <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 암호화되지 않은 채 들어 있습니다. 여러 사람이 쓰는 컴퓨터라면 사용 후 자료를 지우고, 파일은 안전한 곳에 보관하세요.</p>
+      <p class="hint" style="margin-top:14px">백업 파일에는 직원 급여와 수급자 정보가 들어 있어 받을 때 정한 암호로 잠급니다. 암호를 잊으면 누구도 열 수 없으니 따로 적어 두세요. 예전에 받은 .json 백업 파일은 잠겨 있지 않으니 안전한 곳에 두세요. 그대로 불러올 수 있습니다.</p>
       </section>
       </div></div>`;
-    designStart();
+    designStart(); fillLogin();
     const d = app.querySelector('details');
     d.addEventListener('toggle', () => { openPrices = d.open; });
   });
@@ -298,9 +316,10 @@
     if (t.id === 'file' && t.files[0]) restore(t.files[0]);
   });
 
+  async function unlocked(file) { const u = new Uint8Array(await file.arrayBuffer()); if (!LTC.safe.locked(u)) return new TextDecoder().decode(u); let text = null; await LTC.safe.ask(false, async (pw) => { text = await LTC.safe.open(u, pw); return text !== null; }); return text; }
   function restore(file) {
-    file.text().then(async (text) => {
-      let next;
+    unlocked(file).then(async (text) => {
+      if (text === null) return; let next;
       try { next = JSON.parse(text); } catch (err) { next = null; }
       const ok = next && [1, 2].includes(next.version) && Array.isArray(next.staff) && Array.isArray(next.clients) && next.months && typeof next.months === 'object' && !Array.isArray(next.months);
       if (!ok) { alert('이 프로그램에서 받은 백업 파일이 아닙니다. 파일을 다시 골라 주세요. 지금 자료는 그대로입니다.'); return; }
@@ -321,7 +340,7 @@
       delete store.data.rateOverrides[year]; store.save(); render(); toast('기본값으로 되돌렸습니다.');
     }
     if (look && designClick(e)) return;
-    if (e.target.id === 'backup') LTC.ui.backup();
+    if (e.target.id === 'backup') { LTC.ui.backup(); return; }
     if (e.target.id === 'restore') document.getElementById('file').click();
     if (e.target.id === 'wipe') {
       const on = cloud && cloud.state.on;
@@ -355,8 +374,9 @@
       done(await cloud.restoreBackup() ? '보관한 자료로 되돌렸습니다.' : '보관한 자료가 없습니다.');
     }
     if (id === 'cloud-drop') { if (await LTC.links.ask({ title: '보관한 자료를 지울까요?', note: '지금 쓰는 자료에는 영향이 없습니다.' })) { await cloud.dropBackup(); done('보관한 자료를 지웠습니다.'); } }
-    if (id === 'cloud-out') { const mine = !!cloud.state.member; cloud.signOut().then(() => { done(mine ? '로그아웃했습니다. 이 컴퓨터에 받아 둔 자료를 지웠습니다.' : '로그아웃했습니다. 자료는 이 기기에 그대로 있습니다.'); renderRail(); }); }
+    if (id === 'cloud-out') { e.target.disabled = true; toast('서버에 다 올라갔는지 확인하는 중입니다.'); cloud.signOut().then((r) => { done(r === 'clean' ? '로그아웃했습니다. 이 컴퓨터에 받아 둔 자료를 지웠습니다.' : '로그아웃했습니다. 서버에 올리지 못한 것이 있어 이 컴퓨터의 자료는 지우지 않았습니다. 인터넷을 확인하고 다시 로그인하면 마저 올립니다.', r !== 'clean'); renderRail(); }); }
   });
+  app.addEventListener('change', (e) => { if (e.target.id === 'cloud-stay' && cloud.state.on) { const p = pref(); p.stay = e.target.checked ? 1 : 0; keepPref(p); cloud.stay(e.target.checked); toast(e.target.checked ? '로그인 상태를 유지합니다.' : '두 시간 동안 쓰지 않으면 자동으로 로그아웃합니다.'); } });
   app.addEventListener('submit', (e) => {
     if (e.target.id === 'cloud-pwform') {
       e.preventDefault(); const a = document.getElementById('cloud-new').value, say = (text, bad) => { cloudNote = { text, bad }; render(); };
@@ -366,13 +386,13 @@
     if (e.target.id !== 'cloud-form') return;
     e.preventDefault();
     const email = document.getElementById('cloud-email').value.trim(), pw = document.getElementById('cloud-pw').value;
-    const b = document.getElementById('cloud-in'); b.disabled = true;
+    const b = document.getElementById('cloud-in'), mem = document.getElementById('cloud-mem').checked, stay = document.getElementById('cloud-stay').checked; b.disabled = true; b.textContent = '불러오는 중';
     const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); renderRail(); };
     const go = async (ok) => {
-      const r = await cloud.signIn(email, pw, ok);
+      const r = await cloud.signIn(email, pw, ok, stay);
       if (r !== 'replace') return r;
       return (await LTC.ui.ask('이 컴퓨터에 다른 계정의 자료가 남아 있습니다. 지우고 이 계정의 자료를 불러올까요? 서버에 있는 자료는 지워지지 않습니다.')) ? go(true) : '로그인하지 않았습니다. 이 컴퓨터의 자료는 그대로 있습니다.';
     };
-    go().then((r) => done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r)).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
+    go().then(async (r) => { if (!r) { await keepLogin(email, pw, mem, stay); const back = cloud.came.back; cloud.here(); if (back && !cloud.state.pending && !cloud.state.error) { location.href = back; return; } } done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r); }).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
   });
 })();

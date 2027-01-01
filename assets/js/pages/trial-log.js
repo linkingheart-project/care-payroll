@@ -34,13 +34,13 @@
   /* 베타테스터 신청: 체험 페이지에서 받은 선착순 목록 */
   function beta(what) {
     const l = got.beta || [], seats = got.seats || 50, wait = l.filter((x) => !x.mailed).length;
-    return `${line(what, `${l.length}곳 신청 · ${Math.max(0, seats - l.length)}자리 남음`)}${got.mail ? '' : '<p class="hint">메일을 보낼 아이디와 비밀번호가 아직 서버에 등록되지 않았습니다. 등록하면 그동안 들어온 신청도 메일로 보냅니다.</p>'}
-      ${K.table(['번호', '신청한 때', '기관명', '주소', '이메일', '연락처', '수급자 수', '메일'], l.map((x) => `<tr><td class="r nw">${x.no}</td><td class="nw">${at(x.at)}</td>${click(`join=${x.no}`, `<b>${esc(x.org)}</b>`)}<td>${esc(x.addr)}</td><td class="nw">${esc(x.email)}</td><td class="nw">${esc(x.phone)}</td><td class="r nw">${Number(x.count)}명</td><td class="nw">${x.mailed ? '보냄' : '못 보냄'}</td></tr>`),
+    return `${line(what, `${l.length}곳 신청 · ${Math.max(0, seats - l.length)}자리 남음`)}
+      ${K.table(['번호', '신청한 때', '기관명', '주소', '이메일', '연락처', '수급자 수'].concat(got.mail ? ['메일'] : []), l.map((x) => `<tr><td class="r nw">${x.no}</td><td class="nw">${at(x.at)}</td>${click(`join=${x.no}`, `<b>${esc(x.org)}</b>`)}<td>${esc(x.addr)}</td><td class="nw">${esc(x.email)}</td><td class="nw">${esc(x.phone)}</td><td class="r nw">${Number(x.count)}명</td>${got.mail ? `<td class="nw">${x.mailed ? '보냄' : '못 보냄'}</td>` : ''}</tr>`),
       { cls: 'od tl2', none: '아직 신청한 기관이 없습니다.', hint: `체험 페이지의 ‘베타테스터 모집’ 창에서 받은 신청입니다.${wait && got.mail ? ' 못 보낸 메일은 이 화면을 열 때마다 다시 보냅니다.' : ''}` })}`;
   }
   function openBeta(no) {
     const x = (got.beta || []).find((y) => y.no === no); if (!x) return;
-    K.win(x.org, `<table class="nt-g"><tbody>${[['신청한 때', at(x.at)], ['주소', x.addr], ['이메일', x.email], ['연락처', x.phone], ['현재 수급자 수', `${Number(x.count)}명`], ['개인정보 동의', at(x.agree)], ['메일', x.mailed ? '보냄' : '못 보냄']].map(([k, v]) => `<tr><th scope="row" class="tl-k">${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`,
+    K.win(x.org, `<table class="nt-g"><tbody>${[['신청한 때', at(x.at)], ['주소', x.addr], ['이메일', x.email], ['연락처', x.phone], ['현재 수급자 수', `${Number(x.count)}명`], ['개인정보 동의', at(x.agree)], ...(got.mail ? [['메일', x.mailed ? '보냄' : '못 보냄']] : [])].map(([k, v]) => `<tr><th scope="row" class="tl-k">${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`,
       `<button type="button" class="btn danger" data-gone="${x.no}">신청 지우기</button>`);
   }
   document.addEventListener('click', async (e) => {

@@ -45,7 +45,7 @@
     const other = read(); if (other.access && other.refresh !== s.refresh && other.exp - Date.now() > 60000) { s = other; return s.access; } // 다른 탭이 방금 새로 받은 것
     const r = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: s.refresh }) });
     if (r.ok && r.body && r.body.access_token) { keep(r.body); return s.access; }
-    if ([400, 401, 403].includes(r.status)) { s = Object.assign({ email: s.email, expired: true }, s.member ? { member: s.member, at: s.at, dirty: s.dirty } : {}, unsent()); write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
+    if ([400, 401, 403].includes(r.status)) { s = Object.assign({ email: s.email, expired: true, stay: !!s.stay, hold: !!s.pending }, s.member ? { member: s.member, at: s.at, dirty: s.dirty } : {}, unsent()); write(); say('서버 로그인이 끝났습니다. 설정·백업에서 다시 로그인하세요.'); }
     return null;
   }
   const message = (r) => {
@@ -339,7 +339,7 @@
     changed();
     return true;
   }
-  const dropBackup = () => { try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); return box.drop(); };
+  const dropBackup = () => { if (s.access && !s.member) LTC.cloud.files.remove(KEPT_AT); try { localStorage.removeItem(BKEY); } catch (e) { /* 무시 */ } changed(); return box.drop(); };
 
   async function pull(auto) {
     const got = await whole();
@@ -386,7 +386,7 @@
   const run = (job) => { busy = (busy || Promise.resolve()).then(job).catch(() => { lastError = DOWN; busyNow = false; step = null; changed(); tell(); }).then((x) => { again(); return x; }); return busy; };
 
   // ok: 이 컴퓨터에 남은 다른 계정의 자료를 지워도 되는지 물어본 뒤
-  async function signIn(name, password, ok) {
+  async function signIn(name, password, ok, stay) {
     const email = LTC.roles ? LTC.roles.mailOf(name) : name; if (LTC.roles) password = LTC.roles.pwOf(email, password);
     const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok || !r.body || !r.body.access_token) return message(r);
@@ -398,8 +398,8 @@
     if (other) await wipe();
     s = other || (s.was && s.was !== email) ? {} : { changedAt: s.changedAt };   // 다른 계정으로 로그인한 것이면 앞 계정의 자료로 덮지 않는다
     if (m) { s.member = { owner: m.owner, name: m.name, perm: m.perm, fresh: !!m.fresh }; if (!other && before.member) { s.at = before.at; s.dirty = before.dirty; if (S.text(before.member.perm) !== S.text(m.perm) || before.member.moved) s.member.moved = true; } }
-    keep(r.body, email); try { localStorage.setItem(WKEY, uid); } catch (e) { /* 무시 */ }
-    await firstSync();
+    s.stay = !!stay; keep(r.body, email); try { localStorage.setItem(WKEY, uid); } catch (e) { /* 무시 */ } used(true);
+    await firstSync(); if (!m) await keptBack();
     return '';
   }
   async function signUp(email, password) {
@@ -409,18 +409,69 @@
     if (r.body && r.body.access_token) { s = {}; keep(r.body, email); await firstSync(); return ''; }
     return 'confirm';
   }
-  async function signOut() {
-    const mine = !!s.member; if (mine && s.dirty) { try { await push(); } catch (e) { /* 올리지 못해도 나간다 */ } }
-    const t = s.access; if (mine) { s.dirty = false; await wipe(); } // 직원 계정의 자료는 컴퓨터에 남기지 않는다
-    s = unsent(); mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
-    if (t) { try { await call('/auth/v1/logout?scope=local', { method: 'POST' }, t); } catch (e) { /* 이 기기에서는 이미 로그아웃했다 */ } }
+  /* 서버에 다 올라갔는지: 못 올린 것을 마저 올려 보고, 서버에 자료가 있는 것까지 확인한다. 하나라도 모르면 false */
+  async function allSent() {
+    if (store.data.sample) return true; if (!s.access || store.data.loadError || store.lost) return false;
+    const up = async () => { if (s.pending) await settle(); else if (s.dirty) await push(); return !s.dirty && !s.pending; };
+    if (!await up()) return false;
+    if (LTC.arch && LTC.arch.left().length) { const n = await LTC.arch.flush(); if (LTC.arch.left().length) return false; if (n) { store.save(); clearTimeout(timer); if (!await up()) return false; } }
+    const got = await stamp(); return !got.fail && !s.dirty && (got.row ? !!s.at : !hasData(store.data));
   }
+  /* 되살리려고 둔 사본(덮인 쪽 자료)은 이 컴퓨터에만 있다. 지우기 전에 서버의 본인 폴더에 올려 두고, 다시 로그인하면 가져온다 */
+  const KEPT_AT = 'kept/last';
+  async function keptUp() { if (!mark()) return true; const b = await readBackup(); if (!b) return true; return !!(await LTC.cloud.files.put(KEPT_AT, new Blob([LTC.pack.enc(JSON.stringify(b))]), 'application/octet-stream')).ok; }
+  async function keptBack() { try { if (mark() || !s.access || s.member || !root.Blob) return; const f = await LTC.cloud.files.get(KEPT_AT); if (f && await stow(JSON.parse(LTC.pack.dec(await f.text())))) changed(); } catch (e) { /* 사본이 없어도 쓰는 데는 지장이 없다 */ } }
+  // 돌려주는 것: 'clean' 자료까지 지우고 나감 · 'left' 못 올린 것이 있어 자료를 남기고 나감 · 'held' 나가지 않음(저절로 나갈 때만)
+  async function signOut(auto) {
+    clearTimeout(timer); const mine = !!s.member; let ok = false; try { ok = await allSent() && (mine || await keptUp()); } catch (e) { /* 확인하지 못하면 올라가지 않은 것으로 본다 */ }
+    if (auto === true && !ok) return 'held';   // 저절로 나갈 때는 서버에 다 올라간 것을 확인해야만 나간다
+    const t = s.access, clean = mine || ok; if (clean) { clearTimeout(timer); s.dirty = false; await wipe(); } // 직원 계정의 자료는 늘, 대표 계정의 자료는 서버에 다 올라갔을 때 지운다
+    s = clean ? {} : unsent(); mem = null; lastError = ''; try { localStorage.removeItem(HKEY); } catch (e) { /* 무시 */ } write();
+    if (t) { try { await call('/auth/v1/logout?scope=local', { method: 'POST' }, t); } catch (e) { /* 이 기기에서는 이미 로그아웃했다 */ } }
+    return clean ? 'clean' : 'left';
+  }
+
+  /* ---------- 오래 쓰지 않으면 저절로 로그아웃 ----------
+     두 시간 동안 마우스도 글쇠도 움직이지 않으면 서버에 다 올라간 것을 확인하고 나간다. ‘로그인 상태 유지’를 고르면 하지 않는다.
+     마지막으로 쓴 때는 창끼리 함께 본다. 쓰다 만 글이 있는 창이 하나라도 있으면 기다린다 */
+  const AKEY = 'ltc-pay.cloud.act', EKEY = 'ltc-pay.cloud.edit', IDLE = 7200000, SOON = 300000, OUT = 'ltc-out', BACK = 'ltc-back';
+  const num_ = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch (e) { return 0; } }, put_ = (k, v) => { try { if (v) localStorage.setItem(k, String(v)); else localStorage.removeItem(k); } catch (e) { /* 무시 */ } };
+  const timed = () => !s.stay && (!!s.access || (!!s.expired && !s.changedAt)) && !root.LTC_PRACTICE_ON;
+  let usedAt = 0, draft = null, drafted = false, note = null, going = false;
+  const hush = () => { if (note) { const d = note; note = null; if (d.open) d.close(); d.remove(); } };
+  function used(now) { const t = Date.now(); if (now !== true && (t - usedAt < 20000 || !timed())) return; const last = num_(AKEY); if (now !== true && last && t - last > IDLE) { idle(); return; } usedAt = t; put_(AKEY, t); hush(); }
+  const writing = () => { if (!draft || !draft.isConnected) return false; const d = draft.closest('dialog'); return d ? d.open : draft.tagName === 'TEXTAREA'; };
+  function idle() {
+    if (!timed() || going) return; const t = Date.now(), last = num_(AKEY); if (!last) { put_(AKEY, t); return; }
+    if (writing()) { drafted = true; put_(EKEY, t); } else if (drafted) { drafted = false; put_(EKEY, 0); }
+    if (t - num_(EKEY) < 43200000) { hush(); return; }
+    if (t - last >= IDLE) { going = true; hush(); run(leaveIdle).then(() => { going = false; }); return; }
+    if (t - last >= IDLE - SOON && !note && document.visibilityState !== 'hidden' && !document.querySelector('dialog[open]')) warn();
+  }
+  function warn() {
+    const d = note = document.createElement('dialog'); d.className = 'ask'; d.setAttribute('aria-labelledby', 'idle-t');
+    d.innerHTML = '<form method="dialog"><div class="body"><h2 id="idle-t">5분 뒤 자동으로 로그아웃합니다</h2><p>오래 쓰지 않아 자료를 지키려고 로그아웃합니다. 계속 쓰려면 화면을 누르세요.</p></div><div class="foot"><button type="submit" class="btn main">계속 쓰기</button></div></form>';
+    d.addEventListener('close', () => { if (note === d) { note = null; d.remove(); used(true); } }); document.body.appendChild(d); d.showModal();
+  }
+  async function leaveIdle() {
+    if (!timed() || Date.now() - num_(AKEY) < IDLE) return;   // 그사이 다른 창에서 썼다
+    if (s.access) { const r = await signOut(true); if (r === 'held') { if (!idle.told) { idle.told = true; say('서버에 올리지 못한 것이 있어 자동 로그아웃을 미뤘습니다.'); } if (!lastError) lastError = DOWN; changed(); return; } }
+    else { if (s.hold || mark() || store.lost || store.data.loadError || (LTC.arch && LTC.arch.left().length)) return; await wipe();   // 로그인이 이미 풀려 서버에 물어볼 수 없다. 이 컴퓨터에만 있는 것이 하나라도 있으면 지우지 않는다
+      s = {}; mem = null; lastError = ''; write(); }
+    door('idle');
+  }
+  // 로그인 화면으로 보낸다. 로그인하면 보던 화면으로 돌아온다
+  function door(why) { try { sessionStorage.setItem(OUT, why); if (!/settings\.html$/.test(root.location.pathname || '')) sessionStorage.setItem(BACK, root.location.href); } catch (e) { /* 무시 */ } if (/settings\.html$/.test(root.location.pathname || '')) { root.location.hash = 'login'; if (root.location.reload) root.location.reload(); } else if (root.location.replace) root.location.replace('settings.html#login'); }
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'].forEach((k) => document.addEventListener(k, used, { passive: true, capture: true }));
+  document.addEventListener('input', (e) => { const t = e.target; if (t && t.closest && (t.closest('dialog') || t.tagName === 'TEXTAREA')) draft = t; }, true);
+  setInterval(idle, 30000); root.addEventListener('pagehide', () => { if (drafted) put_(EKEY, 0); });
 
   // 저장할 때마다 서버에도 올린다 (잠깐 모았다가 한 번에)
   ['save', 'closeMonth', 'reopenMonth', 'replaceAll', 'reset'].forEach((name) => {
     const inner = store[name];
     store[name] = function () {
       const out = inner.apply(store, arguments);
+      if (!quiet && draft && draft.closest && !draft.closest('dialog')) draft = null;   // 저장했으니 쓰다 만 글이 아니다
       // 마지막으로 고친 때. 서버 자료와 어긋났을 때 어느 쪽이 나중인지 가린다
       if (!quiet) { s.changedAt = Date.now(); if (!s.access) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { /* 무시 */ } } }
       if (!quiet && s.access) {
@@ -436,7 +487,10 @@
   // 다른 화면으로 넘어가기 전에 올리지 못한 것은 다음 화면을 열 때 올린다
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && s.access && s.dirty && !s.pending) { clearTimeout(timer); run(() => push()); } });
   setTimeout(() => run(moveBackup), 0);
-  if (s.access) setTimeout(() => run(check), 0);
+  if (timed() && num_(AKEY) && Date.now() - num_(AKEY) >= IDLE && Date.now() - num_(EKEY) >= 43200000) setTimeout(() => { going = true; run(leaveIdle).then(() => { going = false; if (s.access) run(check); }); }, 0);
+  else { if (timed()) used(true); if (s.access) setTimeout(() => run(check), 0); }
+  // 로그아웃해 비운 컴퓨터에서는 어느 화면을 열어도 로그인 화면이 먼저 나온다
+  if (!s.access && !s.expired && !s.changedAt && who() && !root.LTC_PRACTICE_ON && !store.data.sample && !hasData(store.data) && !/settings\.html$/.test(root.location.pathname || '')) door('');
   // 화면을 열어 둔 동안에도 알아서 맞춘다: 1분마다, 창으로 돌아올 때, 인터넷이 다시 이어질 때
   let lastCheck = 0;
   const auto = () => { if (!s.access || document.visibilityState === 'hidden' || Date.now() - lastCheck < 5000) return; lastCheck = Date.now(); run(check); };
@@ -447,7 +501,7 @@
   root.addEventListener('online', auto);
   // 같은 브라우저의 다른 탭에서 저장하면 이 탭도 그 자료로 바꾼다
   root.addEventListener('storage', (e) => {
-    if (e.key === SKEY) { const old = s; s = read(); if ((old.member || s.member) && (old.uid !== s.uid || !!old.access !== !!s.access) && root.location.reload) { root.location.reload(); return; } changed(); return; }
+    if (e.key === SKEY) { const old = s; s = read(); if ((old.member || s.member || (old.access && !s.access && !s.expired && !s.changedAt)) && (old.uid !== s.uid || !!old.access !== !!s.access) && root.location.reload) { root.location.reload(); return; } changed(); return; }
     if (!e.newValue || !(e.key === DKEY || (LTC.big && LTC.big.news(e.key, e.newValue)))) return;
     const swap = () => {
       if (editing()) { setTimeout(swap, 3000); return; }
@@ -529,9 +583,12 @@
       if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '지피티에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.'), { status: r.status });
       return r.body;
     },
-    signIn: (e, p, ok) => run(() => null).then(() => signIn(e, p, ok)),
+    signIn: (e, p, ok, stay) => run(() => null).then(() => signIn(e, p, ok, stay)),
+    stay(on) { s = Object.assign({}, s, { stay: !!on }); write(); used(true); },   // 로그인 상태 유지
+    get came() { try { const r = [sessionStorage.getItem(OUT) || '', sessionStorage.getItem(BACK) || '']; return { why: r[0], back: r[1] }; } catch (e) { return { why: '', back: '' }; } },
+    here() { try { sessionStorage.removeItem(OUT); sessionStorage.removeItem(BACK); } catch (e) { /* 무시 */ } },
     signUp,
-    signOut,
+    signOut: () => { let r; return run(async () => { r = await signOut(); }).then(() => r || 'left'); },
     saveNow: () => run(() => { delete s.block; return push(); }).then(() => !s.dirty && !lastError),
     useServer: () => run(() => pull()),
     useLocal: () => run(() => { delete s.block; return push(true); }),
@@ -539,6 +596,6 @@
     restoreBackup, dropBackup,
     get backup() { const b = mark(); return b && (b.data || b.db) ? { from: b.from, at: b.at, saved: b.saved } : null; },
     onChange: (f) => listeners.push(f),
-    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, full: !!s.block, busy: busyNow, step, member: s.member || null, unsent: !!(s.dirty || (!s.access && s.changedAt)) }; },
+    get state() { return { on: !!s.access, email: s.email || '', at: s.at || '', stay: !!s.stay, dirty: !!s.dirty, pending: !!s.pending, expired: !!s.expired, error: lastError, full: !!s.block, busy: busyNow, step, member: s.member || null, unsent: !!(s.dirty || (!s.access && s.changedAt)) }; },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

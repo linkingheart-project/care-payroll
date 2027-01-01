@@ -95,7 +95,7 @@
   if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embed'); // 다른 화면 안에 떠 있는 창으로 열릴 때
   /* 떠 있는 창 안을 누르고 있으면 Esc가 바깥 창에 닿지 않는다: 안에 열린 창이 없을 때 바깥 창의 닫기를 대신 누른다 */
   if (document.body.classList.contains('embed') && window.parent !== window) document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], details.helpd[open]')) return; try { const d = Array.from(window.parent.document.querySelectorAll('dialog[open]')).pop(), b = d && d.querySelector('#bd-close, [data-upclose]'); if (b) b.click(); } catch (err) { /* 다른 주소의 화면 */ } });
-  const RELEASE = '0.54.9'; // 출시노트의 맨 위 번호(releases.js)와 같게
+  const RELEASE = '0.55.0'; // 출시노트의 맨 위 번호(releases.js)와 같게
   const verOf = () => (/ui\.js\?v=(\w+)/.exec((document.querySelector('script[src*="ui.js?v="]') || {}).src || '') || [])[1] || '';
   const newest = () => { let kept = ''; try { kept = localStorage.getItem('ltc-ver') || ''; } catch (e) { /* 저장 못 하는 브라우저 */ } const n = [verOf(), LTC.NEWEST || '', kept].sort((a, b) => Number(a || 0) - Number(b || 0)).pop(); if (n && n !== kept) try { localStorage.setItem('ltc-ver', n); } catch (e) { /* 위와 같음 */ } return n; };
   const link = (page) => (page === 'index' && filePage ? 'index.html' : href(page));
@@ -914,10 +914,14 @@
   });
 
   async function backup() {
+    const pw = await LTC.safe.ask(true); if (!pw) return;
+    try { await lockAndSave(pw); } catch (e) { toast('백업 파일을 만들지 못했습니다. 다시 눌러 주세요.'); }
+  }
+  async function lockAndSave(pw) {
     let kept = null; if (LTC.arch && Object.keys(store.data.arch || {}).length) { toast('보관한 지난 달 기록까지 모으는 중입니다. 잠시 기다려 주세요.'); kept = await LTC.arch.dump(); LTC.arch.rest([ym]); if (kept.miss.length && !await ask(`지난 달 기록 ${kept.miss.length}개월을 불러오지 못했습니다. 나머지만 백업할까요?`)) return; }
-    logEvent('백업 파일 받기');
     const { loadError, ...plain } = store.data; if (kept) plain.archFull = kept.out;
-    download(`요양급여수익_백업_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(plain, null, 1), 'application/json');
+    const file = await LTC.safe.lock(JSON.stringify(plain), pw); logEvent('백업 파일 받기');
+    download(`마음이음_백업_${new Date(Date.now() + 324e5).toISOString().slice(0, 10)}.mieum`, file, 'application/octet-stream');
   }
   /* 확인 창. 지우는 일은 붉은 단추로 묻는다. 누른 답을 돌려준다 */
   const nativeConfirm = window.confirm;
