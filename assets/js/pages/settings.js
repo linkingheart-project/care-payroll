@@ -6,7 +6,7 @@
 
   const cloud = LTC.cloud;
   const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }); };
-  let cloudNote = '';
+  let cloudNote = '', half = null;   // half: 비밀번호까지 맞아 여섯 자리 번호를 기다리는 로그인
   // 저절로 로그아웃해 이 화면으로 온 까닭
   if (cloud && cloud.came && cloud.came.why === 'idle' && !cloud.state.on) cloudNote = { text: '두 시간 동안 쓰지 않아 자동으로 로그아웃했습니다. 자료는 서버에 그대로 있습니다.' };
   /* 로그인할 때 고른 것(아이디 기억하기, 로그인 상태 유지)은 이 컴퓨터에만 적는다. 비밀번호는 적지 않고 브라우저의 비밀번호 저장에 맡긴다 */
@@ -36,6 +36,10 @@
       <h2>내가 볼 수 있는 메뉴</h2><table class="ac-mine"><tbody>${LTC.roles.MENUS.map(([k, l], i) => `<tr><th scope="row">${l}</th><td>${LTC.roles.LEVELS[c.member.perm[k] || 0]}</td><td class="l">${LTC.ui.pages[i].items.filter((x) => Array.isArray(x) && !['entry', 'carefor', 'access', 'settings'].includes(x[0]) && LTC.ui.lvl(x[0]) < (c.member.perm[k] || 0)).map((x) => `${esc(x[1])}: ${LTC.roles.LEVELS[LTC.ui.lvl(x[0])]}`).join(', ')}</td></tr>`).join('')}</tbody></table>
       <p class="hint">다른 메뉴가 필요하면 기관 대표에게 말씀해 주세요. 로그아웃하면 이 컴퓨터에 받아 둔 자료가 지워집니다.</p>`;
     }
+    if (!c.on && half) return `<h2 id="cloud">인증번호</h2><p>${esc(half.email)} 계정의 비밀번호가 맞습니다. 등록한 기기의 인증 앱에 보이는 여섯 자리 번호를 넣어 주세요.</p>${note}
+      <form id="cloud-codeform" class="cloudform"><label class="f"><span>여섯 자리 번호</span><input type="text" id="cloud-code" class="two-c" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+      <div class="actions"><button type="submit" class="btn main" id="cloud-in">로그인</button><button type="button" class="btn" id="cloud-back">처음으로</button></div></form>
+      <ul class="two-l"><li>번호는 30초마다 바뀝니다.</li><li>휴대폰이 없으면 함께 등록한 다른 기기의 번호를 넣어도 됩니다.</li></ul>`;
     if (!c.on) {
       return `<h2 id="cloud">서버 저장</h2>
       <p>로그인하면 자료를 서버에도 저장합니다. 다른 컴퓨터나 휴대폰에서 같은 계정으로 로그인하면 이어서 쓸 수 있습니다. 자료는 로그인한 본인만 볼 수 있습니다.</p>
@@ -56,7 +60,7 @@
       : `<p>${c.at ? `서버에 마지막으로 저장한 때: <strong>${esc(when(c.at))}</strong>` : '아직 서버에 저장한 자료가 없습니다.'}${c.dirty ? ' · 올리지 못한 변경이 있습니다.' : ''}${store.data.sample ? ' · 예시 자료는 서버에 올리지 않습니다.' : ''}</p>`;
     return `<h2 id="cloud">서버 저장</h2>
       <p><strong>${esc(c.email)}</strong> 계정으로 로그인했습니다. 고칠 때마다 서버에 저장하고, 다른 기기에서 고친 것은 1분 안에 알아서 불러옵니다.</p>${note}${pending}${kept}${status}
-      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>${stayBox(c.stay)}<p class="hint">로그아웃하면 서버에 다 올라간 것을 확인한 뒤 이 컴퓨터에 받아 둔 자료를 지웁니다.</p>${aiBox()}`;
+      <div class="actions">${c.pending ? '' : '<button type="button" class="btn main" id="cloud-save">지금 서버에 저장</button><button type="button" class="btn" id="cloud-pull">서버 자료 불러오기</button>'}<button type="button" class="btn" id="cloud-out">로그아웃</button></div>${stayBox(c.stay)}<p class="hint">로그아웃하면 서버에 다 올라간 것을 확인한 뒤 이 컴퓨터에 받아 둔 자료를 지웁니다.</p>${LTC.twoUI ? LTC.twoUI.box() : ''}${aiBox()}`;
   }
   /* 자동작성의 지피티 연결: 동의서 문구를 확인한 날과 이번 달 쓴 횟수 */
   let ai = null;
@@ -360,6 +364,7 @@
       cloud.signUp(email, pw).then((r) => done(r === 'confirm' ? '확인 메일을 보냈습니다. 메일의 링크를 누른 다음 여기서 로그인하세요.' : r || '가입하고 로그인했습니다.', !!r && r !== 'confirm'))
         .catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
     }
+    if (id === 'cloud-back') { half = null; done(''); return; }
     if (id === 'cloud-save') cloud.saveNow().then((ok) => done(ok ? '서버에 저장했습니다.' : cloud.state.error || '서버에 저장하지 못했습니다.', !ok));
     if (id === 'cloud-pull') {
       if (!await LTC.ui.ask('서버에 저장된 자료를 불러올까요? 이 기기에 있는 자료는 서버 자료로 바뀝니다.')) return;
@@ -383,16 +388,16 @@
       if (a !== document.getElementById('cloud-new2').value) { say('두 칸의 비밀번호가 서로 다릅니다.', true); return; }
       cloud.password(a).then((r) => say(r || '비밀번호를 바꿨습니다.', !!r)).catch(() => say('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true)); return;
     }
-    if (e.target.id !== 'cloud-form') return;
-    e.preventDefault();
-    const email = document.getElementById('cloud-email').value.trim(), pw = document.getElementById('cloud-pw').value;
-    const b = document.getElementById('cloud-in'), mem = document.getElementById('cloud-mem').checked, stay = document.getElementById('cloud-stay').checked; b.disabled = true; b.textContent = '불러오는 중';
+    const coded = e.target.id === 'cloud-codeform'; if (e.target.id !== 'cloud-form' && !coded) return;
+    e.preventDefault(); if (coded && !half) return;
+    const code = coded && document.getElementById('cloud-code').value, { email, pw, mem, stay } = coded ? half : { email: document.getElementById('cloud-email').value.trim(), pw: document.getElementById('cloud-pw').value, mem: document.getElementById('cloud-mem').checked, stay: document.getElementById('cloud-stay').checked };
+    const b = document.getElementById('cloud-in'); b.disabled = true; b.textContent = '불러오는 중';
     const done = (text, bad) => { cloudNote = text ? { text, bad } : ''; render(); renderRail(); };
     const go = async (ok) => {
-      const r = await cloud.signIn(email, pw, ok, stay);
+      const r = coded ? await cloud.code(code, ok) : await cloud.signIn(email, pw, ok, stay);
       if (r !== 'replace') return r;
       return (await LTC.ui.ask('이 컴퓨터에 다른 계정의 자료가 남아 있습니다. 지우고 이 계정의 자료를 불러올까요? 서버에 있는 자료는 지워지지 않습니다.')) ? go(true) : '로그인하지 않았습니다. 이 컴퓨터의 자료는 그대로 있습니다.';
     };
-    go().then(async (r) => { if (!r) { await keepLogin(email, pw, mem, stay); const back = cloud.came.back; cloud.here(); if (back && !cloud.state.pending && !cloud.state.error) { location.href = back; return; } } done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r); }).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
+    go().then(async (r) => { if (r === 'code') { half = { email, pw, mem, stay }; done(''); const q = document.getElementById('cloud-code'); if (q) q.focus(); return; } if (coded && /^비밀번호부터|비밀번호부터 다시/.test(r || '')) half = null; if (!r) { half = null; await keepLogin(email, pw, mem, stay); const back = cloud.came.back; cloud.here(); if (back && !cloud.state.pending && !cloud.state.error) { location.href = back; return; } } done(r || (cloud.state.pending ? '' : '로그인했습니다.'), !!r); }).catch(() => done('서버에 닿지 못했습니다. 인터넷을 확인하세요.', true));
   });
 })();

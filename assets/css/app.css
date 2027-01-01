@@ -2926,3 +2926,7 @@ select.who-sel { display: block; width: auto !important; min-width: 150px !impor
 .cloudform label.k { padding: 2px 0; } .cloudform label.k input, label.k #cloud-stay { width: 18px; flex: 0 0 auto; }
 dialog.ask form.lock .body { display: grid; gap: 12px; } dialog.ask form.lock input { width: 100%; } dialog.ask form.lock .err { color: #a2352b; min-height: 22px; } dialog.ask form.lock .notice { margin: 0; }
 .ac-lock { display: inline-block; padding: 1px 8px; border-radius: calc(6px * var(--rf, 1)); background: #ebc4bd; color: #5a140d; font-weight: 600; }
+dialog.ask.two { width: min(620px, calc(100vw - 32px)); } .two-g { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; } .two-q { text-align: center; } .two-q img { display: block; margin: 0 auto 6px; background: #fff; border: 1px solid var(--tdbe4f0, #dbe4f0); border-radius: calc(8px * var(--rf, 1)); } .two-q code { display: block; font-size: 14px; word-break: break-word; } .two-g > div:last-child { display: grid; gap: 12px; }
+.two-l { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; } input.two-c { font-size: 20px !important; letter-spacing: .2em; text-align: center; } table.two-t { border-collapse: collapse; margin: 8px 0; } table.two-t th, table.two-t td { border: 1px solid var(--tdbe4f0, #dbe4f0); padding: 6px 14px; text-align: center; } table.two-t th { background: var(--teef3fa, #eef3fa); }
+@media (max-width: 760px) { .two-g { grid-template-columns: minmax(0, 1fr); } }
+table.two-t td { white-space: nowrap; }

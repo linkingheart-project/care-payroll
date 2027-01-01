@@ -83,6 +83,10 @@
     if (!t) return { fail: true };
     const r = await call(`${TABLE}?select=${select}`, { method: 'GET' }, t);
     if (!r.ok || !Array.isArray(r.body)) return { fail: true, r };
+    if (!r.body[0] && levelOf(t) !== 'aal2') {   // 다른 컴퓨터에서 2단계 인증을 켰으면 여기서는 아무것도 보이지 않는다. 자료가 없는 것으로 보지 않는다
+      const u = await call('/auth/v1/user', { method: 'GET' }, t); if (!u.ok) return { fail: true, r: u };
+      if (verified(u.body).length) { s = Object.assign({ email: s.email, expired: true, stay: !!s.stay, hold: !!s.pending }, unsent()); write(); say('2단계 인증이 켜졌습니다. 다시 로그인하고 번호를 넣어 주세요.'); changed(); return { fail: true }; }
+    }
     return { row: r.body[0] || null };
   }
   /* ---------- 나눠 담기 ----------
@@ -158,7 +162,7 @@
     redraw();
     return true;
   }
-  const fail = (text) => { lastError = text; changed(); return false; };
+  const fail = (text) => { lastError = s.expired ? '' : text; changed(); return false; };
   // 서버가 올린 것을 받지 않았을 때. 크기 한도 때문이면 그때를 적어 두고 까닭을 알린다
   const refuse = (r) => { const b = r.body || {}; if (!(b.code === '23514' && /_size/.test(b.message || ''))) return fail(message(r)); s.block = Date.now(); write(); return fail(BIG); };
   // 고친 부분을 서버에 올린다. force면 서버 자료를 이 기기 자료와 똑같게 만든다
@@ -397,7 +401,39 @@
     const email = LTC.roles ? LTC.roles.mailOf(name) : name, mine = !!LTC.roles && LTC.roles.isStaff(email);
     const r = mine ? await call(CREW, { method: 'POST', body: JSON.stringify({ op: 'login', login: email, pw: password }) }) : await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok || !r.body || !r.body.access_token) return mine && r.body && r.body.error ? r.body.error : message(r);
-    const uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', { p_act: '접속', p_what: device() }, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
+    const f = verified(r.body.user); half = null; if (!mine && f.length && levelOf(r.body.access_token) !== 'aal2') { half = { body: r.body, email, stay, f }; return 'code'; }
+    return into(r.body, email, ok, stay);
+  }
+  /* 2단계 인증: 비밀번호가 맞으면 half에 잠시 두고, 등록한 기기의 여섯 자리 번호까지 맞아야 들어간다. 번호는 서버가 확인한다 */
+  let half = null;
+  const levelOf = (t) => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal || 'aal1'; } catch (e) { return 'aal1'; } };
+  const verified = (u) => ((u && u.factors) || []).filter((x) => x.status === 'verified' && x.factor_type === 'totp');
+  const six = (v) => String(v || '').replace(/\D/g, '');
+  async function tryCode(f, code, t) {
+    for (const x of f) {
+      const c = await call(`/auth/v1/factors/${x.id}/challenge`, { method: 'POST', body: '{}' }, t); if (!c.ok || !c.body || !c.body.id) { if (c.status === 429) return { bad: message(c) }; if (c.status === 401) return { bad: '시간이 지났습니다. 비밀번호부터 다시 넣어 주세요.', over: true }; continue; }
+      const v = await call(`/auth/v1/factors/${x.id}/verify`, { method: 'POST', body: JSON.stringify({ challenge_id: c.body.id, code }) }, t); if (v.ok && v.body && v.body.access_token) return { body: v.body }; if (v.status === 429) return { bad: message(v) };
+    }
+    return { bad: '번호가 맞지 않습니다. 인증 앱에 지금 보이는 번호를 넣어 주세요.' };
+  }
+  async function signCode(v, ok) {
+    if (!half) return '비밀번호부터 다시 넣어 주세요.'; const code = six(v); if (!half.done) { if (code.length !== 6) return '여섯 자리 번호를 넣어 주세요.'; const r = await tryCode(half.f, code, half.body.access_token); if (r.over) half = null; if (!r.body) return r.bad; half.done = r.body; }
+    const h = half, out = await into(h.done, h.email, ok, h.stay); if (out !== 'replace') half = null; return out;
+  }
+  const two = {
+    async list() { const t = await bossOnly(), r = await call('/auth/v1/user', { method: 'GET' }, t); if (!r.ok) throw Error(message(r)); return verified(r.body).map((x) => ({ id: x.id, name: x.friendly_name || '기기', at: x.created_at })); },
+    async start(name) {   // 끝내지 않은 등록이 남아 있으면 먼저 지운다
+      const t = await bossOnly(), u = await call('/auth/v1/user', { method: 'GET' }, t); if (!u.ok) throw Error(message(u));
+      for (const x of (u.body.factors || []).filter((x) => x.status !== 'verified')) await call(`/auth/v1/factors/${x.id}`, { method: 'DELETE' }, t);
+      const r = await call('/auth/v1/factors', { method: 'POST', body: JSON.stringify({ factor_type: 'totp', friendly_name: name, issuer: '마음이음' }) }, t); if (!r.ok || !r.body || !r.body.totp) throw Error(message(r));
+      const q = r.body.totp.qr_code; return { id: r.body.id, secret: r.body.totp.secret, qr: q.startsWith('data:') ? q : `data:image/svg+xml;utf-8,${encodeURIComponent(q)}` };
+    },
+    async finish(id, v) { const code = six(v); if (code.length !== 6) return '여섯 자리 번호를 넣어 주세요.'; const t = await bossOnly(), r = await tryCode([{ id }], code, t); if (!r.body) return r.bad; keep(r.body); return ''; },
+    async drop(id) { const t = await bossOnly(), r = await call(`/auth/v1/factors/${id}`, { method: 'DELETE' }, t); if (!r.ok) throw Error(message(r)); },
+  };
+  // 비밀번호와 번호가 맞은 뒤: 이 컴퓨터를 이 계정에 맞춘다
+  async function into(body, email, ok, stay) {
+    const r = { body }, uid = r.body.user && r.body.user.id, before = s, me = await rpc('me', { p_act: '접속', p_what: device() }, r.body.access_token), m = me.ok && me.body && me.body.member ? me.body : null;
     if (!me.ok && ![401, 403, 404].includes(me.status)) return message(me);
     if (m && !m.on) return '쓸 수 없게 된 계정입니다. 기관 대표에게 물어보세요.';
     const other = who() !== uid && (m || who());   // 이 컴퓨터에 다른 계정의 자료가 있을 수 있다
@@ -591,7 +627,7 @@
       if (!r.ok) throw Object.assign(Error((r.body && r.body.error) || '지피티에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.'), { status: r.status });
       return r.body;
     },
-    jot,
+    jot, two, code: (v, ok) => { let out; return run(async () => { out = await signCode(v, ok); changed(); }).then(() => (out === undefined ? '서버에 닿지 못했습니다. 인터넷을 확인하세요.' : out)); },
     signIn: (e, p, ok, stay) => run(() => null).then(() => signIn(e, p, ok, stay)),
     stay(on) { s = Object.assign({}, s, { stay: !!on }); write(); used(true); },   // 로그인 상태 유지
     get came() { try { const r = [sessionStorage.getItem(OUT) || '', sessionStorage.getItem(BACK) || '']; return { why: r[0], back: r[1] }; } catch (e) { return { why: '', back: '' }; } },
