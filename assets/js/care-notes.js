@@ -365,11 +365,12 @@
   // 급여개시한 반기나 그다음 반기에 끝난 분은 결과평가를 할 반기가 없다
   const noReview = (c) => { const s = startOf(c), e = endOf(c), h = (d) => Number(d.slice(0, 4)) * 2 + (d.slice(5, 7) > '06' ? 1 : 0); return !!s && !!e && e >= '2026' && h(e) - h(s) <= 1; };
   const outStaff = (s, a, z) => (s.join && s.join > z ? '입사 전' : s.leave && s.leave < a ? '퇴사 후' : '');
+  const annualBosu = s => s.job === 'director' || s.job === 'social';
   function freeStaff(s, kind, a, z) {
     const sameYear = (s.past || []).some((p) => String(p.leave || '').slice(0, 4) === a.slice(0, 4));
     if (inP(s.leave, a, z) && !(kind === 'health' && inP(s.join, a, z))) return `퇴사한 ${span(a, z)}`;
     if (kind === 'talk' && inP(s.join, a, z)) return `입사한 ${span(a, z)}`;
-    if (kind === '보수교육' && s.join && s.join >= `${a.slice(0, 4)}-11-01` && inP(s.join, a, z) && !sameYear) return '11월 이후 입사';
+    if (kind === '보수교육' && !annualBosu(s) && s.join && s.join >= `${a.slice(0, 4)}-11-01` && inP(s.join, a, z) && !sameYear) return '11월 이후 입사';
     return '';
   }
   /* 쓸 수 없는 달: 급여개시한 달의 앞, 해지한 달의 뒤. 안 써도 되는 달은 쓸 수 있다.
@@ -390,7 +391,7 @@
     return '';
   }
   const SKIP = '안 써도 됨';
-  LTC.notes = { mine, quick, SKIP, writeIn, blockOf, outOf, freeOf, lastDuty, noReview, outStaff, freeStaff, GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
+  LTC.notes = { mine, quick, SKIP, writeIn, blockOf, outOf, freeOf, lastDuty, noReview, outStaff, annualBosu, freeStaff, GRIEF, griefLeft, eduMin, rightsTime, timeText, calm, fieldRows, closing, moved, talkAfter, prefill, ROUND, WHY, slotOf, roundsOf, fixRounds, addRound, REQ, star, bosu, eduBook, eduText, certOf, STAFF_TABS, REQUIRED_EDU, LAW_EDU, EVAL_EDU, OLD_EDU, whoOf, SHEAD, TYPES, TABS, AREAS, HEAD, clean, put, nameRel, consultView, planGaps, safeEdu, linkConsult, periodOf, summaryOf, touchFlow, template, rowsOf, merge };
   /* ---------- 수료증 ---------- */
   const EDU_WORDS = [[/보수\s*교육/, 4], [/개인\s*정보/, 0], [/긴급\s*(복지)?\s*지원/, 1], [/노인\s*학대/, 3], [/노인\s*인권|인권\s*교육/, 2], [/보수\s*교육/, 4], [/아동\s*학대/, 5], [/자살/, 6], [/장애인\s*학대/, 8], [/장애인/, 7], [/괴롭힘/, 9], [/성희롱/, 10], [/퇴직\s*연금/, 11], [/운영\s*규정/, 12], [/급여\s*제공\s*지침/, 13], [/신규\s*(직원)?\s*교육/, 14], [/인지|치매/, 15], [/안전\s*보건.*채용|채용.*안전\s*보건/, 16], [/산업\s*안전|안전\s*보건/, 17]];
   /* 수료증 글과 파일 이름에서 직원·과목·날짜를 찾는다 → {staffId, kind, date, by: 'text'|'name'|''} */

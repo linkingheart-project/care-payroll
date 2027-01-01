@@ -105,8 +105,8 @@
   const quarters = (year) => [1, 2, 3, 4].map((q) => [`${year}-${p2(q * 3 - 2)}-01`, lastDay(`${year}-${p2(q * 3)}`), `${q}분기`]);
   // 분기 상담 대상: 요양보호사. 새 직원은 입사한 다음 분기부터, 퇴사한 분기는 확인하지 않는다
   const talkDue = (s, qt, today) => isCarer(s) && qt[0] <= today && !(s.join && s.join >= qt[0]) && !(s.leave && s.leave <= qt[1]) && !(LTC.leave && LTC.leave.pauseAll(s, qt[0], today < qt[1] ? today : qt[1])); // 분기 내내 휴직이면 뺀다
-  // 보수교육 대상: 홀수년에는 홀수년생, 짝수년에는 짝수년생 요양보호사
-  const bosuDue = (s, year, data) => isCarer(s) && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 === Number(year) % 2 && !((data.bosu || {})[year] || {})[s.id] && !LTC.notes.freeStaff(s, '보수교육', `${year}-01-01`, `${year}-12-31`);
+  // 시설장·사회복지사는 매년, 요양보호사는 출생연도에 따라 격년으로 확인한다.
+  const bosuDue = (s, year, data) => (LTC.notes.annualBosu(s) || (isCarer(s) && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 === Number(year) % 2)) && !((data.bosu || {})[year] || {})[s.id] && !LTC.notes.freeStaff(s, '보수교육', `${year}-01-01`, `${year}-12-31`);
   // 노인인권교육 대상: 그해 12월에 입사한 직원은 그해 대상이 아니다. 다음 해부터 대상
   const rightsDue = (s, year) => String(s.join || '').slice(0, 7) !== `${year}-12`;
   function staffWork(s, data, opts) {
@@ -142,7 +142,7 @@
         if (late.length) add('work', '쓰기', `기록 없는 방문 ${late.length}건 쓰기`, late.map((p) => p.date).sort()[0], { tab: 'work' });
         out.work.last = plans.filter((p) => p.done).map((p) => p.date).sort().pop() || '';
       }
-      const terms = Object.values(LTC.termsAt(s, ym)).filter((c) => (Number(c.hourly) || Number(c.monthly)) && !LTC.isEnded(c, ym));
+      const terms = Object.values(LTC.termsAt(s, ym)).filter((c) => Number(c.payType === 'visit' ? c.perVisit : c.payType === 'monthly' ? c.monthly : c.payType === 'hourly' ? c.hourly : c.hourly || c.monthly) > 0 && !LTC.isEnded(c, ym));
       if (!may('work')) out.pay.done = ''; else if (!terms.length) add('pay', '정하기', '급여계약 정하기', ready ? s.join : '', Object.assign({ tab: 'pay' }, ready ? {} : { u: 'soon' })); else out.pay.done = '정함';
       if (may('work') && stage === '휴직 중' && terms.some((c) => c.payType === 'monthly' && Number(c.monthly))) add('pay', '확인', '휴직 중인데 월급이 그대로인지 확인하기', '', { tab: 'pay', u: 'soon' });
     }
@@ -287,7 +287,7 @@
       const gone = (s) => id === 's-edu' && s.leave && s.leave <= Y2;   // 법정 의무교육은 그 해 말일에 근무 중인 직원만 대상
       cols = id !== 's-notes' ? EDU : ['자격증', `건강검진 (${year}년)`, '직원 상담'];
       const exempt = (data.bosu || {})[year] || {};
-      cellsOf = id !== 's-notes' ? (s) => EDU.map((k) => { if (gone(s)) return cell('해당 없음', 'na', `(퇴사: ${s.leave.slice(2).replace(/-/g, '.')})`); const l = pick(s, 'edu', k); if (k === '보수교육' && !l.length && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 !== Number(year) % 2) return cell('대상 아님', 'na', Number(year) % 2 ? '짝수년생' : '홀수년생');   // 보수교육: 홀수년에는 홀수년생, 짝수년에는 짝수년생만
+      cellsOf = id !== 's-notes' ? (s) => EDU.map((k) => { if (gone(s)) return cell('해당 없음', 'na', `(퇴사: ${s.leave.slice(2).replace(/-/g, '.')})`); const l = pick(s, 'edu', k); if (k === '보수교육' && !LTC.notes.annualBosu(s) && !l.length && /^\d{4}/.test(s.birth || '') && Number(s.birth.slice(0, 4)) % 2 !== Number(year) % 2) return cell('대상 아님', 'na', Number(year) % 2 ? '짝수년생' : '홀수년생');   // 시설장·사회복지사는 출생연도와 관계없음
         if (k === '노인인권' && !l.length && !rightsDue(s, year)) return cell('대상 아님', 'na', '12월 입사');
         return k === '보수교육' && !l.length && exempt[s.id] && due(s) ? tag(cell('면제 가능', 'ok'), l) : k === '노인인권' && l.length ? ((t) => tag(cell(md(l[0].date), t.known && t.left ? 'warn' : 'ok', t.known ? `${N.timeText(t.min)}${t.left ? ' / 4시간' : ''}` : '시간 적기'), l))(N.rightsTime(notes, s.id, year)) : show(s, l); }) : (s) => [((l) => tag(l.length ? cell(l[0].kind, 'ok', l.length > 1 ? `외 ${l.length - 1}건` : '') : cell('미입력', 'miss'), l))(pick(s, 'cert', '', true)), show(s, pick(s, 'health'), (r) => r.result)]
         .concat(show(s, pick(s, 'talk')));

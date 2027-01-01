@@ -41,11 +41,11 @@
 
   /* 보수교육비 */
   function eduView() {
-    const y = year(), all = V.eduRows(store.data, y, (s) => (!s.leave || s.leave.slice(0, 4) >= y) && LTC.board.bosuDue(s, y, store.data)), rows = all.filter((r) => hit(r.name) && (!f.todo || (f.todo === 'yes') === (r.state !== 'done')));
+    const y = year(), all = V.eduRows(store.data, y, (s) => (!s.leave || s.leave.slice(0, 4) >= y) && (s.job || 'caregiver') === 'caregiver' && LTC.board.bosuDue(s, y, store.data)), rows = all.filter((r) => hit(r.name) && (!f.todo || (f.todo === 'yes') === (r.state !== 'done')));
     return `${line(`${find('직원')}${box('year', '연도', years())}${box('todo', '할 일', TODO)}`, `${rows.length}명`)}
       ${K.table(['직원', '이수한 날', '교육 시간', '급여 반영'], rows.map((r) => `<tr><th scope="row">${K.staffLink(r.id, r.name, 'edu')}</th>${click(`edurec=${r.id}`, r.rec ? cell('done', day(r.rec.date)) : cell('todo', '이수 전'))}<td>${r.rec ? '8시간' : '–'}</td>
         ${!r.rec && !r.pay ? `<td>${cell('none', '이수한 뒤에')}</td>` : click(`edupay=${r.id}`, r.pay ? cell('done', `${Number(r.pay.ym.slice(5))}월 급여`, won(r.pay.amount)) : cell('todo', '급여에 넣기'))}</tr>`),
-      { none: `${y}년 보수교육 대상이나 이수한 직원이 없습니다.`, hint: '보수교육은 2년에 한 번 8시간입니다. 홀수 해에는 홀수년생, 짝수 해에는 짝수년생 요양보호사가 대상입니다. 급여에 넣으면 그달 급여대장의 보수교육비로 더해집니다.' })}`;
+      { none: `${y}년 보수교육 대상이나 이수한 직원이 없습니다.`, hint: '요양보호사 보수교육은 2년에 한 번 8시간입니다. 홀수 해에는 홀수년생, 짝수 해에는 짝수년생 요양보호사가 대상입니다. 급여에 넣으면 그달 급여대장의 보수교육비로 더해집니다.' })}`;
   }
   function openEduPay(id) {
     const y = year(), r = V.eduRows(store.data, y, () => true).find((x) => x.id === id); if (!r) return;

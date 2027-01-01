@@ -252,3 +252,34 @@ test('급여를 시작한 반기에는 결과평가를 알리지 않는다', () 
   const at = (date) => globalThis.LTC.board.workOf({ id: 'z', name: '가', grade: '3', copay: 'general', flow: { contract: { date }, service: { date } } }, { notes: [], months: {} }, { today: '2026-12-10' }).by.assess.list.map((t) => t.text).filter((t) => /결과평가/.test(t));
   assert.deepEqual(at('2026-07-01'), []); assert.deepEqual(at('2026-06-30'), ['하반기 결과평가 쓰기']); assert.deepEqual(at('2025-12-31'), ['상반기 결과평가 쓰기', '하반기 결과평가 쓰기']);
 });
+
+test('시설장과 사회복지사는 출생연도와 관계없이 해마다 보수교육 1회', () => {
+  for (const job of ['director', 'social']) {
+    const s = { id:'a', name:'직원', job, birth:'1971-01', join:'2026-11-01' };
+    const d = { clients:[], staff:[s], months:{}, snotes:[] };
+    const tasks = today => B.staffWork(s, d, opts({today})).by.edu.list.filter(x => x.text === '보수교육 이수 쓰기');
+    const status = () => {
+      const view = B.build('s-edu', d, opts({byYear:true}));
+      return view.rows[0].cells[view.cols.findIndex(c => c.label === '보수교육')];
+    };
+    assert.equal(tasks(TODAY).length, 1);
+    assert.equal(status().t, '미작성');
+    d.snotes.push({id:'r', clientId:s.id, type:'edu', kind:'보수교육', date:'2026-11-20'});
+    assert.equal(tasks(TODAY).length, 0);
+    assert.equal(status().k, 'ok');
+    assert.equal(tasks('2027-01-01').length, 1);
+    assert.equal(B.bosuDue({...s,birth:''}, '2027', d), true);
+    assert.equal(B.bosuDue(s, '2027', {bosu:{2027:{a:true}}}), false);
+  }
+});
+
+test('유효한 가족요양 회당 계약이 있으면 급여계약 정하기를 표시하지 않는다', () => {
+  const c = {target:'family', code:'90', payType:'visit', perVisit:32010, hourly:0, monthly:0, from:'2026-01', to:'2026-12'};
+  const todo = change => B.staffWork({...data.staff[0], contracts:[{target:'base',payType:'hourly',hourly:0},{...c,...change}]}, data, opts()).by.pay.list.some(x => x.text === '급여계약 정하기');
+  assert.equal(todo({}), false);
+  assert.equal(todo({perVisit:0}), true);
+  assert.equal(todo({to:'2026-11'}), true);
+  assert.equal(todo({from:'2027-01'}), true);
+  assert.equal(todo({payType:'hourly',hourly:13500}), false);
+  assert.equal(todo({payType:'monthly',monthly:2000000}), false);
+});
