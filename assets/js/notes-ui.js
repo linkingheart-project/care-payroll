@@ -81,6 +81,14 @@
     }).join('');
   }
   const FS = () => (LTC.cloud && LTC.cloud.files) || { on: false };
+  /* 상담일지로 넘길 내용: 6. 상담 내용이 먼저이고, 비어 있으면 종합의견·확인한 내용 */
+  const talkOf = (x) => { const K = LTC.formKit, SP = K && K.SPECS.duty, fm = x.form || {}, v = (re) => (SP ? String(fm[K.keyOf(SP, re)] || '').trim() : ''); return { text: v(/^상담 내용$/) || v(/기타 및 종합의견/) || x.text || '', action: [x.action, v(/^급여제공 관련 유의사항/)].filter(Boolean).join('\n') }; };
+  /* 창을 열지 않고 다 된 업무수행일지를 넣고 상담일지와 잇는다. 저장은 부르는 쪽에서 한 번에 한다. o {clientId, date, staffId, kind, to, values, auto} → 넣은 기록 또는 null */
+  function putDuty(o) {
+    const K = LTC.formKit, SP = K.SPECS.duty, box = document.createElement('form'); box.innerHTML = K.render(SP, {}); K.fill(SP, box, o.values);
+    const got = N.put(store.data.notes || [], { clientId: o.clientId, type: 'duty', date: o.date, staffId: o.staffId || '', kind: o.kind, method: '', to: o.to || '', text: '', action: '', areas: {}, form: K.collect(SP, box), auto: o.auto, x: {} }, store.id); if (!got) return null;
+    const k = N.linkConsult(got.list, got.rec, talkOf(got.rec), null, store.id); store.data.notes = k.list; N.touchFlow(store.data.clients.find((c) => c.id === o.clientId), k.duty); return k.duty;
+  }
   const TYPE = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', txt: 'text/plain' };
   /* 기록 한 건에 파일을 붙여 서버에 올린다 → 붙였는지. data: Blob 또는 ArrayBuffer */
   async function attach(who, rec, name, data) {
@@ -218,8 +226,7 @@
     const planText = (fm) => { const g = K.keyOf(SP, /^급여제공계획 내용$/), goals = [[K.keyOf(SP, /^목표 \(방문요양\)/), '방문요양'], [K.keyOf(SP, /^목표 \(방문목욕\)/), '방문목욕']].filter(([k]) => fm[k]).map(([k, n]) => `목표(${n}): ${fm[k]}`);
       let area = '', aim = ''; const lines = []; (fm[g] || []).forEach((row) => { if (row[1] && row[1] !== area) { area = row[1]; lines.push(`[${area}]`); } if (row[2] && row[2] !== aim) { aim = row[2]; lines.push(`· 세부목표: ${aim}`); } if (row[3] || row[4]) lines.push(`  - ${[row[3], row[4]].filter(Boolean).join(': ')}${row[5] || row[6] ? ` (${[row[5], row[6] ? row[6] + '분' : ''].filter(Boolean).join(', ')})` : ''}`); });
       return goals.concat(lines).join('\n'); };
-    /* 상담일지로 넘길 내용: 6. 상담 내용이 먼저이고, 비어 있으면 종합의견·확인한 내용 */
-    const duty = who === 'client' && ty === 'duty', talkOf = (x) => { const fm = x.form || {}, v = (re) => (SP ? String(fm[K.keyOf(SP, re)] || '').trim() : ''); return { text: v(/^상담 내용$/) || v(/기타 및 종합의견/) || x.text || '', action: [x.action, v(/^급여제공 관련 유의사항/)].filter(Boolean).join('\n') }; };
+    const duty = who === 'client' && ty === 'duty';
     /* 급여제공계획과 결과평가는 급여 종류마다 따로 쓴다: 위 단추로 다른 종류의 것으로 옮긴다 */
     const each = who === 'client' && (ty === 'plan' || ty === 'review') && !src, mixed = ty === 'plan' && old && LTC.papers && LTC.papers.planKinds(r).length > 1;
     if (ty === 'plan' && !old && !src && SP) { const c = pool().find((x) => x.id === sel) || {}, p = LTC.pact && LTC.pact.now(store.data, sel, today()), dt = (d) => (d || '').replace(/-/g, '.'), set = (re, v) => { const k = K.keyOf(SP, re); if (k && v) form0[k] = v; };
@@ -359,5 +366,5 @@
   }
 
   { const old = N.OLD_EDU, list = store.data.snotes; if (LTC.ui.level(1) > 1 && Array.isArray(list) && list.some((r) => r.type === 'edu' && (old[r.kind] || !N.TYPES.edu.kinds.includes(r.kind)))) { list.forEach((r) => { if (r.type !== 'edu') return; if (old[r.kind]) r.kind = old[r.kind]; else if (!N.TYPES.edu.kinds.includes(r.kind)) { r.text = [r.kind, r.text].filter(Boolean).join(' · '); r.kind = '그 밖'; } }); store.save(); } }
-  LTC.notesUI = { dayIn, paper, card, click, open, recsOf, attach, download, year: (y) => { yearOn = y; } };
+  LTC.notesUI = { dayIn, paper, card, click, open, recsOf, attach, putDuty, download, year: (y) => { yearOn = y; } };
 })();

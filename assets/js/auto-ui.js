@@ -40,23 +40,42 @@
   const KEEP = 'ltc-duty-memo', kept = (k, v) => { try { const l = JSON.parse(sessionStorage.getItem(KEEP) || '[]').filter((x) => x && x.k !== k), hit = JSON.parse(sessionStorage.getItem(KEEP) || '[]').find((x) => x && x.k === k); if (v === undefined) return hit ? hit.v : null; if (v) l.unshift({ k, v }); sessionStorage.setItem(KEEP, JSON.stringify(l.slice(0, 5))); } catch (e) { /* 못 남겨도 쓸 수 있다 */ } return null; };
   const HELD = new Map();   // 올린 녹음 파일은 이 화면이 열려 있는 동안만 들고 있다
   async function copy(t, name) { let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('dialog[open]:last-of-type') || document.body).appendChild(x); x.select(); try { ok = document.execCommand('copy'); } catch (q) { ok = false; } x.remove(); } toast(ok ? `${name} 복사했습니다.` : '복사하지 못했습니다. 글을 끌어서 복사해 주세요.'); }
-  /* o {client, date, kind, not 고치는 기록, link 이어진 상담일지, form 작성 창에 적어 둔 값, way 'memo'·'file', talk 이미 나눈 상담녹음} → done({values, fields, auto, talk}) */
+  /* 이 방문에서 볼 우리 자료 → {g 기록 묶음, refs 넣을 줄, late 못 불러온 달} */
+  async function source(o, wk) {
+    const q = { clientId: o.client.id, date: o.date, kind: o.kind, not: o.not, link: o.link, weekly: wk || [] }, g0 = G.gather(store.data, q);
+    if (LTC.arch) for (const ym of G.months(g0.from, o.date)) if (LTC.arch.waiting('visits', ym)) { try { await LTC.arch.get('visits', ym); } catch (e) { /* 못 불러오면 없는 것으로 둔다 */ } }
+    const g = G.gather(store.data, q), refs = A.refsOf(g).filter((r) => !/통해 .+ 상태를 확인함/.test(r.t)).map((r) => Object.assign({ k: `${r.src}|${r.date}|${r.t}` }, r, { guess: /화장실(?:까지|로).*(?:부축|이동|걸)/.test(r.t) ? 'walk' : r.guess || (LTC.talkFile && LTC.talkFile.itemOf(r.t)) || '' }));
+    return { g, refs, late: LTC.arch ? G.months(g.from, o.date).filter((ym) => LTC.arch.waiting('visits', ym)) : [] };
+  }
+  const piecesOf = (t) => [].concat(...Object.keys(t.seed).map((k) => t.seed[k].map((p) => ({ item: k, by: p.by, text: p.text, trend: p.trend, at: p.at, raw: p.raw, log: p.log, bad: p.bad }))));
+  /* 쓸 칸 → 서식 값, 넣은 칸, 근거 */
+  function packed2(all, bodyOf, S) {
+    const values = {}, fields = [], why = [['만든 방법', `${S.src === 'file' ? '상담녹음 글' : '메모'} + 기존 자료 + 상태변화기록 · ${S.how === 'ai' ? '지피티가 항목을 나누고 정해 둔 문장 틀로 만듦' : '화면의 낱말 규칙으로 나누고 정해 둔 문장 틀로 만듦'}`]];
+    all.forEach((x) => { const at = byKey(SP, x.key), t = bodyOf(x); if (x.kind === 'e') { if (x.trend !== null) values[x.key] = x.trend; if (t) values[`${x.key}:why`] = t; } else values[x.key] = x.kind === 'T' ? t : x.value; fields.push({ id: x.id, key: x.key, sec: at ? at.secNo : 0, name: x.name, text: x.kind === 'g' ? `${x.value.length}줄` : x.kind === 'e' ? [x.trend === null ? '' : TREND[x.trend][1], t].filter(Boolean).join(' · ') : t }); const ch = S.edit[x.id] !== undefined && S.edit[x.id].trim() !== x.value; why.push([x.name, `${x.why.join(' / ')}${ch ? `${x.why.length ? ' / ' : ''}직접 고침. 처음 만든 글: ${x.value || '없음'}` : ''}`]); });
+    return { values, fields, auto: { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), why } };
+  }
+  /* 창을 열지 않고 상담녹음 하나로 일지를 쓴다. o {client, date, kind, talk, wk} → {values, fields, auto, ask} */
+  async function draft(o) {
+    const { g, refs } = await source(o, o.wk), out = A.compose(g, { pieces: piecesOf(o.talk), fog: o.talk.fog || [], refs: refs.map((r) => Object.assign({}, r, { to: r.guess || 'etc' })), now: {}, off: [], trend: {}, want: null, replan: '', src: '상담녹음', full: true }, { kind: o.kind });
+    const body = (c) => (c.kind === 'e' || c.kind === 'T' ? String(c.value).trim() : c.none ? '' : textOf({ SP, had: {} }, Object.assign({ more: {} }, c))), full = (c) => (c.kind === 'e' || c.kind === 'T' ? !!body(c) || (c.kind === 'e' && c.trend !== null && c.trend !== undefined) : !c.none);
+    return Object.assign(packed2(out.cells.concat(out.give || []).filter(full), body, { src: 'file', how: o.talk.ai ? 'ai' : 'word', edit: {} }), { ask: out.ask });
+  }
+  /* o {client, date, kind, not 고치는 기록, link 이어진 상담일지, form 작성 창에 적어 둔 값, way 'memo'·'file', talk 이미 나눈 상담녹음, state 이어서 고칠 때의 상태, step 여러 일지를 차례로 볼 때 {at, n}} → done({values, fields, auto, talk, ask, state, dir}) */
   async function duty(o, done) {
     const dlg = document.createElement('dialog'); dlg.id = 'au-win'; dlg.className = 'dw'; dlg.setAttribute('aria-labelledby', 'au-t'); document.body.appendChild(dlg); dlg.addEventListener('close', () => { save(); dlg.remove(); }); dlg.addEventListener('submit', (e) => e.preventDefault());
-    const title = (n) => `<h2 id="au-t">${esc(o.client.name)} 업무수행일지 작성 <small>${dot(o.date)} ${esc(o.kind)}</small>${n ? `<span class="sr"> ${esc(n)}</span>` : ''}</h2>`;
+    const title = (n) => `<h2 id="au-t">${esc(o.client.name)} 업무수행일지 작성 <small>${dot(o.date)} ${esc(o.kind)}</small>${o.step ? ` <small>${o.step.at} / ${o.step.n}</small>` : ''}${n ? `<span class="sr"> ${esc(n)}</span>` : ''}</h2>`;
     dlg.innerHTML = `<form method="dialog" novalidate>${title('')}<div class="au-b"><p class="hint">자료를 불러오는 중입니다.</p></div><div class="foot"><button type="button" class="btn" data-x>닫기</button></div></form>`; dlg.showModal();
+    if (o.step) dlg.addEventListener('cancel', (e) => { const b = dlg.querySelector('[data-ok]'); if (e.target === dlg && b) { e.preventDefault(); b.click(); } });   // 여러 일지를 차례로 볼 때는 Esc를 눌러도 고친 글을 남긴다
     const had = JSON.parse(JSON.stringify(o.form || {})), nowRows = [].concat(...A.ITEMS.map((it) => A.rowsFor(it))), KEY = [o.client.id, o.date, o.kind, o.not || ''].join('|');
     const S = { way: o.way || 'memo', view: '', t: '', see: false, src: null, pieces: [], fog: [], left: [], how: '', note: '', talk: null, off: [], offRef: [], refTo: {}, trend: {}, want: null, replan: '', edit: {}, made: {}, use: {}, busy: false };
     let g = null, refs = [], wk = null, late = [], out = null;
     dlg.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) dlg.close(); });
-    function save() { if (!g || S.done) return; const any = S.t.trim() || S.pieces.length; kept(KEY, any ? { way: S.way, t: S.t, src: S.src, pieces: S.pieces, fog: S.fog, left: S.left, how: S.how, talk: S.talk && Object.assign({}, S.talk, { file: null }), off: S.off, offRef: S.offRef, refTo: S.refTo, trend: S.trend, want: S.want, replan: S.replan, edit: S.edit, made: S.made, use: S.use } : null); }
-    wk = await weeklyOf(); const q = { clientId: o.client.id, date: o.date, kind: o.kind, not: o.not, link: o.link, weekly: wk || [] }, g0 = G.gather(store.data, q);
-    if (LTC.arch) for (const ym of G.months(g0.from, o.date)) if (LTC.arch.waiting('visits', ym)) { try { await LTC.arch.get('visits', ym); } catch (e) { /* 못 불러오면 없는 것으로 둔다 */ } }
-    if (!dlg.isConnected) return; g = G.gather(store.data, q); refs = A.refsOf(g).filter((r) => !/통해 .+ 상태를 확인함/.test(r.t)).map((r) => Object.assign({ k: `${r.src}|${r.date}|${r.t}` }, r, { guess: /화장실(?:까지|로).*(?:부축|이동|걸)/.test(r.t) ? 'walk' : r.guess || (LTC.talkFile && LTC.talkFile.itemOf(r.t)) || '' })); late = LTC.arch ? G.months(g.from, o.date).filter((ym) => LTC.arch.waiting('visits', ym)) : [];
+    function save() { if (!g || S.done || o.step) return; const any = S.t.trim() || S.pieces.length; kept(KEY, any ? { way: S.way, t: S.t, src: S.src, pieces: S.pieces, fog: S.fog, left: S.left, how: S.how, talk: S.talk && Object.assign({}, S.talk, { file: null }), off: S.off, offRef: S.offRef, refTo: S.refTo, trend: S.trend, want: S.want, replan: S.replan, edit: S.edit, made: S.made, use: S.use } : null); }
+    wk = o.wk === undefined ? await weeklyOf() : o.wk; { const s = await source(o, wk); if (!dlg.isConnected) return; g = s.g; refs = s.refs; late = s.late; }
     { const k = K.keyOf(SP, /^급여제공계획 재작성 여부$/); if (had[k] !== undefined) S.replan = String(had[k]); }
     const old = o.talk ? null : kept(KEY); if (old) { Object.assign(S, old, { back: true }); if (!o.way || (o.way === 'file') !== (old.way === 'file')) S.way = o.way || old.way; if (S.talk) S.talk.file = HELD.get(KEY) || null; }
-    const setTalk = (t) => { HELD.set(KEY, t.file); S.way = 'file'; S.talk = t; S.pieces = [].concat(...Object.keys(t.seed).map((k) => t.seed[k].map((p) => ({ item: k, by: p.by, text: p.text, trend: p.trend, at: p.at, raw: p.raw, log: p.log, bad: p.bad })))); S.fog = t.fog || []; S.left = []; S.how = t.ai ? 'ai' : 'word'; S.note = ''; S.src = 'file'; S.edit = {}; S.made = {}; S.trend = {}; S.want = null; S.use = {}; S.off = []; S.offRef = []; S.refTo = {}; S.view = 'sheet'; };
-    if (o.talk) setTalk(o.talk); else S.view = S.way === 'memo' ? 'memo' : S.talk && S.src === 'file' ? 'sheet' : 'up';
+    const setTalk = (t) => { HELD.set(KEY, t.file); S.way = 'file'; S.talk = t; S.pieces = piecesOf(t); S.fog = t.fog || []; S.left = []; S.how = t.ai ? 'ai' : 'word'; S.note = ''; S.src = 'file'; S.edit = {}; S.made = {}; S.trend = {}; S.want = null; S.use = {}; S.off = []; S.offRef = []; S.refTo = {}; S.view = 'sheet'; };
+    if (o.talk) { setTalk(o.talk); if (o.state) Object.assign(S, JSON.parse(JSON.stringify(o.state))); } else S.view = S.way === 'memo' ? 'memo' : S.talk && S.src === 'file' ? 'sheet' : 'up';
     const state = nowRows.filter((r) => filled(had, r)), base = A.baseOf(g);
 
     /* 불러온 자료: 줄마다 체크, 처음에는 모두 체크 */
@@ -101,7 +120,7 @@
     function draw(top) {
       const f = dlg.querySelector('form'), b0 = dlg.querySelector('.au-b'), y = top ? 0 : b0.scrollTop, st = STEPS[S.way], at = S.view === 'sheet' ? st.length : AT[S.view], open = top ? [] : Array.from(dlg.querySelectorAll('.au-b details')).map((d) => d.open), html = VIEW[S.view]();
       dlg.classList.toggle('wide', S.view === 'sheet' && !!(S.talk && S.src === 'file' && (S.talk.list || []).length));
-      f.innerHTML = `${title(st[at - 1])}<div class="dw-top">${S.view === 'memo' || S.view === 'up' ? `<div class="vmode" role="group" aria-label="작성 방법">${WAY.map(([k, l]) => `<button type="button" data-way="${k}" aria-pressed="${S.way === k}">${l}</button>`).join('')}</div>` : ''}<ol class="au-n">${st.map((s, i) => `<li${at === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${s}</li>`).join('')}</ol></div>${S.back && S.view !== 'up' ? '<p class="dw-back">쓰던 내용을 이어서 보여 드립니다. <button type="button" class="link" data-fresh>새로 쓰기</button></p>' : ''}<div class="au-b">${html}</div><div class="foot">${S.view === 'sheet' && !o.talk ? '<button type="button" class="btn" data-prev>이전</button>' : ''}${S.view === 'memo' ? `<button type="button" class="btn main" data-make${S.busy ? ' disabled' : ''}>${S.busy ? '작성하는 중' : '작성'}</button>` : ''}${S.view === 'sheet' ? '<button type="button" class="btn main" data-ok>일지에 넣기</button>' : ''}<button type="button" class="btn" data-x>닫기</button></div>`;
+      f.innerHTML = `${title(st[at - 1])}<div class="dw-top">${S.view === 'memo' || S.view === 'up' ? `<div class="vmode" role="group" aria-label="작성 방법">${WAY.map(([k, l]) => `<button type="button" data-way="${k}" aria-pressed="${S.way === k}">${l}</button>`).join('')}</div>` : ''}<ol class="au-n">${st.map((s, i) => `<li${at === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${s}</li>`).join('')}</ol></div>${S.back && S.view !== 'up' ? '<p class="dw-back">쓰던 내용을 이어서 보여 드립니다. <button type="button" class="link" data-fresh>새로 쓰기</button></p>' : ''}<div class="au-b">${html}</div><div class="foot">${S.view === 'sheet' && !o.talk ? '<button type="button" class="btn" data-prev>이전</button>' : ''}${S.view === 'memo' ? `<button type="button" class="btn main" data-make${S.busy ? ' disabled' : ''}>${S.busy ? '작성하는 중' : '작성'}</button>` : ''}${S.view === 'sheet' ? (o.step ? `<button type="button" class="btn" data-go="-1"${o.step.at > 1 ? '' : ' disabled'}>‹ 이전 일지</button><button type="button" class="btn main" data-ok>확인</button><button type="button" class="btn" data-go="1"${o.step.at < o.step.n ? '' : ' disabled'}>다음 일지 ›</button>` : '<button type="button" class="btn main" data-ok>일지에 넣기</button>') : ''}${S.view === 'sheet' && o.step ? '' : '<button type="button" class="btn" data-x>닫기</button>'}</div>`;
       if (!top) dlg.querySelectorAll('.au-b details').forEach((d, i) => { if (open[i]) d.open = true; }); dlg.querySelector('.au-b').scrollTop = y; dlg.querySelectorAll('[data-all]').forEach(tally);
     }
     /* 묶음 제목의 체크: 모두 켜기·끄기 */
@@ -132,10 +151,10 @@
       if (d.ai2 !== undefined) { if (S.busy) return; S.busy = true; draw(); try { const got = await LTC.autoAI.talk((S.talk.rows || []).map((r) => ({ item: r.item, by: r.by, text: r.raw || r.text, at: r.at })), o.client); if (got) { S.pieces = got.filter((r) => r.item).map((r) => ({ item: r.item, by: r.by, text: r.text, trend: r.trend, at: r.at })); S.how = 'ai'; } } catch (err) { toast(err.message || '지피티에 닿지 못했습니다. 인터넷을 확인해 주세요.'); } S.busy = false; if (dlg.isConnected) draw(true); return; }
       if (d.pick !== undefined) { const i = document.createElement('input'); i.type = 'file'; i.accept = READ; i.dataset.zip = 'own'; i.addEventListener('change', () => take(Array.from(i.files))); i.click(); return; } if (d.pasted !== undefined) { const t = dlg.querySelector('[data-paste]'); if (!t.value.trim()) { toast('대화를 붙여넣어 주세요.'); t.focus(); return; } stepIn({ text: t.value }); return; }
       if (d.cp) { copy(bodyOf(c(d.cp)), LTC.autoDuty.josa(c(d.cp).name, '을/를')); return; } if (d.cpall !== undefined) { copy(out.cells.filter((x) => x.id !== 'care' || full(x)).map((x) => `${x.no}. ${x.name}\n${bodyOf(x) || A.NONE}`).join('\n\n'), '전체를'); return; } if (d.re) { delete S.edit[d.re]; delete S.made[d.re]; delete S.use[d.re]; draw(); return; }
-      if (d.ok !== undefined) {
-        const all = out.cells.concat(out.give || []).filter(useIs), values = {}, fields = [], why = [['만든 방법', `${S.src === 'file' ? '상담녹음 글' : '메모'} + 기존 자료 + 상태변화기록 · ${S.how === 'ai' ? '지피티가 항목을 나누고 정해 둔 문장 틀로 만듦' : '화면의 낱말 규칙으로 나누고 정해 둔 문장 틀로 만듦'}`]]; if (!all.length) { toast('넣을 칸을 체크해 주세요.'); return; }
-        all.forEach((x) => { const at = byKey(SP, x.key), t = bodyOf(x); if (x.kind === 'e') { if (x.trend !== null) values[x.key] = x.trend; if (t) values[`${x.key}:why`] = t; } else values[x.key] = x.kind === 'T' ? t : x.value; fields.push({ key: x.key, sec: at ? at.secNo : 0, name: x.name, text: x.kind === 'g' ? `${x.value.length}줄` : x.kind === 'e' ? [x.trend === null ? '' : TREND[x.trend][1], t].filter(Boolean).join(' · ') : t }); const ch = S.edit[x.id] !== undefined && S.edit[x.id].trim() !== x.value; why.push([x.name, `${x.why.join(' / ')}${ch ? `${x.why.length ? ' / ' : ''}직접 고침. 처음 만든 글: ${x.value || '없음'}` : ''}`]); });
-        S.done = true; kept(KEY, null); dlg.close(); done({ values, fields, auto: { at: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), why }, talk: S.src === 'file' ? S.talk : null }); }
+      if (d.ok !== undefined || d.go) {
+        const all = out.cells.concat(out.give || []).filter(useIs); if (!all.length) { toast('넣을 칸을 체크해 주세요.'); return; }
+        const state = {}; if (o.step) ['pieces', 'fog', 'left', 'how', 'off', 'offRef', 'refTo', 'trend', 'want', 'replan', 'edit', 'made', 'use'].forEach((k) => { if (S[k] !== undefined) state[k] = S[k]; });
+        S.done = true; if (!o.step) kept(KEY, null); dlg.close(); done(Object.assign(packed2(all, bodyOf, S), { talk: S.src === 'file' ? S.talk : null, ask: out.ask, state, dir: Number(d.go) || 0 })); }
     });
     if (S.view === 'sheet') write(); else draw(true);
   }
@@ -151,5 +170,5 @@
   function why(auto) {
     const d = document.createElement('dialog'); d.id = 'au-done'; d.innerHTML = `<form method="dialog"><h2>자동작성 근거 <small>${dot(auto.at)}</small></h2><div class="au-b"><ul class="au-g">${auto.why.map(([n, t]) => `<li><div><b>${esc(n)}</b><span>${esc(t)}</span></div></li>`).join('')}</ul></div><div class="foot"><button type="submit" class="btn main">확인</button></div></form>`; d.addEventListener('close', () => d.remove()); document.body.appendChild(d); d.showModal();
   }
-  LTC.autoUI = { duty, placed, why, sheet, gathered, choice, weeklyOf, TREND };
+  LTC.autoUI = { duty, draft, placed, why, sheet, gathered, choice, weeklyOf, TREND };
 })();

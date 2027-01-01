@@ -21,3 +21,10 @@ test('정해 둔 문장으로 옮기지 못한 말과 사회복지사의 말은 
   RAW.forEach((t) => { const o = write(t), all = Object.values(o.by).map((c) => (typeof c.value === 'string' ? c.value : '')).join('\n'); assert.doesNotMatch(all, /거든요|는다고 함|을까|가지고|거라고 함|라고 말함|선생님|추천|벌떡|손을 붙잡|, 손/); });
   assert.match(write(RAW[0]).by.body.value, /머리.*통증|머리가 아프다고/); assert.doesNotMatch(write(RAW[0]).by.body.value, /힘이 어 /);
 });
+
+test('비슷한 말을 잘못 옮기지 않는다: 머리 감기, 오래 걷기, 화장실, 잦은 소변, 보호자가 한 말', () => {
+  const r = read('참석자 1 00:03\n어르신 안녕하세요. 사회복지사입니다. 씻는 건 어떠세요?\n\n참석자 2 00:10\n세수는 혼자 하는데 머리 감는 건 힘들어요. 무릎이 아파서 오래는 못 걸어요.\n\n참석자 1 00:20\n화장실은 혼자 다녀오세요?\n\n참석자 2 00:25\n네, 혼자 다녀요. 소변을 자주 봐요. 밥은 반 공기밖에 못 먹어요.\n\n참석자 3 00:40\n어머니가 보행기는 이번 주부터 쓰세요. 청소하고 빨래는 선생님이 다 해 주세요.\n'), l = r.pieces.map((p) => p.text);
+  ['세수는 혼자 한다', '머리 감기가 힘들다', '오래 걷지 못한다', '화장실은 혼자 다닌다', '소변을 자주 본다', '식사를 잘 못한다', '보행기를 밀고 걷는다', '집안일은 요양보호사가 돕는다'].forEach((t) => assert.ok(l.includes(t), `${t} 없음: ${l.join(' / ')}`));
+  ['혼자 씻는다', '혼자 걸어 다닌다', '밤에 화장실에 자주 간다'].forEach((t) => assert.ok(!l.includes(t), `${t} 있음`));
+  r.pieces.forEach((p) => assert.ok(p.item === 'told' || p.log || R.logOf(p.text).length || p.text === '한 끼에 반 공기 정도 먹는다', p.text));
+});
