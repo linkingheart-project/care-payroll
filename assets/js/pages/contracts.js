@@ -100,13 +100,15 @@
     const times = (n) => (n ? `${fmt(n)}회` : '이달 방문 없음');
     const out = [];
     Object.values(services).sort((a, b) => ORDER.indexOf(a.target) - ORDER.indexOf(b.target) || num(a.code) - num(b.code)).forEach((s) => {
+      const resolved = LTC.contractFor(terms, s.target, s.code, '', m.ctx);
+      const common = resolved && resolved.commonCare;
       const all = terms[s.key] || terms[s.target + '-'];
       const special = (id) => terms[`${s.key}@${id}`] || terms[`${s.target}-@${id}`];
       const unit = base && num(s.target === 'bath' ? base.bathPay : s.target === 'nurse' ? base.nursePay : 0);
-      const byBase = base ? `기본 계약 (${unit ? `1회 ${fmt(unit)}원` : base.payType === 'monthly' ? '월급에 포함' : payText(base)})` : '';
+      const byBase = common ? `일반요양 공통 시급 ${fmt(resolved.hourly)}원` : base ? `기본 계약 (${unit ? `1회 ${fmt(unit)}원` : base.payType === 'monthly' ? '월급에 포함' : payText(base)})` : '';
       const allName = all ? `${(matchOf(fits(s), all) || { name: '직접 정함' }).name}, ${payText(all)}` : '';
       const ids = Object.keys(s.clients).sort((a, b) => s.clients[b] - s.clients[a] || name(a).localeCompare(name(b), 'ko'));
-      const open = !all && !base && ids.some((id) => s.clients[id] && !special(id));
+      const open = !all && !base && !common && ids.some((id) => s.clients[id] && !special(id));
       const label = `<strong>${contractLabel(s)}</strong>`;
       if (ids.length !== 1) {
         out.push({ open, c: all, label: `${label} <span class="hint">${ids.length ? `수급자 ${ids.length}명 모두, ` : ''}${times(s.count)}</span>`,
@@ -152,12 +154,12 @@
     return done ? K.cell('done', String(o.laborSigned[done][s.id].at || '').slice(0, 10).replace(/-/g, '.') || `${done}년`, '서명') : sent ? K.cell('todo', '서명 기다림') : K.cell('todo', '쓰기');
   }
   // 급여계약 목록에만 표시한다. 같은 시간이라도 수급자별 계약이 적용된 방문은 빼고 센다.
-  function missingPayText(p, visits) {
+  function missingPayText(p, visits, ctx) {
     const labels = (p.without || []).map(c => {
       const count = visits.reduce((n, v) => {
         if (v.service !== c.target || (c.code && String(v.code) !== String(c.code)) ||
             !workersOf(v).includes(p.staff.id) || (v.hours != null && !num(v.hours))) return n;
-        const term = LTC.contractFor(p.terms, v.service, v.code, v.clientId);
+        const term = LTC.contractFor(p.terms, v.service, v.code, v.clientId, ctx);
         return term && contractKey(term) !== 'base' ? n : n + num(v.count);
       }, 0);
       const name = c.target === 'care' && c.code ? `${c.code}분` : contractLabel(c);
@@ -171,7 +173,7 @@
   function listView(m) {
     const all = m.ctx.staff.filter((s) => (!s.leave || s.leave.slice(0, 7) >= m.ym)).map((s) => {
       const terms = Object.values(LTC.termsAt(s, m.ym)).filter(hasPay), p = m.pays.find((x) => x.staff.id === s.id), names = Array.from(new Set(terms.map((c) => (templates().find((t) => t.id === c.templateId) || { name: contractLabel(c) }).name))), pays = Array.from(new Set(terms.map(payText))), end = terms.some((c) => LTC.isEnded(c, m.ym));
-      return { s, terms, names, pays, end, open: p && p.noPay ? missingPayText(p, m.month.visits) : null, job: LTC.payview.jobOf(s).label, form: !terms.length ? '–' : terms.some((c) => c.payType === 'monthly') ? '월급' : terms.every((c) => c.payType === 'visit') ? '1회 금액' : '시급', from: terms.map((c) => c.from || '').sort().pop() };
+      return { s, terms, names, pays, end, open: p && p.noPay ? missingPayText(p, m.month.visits, m.ctx) : null, job: LTC.payview.jobOf(s).label, form: !terms.length ? '–' : terms.some((c) => c.payType === 'monthly') ? '월급' : terms.every((c) => c.payType === 'visit') ? '1회 금액' : '시급', from: terms.map((c) => c.from || '').sort().pop() };
     }).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
     if (!all.length) return empty('등록한 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`);
     const todo = (x) => x.open || x.end || !x.terms.length, rows = all.filter((x) => hit(x.s.name) && (!f.job || x.job === f.job) && (!f.form || x.form === f.form) && (!f.todo || (f.todo === 'yes') === todo(x))), many = (l) => (l.length ? `${esc(l[0])}${l.length > 1 ? `<small class="mut"> 외 ${l.length - 1}</small>` : ''}` : '–');
@@ -219,7 +221,8 @@
       const same = (x) => x.target === c.target && (!c.code || x.code === c.code);
       const count = key === 'base' ? 0 : Object.values(by[s.id] || {}).filter(same).reduce((a, x) => a + x.count, 0);
       const special = key !== 'base' && Object.values(terms).some((x) => x.clientId && same(x));
-      const now = own || (terms.base && hasPay(terms.base) ? terms.base : null);
+      const fallback = LTC.contractFor(terms, c.target, c.code, '', { ym: at, rules: m.ctx.rules });
+      const now = own || (fallback && hasPay(fallback) ? fallback : null);
       const old = !!own && !!id && own.templateId === id;
       const whole = own && (own.from || '') <= period.from && (!own.to || (period.to && own.to >= period.to));
       return { s, count, now, own, special, old, open: count > 0 && !now && !special, using: old && !!whole && LTC.sameTerms(own, c) };

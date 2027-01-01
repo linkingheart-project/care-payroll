@@ -426,7 +426,7 @@
   const MONEY = ['payType', 'hourly', 'perVisit', 'juhyuIncluded', 'annualIncluded', 'extraName', 'meal', 'car', 'fixed', 'adds'];
   function dealOf(data, yms, biz, who, last) {
     if (!who || who.payType === 'monthly') return ''; const now = LTC.termsAt(who, last), used = new Set();
-    yms.forEach((m) => (((data.months || {})[m] || {}).visits || []).forEach((v) => { if (v.staffId !== who.id || (v.service === 'family' ? 'care' : v.service) !== biz) return; const c = LTC.contractFor(now, v.service, v.code, v.clientId); used.add(c ? JSON.stringify([c.payType === 'visit' ? v.code : ''].concat(MONEY.map((k) => c[k] || 0))) : ''); }));
+    yms.forEach((m) => (((data.months || {})[m] || {}).visits || []).forEach((v) => { if (v.staffId !== who.id || (v.service === 'family' ? 'care' : v.service) !== biz) return; const c = LTC.contractFor(now, v.service, v.code, v.clientId, { ym: last }); used.add(c ? JSON.stringify([c.payType === 'visit' ? v.code : ''].concat(MONEY.map((k) => c[k] || 0))) : ''); }));
     return used.size === 1 ? Array.from(used)[0] : '';
   }
   /* 급여 조건이 같은 사람을 한 줄로 묶고 이름을 뺀다. 직종·구분·보험·퇴직적립·근무 기간이 같고 계약 금액(없으면 총시급, 월급은 월급과 수당)이 같은 사람끼리다.

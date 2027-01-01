@@ -63,7 +63,7 @@
   const EXTRA_NAMES = [OTHER_PAY, '식대', '차량유지비', '비급여수당', '보수교육비', '직책보조비', '업무추진비'];
   // 연차 15일을 1년 260.4일(주 5일 × 4.34주 × 12달)로 나눈 비율. 케어포의 연차수당(6%로 표시)과 같다
   const ANNUAL_RATE = 15 / 260.4;
-  const RULES = 5;            // 계산 방식 번호. 마감할 때 함께 저장한다
+  const RULES = 6;            // 계산 방식 번호. 마감할 때 함께 저장한다
 
   const num = (v) => {
     const n = typeof v === 'string' ? Number(v.replace(/,/g, '')) : Number(v);
@@ -244,9 +244,27 @@
     });
     return now;
   }
-  // 방문에 맞는 계약: 그 수급자와 정한 계약, 그 서비스의 계약, 기본 계약 차례로 찾는다. 다른 서비스의 계약은 쓰지 않는다
-  const contractFor = (now, service, code, clientId) => (clientId && (now[`${service}-${code}@${clientId}`] || now[`${service}-@${clientId}`]))
-    || now[`${service}-${code}`] || now[service + '-'] || now.base;
+  // 일반요양 시간별 계약의 시급이 같을 때만 빈 시간 유형에 적용한다.
+  // 실제 계약을 추가하지 않고, 특정 시간에만 정한 별도 수당도 복사하지 않는다.
+  function commonCare(now, code, ctx = {}) {
+    if (!code || (ctx.rules != null && ctx.rules < 6)) return;
+    const list = Object.values(now).filter(c => c.target === 'care' && c.code && !c.clientId && !isEnded(c, ctx.ym));
+    const first = list[0];
+    if (!first || !(num(first.hourly) > 0) || !list.every(c => c.payType === 'hourly' &&
+        num(c.hourly) === num(first.hourly) && !!c.juhyuIncluded === !!first.juhyuIncluded &&
+        annualOn(c) === annualOn(first) && extraNameOf(c) === extraNameOf(first))) return;
+    return { target: 'care', code, payType: 'hourly', hourly: num(first.hourly), commonCare: true,
+      juhyuIncluded: !!first.juhyuIncluded, annualIncluded: annualOn(first), extraName: first.extraName };
+  }
+
+  function contractFor(now, service, code, clientId, ctx) {
+    const direct = (clientId && (now[`${service}-${code}@${clientId}`] || now[`${service}-@${clientId}`]))
+      || now[`${service}-${code}`] || now[service + '-'];
+    if (direct) return direct;
+    const base = now.base;
+    if (service !== 'care' || (base && (base.payType === 'monthly' || num(base.hourly)))) return base;
+    return commonCare(now, code, ctx) || base;
+  }
 
   // 계약 하나를 넣은 새 직원 정보. 대상과 시작 달이 같은 계약은 새것으로 바꾼다
   function withContract(staff, contract) {
@@ -513,7 +531,7 @@
       const each = count ? h / count : code ? code.hours : 0;
       serviceHours[v.service] = (serviceHours[v.service] || 0) + h;
       if (!kin.has(v.clientId)) severe += rev.workers.length ? rev.severe / rev.workers.length : 0;
-      const contract = contractFor(terms, v.service, v.code, v.clientId);
+      const contract = contractFor(terms, v.service, v.code, v.clientId, ctx);
       let part = basic;
       if (v.service === 'family' || v.service === 'bath') {
         const own = contract && contractKey(contract) !== 'base';

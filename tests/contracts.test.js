@@ -428,3 +428,37 @@ test('전달 결과: 알림톡이 실패해 문자로 대신 갔으면 문자 �
   assert.equal(resultLabel(resultOf([m('ATA', 'PENDING', '2000', '')])), '전달 중');
   assert.equal(resultLabel(resultOf([m('ATA', 'COMPLETE', '3107', '알림톡 차단한 사용자')])), '전달 실패: 알림톡 차단한 사용자 (3107)');
 });
+
+test('일반요양 동일 시급은 빠진 시간에만 적용하고 원본과 별도 수당을 보존한다', () => {
+  const s = worker(['120','180','240'].map(code => contract({ target:'care', code, hourly:13500, adds:[{ per:'month', name:'별도', amount:1000 }] })));
+  const before = JSON.stringify(s);
+  const v = [visit({code:'60',count:1}), visit({code:'270',count:2,hours:10}), visit({code:'210',count:1})];
+  const p = run(s,v).pays[0];
+  assert.equal(p.noPay,false);
+  assert.deepEqual(p.without,[]);
+  assert.deepEqual(p.services.map(x=>x.amount),[13500,135000,47250]);
+  assert.equal(p.gross,195750);
+  assert.equal(JSON.stringify(s),before);
+  assert.equal(L.contractFor(p.terms,'care','180').adds.length,1);
+  assert.equal(L.contractFor(p.terms,'care','210','c',{rules:5}),undefined);
+});
+
+test('공통 시급은 다른 단가·수급자·다른 서비스·마감한 달에 번지지 않는다', () => {
+  const c = {target:'care',code:'180',hourly:13500};
+  const v = [visit({code:'210',count:1})];
+  const check = (...cs) => run(worker(cs.map(contract)),v).pays[0];
+  assert.equal(check(c).noPay,false);
+  for (const other of [{hourly:14000},{payType:'visit',perVisit:30000},{hourly:0},{juhyuIncluded:true}])
+    assert.equal(check(c,{...c,code:'120',...other}).noPay,true);
+  for (const other of [{clientId:'other'},{target:'family'},{to:'2025-12'},{from:'2027-01'}])
+    assert.equal(check({...c,...other}).noPay,true);
+  assert.equal(check(c,{...c,clientId:'c',code:'210',hourly:15000}).services[0].unit,15000);
+  assert.equal(check(c,{...c,code:'210',hourly:14500}).services[0].unit,14500);
+  assert.equal(check(c,{hourly:12000}).services.at(-1).unit,12000);
+  const staff = [worker([contract(c)])], clients = [{id:'c',grade:'3',copay:'general'}], ym='2026-12';
+  const snapshot = {staff,clients,org,rates:L.ratesFor(ym,{}),rules:5};
+  const data = {staff,clients,org,months:{[ym]:month({visits:v,closed:'2027-01-01',snapshot})}};
+  assert.equal(L.computeMonth(data,ym).pays[0].noPay,true);
+  snapshot.rules=L.RULES;
+  assert.equal(L.computeMonth(data,ym).pays[0].noPay,false);
+});

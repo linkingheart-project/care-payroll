@@ -20,9 +20,9 @@
   }
 
   /* 방문 한 줄에 든 기본급만큼의 무게. 계약 금액이 없으면 시간만 본다 */
-  function weightOf(p, v) {
+  function weightOf(p, v, ctx) {
     const code = ((LTC.SERVICES[v.service] || {}).codes || []).find((x) => x.id === String(v.code)), count = num(v.count), hours = num(v.hours) || (code ? code.hours : 1) * count;
-    const c = LTC.contractFor(p.terms || {}, v.service, v.code, v.clientId), own = c && LTC.contractKey(c) !== 'base';
+    const c = LTC.contractFor(p.terms || {}, v.service, v.code, v.clientId, ctx), own = c && LTC.contractKey(c) !== 'base';
     const once = own ? (c.payType === 'visit' ? num(c.perVisit) : 0) : num(v.service === 'bath' ? p.staff.bathPay : v.service === 'nurse' ? p.staff.nursePay : 0);
     return once ? count * once : hours * (num(own ? c.hourly : p.staff.hourly) || 1);
   }
@@ -42,7 +42,7 @@
       const id = p.staff.id, own = m.visits.filter((x) => x.rev.workers.includes(id)), visitH = sum(Object.values(p.serviceHours)), extra = p.employer.total + p.severance;
       const grant = sum(p.lines.filter((l) => l.key === 'longevity' || l.key === 'allow'), (l) => l.grant || 0), other = p.staff.payType === 'monthly' ? Math.max(0, p.hours - visitH) : p.officeHours || 0;
       if (p.laborCost || staff[id]) { const s = at(staff, id, p.staff.name); s.wage += p.gross; s.employer += extra; s.added += grant; }
-      const w = own.map((x) => weightOf(p, x.v)), all = sum(w, (x) => x), share = all && visitH ? visitH / (visitH + other) : 0;
+      const w = own.map((x) => weightOf(p, x.v, m.ctx)), all = sum(w, (x) => x), share = all && visitH ? visitH / (visitH + other) : 0;
       if (!share) { rest.labor += p.laborCost; rest.revenue += grant; return; }
       own.forEach((x, i) => { const c = by[x.v.clientId], k = w[i] / all * share; c.wage += p.gross * k; c.employer += extra * k; c.added += grant * k; });
       rest.labor += p.laborCost * (1 - share); rest.revenue += grant * (1 - share);
