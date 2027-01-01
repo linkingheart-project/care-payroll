@@ -151,16 +151,33 @@
     const y = ym.slice(0, 4), o = store.data.org, done = Object.keys(o.laborSigned || {}).filter((k) => o.laborSigned[k][s.id]).sort().pop(), sent = ((o.laborSent || {})[y] || {})[s.id];
     return done ? K.cell('done', String(o.laborSigned[done][s.id].at || '').slice(0, 10).replace(/-/g, '.') || `${done}년`, '서명') : sent ? K.cell('todo', '서명 기다림') : K.cell('todo', '쓰기');
   }
+  // 급여계약 목록에만 표시한다. 같은 시간이라도 수급자별 계약이 적용된 방문은 빼고 센다.
+  function missingPayText(p, visits) {
+    const labels = (p.without || []).map(c => {
+      const count = visits.reduce((n, v) => {
+        if (v.service !== c.target || (c.code && String(v.code) !== String(c.code)) ||
+            !workersOf(v).includes(p.staff.id) || (v.hours != null && !num(v.hours))) return n;
+        const term = LTC.contractFor(p.terms, v.service, v.code, v.clientId);
+        return term && contractKey(term) !== 'base' ? n : n + num(v.count);
+      }, 0);
+      const name = c.target === 'care' && c.code ? `${c.code}분` : contractLabel(c);
+      return `${name} 급여계약 미등록${count ? ` ${fmt(count)}회` : ''}`;
+    });
+    for (const part of p.services || []) {
+      if (part.hours && !part.amount && part.count) labels.push(`${part.label} 계약 금액 없음 ${fmt(part.count)}회`);
+    }
+    return labels.length ? labels : ['근무시간에 적용할 급여 금액 없음'];
+  }
   function listView(m) {
     const all = m.ctx.staff.filter((s) => (!s.leave || s.leave.slice(0, 7) >= m.ym)).map((s) => {
       const terms = Object.values(LTC.termsAt(s, m.ym)).filter(hasPay), p = m.pays.find((x) => x.staff.id === s.id), names = Array.from(new Set(terms.map((c) => (templates().find((t) => t.id === c.templateId) || { name: contractLabel(c) }).name))), pays = Array.from(new Set(terms.map(payText))), end = terms.some((c) => LTC.isEnded(c, m.ym));
-      return { s, terms, names, pays, end, open: !!(p && p.noPay), job: LTC.payview.jobOf(s).label, form: !terms.length ? '–' : terms.some((c) => c.payType === 'monthly') ? '월급' : terms.every((c) => c.payType === 'visit') ? '1회 금액' : '시급', from: terms.map((c) => c.from || '').sort().pop() };
+      return { s, terms, names, pays, end, open: p && p.noPay ? missingPayText(p, m.month.visits) : null, job: LTC.payview.jobOf(s).label, form: !terms.length ? '–' : terms.some((c) => c.payType === 'monthly') ? '월급' : terms.every((c) => c.payType === 'visit') ? '1회 금액' : '시급', from: terms.map((c) => c.from || '').sort().pop() };
     }).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
     if (!all.length) return empty('등록한 직원이 없습니다.', `<a class="btn main" href="${link('staff')}">직원 등록하기</a>`);
     const todo = (x) => x.open || x.end || !x.terms.length, rows = all.filter((x) => hit(x.s.name) && (!f.job || x.job === f.job) && (!f.form || x.form === f.form) && (!f.todo || (f.todo === 'yes') === todo(x))), many = (l) => (l.length ? `${esc(l[0])}${l.length > 1 ? `<small class="mut"> 외 ${l.length - 1}</small>` : ''}` : '–');
     return `${line(`${find('직원')}${viewBox}${box('todo', '할 일', [['', '전체'], ['yes', '있음'], ['no', '없음']])}${box('job', '직종', [['', '전체']].concat(Array.from(new Set(all.map((x) => x.job))).map((j) => [j, j])))}${box('form', '급여 형태', [['', '전체'], ['시급', '시급'], ['1회 금액', '1회 금액'], ['월급', '월급']])}`, `${rows.length}명`)}
       ${K.table(['직원', '직종', '근로계약', '급여 형태', '급여 틀', '시급·기본급', '급여계약'], rows.map((x) => `<tr><th scope="row">${K.staffLink(x.s.id, x.s.name)}</th><td>${esc(x.job)}</td>${K.click('go=labor', dealOf(x.s, m.ym))}<td>${x.form}</td><td title="${esc(x.names.join(', '))}">${many(x.names)}</td><td title="${esc(x.pays.join(', '))}">${many(x.pays)}</td>
-        ${K.click(`deal=${x.s.id}`, x.open ? K.cell('soon', '금액 없음', '급여가 빠짐') : !x.terms.length ? K.cell('todo', '쓰기') : x.end ? K.cell('soon', '기간 끝남') : K.cell('done', x.from ? `${x.from.replace('-', '.')}부터` : '있음', x.terms.length > 1 ? `${x.terms.length}건` : ''))}</tr>`), { hint: '급여계약 칸을 누르면 그 직원의 계약을 쓰고 고치는 창이 열립니다. 여러 명에게 한꺼번에 넣으려면 보기에서 ‘급여 틀’을 고르세요.' })}`;
+        ${K.click(`deal=${x.s.id}`, x.open ? x.open.map(text => K.cell('soon', text)).join('<br>') : !x.terms.length ? K.cell('todo', '쓰기') : x.end ? K.cell('soon', '기간 끝남') : K.cell('done', x.from ? `${x.from.replace('-', '.')}부터` : '있음', x.terms.length > 1 ? `${x.terms.length}건` : ''))}</tr>`), { hint: '급여계약 칸을 누르면 그 직원의 계약을 쓰고 고치는 창이 열립니다. 여러 명에게 한꺼번에 넣으려면 보기에서 ‘급여 틀’을 고르세요.' })}`;
   }
 
   /* 옮겨 온 급여대장이 있는 지난 해: 그때 급여대장으로 정리한 계약을 보여 준다 */
