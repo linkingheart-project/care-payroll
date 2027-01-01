@@ -338,18 +338,66 @@
     function list() {
       const s = staff();
       const now = Object.values(LTC.termsAt(s, LTC.ui.ym));
-      const rows = LTC.contractsOf(s).filter((c) => contractKey(c) !== 'base' || hasPay(c) || num(c.meal) || num(c.car) || (c.fixed || []).length)
+      const source = LTC.contractsOf(s), snapshot = JSON.stringify(source);
+      const rows = source.filter((c) => contractKey(c) !== 'base' || hasPay(c) || num(c.meal) || num(c.car) || (c.fixed || []).length)
         .sort((a, b) => contractName(a).localeCompare(contractName(b), 'ko') || (b.from || '').localeCompare(a.from || ''));
       const at = LTC.form.insuredText(LTC.ui.month().pays.find((p) => p.staff.id === id));
       const state = (c) => (now.some((x) => x.id === c.id) ? LTC.isEnded(c, LTC.ui.ym) ? '<span class="neg">기간이 끝나 이어 쓰는 중</span>' : '<strong>지금 쓰는 계약</strong>' : c.from && c.from > LTC.ui.ym ? '앞으로 쓸 계약' : '지난 계약');
       dlg.innerHTML = `<div class="sheet"><div class="body"><h2 id="dlg-title">${esc(s.name)} 급여계약</h2>
-        ${rows.length ? `<div class="scroll"><table class="ct-t"><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">계약 기간</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">수정</span></th></tr></thead>
-        <tbody>${rows.map((c) => `<tr><th scope="row">${esc(contractName(c))}<span class="sub">${esc(payNote(c))}</span></th><td class="r">${payText(c)}</td><td class="nw">${periodText(c)}</td><td class="nw">${state(c)}</td>
+        ${rows.length ? `<div class="ct-picks"><label><input type="checkbox" data-ct-all> 전체 선택</label>
+          <span aria-live="polite" data-ct-count>0건 선택</span>
+          <button type="button" class="btn danger small" data-ct-remove disabled>선택 삭제</button></div>
+          <div class="scroll"><table class="ct-t"><thead><tr><th scope="col">근무</th><th scope="col" class="r">금액</th><th scope="col">계약 기간</th><th scope="col">${monthLabel(LTC.ui.ym)} 기준</th><th scope="col"><span class="sr">수정</span></th></tr></thead>
+        <tbody>${rows.map((c) => `<tr><th scope="row"><label class="ct-choice"><input type="checkbox" data-ct-pick="${source.indexOf(c)}" aria-label="${esc(contractName(c) + ' ' + periodText(c) + ' ' + payText(c))} 선택"><span>${esc(contractName(c))}<span class="sub">${esc(payNote(c))}</span></span></label></th><td class="r">${payText(c)}</td><td class="nw">${periodText(c)}</td><td class="nw">${state(c)}</td>
           <td class="r nw"><button type="button" class="btn small" data-c-edit="${c.id}">수정</button></td></tr>`).join('')}</tbody></table></div>` : '<p>아직 계약이 없습니다. 급여 틀을 고르거나 직접 추가하세요.</p>'}
         <p class="hint" style="margin-top:14px">금액이 바뀌면 고치지 말고 새 시작 달로 추가하세요. 고치면 그 계약을 쓴 지난달 급여도 함께 바뀝니다(마감한 달 제외).</p>
         <h3>공제 항목</h3><p>${esc(LTC.form.insText(s))}${at ? `<span class="sub">${esc(at)}</span>` : ''}</p><button type="button" class="btn small" data-ins>공제 항목 고치기</button></div>
         <div class="foot"><div class="left">${select([['', '급여 틀로 추가']].concat(templates().map((t) => [t.id, `${t.name}, ${payText(t)}`])), '', { id: 'c-template', 'aria-label': '급여 틀로 추가' })}</div>
         <button type="button" class="btn" data-c-edit="">직접 추가</button><button type="button" class="btn main" id="cancel">닫기</button></div></div>`;
+      if (!rows.length) return;
+      const all = dlg.querySelector('[data-ct-all]'), remove = dlg.querySelector('[data-ct-remove]');
+      const picks = Array.from(dlg.querySelectorAll('[data-ct-pick]'));
+      const selected = () => picks.filter(x => x.checked).map(x => Number(x.dataset.ctPick));
+      const update = () => {
+        const n = selected().length;
+        all.checked = n === picks.length;
+        all.indeterminate = n > 0 && !all.checked;
+        remove.disabled = !n;
+        dlg.querySelector('[data-ct-count]').textContent = `${n}건 선택`;
+      };
+      all.onchange = () => { picks.forEach(x => { x.checked = all.checked; }); update(); };
+      picks.forEach(x => { x.onchange = update; });
+      remove.onclick = async () => {
+        const indexes = new Set(selected());
+        if (!indexes.size) return;
+        const stale = () => {
+          if (!staff()) { dlg.close(); toast('삭제된 직원입니다.'); return true; }
+          if (JSON.stringify(LTC.contractsOf(staff())) === snapshot) return false;
+          list(); toast('계약이 변경됐습니다. 다시 선택해 주세요.'); return true;
+        };
+        if (stale()) return;
+        const chosen = source.filter((c, i) => indexes.has(i));
+        const links = LTC.links;
+        const sections = links.list('삭제할 급여계약', links.GONE, chosen.map(c =>
+          [contractName(c), payText(c), periodText(c)].join(' · ')));
+        sections.push(...links.contract(store.data, staff(), chosen));
+        const answer = await links.ask({
+          title: `${s.name} 님의 급여계약 ${chosen.length}건을 삭제할까요?`,
+          verb: `${chosen.length}건 삭제`, sections, expandFirst: true,
+          note: '마감하지 않은 달은 남은 계약으로 다시 계산합니다. 마감한 달과 급여 틀은 그대로 유지됩니다.'
+        });
+        if (answer !== 'yes' || !dlg.open || !remove.isConnected || stale()) return;
+        const previous = store.data.staff;
+        const next = { ...staff(), contracts: source.filter((c, i) => !indexes.has(i)) };
+        LTC.TERMS.forEach(k => { delete next[k]; });
+        store.data.staff = previous.map(x => x.id === id ? next : x);
+        if (store.save() === false) {
+          store.data.staff = previous;
+          toast('저장하지 못해 계약을 삭제하지 않았습니다.');
+          return;
+        }
+        list(); render2(); toast(`급여계약 ${chosen.length}건을 삭제했습니다.`);
+      };
     }
 
     function edit(c, isNew) {

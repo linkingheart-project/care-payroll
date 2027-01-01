@@ -2950,3 +2950,11 @@ table.two-t td { white-space: nowrap; }
 @media screen and (min-width: 1001px) and (max-height: 800px) { .ac-perm table.ac-i :is(th, td) { padding: 2px 0; } .ac-perm #ac-in { padding: 6px 12px; } .ac-perm #ac-in h4 { margin: 0 0 4px; } }
 @media screen and (min-width: 761px) { dialog[open] > form > .foot:not(.nt-side) { margin-top: auto !important; } dialog[open] > form > .foot.nt-side { margin-top: auto; } }
 @media screen and (max-width: 760px) { .rd-paper:has(.fm-big), .dv-paper:has(.fm-big) { overflow-x: auto; } }
+.ct-picks, .ct-picks label, .ct-choice { display: flex; align-items: center; gap: 8px; }
+.ct-picks { margin: 8px 0 12px; flex-wrap: wrap; }
+.ct-picks label, .ct-choice { cursor: pointer; margin: 0; }
+.ct-picks button { margin-left: auto; }
+.ct-picks input, .ct-choice input { width: 18px; height: 18px; flex: none; margin: 0; }
+.ct-t tr:has([data-ct-pick]:checked) > :is(th,td) { background: #edf5ff; }
+.safe-optional { margin-top: 12px; font-size: 14px; }
+.safe-optional summary { cursor: pointer; padding: 6px 0; }

@@ -48,3 +48,12 @@ test('입금·계약·급여 틀·일정·회의록에 연결된 것을 찾는�
   assert.deepEqual([n(L.meeting(d, d.meetings[0]), /참석/), n(L.tripVisit(d, d.trips.plans[0].visits[0], 'bb2'), /수정요청/), L.any(d, { id: 'zz9' }).length], [2, 1, 0]);
 });
 test('찾기만 할 때 자료는 바뀌지 않는다', () => { const d = data(), was = JSON.stringify(d); L.person(d, 'client', ['aa1']); L.person(d, 'staff', ['bb1']); d.notes.forEach((r) => L.note(d, r, 'client')); assert.equal(JSON.stringify(d), was); });
+
+test('급여계약 선택 삭제 확인은 겹치는 달을 한 번만 표시하고 선택 밖의 달은 제외한다', () => {
+  const month = {work:{a:{}}};
+  const data = {months:{'2026-01':month,'2026-02':month,'2026-03':{...month,closed:true},'2026-04':month}};
+  const sections = globalThis.LTC.links.contract(data,{id:'a'},[
+    {from:'2026-01',to:'2026-01'}, {from:'2026-01',to:'2026-01'}, {from:'2026-03',to:'2026-03'}
+  ]);
+  require('node:assert/strict').deepEqual(sections.flatMap(x=>x.rows.map(r=>r.d)).sort(),['2026-01','2026-03']);
+});
