@@ -118,8 +118,15 @@
   const marks = () => Array.from(document.querySelectorAll('#fm-paper .fm-b, #fm-paper .fm-t, #fm-paper .fm-check span'));
   const cells = () => Array.from(document.querySelectorAll('#fm-paper [contenteditable]'));
   const grab = (all) => { const on = [], text = {}; marks().forEach((t, i) => { if (isOn(t)) on.push(i); }); cells().forEach((el, i) => { const v = el.innerText.replace(/\u00a0/g, ' '); if (all ? v.trim() || el.dataset.init.trim() : v !== el.dataset.init) text[i] = v; }); return { on, text }; };
+  /* 휴대폰: 종이가 화면보다 넓으면 폭에 맞춰 줄여 보이고, 단추를 누르면 원래 크기로 본다 */
+  let large = false;
+  function fit(paper) {
+    const box = paper.closest('.fm-sheet'); if (!box || !matchMedia('(max-width: 760px)').matches || !paper.matches('.fm-std, .fm-doc')) return;
+    const s = getComputedStyle(box), b = document.createElement('button'), put = () => { paper.style.setProperty('zoom', large ? '' : String(Math.min(1, room / 640))); b.textContent = large ? '화면에 맞추기' : '크게 보기'; }, room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    b.type = 'button'; b.className = 'btn small no-print fm-big'; b.onclick = () => { large = !large; put(); }; paper.before(b); put();
+  }
   function enhance() {
-    const paper = document.getElementById('fm-paper'); if (!paper || who === 'list') return;
+    const paper = document.getElementById('fm-paper'); if (paper) fit(paper); if (!paper || who === 'list') return;
     const snap = (FORMS.find((x) => x.id === fid) || {}).snap; paper.querySelectorAll(snap ? 'td:not(.fx), .fm-e' : 'td, .fm-in, .fm-say, .fm-sign p, .fm-sign2 p').forEach((el) => { if (el.classList.contains('fm-t') || el.querySelector('table, .fm-b')) return; el.setAttribute('contenteditable', 'plaintext-only'); if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true'); });
     cells().forEach((el) => { el.dataset.init = el.innerText.replace(/\u00a0/g, ' '); });
     const saved = keep || (store.data.formDocs || []).find((d) => d.id === doc); keep = null;

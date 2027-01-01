@@ -2930,3 +2930,18 @@ dialog.ask.two { width: min(620px, calc(100vw - 32px)); } .two-g { display: grid
 .two-l { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; } input.two-c { font-size: 20px !important; letter-spacing: .2em; text-align: center; } table.two-t { border-collapse: collapse; margin: 8px 0; } table.two-t th, table.two-t td { border: 1px solid var(--tdbe4f0, #dbe4f0); padding: 6px 14px; text-align: center; } table.two-t th { background: var(--teef3fa, #eef3fa); }
 @media (max-width: 760px) { .two-g { grid-template-columns: minmax(0, 1fr); } }
 table.two-t td { white-space: nowrap; }
+@media screen and (min-width: 1024px) and (max-height: 800px) { html:not(.rail-mini) #rail#rail .brand { height: 48px; } html:not(.rail-mini) #rail#rail #railmini { top: 10px; } html:not(.rail-mini) #rail#rail .rgroup:not(:has(> .rbtn[aria-expanded="true"])) { min-height: 31px; } html:not(.rail-mini) #rail#rail .rgroup > .rbtn { min-height: 29px; } html:not(.rail-mini) #rail#rail .rgroup > .rbtn[aria-expanded="true"] { height: 37px; } }
+@media screen and (min-width: 1024px) and (max-height: 800px) { body:not(.embed):not(.solo) #app { padding-bottom: 20px; } }
+.fm-big { margin: 0 0 8px; } @media print { #fm-paper { zoom: 1 !important; } }
+@media screen and (max-width: 760px) { .pv-foot:has(.more) { flex-wrap: wrap; } .pv-foot .more { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; } .pv-foot .more .btn { flex: 1 1 auto; height: 38px; min-height: 38px; padding: 0 8px; font-size: 14px; }
+  #app .cv .cv-t { padding: 0; } #app .cv button.cv-n { flex: 1 1 auto; min-width: 0; min-height: 30px; padding: 0 5px; text-align: left; } #app .cv .cv-add.cv-add { height: 32px; line-height: 28px; font-size: 18px; border-color: #b4bfce; color: var(--t1c62c4, #1c62c4); } #app .pv dd .btn.btn.small[data-term] { height: 34px; min-height: 34px; padding: 0 12px; } }
+
+/* 창 안에서 눌러도 창 크기는 그대로 */
+@media screen and (min-width: 761px) { dialog[open] > form, dialog[open] > .sheet { min-height: min(var(--hold, 0px), calc(94vh - 2px)); } }
+@media screen and (min-width: 1001px) { .ac-perm .ac-r { display: flex; flex-direction: column; gap: 10px; } .ac-perm .ac-r > * { margin: 0; } .ac-perm #ac-in { position: static; } .ac-win .ac-sets { margin: 0; } .ac-win .ac-perm { margin: 8px 0 0; } }
+@media (max-width: 1000px) { .ac-perm .ac-r { display: contents; } .ac-perm .ac-r > .hint { order: 1; } .ac-perm #ac-in { order: 2; } }
+@media screen and (min-width: 1001px) { #dlg .ac-perm .ac-p.ac-p :is(th, td) { height: 30px; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 20px; } #dlg .ac-perm .ac-p.ac-p td label { height: 29px; min-height: 0; padding: 0; margin: 0; } #dlg .ac-perm .ac-p.ac-p td input { margin: 0; } #dlg .ac-perm .ac-p.ac-p .link { min-height: 0; padding: 0; line-height: 20px; } }
+@media screen and (min-width: 1001px) and (max-height: 800px) { #dlg .ac-perm .ac-p.ac-p :is(th, td) { height: 26px; } #dlg .ac-perm .ac-p.ac-p td label { height: 25px; } #dlg .ac-win .body > .hint { margin-top: 2px; margin-bottom: 2px; } }
+.ac-with:not([hidden]) { padding: 2px 10px; border-radius: calc(6px * var(--rf, 1)); background: #fbf7e9; color: #403100; font-size: 14px; line-height: 22px; }
+@media screen and (min-width: 1001px) and (max-height: 800px) { .ac-perm table.ac-i :is(th, td) { padding: 2px 0; } .ac-perm #ac-in { padding: 6px 12px; } .ac-perm #ac-in h4 { margin: 0 0 4px; } }
+@media screen and (min-width: 761px) { dialog[open] > form > .foot:not(.nt-side) { margin-top: auto !important; } dialog[open] > form > .foot.nt-side { margin-top: auto; } }

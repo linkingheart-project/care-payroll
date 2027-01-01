@@ -58,11 +58,9 @@
     const people = store.data.staff.filter((s) => (!s.leave || s.leave > K.today()) && !used.has(s.id) || (old && old.staff === s.id)).sort(K.byName);
     K.win(old ? `${old.name} 권한` : '직원 계정 만들기', `<div class="grid2">${F('직원', select([['', '고르기']].concat(people.map((s) => [s.id, s.name])), old ? old.staff : '', { name: 'staff' }), 1)}
       ${old ? F('아이디', `<input type="text" value="${esc(R.idOf(old.login))}" readonly>`) : F('아이디', '<input type="text" name="login" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20">', 1)}</div>${old ? '' : `<p class="hint">${R.ID_RULE} 나중에 바꿀 수 없습니다.</p>`}
-      <div class="ac-sets"><b>권한 묶음</b>${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span></div>
-      <div class="ac-perm"><div id="ac-big"></div><div id="ac-sub"></div><div id="ac-in" aria-live="polite"></div></div>
-      <p class="notice" id="ac-with" hidden>‘업무수행일지·상담’이나 ‘상태변화기록’을 열어 두어, 1번 수급자 메뉴를 숨겨도 수급자 자료가 그 직원의 컴퓨터로 함께 갑니다.</p>
-      <p class="hint">큰 메뉴를 숨기면 그 자료를 직원 컴퓨터로 보내지 않습니다. 직원상담과 고충처리는 세부 메뉴만 숨겨도 보내지 않습니다. 그 밖의 세부 메뉴만 숨기면 화면에서 가리고 저장을 막지만, 자료는 그 컴퓨터에 함께 갑니다.</p>
-      ${old ? `<div class="ac-sets"><b>계정</b>${locked(user) ? '<button type="button" class="btn small" data-free>잠김 풀기</button>' : ''}<button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}`, K.SAVE, (form, el, dlg) => {
+      <div class="ac-sets"><b>권한 묶음</b>${R.SETS.map(([n], i) => `<button type="button" class="btn small" data-set="${i}">${n}</button>`).join('')}<span class="hint" id="ac-name">${R.setName(perm)}</span><span class="ac-with" id="ac-with" hidden>일지나 상태변화기록을 열어 두어 수급자 자료도 함께 갑니다.</span></div>
+      <div class="ac-perm"><div id="ac-big"></div><div id="ac-sub"></div><div class="ac-r"><div id="ac-in" aria-live="polite"></div><p class="hint">큰 메뉴를 숨기면 그 자료를 직원 컴퓨터로 보내지 않습니다. 직원상담과 고충처리는 세부 메뉴만 숨겨도 보내지 않습니다. 그 밖의 세부 메뉴만 숨기면 화면에서 가리고 저장을 막지만, 자료는 그 컴퓨터에 함께 갑니다.</p>${old ? '' : '<p class="hint">저장하면 처음 쓸 비밀번호가 나옵니다. 직원은 처음 로그인할 때 자기 비밀번호로 바꿉니다. 4자 이상이면 되고, 영문·숫자를 섞지 않아도 됩니다.</p>'}</div></div>
+      ${old ? `<div class="ac-sets"><b>계정</b>${locked(user) ? '<button type="button" class="btn small" data-free>잠김 풀기</button>' : ''}<button type="button" class="btn small" data-pw>새 비밀번호 만들기</button><button type="button" class="btn small" data-on>${old.active ? '계정 멈추기' : '다시 쓰게 하기'}</button></div>` : ''}`, K.SAVE, (form, el, dlg) => {
       form.classList.add('ac-win'); form.dataset.noread = '1'; // 고르는 칸이 곧 지금 권한이라 읽기 화면을 따로 두지 않는다. 저장을 눌러야 바뀐다
       const $ = (id) => form.querySelector(id), now = () => R.build(GROUPS, want), show = () => { $('#ac-in').innerHTML = inside(want, see); form.querySelectorAll('[data-in]').forEach((r) => r.classList.toggle('on', r.dataset.in === see)); };
       const draw = () => { const f = form.contains(document.activeElement) && document.activeElement.name, v = f && document.activeElement.value; $('#ac-big').innerHTML = bigRows(want, big); $('#ac-sub').innerHTML = subRows(want, big); { const p = now(); $('#ac-name').textContent = R.setName(p); $('#ac-with').hidden = p.client <= Math.max(...GROUPS[0][1].map((id) => want[id])); } show(); if (f) { const b = form.querySelector(`[name="${CSS.escape(f)}"][value="${CSS.escape(v)}"]`); if (b) b.focus(); } };
@@ -71,6 +69,11 @@
       form.addEventListener('mouseover', (e) => { const r = e.target.closest('[data-in]'); if (r && r.dataset.in !== see) { see = r.dataset.in; show(); } });
       form.addEventListener('focusin', (e) => { const r = e.target.closest('[data-in]'); if (r && r.dataset.in !== see) { see = r.dataset.in; show(); } });
       draw();
+      // 메뉴마다 줄 수가 달라도 창 크기가 그대로이게, 가장 긴 것에 맞춰 자리를 잡아 둔다
+      const room = () => { if (!form.isConnected || !form.offsetWidth) return; const S = $('#ac-sub'), I = $('#ac-in'); let a = 0, b = 0; S.style.minHeight = I.style.minHeight = '';
+        GROUPS.forEach(([k, ids]) => { S.innerHTML = subRows(want, k); a = Math.max(a, S.offsetHeight); ids.forEach((id) => { I.innerHTML = inside(want, id); b = Math.max(b, I.offsetHeight); }); });
+        S.style.minHeight = `${a}px`; I.style.minHeight = `${b}px`; draw(); };
+      setTimeout(room, 0); window.addEventListener('resize', room); dlg.addEventListener('close', () => window.removeEventListener('resize', room), { once: true });
       const act = async (job, text) => { const b = form.querySelector('[type=submit]'); if (b.disabled) return; b.disabled = true; try { await job(); if (text) { dlg.close(); render(); toast(text); } } catch (e) { b.disabled = false; toast(e.message || '저장하지 못했습니다.'); } };
       form.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;

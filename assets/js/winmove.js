@@ -56,9 +56,20 @@
   ['save', 'closeMonth', 'reopenMonth', 'replaceAll'].forEach((k) => { const was = LTC.store[k]; LTC.store[k] = function () { if (playing) { if (replay) broke = true; return false; } trail = trail.filter((x) => Date.now() - x.t > 5000); return was.apply(this, arguments); }; });   // 자료를 바꾼 누름은 되풀이하지 않는다
   let playing = !!KEY, replay = false, broke = false;
 
+  /* 창 안에서 무엇을 눌러 내용이 짧아져도 창은 가장 컸던 크기를 지킨다. 새로 열 때만 다시 잰다. 이전·다음으로 넘길 때는 이어서 지킨다 */
+  const TALL = [[/업무수행일지 쓰기$/, 812], [/안내사항 제공 쓰기$/, 812], [/공지 쓰기$/, 812], [/근무시간$/, 812], [/근무일정 한꺼번에 넣기$/, 780], [/업무 인계 쓰기$/, 736], [/입금 쓰기$/, 688], [/입금 맞추기$/, 596], [/상태변동$/, 456], [/급여계약$/, 812], [/비품 넣기$/, 640]];   // 고르는 대로 칸이 늘어나는 창은 처음부터 다 늘어난 크기로 연다
+  const sizer = new ResizeObserver((l) => l.forEach(({ target: d }) => {
+    const f = d.open && wide() && !d.matches('#tour, .ask, #bd-frame') ? d.querySelector(':scope > form, :scope > .sheet') : null; if (!f) return;
+    const big = d.wmHold ? null : TALL.find(([r]) => r.test(titleOf(d))), h = Math.max(Math.ceil(f.getBoundingClientRect().height), big ? big[1] : 0); if (h > (d.wmHold || 0)) { d.wmHold = h; d.style.setProperty('--hold', `${h}px`); }
+  }));
+  const loose = (d) => { d.wmHold = 0; d.style.removeProperty('--hold'); };
+  let turned = 0; document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('dialog button'); turned = b && /^[‹›◀▶\s]*(이전|다음)?[‹›◀▶\s]*$/.test(b.textContent) && /이전|다음|[‹›◀▶]/.test(b.textContent) ? Date.now() : 0; }, true);
+  let touched = 0, held = '', picked = false; ['click', 'change'].forEach((k) => document.addEventListener(k, (e) => { const d = e.target.closest && e.target.closest('dialog[open]'); if (d) { touched = Date.now(); held = titleOf(d); picked = k === 'change'; } }, true));
+  window.addEventListener('resize', () => openOnes().forEach((d) => { loose(d); sizer.unobserve(d); sizer.observe(d); }));
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
-    const out = showModal.call(this); if (this.matches(NOT)) return out; if (KEY) { this.style.setProperty('width', '100vw', 'important'); this.style.setProperty('max-width', 'none', 'important'); }
+    if (!(turned && Date.now() - turned < 1500) && !(Date.now() - touched < 1500 && (picked || (held && held === titleOf(this))))) loose(this);
+    const out = showModal.call(this); sizer.unobserve(this); sizer.observe(this); if (this.matches(NOT)) return out; if (KEY) { this.style.setProperty('width', '100vw', 'important'); this.style.setProperty('max-width', 'none', 'important'); }
     this.wmPath = last ? (last.s && last.from ? last.from.concat(last.s) : null) : []; this.wmPage = last ? page : mark(app, true); this.wmText = mark(this); if (last) last = { s: null, from: null };
     if (!KEY) { button(this); if (!this.wmSeen) { this.wmSeen = true; new MutationObserver(() => { if (this.open) { button(this); place(this); } }).observe(this, { childList: true }); } }
     return out;
